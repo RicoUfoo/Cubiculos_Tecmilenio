@@ -1225,7 +1225,8 @@
     carga: 2.4,         // ►► segundos cargando el súper rayo (la línea se congela 0.5 s antes)
     rayo: 4,            // ►► segundos que dura el rayo = lo que tarda en dar la vuelta completa (360°)
     anchoRayo: 0.42,    // ►► grosor del rayo, en fracción del ANCHO de la pantalla (0.42 = casi media pantalla)
-    danoRayo: 8,        // ►► vida que quita el súper rayo cada vez que te toca (te puede tocar cada 0.5 s; con el dash lo atraviesas)
+    danoRayo: 2,        // ►► vida que quita el súper rayo cada vez que te toca (poquita… pero te toca MUY seguido; con el dash lo atraviesas)
+    cadaRayo: 0.07,     // ►► cada cuántos segundos te vuelve a quitar mientras estés dentro (0.07 = ~29 de vida por segundo)
     nombre: "¡SÚPER RAYO DE MOCO!",   // ►► lo que sale en grande al cargar
   };
   /* ►► ATAQUES DE CADA FASE (en orden; se repiten). Entre cada ataque va un descanso de 3 s.
@@ -1418,8 +1419,8 @@
       moco.dir = [Math.cos(ga), Math.sin(ga)];
       const px = jug.x - O[0], py = jug.y - 0.5 - O[1], pr = px * moco.dir[0] + py * moco.dir[1], perp = Math.abs(px * moco.dir[1] - py * moco.dir[0]);
       if (e > 0.15 && pr > 0 && perp < anchoU() * MOCO.anchoRayo / 2 + 0.35 && ahora >= invulHasta && ahora >= jug.dashHasta) {
-        salpicones.push({ x: jug.x, y: jug.y - 0.5, t0: ahora, rayo: true });
-        if (golpearJug(MOCO.danoRayo, 500)) return;
+        if (!moco.ultSalp || ahora - moco.ultSalp > 220) { moco.ultSalp = ahora; salpicones.push({ x: jug.x, y: jug.y - 0.5, t0: ahora, rayo: true }); }
+        if (golpearJug(MOCO.danoRayo, MOCO.cadaRayo * 1000)) return;
       }
       if (e > MOCO.rayo) { moco.fase = "disipa"; moco.t0 = ahora; }
       return;
