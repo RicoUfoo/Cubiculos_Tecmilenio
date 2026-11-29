@@ -26,6 +26,7 @@
     padding: 9px 18px; border-radius: 12px; background: rgba(10,6,7,.85); border: 1px solid #7f1d1d;
     font-size: 15px; font-weight: 600; color: #fecaca; pointer-events: none; opacity: 0; transition: opacity .25s; z-index: 4; }
   .frase.ver { opacity: 1; }
+  .frase.arriba { bottom: auto; top: 92px; }   /* cuando está el hackeo abajo, el texto se va arriba para no tapar los números */
   /* Barra de pruebas (abajo) */
   .barra { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; gap: 10px; align-items: center; z-index: 8; pointer-events: none; }
   .barra .der { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -798,13 +799,51 @@ let raton = [0, 0], disparando = false, ultimoTiro = 0;
 let balas = [];
 // Accesorios y comida que traes del mapa (mismos efectos que en mapa.js)
 const _q = new URLSearchParams(location.search);
-const ACC = (_q.get("acc") || "").split(",").filter(Boolean), accEquipado = id => ACC.includes(id);
-let COMIDA = {}; try { COMIDA = JSON.parse(_q.get("comida") || "{}") || {}; } catch (e) {}
+const ACC = (_q.get("acc") || (() => { try { return (JSON.parse(localStorage.getItem("espacio.accesorios.v1")) || {}).equipados.join(","); } catch (e) { return ""; } })()).split(",").filter(Boolean), accEquipado = id => ACC.includes(id);   // (si no vienen en el enlace, se leen de lo que tienes equipado en el mapa)
+let COMIDA = {};   // (la comida del inventario ya NO cura en la pelea de JP; solo la Torta de La Aglomeración con F)
 const comido = {};                                                     // lo que te comes aquí se descuenta al volver al mapa
-const VEL = 6.4 * (accEquipado("pantalones") ? 1.6 : 1), DASH_VEL = 17, DASH_DUR = 190, DASH_RECARGA = accEquipado("sticker") ? 380 : 900;
+const VEL = 6.4 * (accEquipado("pantalones") ? 1.6 : 1), DASH_VEL = 17, DASH_DUR = 280,   /* ►► DASH_DUR: ms que dura el dash (más = te lleva más lejos; antes 190, luego 240) */ DASH_RECARGA = accEquipado("sticker") ? 550 : 750;   // ►► Sticker: recarga del dash (ms)
 const TP_COOLDOWN = 20000, TP_RANGO = 9, CUERNO_DURA = 20000, CUERNO_RECARGA = 40000;
 const JP_ENERGIA = 1000, COSTO_ATAQUE = 100;                              // energía de JP en la fase 2 y lo que gasta cada ataque                                                 // energía máxima de JP en la fase 2
 let tpListoEn = 0, cuernoHasta = 0, cuernoListoEn = 0;
+/* ===== LA TORTA DE LA AGLOMERACIÓN (F) — igual que en la pelea de David Pro: te cura TODA la vida, recarga 1 minuto =====
+   Solo si ya la tienes (misión de Mayte y Don Carlos). La recarga se comparte con el mapa. */
+const TORTA_RECARGA = 60000;
+const TIENE_TORTA = _q.has("torta") || (() => { try { return ((JSON.parse(localStorage.getItem("espacio.inventario.v1")) || {}).misiones || []).includes("torta-aglomeracion"); } catch (e) { return false; } })();
+let tortaListaEn = (() => { try { return Number(JSON.parse(localStorage.getItem("espacio.tortaListaEn.v1")) || 0) - Date.now() + performance.now(); } catch (e) { return 0; } })(), tortaT = -1e9;
+const IMG_TORTA = (() => {         // dibujada a mano: bolillo, jamón, lechuga, jitomate y la mordida
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d");
+  x.translate(64, 70);
+  const pan = (y, h, arriba) => { const gr = x.createLinearGradient(0, y - h, 0, y + h); gr.addColorStop(0, arriba ? "#f6c46b" : "#d99a45"); gr.addColorStop(1, arriba ? "#c9802f" : "#a8651f");
+    x.fillStyle = gr; x.beginPath(); x.ellipse(0, y, 54, h, 0, arriba ? Math.PI : 0, arriba ? Math.PI * 2 : Math.PI); x.lineTo(arriba ? 54 : -54, y); x.fill(); };
+  pan(14, 14, false);
+  x.fillStyle = "#4ade80"; x.beginPath(); for (let k = 0; k <= 12; k++) x.lineTo(-56 + k * 9.3, 6 + (k % 2 ? 7 : 0)); x.lineTo(56, 2); x.lineTo(-56, 2); x.fill();
+  x.fillStyle = "#f9a8b8"; x.fillRect(-55, -6, 110, 10); x.fillStyle = "#f472b6"; x.fillRect(-55, 1, 110, 3);
+  x.fillStyle = "#ef4444"; [-30, 0, 30].forEach(cx => { x.beginPath(); x.ellipse(cx, -8, 13, 4, 0, 0, Math.PI * 2); x.fill(); });
+  pan(-8, 30, true);
+  x.fillStyle = "rgba(255,255,255,.35)"; x.beginPath(); x.ellipse(-16, -26, 16, 5, -0.3, 0, Math.PI * 2); x.fill();
+  x.globalCompositeOperation = "destination-out";
+  [[50, -14, 15], [56, 2, 13], [48, 16, 12]].forEach(([bx, by, r]) => { x.beginPath(); x.arc(bx, by, r, 0, Math.PI * 2); x.fill(); });
+  return cv;
+})();
+function comerTorta() {
+  if (!TIENE_TORTA || estadoJuego !== "jugando") return;
+  const ahora = performance.now();
+  if (ahora < tortaListaEn) { decir(`La torta se está recalentando: ${Math.ceil((tortaListaEn - ahora) / 1000)} s`); return; }
+  jug.vida = VIDA_MAX; tortaListaEn = ahora + TORTA_RECARGA; tortaT = ahora;
+  try { localStorage.setItem("espacio.tortaListaEn.v1", JSON.stringify(Date.now() + TORTA_RECARGA)); } catch (e) {}
+  decir("🥪 Te comiste la Torta de La Aglomeración: ¡vida al máximo!");
+  try { const A = new (window.AudioContext || window.webkitAudioContext)(), t0 = A.currentTime; [523, 659, 784, 1047].forEach((f, k) => { const o = A.createOscillator(), gg = A.createGain(); o.type = "sine"; o.frequency.value = f;
+    gg.gain.setValueAtTime(0.0001, t0 + 0.1 + k * 0.09); gg.gain.exponentialRampToValueAtTime(0.2 * volEfectos + 0.0002, t0 + 0.12 + k * 0.09); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4 + k * 0.09); o.connect(gg).connect(A.destination); o.start(t0 + 0.1 + k * 0.09); o.stop(t0 + 0.45 + k * 0.09); }); setTimeout(() => A.close(), 1200); } catch (e) {}
+}
+function dibujarTorta() {                                              // la animación encima de tu cabeza
+  const ahora = performance.now(), q = (ahora - tortaT) / 1100; if (q >= 1) return;
+  const [x, y] = P(jug.x, jug.y - 2.3), tam = 46 * (q < 0.15 ? q / 0.15 : 1) * (1 + 0.08 * Math.sin(ahora / 40)), [px, py] = P(jug.x, jug.y - 1);
+  c.save(); c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; c.drawImage(IMG_TORTA, x - tam / 2, y - tam / 2 - q * 25, tam, tam);
+  c.globalCompositeOperation = "lighter";
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + q * 2, r = 20 + q * 70; c.fillStyle = `rgba(74,222,128,${1 - q})`; c.beginPath(); c.arc(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.6 - q * 30, 4, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+}
 
 let modoDios = false, velJuego = 1, danoBala = 13;
 // Arma que traes equipada en el mapa (mismos números, escalados a esta pelea)
@@ -812,15 +851,54 @@ const ARMAS_JP = {
   pistola: { nombre: "Pistola", mult: 1, cad: 260, n: 1, disp: 0.02, vel: 16 },
   subfusil: { nombre: "Subfusil", mult: 0.6, cad: 110, n: 1, disp: 0.09, vel: 18 },
   escopeta: { nombre: "Escopeta", mult: 0.7, cad: 650, n: 5, disp: 0.5, vel: 13 },
-  rifle: { nombre: "Rifle", mult: 2.2, cad: 520, n: 1, disp: 0.012, vel: 24 },
+  rifle: { nombre: "Rifle", mult: 3.6, cad: 520, n: 1, disp: 0.012, vel: 36 },   // ►► más daño por segundo que la escopeta y balas más rápidas
   visor: { nombre: "Visor de energía", mult: 1.8, cad: 500, rayo: true, alcance: 9 },
 };
 const ARMA = ARMAS_JP[new URLSearchParams(location.search).get("arma")] || ARMAS_JP.pistola;
 let rayos = [];
+/* ---- VISOR: RAYO CARGADO (igual que en la pelea de David Pro) ----
+   Clic rápido = rayo chiquito instantáneo. Si DEJAS PICADO el clic (o la P), sale un rayo continuo que sigue pegando mientras lo sostengas. */
+const VISOR_CARGA = { umbral: 260, dpsMult: 3, alcanceMult: 1.15 };   // ►► ms que hay que dejar picado · daño por segundo (× el daño de un tiro) · alcance extra
+let disparoT0 = 0, rayoCargado = null, zumbidoV = null, zumbidoCtx = null;
+function zumbidoVisor(on) {
+  try {
+    if (on && !zumbidoV) {
+      zumbidoCtx = zumbidoCtx || new (window.AudioContext || window.webkitAudioContext)(); if (zumbidoCtx.state === "suspended") zumbidoCtx.resume();
+      const A = zumbidoCtx, t0 = A.currentTime, osc = A.createOscillator(), lfo = A.createOscillator(), lg = A.createGain(), f = A.createBiquadFilter(), ga = A.createGain();
+      osc.type = "sawtooth"; osc.frequency.setValueAtTime(260, t0); lfo.frequency.setValueAtTime(14, t0); lg.gain.setValueAtTime(40, t0); lfo.connect(lg).connect(osc.frequency);
+      f.type = "lowpass"; f.frequency.value = 2200; ga.gain.setValueAtTime(0, t0); ga.gain.linearRampToValueAtTime(0.22 * volEfectos, t0 + 0.06);
+      osc.connect(f).connect(ga).connect(A.destination); osc.start(t0); lfo.start(t0); zumbidoV = { osc, lfo, ga };
+    } else if (!on && zumbidoV) { const z = zumbidoV, t0 = zumbidoCtx.currentTime; z.ga.gain.linearRampToValueAtTime(0, t0 + 0.08); z.osc.stop(t0 + 0.1); z.lfo.stop(t0 + 0.1); zumbidoV = null; }
+  } catch (e) {}
+}
+function actualizarRayoCargado(ahora) {
+  const cargando = ARMA.rayo && !sinArma && estadoJuego === "jugando" && ((disparando && ahora - disparoT0 > VISOR_CARGA.umbral) || teclas.has("p"));
+  if (!cargando) { if (rayoCargado) zumbidoVisor(false); rayoCargado = null; return; }
+  if (!rayoCargado) zumbidoVisor(true);
+  const ux = Math.cos(jug.ang), uy = Math.sin(jug.ang), dx = jp.x - jug.x, dy = jp.y - jug.y, alc = ARMA.alcance * VISOR_CARGA.alcanceMult;
+  const al = dx * ux + dy * uy, lat = Math.abs(-dx * uy + dy * ux); let largo = alc, pego = false;
+  if (al > 0 && al < alc && lat < jp.radio + 0.2 && jp.estado !== "psico" && jp.estado !== "tirado") {   // ¡le está pegando! (daño continuo)
+    largo = al; pego = true; jp.hp -= (ahora < jp.vulnHasta ? 2 : 1) * danoBala * ARMA.mult * VISOR_CARGA.dpsMult * dt;
+    if (jp.hp <= 0 && estadoJuego === "jugando") { if (jp.fase === 4 && !jp.psicoMax) entrarPsicoMax(); else jpTirado(); }
+  }
+  rayoCargado = { x: jug.x, y: jug.y, x2: jug.x + ux * largo, y2: jug.y + uy * largo, pego };
+}
+function dibujarRayoCargado(ahora) {
+  if (estadoJuego !== "jugando") { disparando = false; if (rayoCargado) { zumbidoVisor(false); rayoCargado = null; } return; }   // en diálogos/escenas (JP tirado, etc.) el rayo se apaga
+  if (!rayoCargado) return; const z = rayoCargado, [a1, b1] = P(z.x, z.y - 0.45), [a2, b2] = P(z.x2, z.y2 - 0.45), pul = 0.75 + 0.25 * Math.sin(ahora / 35);
+  c.save(); c.lineCap = "round";   // (sin "lighter": el piso es claro y se lavaría el rojo)
+  c.strokeStyle = `rgba(220,38,38,${0.3 * pul})`; c.lineWidth = 22; c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.stroke();   // resplandor
+  c.strokeStyle = `rgba(239,68,68,${0.95 * pul})`; c.lineWidth = 11; c.stroke();
+  c.strokeStyle = "rgba(255,240,240,.95)"; c.lineWidth = 3.5; c.stroke();                                                         // núcleo blanco
+  if (z.pego) { const r = 14 + 6 * Math.sin(ahora / 40); const gr = c.createRadialGradient(a2, b2, 0, a2, b2, r * 2); gr.addColorStop(0, "rgba(255,240,240,.95)"); gr.addColorStop(0.4, "rgba(239,68,68,.7)"); gr.addColorStop(1, "rgba(239,68,68,0)");
+    c.fillStyle = gr; c.beginPath(); c.arc(a2, b2, r * 2, 0, TAU); c.fill();
+    for (let k = 0; k < 6; k++) { const a = Math.random() * TAU, l = 10 + Math.random() * 22; c.strokeStyle = "rgba(254,202,202,.9)"; c.lineWidth = 2; c.beginPath(); c.moveTo(a2, b2); c.lineTo(a2 + Math.cos(a) * l, b2 + Math.sin(a) * l); c.stroke(); } }   // chispas donde pega
+  c.restore();
+}
 function golpear(cant) {
   const t = performance.now();
   if (modoDios) return;
-  if (t < jug.dashHasta) return;                                     // el dash te hace invulnerable
+  if (t < jug.dashHasta || t < (jug.invulHasta || 0)) return;        // el dash (y el teletransporte) te hacen invulnerable
   if (t - jug.ultimoGolpe < 420) return;
   jug.ultimoGolpe = t;
   jug.vida = acotar(jug.vida - cant * (jp.fase === 4 ? 0.75 : 1), 0, VIDA_MAX);   // en la fase 2 los ataques pegan 25 % menos
@@ -856,6 +934,10 @@ let fraseT = 0;
 function decir(txt) { elFrase.textContent = txt; elFrase.classList.add("ver"); fraseT = performance.now() + 3200; }
 
 function aviso(o) { avisos.push(Object.assign({ t0: performance.now(), dano: 16, forma: "circulo" }, o)); }
+/* ►► ATAQUE "AGARRAR ARMAS": cuántas balas saca (antes era casi imposible de esquivar) */
+const ARMAS_CADA = [180, 130],      // ms entre disparo y disparo: normal · al 100 %   (antes 125 · 85)
+      ARMAS_A_LA_VEZ = 1,           // armas que disparan en cada disparo (antes 2)
+      ARMAS_ESCOPETAZO = 0.2;       // probabilidad de que salga un escopetazo de 3 (antes 0.4)
 function tiro(o) { proy.push(Object.assign({ t0: performance.now(), r: 0.42, dano: 12, vel: 9, nace: performance.now(), tipo: "peine" }, o)); }
 function dentroAviso(a, x, y) {
   const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
@@ -900,13 +982,14 @@ function ataque(ahora, forzado) {
   const ang = Math.atan2(jug.y - jp.y, jug.x - jp.x);
   const pools = { 1: ["degradado", "peines", "silla", "corte"], 2: ["joycon", "maquinas", "error"], 3: ["definitivo", "descontrolada", "azul"],
     4: ["degradado", "corte", "error", "reembolso", "cortocircuito", "sandevistan", "armas", "torretas", "pezon", "misiles", "estampar", "superdash", "lluvia", "rebote", "ocho"] };
-  const pool = pools[jp.fase].filter(a => a !== jp.ultimo && !(jp.psicoMax && a === "corte"));   // al 100 % ya no usa Corte
+  const pool = pools[jp.fase].filter(a => a !== jp.ultimo && !(jp.psicoMax && (a === "corte" || a === "torretas")));   // al 100 % ya no usa Corte ni las torretas
   if (!forzado && jp.forzarSig) { forzado = jp.forzarSig; jp.forzarSig = null; }   // al llegar al 100 % abre con Sandevistan
   let a = forzado || ($("repetirAtq").checked && ataqueFijo) || pool[Math.floor(Math.random() * pool.length)];
   if (!forzado && a === "pezon" && pezon) a = "degradado";
   if (!forzado && a === "robot" && robots.length) a = "degradado";      // un robot a la vez
+  if (!forzado && a === "estampar" && (misiles.length || jp.estado === "misiles")) a = pool.filter(x => x !== "estampar" && x !== "misiles")[Math.floor(Math.random() * (pool.length - 2))] || "degradado";   // ►► no te jala si hay misiles siguiéndote (te pegarían seguro)   // una tanda a la vez y con recarga
   if (!forzado && (a === "superdash" || a === "lluvia" || a === "rebote" || a === "ocho" || a === "robot") && !jp.psicoMax) a = "degradado";   // solo al 100 % de cyberpsicosis   // solo al 100 % de cyberpsicosis
-  if (!forzado && a === "torretas" && (torretas.length || ahora < torretasListo)) a = "degradado";   // una tanda a la vez y con recarga
+  if (!forzado && a === "torretas" && (jp.psicoMax || torretas.length || ahora < torretasListo)) a = "degradado";   // (al 100 % nunca)
   if (!forzado && a === "error" && jp.fase === 4 && Math.random() < 0.7) a = pool.filter(x => x !== "error")[Math.floor(Math.random() * (pool.length - 1))] || a;   // en la fase 2 casi no lo usa
   jp.ultimo = a; jp.estado = "ataca"; jp.atqT0 = ahora;
   if (jp.fase === 4) { jp.energia = Math.max(0, (jp.energia ?? JP_ENERGIA) - COSTO_ATAQUE); jp.gastoT = ahora; }   // cada ataque gasta siempre lo mismo
@@ -1097,15 +1180,15 @@ function pasoJP(ahora) {
   if (jp.estado === "armas") {                                        // se queda flotando: 2 s jalando y luego dispara
     const t = ahora - jp.armasT0;
     if (t >= ARMAS_DUR_JALON && ahora >= jp.armasProx && t < ARMAS_DUR_TOTAL - 300) {
-      jp.armasProx = ahora + (jp.psicoMax ? 85 : 125);                // ráfagas: dos armas por disparo
+      jp.armasProx = ahora + (jp.psicoMax ? ARMAS_CADA[1] : ARMAS_CADA[0]);   // ráfagas (menos seguidas que antes: 125/85 ms)
       const { w, h } = tamArmas();
-      for (let b = 0; b < 2; b++) {                                      // dos armas disparan a la vez
+      for (let b = 0; b < ARMAS_A_LA_VEZ; b++) {                          // armas que disparan a la vez (antes 2)
         const [fx, fy] = BOCAS_ARMAS[Math.floor(Math.random() * BOCAS_ARMAS.length)];
         const bx = jp.x + (fx - 0.5) * w / S, by = jp.y + (fy * h - h * 0.88) / S;
         const laser = Math.random() < 0.3, vel = laser ? 19 : 14;          // láser cian rápido o bala de fuego
         const [px, py] = predecir(Math.hypot(jug.x - bx, jug.y - by) / vel);   // apunta a donde vas a estar
         const ang = Math.atan2(py - by, px - bx);
-        const n = !laser && Math.random() < 0.4 ? 3 : 1;                 // a veces escopetazo de 3
+        const n = !laser && Math.random() < ARMAS_ESCOPETAZO ? 3 : 1;     // a veces escopetazo de 3
         for (let k = 0; k < n; k++) tiro({ x: bx, y: by, ang: ang + (k - (n - 1) / 2) * 0.16 + (Math.random() - 0.5) * 0.08, vel, dano: laser ? 13 : 10, r: 0.28,
           tipo: "bala", col: laser ? "0,240,255" : (Math.random() < 0.5 ? "255,90,40" : "255,40,60"), laser, fin: ahora + 3000 });
         destellosBoca.push({ x: bx, y: by, t0: ahora, col: "255,190,90" });
@@ -1241,7 +1324,8 @@ function pasoJugador(ahora) {
   }
   const [wx, wy] = aMundo(raton[0], raton[1]);
   jug.ang = Math.atan2(wy - jug.y, wx - jug.x);
-  if (disparando && !sinArma && ahora - ultimoTiro > ARMA.cad) {
+  actualizarRayoCargado(ahora);
+  if (disparando && !sinArma && !rayoCargado && ahora - ultimoTiro > ARMA.cad) {
     ultimoTiro = ahora;
     if (ARMA.rayo) {                                                   // visor: rayo rojo instantáneo
       const ux = Math.cos(jug.ang), uy = Math.sin(jug.ang), dx = jp.x - jug.x, dy = jp.y - jug.y;
@@ -1265,7 +1349,7 @@ function teletransportar() {                                           // Másca
   let nx = jug.x + dx * k, ny = jug.y + dy * k;
   for (let i = 0; i < 20 && choca(nx, ny, 0.3); i++) { nx -= dx / d * 0.3; ny -= dy / d * 0.3; }
   if (choca(nx, ny, 0.3)) return;
-  jug.x = nx; jug.y = ny; tpListoEn = ahora + TP_COOLDOWN; jug.dashHasta = ahora + 250; sacudir(6);
+  jug.x = nx; jug.y = ny; tpListoEn = ahora + TP_COOLDOWN; jug.invulHasta = ahora + 250; sacudir(6);   // invulnerable un instante, SIN hacer dash
 }
 function tocarCuerno() {                                               // Cuerno de guerra: C, te curas solo por 20 s
   if (!accEquipado("cuerno") || estadoJuego !== "jugando") return;
@@ -2123,11 +2207,13 @@ function dibujarDesarme(ahora) {
 }
 // ---- Hackeo (fase 2 sin arma): Q inicia, escribe la secuencia de números a tiempo
 let hack = null, hackListo = 0, hackLineas = [];
-const HACK_DANO = 125, HACK_RANGO = 9;
+let hackPctT = -1e9;
+const HACK_DANO = 200, HACK_RANGO = 9;   // ►► cada hackeo: 200 de 1000 = +20 % de cyberpsicosis (antes 125 = +12.5 %)
 function iniciarHack() {
   if (!sinArma || estadoJuego !== "jugando" || hack) return;
   const ahora = performance.now();
   if (ahora < hackListo) return;
+  if (ahora >= jp.vulnHasta) { decir("Solo puedes hackear a JP cuando está AGOTADO."); return; }   // ►► solo cuando está agotado
   if (Math.hypot(jp.x - jug.x, jp.y - jug.y) > HACK_RANGO) { decir("Estás muy lejos para hackearlo. Acércate."); return; }
   const largo = jp.psicoMax ? 6 : 5;
   hack = { seq: Array.from({ length: largo }, () => 1 + Math.floor(Math.random() * 3)), i: 0, t0: ahora, lim: jp.psicoMax ? 2600 : 3200 };
@@ -2144,7 +2230,7 @@ function teclaHack(n) {
       hack = null; hackListo = ahora + 900; sacudir(10); sfx("laser", 0.6);
       hackLineas.push({ t0: ahora });
       if (jp.estado !== "psico" && jp.estado !== "tirado") {
-        jp.hp -= HACK_DANO;
+        jp.hp -= HACK_DANO; if (jp.fase === 4 && !jp.psicoMax) hackPctT = ahora;   // "+25 %" flotando junto a la barra
         if (ahora < jp.vulnHasta) { jp.vulnHasta = 0; jp.t = Math.min(jp.t, 0.4); if (jp.recargaEnergia) { jp.recargaEnergia = false; jp.energia = JP_ENERGIA; } decir("*El hackeo lo despertó. JP ya no está agotado.*"); }   // un hackeo le quita lo agotado
         if (jp.hp <= 0 && estadoJuego === "jugando") { if (jp.fase === 4 && !jp.psicoMax) entrarPsicoMax(); else jpTirado(); }
       }
@@ -2161,24 +2247,28 @@ function dibujarHackeo(ahora) {
       c.stroke(); }
     c.restore(); });
   if (!sinArma || estadoJuego !== "jugando") return;
-  const w = 300, x0 = ancho / 2 - w / 2, y0 = alto - 150;
+  const w = 440, x0 = ancho / 2 - w / 2, y0 = alto - 196;            // ►► panel del hackeo (más grande)
   if (hack) {
     const rest = 1 - (ahora - hack.t0) / hack.lim;
     if (rest <= 0) { hack = null; hackListo = ahora + 1500; golpear(8); decir("Se acabó el tiempo del hackeo."); quitarAgotado(ahora); return; }
-    rr(c, x0, y0, w, 78, 10, "rgba(2,20,24,.92)"); c.strokeStyle = "#00f0ff"; c.lineWidth = 1.5; c.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, 77);
-    c.fillStyle = "#67e8f9"; c.font = "700 11px ui-monospace, monospace"; c.textAlign = "left"; c.textBaseline = "middle";
-    c.fillText("BREACH PROTOCOL · teclea 1-3", x0 + 12, y0 + 14);
-    const cw = 34, sx = ancho / 2 - hack.seq.length * cw / 2;
+    rr(c, x0, y0, w, 124, 12, "rgba(2,20,24,.94)"); c.strokeStyle = "#00f0ff"; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, w - 2, 122);
+    c.fillStyle = "#67e8f9"; c.font = "700 15px ui-monospace, monospace"; c.textAlign = "left"; c.textBaseline = "middle";
+    c.fillText("BREACH PROTOCOL · teclea 1-3", x0 + 16, y0 + 20);
+    const cw = 62, sx = ancho / 2 - hack.seq.length * cw / 2;
     hack.seq.forEach((n, i) => { const hecho = i < hack.i, actual = i === hack.i;
-      rr(c, sx + i * cw + 3, y0 + 26, cw - 6, 30, 5, hecho ? "rgba(0,240,255,.25)" : actual ? "rgba(250,204,21,.25)" : "rgba(255,255,255,.06)");
-      c.fillStyle = hecho ? "#22d3ee" : actual ? "#fde047" : "#e2e8f0"; c.font = "900 18px ui-monospace, monospace"; c.textAlign = "center"; c.fillText(String(n), sx + i * cw + cw / 2, y0 + 42); });
-    rr(c, x0 + 12, y0 + 64, (w - 24) * rest, 6, 3, rest > 0.3 ? "#22d3ee" : "#ef4444");
+      rr(c, sx + i * cw + 4, y0 + 38, cw - 8, 54, 8, hecho ? "rgba(0,240,255,.25)" : actual ? "rgba(250,204,21,.28)" : "rgba(255,255,255,.07)");
+      if (actual) { c.strokeStyle = "#fde047"; c.lineWidth = 2; c.strokeRect(sx + i * cw + 5, y0 + 39, cw - 10, 52); }
+      c.fillStyle = hecho ? "#22d3ee" : actual ? "#fde047" : "#e2e8f0"; c.font = "900 34px ui-monospace, monospace"; c.textAlign = "center"; c.fillText(String(n), sx + i * cw + cw / 2, y0 + 66); });
+    rr(c, x0 + 16, y0 + 104, (w - 32) * rest, 9, 4, rest > 0.3 ? "#22d3ee" : "#ef4444");
   } else {
-    const listo = ahora >= hackListo, cerca = Math.hypot(jp.x - jug.x, jp.y - jug.y) <= HACK_RANGO;
-    const txt = !listo ? "Hackeo recargando…" : cerca ? "Q · Hackear a JP" : "Acércate a JP para hackearlo";
-    c.font = "700 13px system-ui"; const tw = c.measureText(txt).width + 24;
-    rr(c, ancho / 2 - tw / 2, y0 + 40, tw, 28, 14, listo && cerca ? "rgba(8,145,178,.9)" : "rgba(0,0,0,.6)");
-    c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, ancho / 2, y0 + 54);
+    const listo = ahora >= hackListo, cerca = Math.hypot(jp.x - jug.x, jp.y - jug.y) <= HACK_RANGO, agotado = ahora < jp.vulnHasta;
+    const txt = !agotado ? "Cánsalo: solo se puede hackear cuando JP está AGOTADO" : !listo ? "Hackeo recargando…" : cerca ? "Q · ¡HACKEAR A JP!" : "¡Está agotado! Acércate para hackearlo";
+    const ya = agotado && listo && cerca, pul = ya ? 1 + 0.05 * Math.sin(ahora / 110) : 1;
+    c.font = `800 ${ya ? 24 : 17}px system-ui`; const tw = c.measureText(txt).width + 44, th = ya ? 58 : 44;
+    c.save(); c.translate(ancho / 2, y0 + 80); c.scale(pul, pul);
+    if (ya) { c.shadowColor = "#22d3ee"; c.shadowBlur = 22; }
+    rr(c, -tw / 2, -th / 2, tw, th, th / 2, ya ? "rgba(8,145,178,.95)" : agotado ? "rgba(0,0,0,.7)" : "rgba(0,0,0,.55)");
+    c.shadowBlur = 0; c.fillStyle = ya ? "#fff" : agotado ? "#fde68a" : "rgba(255,255,255,.75)"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, 0, 1); c.restore();
   }
 }
 function intentarDash() {
@@ -2212,13 +2302,19 @@ function trazar(a, p, fill, stroke) {
   if (fill) { c.fillStyle = fill; c.fill(); }
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
 }
+const fantasmasDash = []; let ultFantasma = 0;                          // afterimages del dash (como en David Pro)
 function dibujarJug() {
   const [px, py] = P(jug.x, jug.y), ahora = performance.now(), enDash = ahora < jug.dashHasta;
   const mov = ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].some(k => teclas.has(k));
   const ca = Math.cos(jug.ang), sa = Math.sin(jug.ang);
   const dir = Math.abs(ca) > Math.abs(sa) ? (ca < 0 ? "left" : "right") : (sa < 0 ? "up" : "down");   // mira hacia el mouse
+  if (enDash && ahora - ultFantasma > 40) { ultFantasma = ahora; fantasmasDash.push({ x: jug.x, y: jug.y, dir, paso: jug.paso, mov, t0: ahora }); }
+  for (let k = fantasmasDash.length - 1; k >= 0; k--) if (ahora - fantasmasDash[k].t0 > 260) fantasmasDash.splice(k, 1);
+  if (fantasmasDash.length) { c.save();   // copias transparentes que te siguen (= eres invulnerable) — sin "lighter" porque el piso es claro
+    fantasmasDash.forEach(f => { const [fx, fy] = P(f.x, f.y); c.globalAlpha = 0.45 * (1 - (ahora - f.t0) / 260); dibujarAvatar(c, AVATAR, { x: fx, y: fy + S * 0.2, dir: f.dir, paso: f.paso, mov: f.mov, esc: S / 40 }); });
+    c.restore(); }
+  if (enDash) { const r = S * 0.9; c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(103,232,249,.6)"; c.lineWidth = 2; c.setLineDash([6, 5]); c.lineDashOffset = -ahora / 15; c.beginPath(); c.ellipse(px, py - S * 0.45, r * 0.75, r, 0, 0, TAU); c.stroke(); c.restore(); }   // anillo cian
   c.save();
-  if (enDash) c.globalAlpha = 0.55;
   const ARMA_MAPA = params.get("arma");
   dibujarAvatar(c, AVATAR, { x: px, y: py + S * 0.2, dir, paso: jug.paso, mov, esc: S / 40, visorEnergia: ARMA_MAPA === "visor" && !sinArma });
   if (ARMA_MAPA !== "visor" && !sinArma) { c.save(); c.translate(px, py - S * 0.4); c.rotate(jug.ang);   // arma apuntando al mouse
@@ -2231,6 +2327,7 @@ function dibujarJug() {
   c.fillStyle = "#eaf6ef"; c.fillText(nom, px, fy + 8.5);
   c.fillStyle = ahora >= jug.dashListo ? "rgba(134,239,172,.9)" : "rgba(120,113,108,.6)";   // marquita del dash
   c.beginPath(); c.arc(px, py + S * 0.36, 4, 0, TAU); c.fill();
+  dibujarTorta();
 }
 // Caja donde va JP mecha (y adonde llegan las piezas)
 function cajaMecha() { const [tx, ty] = P(jp.x, jp.y), hh = S * 4.4, w = hh * 609 / 646; return { x: tx - w / 2, y: ty - hh * 0.82, w, h: hh }; }
@@ -2438,6 +2535,7 @@ function dibujar() {
   balas.forEach(b => { const [qx, qy] = P(b.x, b.y);
     if (IMG_BALA.complete && IMG_BALA.naturalWidth) dibujarBalaSprite(b.ang, qx, qy, S * 0.8);
     else { c.fillStyle = "#fde047"; c.beginPath(); c.arc(qx, qy, 4, 0, TAU); c.fill(); } });
+  dibujarRayoCargado(ahora);
   rayos = rayos.filter(z => ahora - z.t0 < 160);
   rayos.forEach(z => { const [a1, b1] = P(z.x, z.y - 0.45), [a2, b2] = P(z.x2, z.y2 - 0.45), k = 1 - (ahora - z.t0) / 160;
     c.save(); c.lineCap = "round"; c.shadowColor = "#ef4444"; c.shadowBlur = 14;
@@ -2495,6 +2593,8 @@ function dibujar() {
     }
     c.fillStyle = "#fff"; c.font = "700 12px system-ui";
     c.fillText(jp.psicoMax ? `JP · CYBERPSICOSIS MÁXIMA · ${Math.ceil(jp.hp)} / ${jp.hpMax}` : `JP · CYBERPSICOSIS ${Math.floor(cp * 100)}% · Fase 2/2`, ancho / 2 + tiembla, 24);
+    { const f = (ahora - hackPctT) / 1300; if (f < 1) { c.save(); c.globalAlpha = 1 - f; c.font = "900 20px system-ui"; c.textAlign = "left"; c.lineWidth = 4; c.strokeStyle = "rgba(0,0,0,.85)"; c.fillStyle = "#ff2bd6";   // "+25 %" al hackearlo
+      const tx = (ancho + bw) / 2 + 12, ty = 24 - f * 18, t2 = `+${Math.round(HACK_DANO / JP_HP4 * 100)}% HACK`; c.strokeText(t2, tx, ty); c.fillText(t2, tx, ty); c.restore(); } }
   } else {
   rr(c, (ancho - bw) / 2 + 3, 15, (bw - 6) * acotar(jp.hp / jp.hpMax, 0, 1), 16, 8, "#dc2626");
   c.fillStyle = "#fff"; c.font = "700 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -2529,15 +2629,17 @@ function dibujar() {
       c.fillStyle = "#fff"; c.font = "700 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(listo ? txt : String(resta), hx + 15, alto - 74); hx += 36; };
     if (accEquipado("mascara")) ic("R", ahora >= tpListoEn, Math.ceil((tpListoEn - ahora) / 1000));
     if (accEquipado("cuerno")) ic(ahora < cuernoHasta ? "📯" : "C", ahora >= cuernoListoEn || ahora < cuernoHasta, Math.ceil((cuernoListoEn - ahora) / 1000));
+    if (TIENE_TORTA) { const lista = ahora >= tortaListaEn; ic("F", lista, Math.ceil((tortaListaEn - ahora) / 1000)); }   // la torta (F)
     if (Object.values(COMIDA).some(it => it.n > 0)) ic("I", true, 0); }
   rr(c, 16, alto - 84, 220, 20, 10, "rgba(0,0,0,.6)");
   rr(c, 19, alto - 81, 214 * (jug.vida / VIDA_MAX), 14, 7, jug.vida > 35 ? "#22c55e" : "#ef4444");
   c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(`Vida ${Math.ceil(jug.vida)}`, 26, alto - 74);
   if (fraseT && ahora > fraseT) { elFrase.classList.remove("ver"); fraseT = 0; }
+  elFrase.classList.toggle("arriba", !!(sinArma && estadoJuego === "jugando"));
 }
 
 /* ---------- Fin y regreso al juego ---------- */
-function terminar(ganaste) { pararSande(); if (musica) musica.pause(); if (audioKing) { audioKing.pause(); audioKing = null; }
+function terminar(ganaste) { zumbidoVisor(false); rayoCargado = null; pararSande(); if (musica) musica.pause(); if (audioKing) { audioKing.pause(); audioKing = null; }
   if (estadoJuego !== "jugando") return;
   estadoJuego = "fin"; finT = performance.now();
   const st = leer(CLAVE, {}) || {};
@@ -2568,7 +2670,11 @@ function empezar() {
   $("intro").hidden = true; estadoJuego = "jugando"; jp.proxFrase = performance.now() + 3000; lienzo.focus();
   musicaJefe();
 }
-const MUSICA_100 = 4 * 60 + 19;                                          // 4:19
+/* ►► MÚSICA POR FASE: cada fase repite (loopea) solo su pedazo de la canción (en segundos)
+   Fase 1 (JP barbero): 0:00–1:40 · Fase 2 (JP mecha): 1:40–3:37 · Fase 3 (cyberpsicosis al 100 %): 3:38–4:58 */
+const TRAMOS_MUSICA = { 1: [0, 100], 2: [100, 217], 3: [218, 298] };
+const MUSICA_100 = TRAMOS_MUSICA[3][0];
+const tramoActual = () => TRAMOS_MUSICA[jp.psicoMax ? 3 : jp.fase === 4 ? 2 : 1];
 let musica = null, interactuo = false, intentoMusica = 0;
 ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, () => { if (!interactuo) { interactuo = true; if (estadoJuego !== "fin") musicaJefe(); } }));
 function musicaJefe() {                                                  // INFINITY RESURGENCE en bucle durante toda la pelea
@@ -2642,13 +2748,13 @@ addEventListener("keydown", ev => {
   if (k === "q" && !ev.repeat) { iniciarHack(); return; }
   if (k === "r" && !ev.repeat) { teletransportar(); return; }
   if (k === "c" && !ev.repeat) { tocarCuerno(); return; }
-  if (k === "i" && !ev.repeat) { abrirMochila(); return; }
+  if (k === "f" && !ev.repeat) { comerTorta(); return; }
   teclas.add(k);
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) ev.preventDefault();
 });
 addEventListener("keyup", ev => teclas.delete(ev.key.toLowerCase()));
-addEventListener("blur", () => { teclas.clear(); disparando = false; });
-lienzo.addEventListener("pointerdown", ev => { ev.preventDefault(); disparando = true; raton = [ev.clientX, ev.clientY]; });
+addEventListener("blur", () => { teclas.clear(); disparando = false; zumbidoVisor(false); rayoCargado = null; });
+lienzo.addEventListener("pointerdown", ev => { ev.preventDefault(); disparando = true; disparoT0 = performance.now(); raton = [ev.clientX, ev.clientY]; });
 lienzo.addEventListener("pointermove", ev => { raton = [ev.clientX, ev.clientY]; });
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => lienzo.addEventListener(t, () => { disparando = false; }));
 
@@ -2657,7 +2763,10 @@ let ultimo = performance.now();
 function bucle(ahora) {
   dt = Math.min(0.05, (ahora - ultimo) / 1000) * velJuego; ultimo = ahora;
   if (interactuo && estadoJuego !== "fin" && (!musica || musica.paused) && ahora - intentoMusica > 1000) { intentoMusica = ahora; musicaJefe(); }
-  if (musica && jp.psicoMax && musica.currentTime < MUSICA_100 - 0.3) musica.currentTime = MUSICA_100;   // al 100 %: solo el tramo desde 4:19, en bucle   // que la música no se quede callada
+  if (musica && !musica.paused && estadoJuego !== "fin") {            // cada fase loopea su pedazo de la canción
+    const [ini, fin] = tramoActual(), tc = musica.currentTime;
+    if (tc >= fin || tc < ini - 0.5) { try { musica.currentTime = ini; } catch (e) {} }
+  }
   if (estadoJuego === "jugando") { pasoJugador(ahora); pasoJP(ahora); resolver(ahora); }
   dibujar();
   requestAnimationFrame(bucle);

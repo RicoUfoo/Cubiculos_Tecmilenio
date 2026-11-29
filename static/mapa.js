@@ -204,7 +204,7 @@ const ARMAS = {
   pistola: { nombre: "Pistola", descripcion: "Equilibrada: cadencia media, un disparo preciso.", dano: 10, cadencia: 260, velBala: 11, proyectiles: 1, dispersion: 0.02, sonido: "pistola" },
   subfusil: { nombre: "Subfusil", descripcion: "Dispara muy rápido pero cada bala pega menos.", dano: 6, cadencia: 110, velBala: 13, proyectiles: 1, dispersion: 0.09, sonido: "subfusil" },
   escopeta: { nombre: "Escopeta", descripcion: "Abanico de varios perdigones; de cerca pega fuerte.", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5, sonido: "escopeta" },
-  rifle: { nombre: "Rifle", descripcion: "Cadencia lenta, bala veloz y el mayor daño por disparo.", dano: 22, cadencia: 520, velBala: 16, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
+  rifle: { nombre: "Rifle", descripcion: "Cadencia lenta, bala veloz y el mayor daño por disparo.", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
   visor: { nombre: "Visor de energía", descripcion: "Un visor original (no es ningún personaje con licencia): al dispararlo suelta un rayo rojo instantáneo de gran alcance.", dano: 18, cadencia: 500, alcance: 9, esRayo: true, sonido: "rayo" },
 };
 
@@ -652,7 +652,7 @@ function montar(raiz, opciones = {}) {
     <header class="ee-hud">
       <div class="ee-marca"><p class="ee-eyebrow" data-r="zona">${esc(cfg.titulo)}</p><h1>${esc(cfg.subtitulo)}</h1></div>
       <div class="ee-vida-fila">
-      <div class="ee-tp" data-r="tpCaja" hidden title="Teletransporte (R)"><span class="ee-tp-num" data-r="tpNum"></span></div>
+      <div class="ee-tp" data-r="tpCaja" hidden title="Teletransporte (R)"><span class="ee-tp-num" data-r="tpNum"></span></div><div class="ee-tp" data-r="tortaCaja" hidden title="Torta de La Aglomeración (F): te cura toda la vida"><span class="ee-tp-num" data-r="tortaNum"></span></div>
       <div class="ee-vida" data-r="vidaCaja" role="group" aria-label="Vida del personaje">
         <span class="ee-vida-etq">Vida</span>
         <span class="ee-vida-barra"><i data-r="vidaFill"></i></span>
@@ -882,7 +882,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-dlg-cab"><h2 id="eeNpcTit">${esc(NPC.nombre)}</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <p class="ee-nota">${esc(NPC.detalle)}</p>
       <ul class="ee-arma-lista">${filaNinguna}${filas}</ul>
-      <p class="ee-nota">Apunta con el <b>mouse</b> (tu personaje gira hacia el cursor) y dispara con <kbd>F</kbd> (mantenla presionada para disparo sostenido) o el botón 🔫 en pantalla táctil. Con el visor de energía, <kbd>P</kbd> dispara un rayo cargado mientras la mantengas presionada, y <kbd>G</kbd> suelta el rayo definitivo: mientras dura aparece abajo un minijuego de ritmo; pulsa <kbd>Espacio</kbd> justo cuando cada barra toque la línea. Solo valen los PERFECT: si fallas, el rayo se apaga. Tienes 2 s de gracia al empezar y dura como máximo 20 s.</p>
+      <p class="ee-nota">Apunta con el <b>mouse</b> (tu personaje gira hacia el cursor) y dispara con el <b>clic</b> (mantenlo presionado para disparo sostenido) o el botón 🔫 en pantalla táctil. Si tienes la Torta de La Aglomeración, <kbd>F</kbd> te cura toda la vida (cada 60 s). Con el visor de energía, <kbd>P</kbd> dispara un rayo cargado mientras la mantengas presionada, y <kbd>G</kbd> suelta el rayo definitivo: mientras dura aparece abajo un minijuego de ritmo; pulsa <kbd>Espacio</kbd> justo cuando cada barra toque la línea. Solo valen los PERFECT: si fallas, el rayo se apaga. Tienes 2 s de gracia al empezar y dura como máximo 20 s.</p>
       <div class="ee-fila-botones"><button type="button" class="ee-btn" data-a="cerrarDlg">Cerrar</button></div>
     </div>`;
     abrirDlg(dlg);
@@ -2271,12 +2271,17 @@ function montar(raiz, opciones = {}) {
     vuelta.searchParams.set("jpx", jug.x.toFixed(2)); vuelta.searchParams.set("jpy", jug.y.toFixed(2));   // tu lugar viaja en el enlace de regreso
     destino.searchParams.set("volver", vuelta.href);
     try { destino.searchParams.set("av", JSON.stringify(avatar)); if (armaId) destino.searchParams.set("arma", armaId); } catch (e) {}   // el mismo personaje del mapa (y su arma)
+    try {                                                            // ►► tus ACCESORIOS y la TORTA de Mayte viajan a la pelea (la comida no: en la pelea de JP no cura)
+      if (accesorios.equipados.length) destino.searchParams.set("acc", accesorios.equipados.join(","));
+      if (tieneTorta()) destino.searchParams.set("torta", String(Math.max(0, Math.round(tortaListaEn - performance.now()))));
+    } catch (e) {}
     avisar("JP cierra la puerta…");
     grietaPantalla(() => { location.href = destino.href; });
   }
   function revisarRegresoJP() {                                      // al volver de la pelea
     const url = new URL(location.href), q = url.searchParams;
     const resURL = q.get("jp"), px = parseFloat(q.get("jpx")), py = parseFloat(q.get("jpy"));
+    if (q.has("comio")) { try { const comio = JSON.parse(q.get("comio")) || {}; Object.entries(comio).forEach(([id, n]) => { if (inventario.comida[id]) { inventario.comida[id] -= n; if (inventario.comida[id] <= 0) delete inventario.comida[id]; } }); guardarInventario(); } catch (e) {} q.delete("comio"); }   // lo que te comiste en la pelea
     if (q.has("jp") || q.has("jpx")) { ["jp", "jpx", "jpy"].forEach(k => q.delete(k)); try { history.replaceState(null, "", url.href); } catch (e) {} }
     const st = leer(CLAVE_BARBERIA, null) || {};
     const resultado = resURL || (st.pendiente ? st.resultado : null);
@@ -2502,7 +2507,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-personaje-cab"><h2 id="eePersTit">✂ ¡HORA DEL CORTE!</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <div class="ee-dg-cuerpo">
         <p class="ee-ed-paso">Tijeras de barbero equipadas. Mantén presionado hasta terminar el corte.</p>
-        <div class="ee-dg-marco"><canvas class="ee-dg-lienzo" width="500" height="400" aria-label="Rexi recibiendo su corte"></canvas></div>
+        <div class="ee-dg-marco"><canvas class="ee-dg-lienzo" width="500" height="400" aria-label="Rexi recibiendo su corte" style="cursor:pointer"></canvas></div>
         <div class="ee-dg-avance" aria-hidden="true"><i data-avance></i></div>
         <div class="ee-cc-flechas" style="grid-template-columns:auto"><button type="button" class="ee-ed-op ee-corte-boton" data-cortar>✂ Mantén presionado para rasurar</button></div>
         <p class="ee-juego-msj" data-msj role="status" aria-live="polite"></p>
@@ -2975,9 +2980,10 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     for (let i = balas.length - 1; i >= 0; i--) {
       const b = balas[i];
-      b.x += b.dx * b.velBala * dt; b.y += b.dy * b.velBala * dt;
+      const pasos = Math.max(1, Math.ceil(b.velBala * dt / 0.3)); let muro = false;   // (en pasitos: las balas rápidas del rifle no atraviesan paredes)
+      for (let p2 = 0; p2 < pasos && !muro; p2++) { b.x += b.dx * b.velBala * dt / pasos; b.y += b.dy * b.velBala * dt / pasos; muro = colisiona(b.x, b.y, 0.06); }
       let quitar = ahora - b.nace > 900 || fueraDeZona(b.x, b.y, 0.1);
-      if (!quitar && colisiona(b.x, b.y, 0.06)) { quitar = true; impactos.push({ x: b.x, y: b.y, t: ahora, col: "#cfd3d6" }); }
+      if (!quitar && muro) { quitar = true; impactos.push({ x: b.x, y: b.y, t: ahora, col: "#cfd3d6" }); }
       if (!quitar) {
         for (const en of enemigos) {
           if (Math.hypot(b.x - en.x, b.y - en.y) < (en.radio || 0.55)) {
@@ -3374,12 +3380,12 @@ function montar(raiz, opciones = {}) {
   const cooldownHocico = (en, f) => (en.mecha ? COOLDOWN_MECHA[f - 1] : COOLDOWN_HOCICO[f - 1]);
   const DASH_MECHA_VEL = 22;                               // los dashes del mecánico van más rápido que la embestida (11)
   const RAYO_CIELO_DANO = 25, RAYO_CIELO_AVISO = 2.0;     // segundos de aviso antes de que caiga el rayo
-  const DASH_DURACION = 260, DASH_ENFRIAMIENTO = 900, DASH_VEL = 15, DASH_VENTANA = 150;   // ms máximos entre dos toques para hacer dash (más bajo = hay que picar más rápido)
+  const DASH_DURACION = 260, DASH_ENFRIAMIENTO = 750 /* ms de recarga (antes 900) */, DASH_VEL = 17.5, DASH_VENTANA = 150;   /* ►► DASH_VEL: qué tan lejos te lleva el dash (antes 15) */   // ms máximos entre dos toques para hacer dash (más bajo = hay que picar más rápido)
   // Accesorios de la vitrina de JP. Se guardan en el navegador; se equipan desde "Mi apariencia".
   const CLAVE_ACCESORIOS = "espacio.accesorios.v1";
   const ACCESORIOS_TIENDA = {
     pantalones: { nombre: "Pantalones perdidos", desc: "Corres más rápido." },
-    sticker: { nombre: "Sticker con caca de JP", desc: "Dasheas mucho más rápido." },
+    sticker: { nombre: "Sticker con caca de JP", desc: "Tu dash llega un poco más lejos y recarga más rápido." },
     mascara: { nombre: "Máscara de Enderman", desc: "Pulsa R para teletransportarte hacia el mouse (cada 20 s)." },
     cuerno: { nombre: "Cuerno de guerra", desc: "Pulsa C para tocarlo: +100 % de Moral por 20 s (hasta 200 %, te curas el doble de rápido). Recarga: 40 s." },
   };
@@ -3428,6 +3434,7 @@ function montar(raiz, opciones = {}) {
     "nota-gabo": { nombre: "Nota de Gabo", desc: "Gabo sospecha de lo que preparan en Mensajería Hora Vive. Esto apenas empieza." },
     "favor-coach": { nombre: "Favor del Coach", desc: "El Coach te debe una. Guárdalo: algún día te servirá." },
   };
+  const fantasmasMapa = []; let ultFantasmaMapa = 0;   // afterimages del dash
   const CLAVE_INVENTARIO = "espacio.inventario.v1";
   let inventario = Object.assign({ misiones: [], comida: {} }, leer(CLAVE_INVENTARIO, {}));
   // Si traías equipada un arma que pide un objeto que ya no tienes (p. ej. el visor), se regresa
@@ -3455,11 +3462,34 @@ function montar(raiz, opciones = {}) {
   const guardarInventario = () => escribir(CLAVE_INVENTARIO, inventario);
   const TP_COOLDOWN_MS = 20000, TP_RANGO = 9;     // enfriamiento de la máscara y distancia máxima (casillas)
   let tpListoEn = 0;
+  /* Torta de La Aglomeración (objeto de la misión de Mayte y Don Carlos): T = te cura TODA la vida, recarga 1 minuto (igual que en la pelea de David Pro) */
+  const TORTA = { recarga: 60000 };     // ►► ms de recarga
+  let tortaListaEn = Number(leer("espacio.tortaListaEn.v1", 0)) - Date.now() + performance.now();   // (la recarga sigue aunque recargues la página)
+  const tieneTorta = () => (inventario.misiones || []).includes("torta-aglomeracion");
+  function comerTortaMapa() {
+    if (!tieneTorta() || hayDialogo() || panelId) return;
+    const ahora = performance.now();
+    if (ahora < tortaListaEn) { avisar(`La torta se está recalentando: ${Math.ceil((tortaListaEn - ahora) / 1000)} s.`); return; }
+    if (vida >= cfg.vidaMax) { avisar("Ya tienes la vida al máximo."); return; }
+    vida = cfg.vidaMax; actualizarVida(); tortaListaEn = ahora + TORTA.recarga; tortaT = ahora;
+    escribir("espacio.tortaListaEn.v1", Date.now() + TORTA.recarga);
+    avisar("🥪 Te comiste la Torta de La Aglomeración: ¡vida al máximo!");
+    try { const ctx = getAudioCtx(); if (ctx) { if (ctx.state === "suspended") ctx.resume(); const t0 = ctx.currentTime; [523, 659, 784, 1047].forEach((f, k) => { const o = ctx.createOscillator(), gg = ctx.createGain(); o.type = "sine"; o.frequency.value = f; gg.gain.setValueAtTime(0.0001, t0 + 0.12 + k * 0.09); gg.gain.exponentialRampToValueAtTime(0.18 * volumen.sfx + 0.0002, t0 + 0.14 + k * 0.09); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4 + k * 0.09); o.connect(gg).connect(ctx.destination); o.start(t0 + 0.12 + k * 0.09); o.stop(t0 + 0.45 + k * 0.09); }); } } catch (e) {}
+  }
+  let tortaT = -1e9;
+  function actualizarTortaHUD() {
+    const caja = $("tortaCaja"), num = $("tortaNum"); if (!caja) return;
+    caja.hidden = !tieneTorta(); if (caja.hidden) return;
+    const resta = Math.max(0, tortaListaEn - performance.now()), listo = resta <= 0;
+    caja.style.background = `conic-gradient(${listo ? "#3fd184" : "var(--ee-acc)"} ${Math.round((1 - resta / TORTA.recarga) * 360)}deg, rgba(255,255,255,.18) 0deg)`;
+    num.textContent = listo ? "🥪" : Math.ceil(resta / 1000); caja.classList.toggle("ee-tp--listo", listo);
+  }
   let accesorios = Object.assign({ obtenidos: [], equipados: [] }, leer(CLAVE_ACCESORIOS, {}));
   const accEquipado = id => accesorios.equipados.includes(id);
   const guardarAccesorios = () => escribir(CLAVE_ACCESORIOS, accesorios);
   const multCorrer = () => (accEquipado("pantalones") ? 1.6 : 1);
-  const multDash = () => (accEquipado("sticker") ? 2.4 : 1);
+  const STICKER = { distancia: 1.35, recarga: 550 };   // ►► Sticker con caca de JP: cuánto más lejos te lleva el dash (×) · recarga del dash (ms)
+  const multDash = () => (accEquipado("sticker") ? STICKER.distancia : 1);
   // Canciones para jefes: todo lo que haya en la carpeta de música (Musica/ por defecto) o en cfg.musicasJefe.
   // Cada pelea elige una al azar. Si el navegador no puede leer la carpeta (por ejemplo abriendo el archivo sin servidor),
   // se usa Musica/CoryBoss.mp3.
@@ -3796,7 +3826,7 @@ function montar(raiz, opciones = {}) {
     const [dx, dy] = pantallaAMundoDir(sen[0], sen[1]), l = Math.hypot(dx, dy) || 1;
     jug.dashDx = dx / l; jug.dashDy = dy / l;
     jug.dashHasta = ahora + DASH_DURACION;
-    jug.dashCdHasta = ahora + DASH_ENFRIAMIENTO / multDash();
+    jug.dashCdHasta = ahora + (accEquipado("sticker") ? STICKER.recarga : DASH_ENFRIAMIENTO);
     ruta = [];
   }
 
@@ -7834,7 +7864,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-personaje-cab"><h2 id="eePersTit">☕ Creamio Simulator</h2><span class="ee-ed-reloj" data-cuenta>0/${CLIENTES_TURNO}</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <div class="ee-dg-cuerpo">
         <div class="ee-dg-marco" style="position:relative">
-          <canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="El mostrador de Creamio" style="width:100%;height:auto;max-width:${W}px"></canvas>
+          <canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="El mostrador de Creamio" style="width:100%;height:auto;max-width:${W}px;cursor:pointer"></canvas>
           <div class="ee-dg-intro" data-hoja hidden style="overflow:auto">
             <p class="ee-dg-titulo" style="color:#7c4a2d">📄 INSTRUCCIONES (pegadas junto a la máquina)</p>
             ${Object.values(RECETAS_CREAMIO).map(r => `<p class="ee-dg-regla" style="text-align:left"><b>${esc(r.nombre[0].toUpperCase() + r.nombre.slice(1))}</b>: ${r.vaso === "taza" ? "☕ taza" : "🥤 vaso de plástico"} + ${r.lleva.map(i => esc(INGR_CREAMIO[i].nombre.replace(" (máquina)", ""))).join(" + ")}</p>`).join("")}
@@ -8076,7 +8106,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-ed-tiempo" aria-hidden="true"><i data-barra></i></div>
       <div class="ee-dg-cuerpo">
         <p class="ee-ed-paso" data-paso></p>
-        <div class="ee-dg-marco"><canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="La pantalla de David Pro" style="width:100%;height:auto;max-width:${W}px;touch-action:none"></canvas></div>
+        <div class="ee-dg-marco"><canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="La pantalla de David Pro" style="width:100%;height:auto;max-width:${W}px;touch-action:none;cursor:pointer"></canvas></div>
         <div class="ee-ed-opciones" data-ops style="margin-top:8px"></div>
         <p class="ee-juego-msj" data-msj role="status" aria-live="polite"></p>
       </div>
@@ -8426,27 +8456,6 @@ function montar(raiz, opciones = {}) {
              "Al día siguiente, la dirección abre una investigación. Eres el primer sospechoso."]
           : [["🕛 11:58 p. m.", "Final A: Ascenso"], "Hora Vive te da un lugar en la organización y acceso a la sala de los líderes.",
              "Franc: «Un último encargo: vigila a Erick.»", "*En el laboratorio, Erick se queda solo.*"],
-      },
-    },
-    archivoDavid: {
-      titulo: "El archivo de David Pro", npc: "npc-david", secuencial: true, secreta: true, requisitos: ["losDePrimero"],
-      descripcion: "Misión final. David Pro nunca se despega de su compu. Con casi todos los objetos raros que has juntado, distráelo y entra a ella.",
-      textoEntregar: "…",
-      objetivos: [
-        { tipo: "hablar", npc: "david-distraer", texto: "Distrae a David Pro con los objetos del final (salón del primer piso)",
-          dialogo: ["*La compu de David quedó sola, prendida.*", ["Para entrar vas a tener que poner 4 cosas:", "📶 Modem FiberHome · ⛏️ Server de Minecraft de Richie", "🪮 Peine de Rexi · 🗂️ Expediente de Hora Vive"],
-            "(Cuando empieces, tienes 2 minutos antes de que David regrese del baño.)"] },
-        { tipo: "hablar", npc: "compu-hackeo", texto: "Entra a la compu de David: pon el Modem, el server de Richie, el Peine de Rexi y el Expediente de Hora Vive (2 min)" },
-        { tipo: "hablar", npc: "obj-compu-david", texto: "Entra a la computadora de David Pro y sobrevive al plano espiritual",
-          dialogo: ["(David Pro ya volvió del baño. Habla con él.)"] },
-      ],
-      recompensa: { saldo: 500 },
-      dialogos: {
-        ofrecer: ["*David Pro no despega los ojos de la pantalla.*", "David Pro: «¿Otra vez tú? Ya te dije que no me molestes.»",
-          "*Por un segundo, la pantalla de su laptop parpadea en morado. David no se da cuenta.*", "(Algo hay dentro de esa computadora. Tienes que alejarlo de ella.)"],
-        enCurso: () => etapaDavid() === 0 ? ["David Pro: «iiiiiieeeeeeeuuuu. No me muevo de aquí.»"] : ["David Pro: «…¿alguien tocó mi compu?»"],   // (en la etapa 1 está en el baño)
-        completar: ["*David Pro regresa del baño y se sienta.*", "David Pro: «…»", "David Pro: «¿Por qué siento que me conoces mejor que antes?»"],
-        final: ["(Aquí irá el final de la historia del plano espiritual.)", "Misión completada: El archivo de David Pro"],
       },
     },
     influencerGuero: {
@@ -8905,6 +8914,28 @@ function montar(raiz, opciones = {}) {
           "El Profeta: «Úsalo cuando el aro dorado aparezca. Lo soñé.»", "Brandon: «Y si ves a David… salúdamelo. Creo.»",
           ["Misión completada: El encuentro de la verdadera verdad", "• 400 monedas", "• La Reliquia Suprema del Dios Benevolente",
             "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon ahora vive en la sala del culto"]],
+      },
+    },
+    // ── MISIÓN FINAL (al final de la lista) ──
+    archivoDavid: {
+      titulo: "El archivo de David Pro", npc: "npc-david", secuencial: true, secreta: true, requisitos: ["losDePrimero"],
+      descripcion: "Misión final. David Pro nunca se despega de su compu. Con casi todos los objetos raros que has juntado, distráelo y entra a ella.",
+      textoEntregar: "…",
+      objetivos: [
+        { tipo: "hablar", npc: "david-distraer", texto: "Distrae a David Pro con los objetos del final (salón del primer piso)",
+          dialogo: ["*La compu de David quedó sola, prendida.*", ["Para entrar vas a tener que poner 4 cosas:", "📶 Modem FiberHome · ⛏️ Server de Minecraft de Richie", "🪮 Peine de Rexi · 🗂️ Expediente de Hora Vive"],
+            "(Cuando empieces, tienes 2 minutos antes de que David regrese del baño.)"] },
+        { tipo: "hablar", npc: "compu-hackeo", texto: "Entra a la compu de David: pon el Modem, el server de Richie, el Peine de Rexi y el Expediente de Hora Vive (2 min)" },
+        { tipo: "hablar", npc: "obj-compu-david", texto: "Entra a la computadora de David Pro y sobrevive al plano espiritual",
+          dialogo: ["(David Pro ya volvió del baño. Habla con él.)"] },
+      ],
+      recompensa: { saldo: 500 },
+      dialogos: {
+        ofrecer: ["*David Pro no despega los ojos de la pantalla.*", "David Pro: «¿Otra vez tú? Ya te dije que no me molestes.»",
+          "*Por un segundo, la pantalla de su laptop parpadea en morado. David no se da cuenta.*", "(Algo hay dentro de esa computadora. Tienes que alejarlo de ella.)"],
+        enCurso: () => etapaDavid() === 0 ? ["David Pro: «iiiiiieeeeeeeuuuu. No me muevo de aquí.»"] : ["David Pro: «…¿alguien tocó mi compu?»"],   // (en la etapa 1 está en el baño)
+        completar: ["*David Pro regresa del baño y se sienta.*", "David Pro: «…»", "David Pro: «¿Por qué siento que me conoces mejor que antes?»"],
+        final: ["(Aquí irá el final de la historia del plano espiritual.)", "Misión completada: El archivo de David Pro"],
       },
     },
   };
@@ -10322,7 +10353,7 @@ function montar(raiz, opciones = {}) {
     else if (k === "escape" && panelId) cerrarPanel();
     else if (k === "+" || k === "=") cambiarZoom(1.15);
     else if (k === "-" || k === "_") cambiarZoom(1 / 1.15);
-    else if (k === "f") { teclas.add("f"); disparar(); ev.preventDefault(); }
+    else if (k === "f") { if (!ev.repeat) comerTortaMapa(); ev.preventDefault(); }   // F = Torta de La Aglomeración (ya no dispara: se dispara con el clic)
     else if (k === "g") { if (!ev.repeat) activarRayoUltra(); ev.preventDefault(); }
     else if (k === "p") { teclas.add("p"); ev.preventDefault(); }
     else if (k === " " && ritmo) { if (!ev.repeat) golpeRitmo(); ev.preventDefault(); }
@@ -10435,7 +10466,7 @@ function montar(raiz, opciones = {}) {
       jug.dir = Math.abs(spx) > Math.abs(spy) * 1.2 ? (spx < 0 ? "left" : "right") : (spy < 0 ? "up" : "down");
     }
     if (ratonFuego === "f" && performance.now() - ratonT0 > UMBRAL_CLIC_G) ratonFuego = "g";
-    if ((teclas.has("f") || ratonFuego === "f") && armaActual && !hayDialogo() && !panelId) disparar();
+    if (ratonFuego === "f" && armaActual && !hayDialogo() && !panelId) disparar();
     actualizarRayoCargado(dt);
     actualizarRayoUltra(dt);
     actualizarMarshmello(dt);
@@ -10555,8 +10586,16 @@ function montar(raiz, opciones = {}) {
       }
     });
     dyn.push({ k: jug.x + jug.y + 0.01, h: 100, fn: () => {
-      const [px, py] = P(jug.x, jug.y, 0);
+      const [px, py] = P(jug.x, jug.y, 0), ahoraD = performance.now();
+      if (ahoraD < jug.dashHasta && ahoraD - ultFantasmaMapa > 40) { ultFantasmaMapa = ahoraD; fantasmasMapa.push({ x: jug.x, y: jug.y, dir: jug.dir, paso: jug.paso, mov: jug.mov, t0: ahoraD }); }
+      for (let q = fantasmasMapa.length - 1; q >= 0; q--) if (ahoraD - fantasmasMapa[q].t0 > 260) fantasmasMapa.splice(q, 1);
+      if (fantasmasMapa.length) { c.save();   // afterimages: copias transparentes que te siguen (eres invulnerable) — sin "lighter" porque el piso es claro
+        fantasmasMapa.forEach(f => { const [fx, fy] = P(f.x, f.y, 0); c.globalAlpha = 0.4 * (1 - (ahoraD - f.t0) / 260); dibujarAvatar(c, avatar, { x: fx, y: fy, dir: f.dir, paso: f.paso, mov: f.mov }); });
+        c.restore(); }
+      if (ahoraD < jug.dashHasta) { c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(103,232,249,.6)"; c.lineWidth = 2; c.setLineDash([6, 5]); c.lineDashOffset = -ahoraD / 15; c.beginPath(); c.ellipse(px, py - 26, 24, 32, 0, 0, TAU); c.stroke(); c.restore(); }
       dibujarAvatar(c, avatar, { x: px, y: py, dir: jug.dir, paso: jug.paso, mov: jug.mov, visorEnergia: armaId === "visor" });
+      { const q = (ahoraD - tortaT) / 1100; if (q < 1) { const tam = 40 * (q < 0.15 ? q / 0.15 : 1); c.save(); c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; c.font = `${Math.round(tam)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🥪", px, py - 92 - q * 22);
+        c.globalCompositeOperation = "lighter"; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + q * 2, r = 18 + q * 60; c.fillStyle = `rgba(74,222,128,${1 - q})`; c.beginPath(); c.arc(px + Math.cos(a) * r, py - 30 + Math.sin(a) * r * 0.6 - q * 26, 3.5, 0, TAU); c.fill(); } c.restore(); } }
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       const w = c.measureText(avatar.nombre).width + 12; rr(c, px - w / 2, py - 70, w, 16, 8, "rgba(7,48,31,.86)");
       c.fillStyle = "#eaf6ef"; c.fillText(avatar.nombre, px, py - 61.5);
@@ -10776,7 +10815,7 @@ function montar(raiz, opciones = {}) {
   function bucle(t) {
     const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
     if (t - tickEstado > 500) { tickEstado = t; refrescarEstados(); }
-    actualizar(dt); dibujar(t); actualizarBarraJefe(); actualizarTP();
+    actualizar(dt); dibujar(t); actualizarBarraJefe(); actualizarTP(); actualizarTortaHUD();
     raf = requestAnimationFrame(bucle);
   }
 
@@ -11208,7 +11247,7 @@ function montar(raiz, opciones = {}) {
       <li><kbd>+</kbd> <kbd>−</kbd> o la rueda hacen zoom · <kbd>Esc</kbd> cierra el detalle.</li>
       <li>La <b>entrada</b>, al sur del lobby, ahora es una puerta de verdad: crúzala para llegar al <b>patio</b>, una zona nueva con sus propias mesas y una banca. Ahí, frente al letrero, está <b>JP</b>: habla con él para usar su invocador y hacer aparecer al Centinela, un ojo flotante gigante con muchísima vida que te persigue y te quita vida si te alcanza; se puede derrotar a tiros igual que los maniquíes, y JP te deja invocarlo de nuevo cuantas veces quieras.</li></ul>
       <h3 class="ee-sub">Armas de práctica</h3>
-      <p class="ee-nota">Busca al ${esc(NPC.nombre)} cerca de las mesas (aparece marcado en el plano) y elige un arma de su menú: pistola, subfusil, escopeta, rifle o el visor de energía (se ve puesto en tu personaje y dispara un rayo rojo), cada una con su propio daño, cadencia y alcance. Apunta con el <b>mouse</b> (tu personaje gira hacia el cursor) y dispara con <kbd>F</kbd> (o el botón 🔫 en pantalla táctil); mantenla presionada para disparar sin soltar. Con el visor equipado, <kbd>P</kbd> dispara un rayo cargado más grueso y poderoso que no deja de salir mientras la mantengas presionada, y <kbd>G</kbd> suelta el rayo definitivo: el más grueso y de mayor alcance de todos, atraviesa muebles y deja marcas de quemado en el piso. Para mantenerlo activo tienes que acertar puros PERFECT en el minijuego de ritmo que sale abajo (pulsa <kbd>Espacio</kbd> cuando la barra toque la línea); si fallas se apaga. Dura como máximo 20 s. Cada disparo tiene su propio sonido. También empezarán a aparecer maniquíes de entrenamiento que deambulan por la sala: cada uno aguanta un par de disparos antes de caer, y el contador de arriba lleva la cuenta de blancos y maniquíes derrotados.</p>
+      <p class="ee-nota">Busca al ${esc(NPC.nombre)} cerca de las mesas (aparece marcado en el plano) y elige un arma de su menú: pistola, subfusil, escopeta, rifle o el visor de energía (se ve puesto en tu personaje y dispara un rayo rojo), cada una con su propio daño, cadencia y alcance. Apunta con el <b>mouse</b> (tu personaje gira hacia el cursor) y dispara con el <b>clic</b> (o el botón 🔫 en pantalla táctil); mantenlo presionado para disparar sin soltar. Con el visor equipado, <kbd>P</kbd> dispara un rayo cargado más grueso y poderoso que no deja de salir mientras la mantengas presionada, y <kbd>G</kbd> suelta el rayo definitivo: el más grueso y de mayor alcance de todos, atraviesa muebles y deja marcas de quemado en el piso. Para mantenerlo activo tienes que acertar puros PERFECT en el minijuego de ritmo que sale abajo (pulsa <kbd>Espacio</kbd> cuando la barra toque la línea); si fallas se apaga. Dura como máximo 20 s. Cada disparo tiene su propio sonido. También empezarán a aparecer maniquíes de entrenamiento que deambulan por la sala: cada uno aguanta un par de disparos antes de caer, y el contador de arriba lleva la cuenta de blancos y maniquíes derrotados.</p>
       <h3 class="ee-sub">Colores</h3>
       <ul class="ee-leyenda"><li><span class="ee-dot ee-dot--libre"></span> <b>Libre</b>: se puede apartar ahora.</li><li><span class="ee-dot ee-dot--ocupado"></span> <b>Ocupado</b>: ya está reservado; verás a las personas sentadas.</li><li><span class="ee-dot ee-dot--cerrado"></span> <b>Cerrado</b>: fuera del horario (${hh(cfg.abre)} a ${hh(cfg.cierra)}).</li><li>★ marca un espacio donde tú tienes una reserva.</li></ul>
       <h3 class="ee-sub">Reservas</h3>

@@ -227,13 +227,13 @@
   let ap = { piel: "#e8b48a", pelo: "#1b1410", ropa: "#2f7d57", pantalon: "#1f2937" };
   try { ap = Object.assign(ap, JSON.parse(localStorage.getItem("espacio.avatar.v1")) || {}); } catch (e) {}
   /* Movimiento IGUAL que en el mapa (mismos números que mapa.js), con los accesorios que tengas puestos:
-     caminar 4.2 · correr (Shift) 6.8 · Pantalones perdidos ×1.6 al correr · dash (Espacio) 15 por 260 ms, recarga 0.9 s
-     · Sticker con caca de JP: dash ×2.4 y recarga más corta · Máscara de Enderman: R = teletransporte al mouse (rango 9, recarga 20 s) */
+     caminar 4.2 · correr (Shift) 6.8 · Pantalones perdidos ×1.6 al correr · dash (Espacio) 23 por 260 ms, recarga 0.9 s
+     · Sticker con caca de JP: dash ×1.35 y recarga de 0.65 s · Máscara de Enderman: R = teletransporte al mouse (rango 9, recarga 20 s) */
   let acc = { equipados: [] };
   try { acc = Object.assign(acc, JSON.parse(localStorage.getItem("espacio.accesorios.v1")) || {}); } catch (e) {}
   const accEquipado = id => (acc.equipados || []).includes(id);
-  const multCorrer = () => (accEquipado("pantalones") ? 1.6 : 1), multDash = () => (accEquipado("sticker") ? 2.4 : 1);
-  const DASH_DURACION = 260, DASH_ENFRIAMIENTO = 900, DASH_VEL = 15, DASH_VENTANA = 150, TP_COOLDOWN_MS = 20000, TP_RANGO = 9;
+  const multCorrer = () => (accEquipado("pantalones") ? 1.6 : 1), multDash = () => (accEquipado("sticker") ? 1.35 : 1), recargaDash = () => (accEquipado("sticker") ? 550 : DASH_ENFRIAMIENTO);   // ►► Sticker: dash ×1.35 más lejos, recarga 0.55 s
+  const DASH_DURACION = 260, DASH_ENFRIAMIENTO = 750 /* recarga (antes 900) */, DASH_VEL = 23 /* ►► dash más largo: el plano es enorme (antes 15) */, DASH_VENTANA = 150, TP_COOLDOWN_MS = 20000, TP_RANGO = 9;
   let UNIDAD = 42;                                                    // px (CSS) por casilla del mapa (baja un poco = zoom out, en los anillos del 25 %)
   const anchoU = () => innerWidth / UNIDAD, altoU = () => innerHeight / UNIDAD;
   const jug = { x: 0, y: 0, dir: "down", dashHasta: 0, dashCd: 0, dashDx: 0, dashDy: 0 }, teclas = {};
@@ -244,7 +244,7 @@
     if (!sen || estado !== "pelea") return;
     if (ultimoToque.k === k && ahora - ultimoToque.t < DASH_VENTANA && ahora >= jug.dashCd) {
       ultimoToque.k = null; jug.dashDx = sen[0]; jug.dashDy = sen[1];
-      jug.dashHasta = ahora + DASH_DURACION; jug.dashCd = ahora + DASH_ENFRIAMIENTO / multDash();
+      jug.dashHasta = ahora + DASH_DURACION; jug.dashCd = ahora + recargaDash();
     } else { ultimoToque.k = k; ultimoToque.t = ahora; }
   }
   function dashEspacio() {                                            // ESPACIO: dash hacia donde te mueves (o hacia donde miras)
@@ -253,7 +253,7 @@
     Object.keys(DIR_TECLA).forEach(k => { if (teclas[k]) { sx += DIR_TECLA[k][0]; sy += DIR_TECLA[k][1]; } });
     if (!sx && !sy) [sx, sy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[jug.dir] || [0, -1];
     const l = Math.hypot(sx, sy); jug.dashDx = sx / l; jug.dashDy = sy / l;
-    jug.dashHasta = ahora + DASH_DURACION; jug.dashCd = ahora + DASH_ENFRIAMIENTO / multDash();
+    jug.dashHasta = ahora + DASH_DURACION; jug.dashCd = ahora + recargaDash();
   }
   function teletransporte() {
     if (estado !== "pelea" || !accEquipado("mascara") || !mouse) return;
@@ -1777,7 +1777,7 @@
     pistola: { nombre: "Pistola", dano: 10, cadencia: 260, velBala: 11, proyectiles: 1, dispersion: 0.02, sonido: "pistola" },
     subfusil: { nombre: "Subfusil", dano: 6, cadencia: 110, velBala: 13, proyectiles: 1, dispersion: 0.09, sonido: "subfusil" },
     escopeta: { nombre: "Escopeta", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5, sonido: "escopeta" },
-    rifle: { nombre: "Rifle", dano: 22, cadencia: 520, velBala: 16, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
+    rifle: { nombre: "Rifle", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
     visor: { nombre: "Visor de energía", dano: 18, cadencia: 500, alcance: 20, esRayo: true, sonido: "rayo" },   // alcance un poco mayor que en el mapa (aquí todo es más grande)
   };
   const armaGuardada = (() => { try { const v = JSON.parse(localStorage.getItem("espacio.pistola.v1")); return v === true ? "pistola" : ARMAS[v] ? v : null; } catch (e) { return null; } })();
