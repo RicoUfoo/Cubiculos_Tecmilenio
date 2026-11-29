@@ -39,7 +39,8 @@
   .barra b { display: block; text-align: center; font-family: Georgia, serif; letter-spacing: .3em; font-size: 14px; color: #ede9fe; text-shadow: 0 0 12px #8b5cf6; margin-bottom: 6px; }
   .barra div { height: 12px; border-radius: 6px; background: rgba(255,255,255,.12); border: 1px solid rgba(196,181,253,.6); overflow: hidden; }
   .barra i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #a78bfa, #f0abfc, #a78bfa); }
-  .prueba { position: fixed; bottom: 16px; right: 16px; display: flex; gap: 8px; z-index: 5; }
+  .prueba { position: fixed; bottom: 16px; right: 16px; display: none; gap: 8px; z-index: 5; }   /* botones de prueba: escondidos, salen con F2 */
+  .prueba.on { display: flex; }
   .prueba button { font: 700 12px system-ui; color: #c4b5fd; background: rgba(15,5,35,.7); border: 2px solid #7c3aed; border-radius: 10px; padding: 6px 10px; cursor: pointer; }
   .ajustes-btn { position: fixed; bottom: 16px; left: 16px; z-index: 6; font: 700 13px system-ui; color: #ddd6fe; background: rgba(15,5,35,.75); border: 2px solid #7c3aed; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
   .ajustes { position: fixed; bottom: 62px; left: 16px; z-index: 6; width: 250px; background: rgba(15,5,35,.92); border: 2px solid #7c3aed; border-radius: 14px; padding: 14px 16px; box-shadow: 0 0 30px rgba(124,58,237,.4); }
@@ -78,8 +79,6 @@
   <h3>AJUSTES</h3>
   <label>Música <input type="range" id="volMus" min="0" max="1" step="0.05"><output id="volMusTxt"></output></label>
   <label>Efectos <input type="range" id="volSfx" min="0" max="1" step="0.05"><output id="volSfxTxt"></output></label>
-  <p style="margin:10px 0 6px;font-size:12px;color:#c4b5fd">Sincronizar letra: en la pelea presiona <b>L</b> cada vez que empiece un verso.</p>
-  <button type="button" id="btnCopiarLetra" style="width:100%;font:700 12px system-ui;color:#1e1036;background:#c4b5fd;border:0;border-radius:8px;padding:8px;cursor:pointer">📋 Copiar letra con tiempos</button>
 </div>
 <!-- Botones de prueba (se quitan cuando la pelea ya esté hecha) -->
 <div class="prueba">
@@ -193,7 +192,7 @@
   pintarVol();
   $("btnAjustes").onclick = () => { const p = $("panelAjustes"); p.hidden = !p.hidden; $("btnAjustes").setAttribute("aria-expanded", String(!p.hidden)); };
   $("volMus").oninput = e => { volMus = +e.target.value; if (musicaActual) musicaActual.volume = volMus; pintarVol(); guardarVolumen(); };
-  $("btnCopiarLetra").onclick = copiarLetraConTiempos;
+  if ($("btnCopiarLetra")) $("btnCopiarLetra").onclick = copiarLetraConTiempos;
   $("volSfx").oninput = e => { volSfx = +e.target.value; pintarVol(); guardarVolumen(); blip("a"); };
   musHabla.volume = volMus; musPelea.volume = volMus;
   musPelea.addEventListener("ended", () => { musPelea.currentTime = flashDado ? LOOP_A : INICIO_PELEA; musPelea.play().catch(() => {}); });   // al acabar: si ya empezó la pelea, vuelve al 0:51 (la intro NO se repite)
@@ -255,16 +254,24 @@
     const l = Math.hypot(sx, sy); jug.dashDx = sx / l; jug.dashDy = sy / l;
     jug.dashHasta = ahora + DASH_DURACION; jug.dashCd = ahora + recargaDash();
   }
+  const TIENE_TP = accEquipado("mascara") || accEquipado("mascaraPopo"), TP_MAX = accEquipado("mascaraPopo") ? 2 : 1;   // la máscara manchada de popó: 2 TPs
+  let tpCargas = TP_MAX;
+  function tpRecargar(ahora) { while (tpCargas < TP_MAX && ahora >= tpListoEn) { tpCargas++; if (tpCargas < TP_MAX) tpListoEn += TP_COOLDOWN_MS; } }
+  function usarRaqueta() {                                             // V: parry con la raqueta de pádel
+    if (estado !== "pelea" || !accEquipado("raqueta")) return;
+    const ahora = performance.now(); if (ahora < raquetaListoEn) return;
+    raquetaHasta = ahora + ACC_EF.RAQUETA_VENTANA; raquetaListoEn = ahora + ACC_EF.RAQUETA_CD; raquetaSwingT = ahora;
+  }
   function teletransporte() {
-    if (estado !== "pelea" || !accEquipado("mascara") || !mouse) return;
-    const ahora = performance.now(); if (ahora < tpListoEn) return;
+    if (estado !== "pelea" || !TIENE_TP || !mouse) return;
+    const ahora = performance.now(); tpRecargar(ahora); if (tpCargas <= 0) return;
     let ddx = mouse.sx - innerWidth / 2, ddy = mouse.sy - innerHeight / 2;
     if (giroMundo) { const c = Math.cos(giroMundo), s = Math.sin(giroMundo); [ddx, ddy] = [ddx * c + ddy * s, -ddx * s + ddy * c]; }
     const mx = cam.x + ddx / UNIDAD, my = cam.y + ddy / UNIDAD;   // pantalla → arena
     const dx = mx - jug.x, dy = my - jug.y, d = Math.hypot(dx, dy); if (d < 0.3) return;
     const f = Math.min(1, TP_RANGO / d);
     efectosTP.push({ x: jug.x, y: jug.y, t0: ahora });
-    jug.x = limX(jug.x + dx * f); jug.y = limY(jug.y + dy * f); jug.dashHasta = 0; tpListoEn = ahora + TP_COOLDOWN_MS;
+    jug.x = limX(jug.x + dx * f); jug.y = limY(jug.y + dy * f); jug.dashHasta = 0; if (tpCargas >= TP_MAX) tpListoEn = ahora + TP_COOLDOWN_MS; tpCargas--;
     efectosTP.push({ x: jug.x, y: jug.y, t0: ahora });
   }
   /* ----- Arena más grande que la pantalla + cámara que te sigue + parallax del fondo -----
@@ -287,7 +294,13 @@
     arena.w = Math.max(anchoU() * TAM_ARENA[0], 110); arena.h = Math.max(altoU() * TAM_ARENA[1], 60);
     jug.x = arena.w / 2; jug.y = arena.h * 0.72; cam.x = jug.x; cam.y = jug.y; moverCamara(1); colocarDavid();
   }
-  const VEL_CAMINAR = 6, VEL_CORRER = 9;                            // ►► tu velocidad (casillas/s) caminando y con Shift (antes 4.2 y 6.8)
+  /* ►► EFECTOS DE ACCESORIOS (los mismos que en el mapa) */
+  const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
+  const DEFENSA_ACC = Math.min(0.7, Object.entries(ACC_EF.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
+  const VEL_ACC = Object.entries(ACC_EF.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
+  const REGEN_ACC = Object.entries(ACC_EF.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
+  let ninjaListoEn = 0, ninjaT = -1e9, raquetaHasta = 0, raquetaListoEn = 0, parryAccT = -1e9, raquetaSwingT = -1e9;
+  const VEL_CAMINAR = 6 * VEL_ACC, VEL_CORRER = 9 * VEL_ACC;                            // ►► tu velocidad (casillas/s) caminando y con Shift (antes 4.2 y 6.8)
   function moverCamara(dt) {
     if (nav && nav.mundo) { camaraNav(dt); return; }
     const vw = anchoU() / 2, vh = altoU() / 2;
@@ -407,7 +420,7 @@
       const pp = vidPelea.play(); if (pp && pp.catch) pp.catch(() => {});
       prepararArena();
       $("aviso").style.display = "none";                           // (ya no se enseña el letrero de controles)
-      $("aviso").textContent = "WASD o flechas para moverte · Shift para correr · Espacio para dash" + (accEquipado("mascara") ? " · R para teletransportarte al mouse" : "") + (accEquipado("cuerno") ? " · C para tocar el Cuerno" : "") + " · Clic para disparar · F: Torta de La Aglomeración (cura todo)" +
+      $("aviso").textContent = "WASD o flechas para moverte · Shift para correr · Espacio para dash" + (accEquipado("mascara") || accEquipado("mascaraPopo") ? " · R para teletransportarte al mouse" : "") + (accEquipado("raqueta") ? " · V para hacer parry" : "") + (accEquipado("cuerno") ? " · C para tocar el Cuerno" : "") + " · Clic para disparar · F: Torta de La Aglomeración (cura todo)" +
         ((acc.equipados || []).length ? "  ·  Accesorios: " + acc.equipados.map(a => ({ pantalones: "Pantalones perdidos", sticker: "Sticker de JP", mascara: "Máscara de Enderman", modem: "Modem", cuerno: "Cuerno de guerra" })[a] || a).join(", ") : "");
       $("flash").classList.remove("on");
     }, 450);
@@ -436,7 +449,7 @@
   }
   function irAlMapa() {
     let st = {}; try { st = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) {}
-    st.pendiente = true; st.resultado = "perdido"; try { localStorage.setItem(CLAVE, JSON.stringify(st)); } catch (e) {}
+    st.pendiente = true; st.resultado = "perdido"; try { localStorage.setItem(CLAVE, JSON.stringify(st)); localStorage.setItem("espacio.davidYaPerdio.v1", "1"); } catch (e) {}   // (la próxima vez sale «Directo a Pelea»)
     location.href = MUERTE.destino;
   }
   function actualizarMuerte() {
@@ -484,6 +497,7 @@
     if (k === "g" && !e.repeat && estado === "pelea") activarRayoUltra();
     if (k === "r" && !e.repeat) teletransporte();
     if (k === "c" && !e.repeat) tocarCuerno();
+    if (k === "v" && !e.repeat) usarRaqueta();
     if (k === "f" && !e.repeat) comerTorta();
     if (k === "q" && !e.repeat) intentarParry();
     if (k === "l" && !e.repeat && estado === "pelea") marcarVerso();
@@ -510,6 +524,16 @@
     try { musPelea.currentTime = T_FLASH; } catch (err) {}
     $("entrada").classList.add("fuera");
   };
+  /* ►► «DIRECTO A PELEA»: si ya peleaste con David Pro y perdiste, te saltas el discurso y la intro */
+  { let ya = false; try { ya = localStorage.getItem("espacio.davidYaPerdio.v1") === "1"; } catch (e) {}
+    if (ya) {
+      const b = document.createElement("button"); b.type = "button"; b.id = "btnDirecto"; b.textContent = "⚔️ Directo a Pelea";
+      b.style.cssText = "position:fixed;right:24px;bottom:24px;z-index:25;font:800 18px system-ui;letter-spacing:.04em;color:#fff;background:linear-gradient(#8b5cf6,#6d28d9);border:2px solid #c4b5fd;border-radius:14px;padding:14px 26px;cursor:pointer;box-shadow:0 0 24px rgba(139,92,246,.6)";
+      b.onclick = e => { e.stopPropagation(); b.remove(); $("btnPelea").click(); };
+      b.addEventListener("pointerdown", e => e.stopPropagation());
+      document.body.appendChild(b);
+      const quitar = setInterval(() => { if (estado === "pelea" && faseIntro === "pelea") { b.remove(); clearInterval(quitar); } }, 500);   // si llegas solo a la pelea, se quita
+    } }
   $("btnSalon").onclick = e => {                                      // 🌀 prueba: brinca a 3/4 de vida (abre el rift)
     e.currentTarget.blur();
     if (estado !== "pelea" || faseIntro !== "pelea" || salon || transf) return;
@@ -1145,7 +1169,7 @@
   const moralTope = () => (performance.now() < cuernoHasta ? 200 : 100);
   function actualizarMoral(dt) {
     const tope = moralTope(); moral = moral < tope ? Math.min(tope, moral + MORAL_SUBE * dt) : tope;
-    if (vidaJug > 0 && vidaJug < VIDA_MAX && moral > 0) vidaJug = Math.min(VIDA_MAX, vidaJug + CURA_POR_SEG * (moral / 100) * dt);
+    if (vidaJug > 0 && vidaJug < VIDA_MAX && moral > 0) vidaJug = Math.min(VIDA_MAX, vidaJug + CURA_POR_SEG * REGEN_ACC * (moral / 100) * dt);
   }
   function golpearJug(cant, invMs, aunqueDash) {                       // devuelve true si te mató
     const ahora = performance.now();
@@ -1154,6 +1178,9 @@
     if (transf) return false;                                         // durante la transformación nadie pega
     if (modoDios) { golpeT = ahora; return false; }                   // modo dios: destellito rojo pero sin daño
     if (ahora < invulHasta) return false;
+    if (accEquipado("raqueta") && ahora < raquetaHasta) { invulHasta = ahora + Math.max(invMs, 300); parryAccT = ahora; return false; }   // Raqueta: parry a cualquier ataque
+    if (accEquipado("ninja") && ahora >= ninjaListoEn) { invulHasta = ahora + Math.max(invMs, 1000); ninjaListoEn = ahora + ACC_EF.NINJA_CD; ninjaT = ahora; return false; }   // Ninja: un golpe gratis cada 30 s
+    cant *= 1 - DEFENSA_ACC;                                           // Tinte / Suéter
     vidaJug = Math.max(0, vidaJug - cant); invulHasta = ahora + invMs; golpeT = ahora; moral = 0;
     if (vidaJug <= 0) { terminar("perdido"); return true; }
     return false;
@@ -1207,27 +1234,31 @@
       gr.addColorStop(0, "rgba(220,38,38,0)"); gr.addColorStop(1, `rgba(220,38,38,${0.45 * a})`); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     }
     g.save();
-    g.font = `800 ${15 * R}px system-ui`; g.fillStyle = "#fff"; g.textAlign = "left"; g.shadowColor = "#000"; g.shadowBlur = 6 * R;
-    g.fillText(`TÚ · ${Math.ceil(vidaJug)} / ${VIDA_MAX}`, x, y - 6 * R); g.shadowBlur = 0;
-    g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(x, y, w, h);
-    g.fillStyle = q > 0.5 ? "#4ade80" : q > 0.25 ? "#facc15" : "#ef4444"; g.fillRect(x, y, w * q, h);
-    g.strokeStyle = "rgba(196,181,253,.6)"; g.lineWidth = R; g.strokeRect(x, y, w, h);
-    const m = Math.round(moral), conCuerno = ahora < cuernoHasta, ym = y + h + 22 * R, wm = w * 0.6;   // la Moral, abajo de la vida
-    g.font = `800 ${13 * R}px system-ui`; g.shadowColor = "#000"; g.shadowBlur = 6 * R;
-    g.fillStyle = m === 0 ? "#f87171" : conCuerno ? "#fde047" : "#c4b5fd"; g.fillText(`Moral · ${m}%${conCuerno ? " 📯" : ""}`, x, ym - 5 * R); g.shadowBlur = 0;
-    g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(x, ym, wm, 6 * R);
-    const gm = g.createLinearGradient(x, 0, x + wm, 0); gm.addColorStop(0, conCuerno ? "#f59e0b" : "#8b5cf6"); gm.addColorStop(1, conCuerno ? "#fde047" : "#c4b5fd");
-    g.fillStyle = gm; g.fillRect(x, ym, wm * Math.min(1, m / 200), 6 * R);
-    if (accEquipado("cuerno")) {                                       // estado del cuerno
-      const falta = Math.max(0, cuernoListoEn - ahora);
-      g.font = `700 ${12 * R}px system-ui`; g.fillStyle = falta ? "rgba(253,230,138,.55)" : "#fde047";
-      g.fillText(falta ? `Cuerno: ${Math.ceil(falta / 1000)} s` : "Cuerno listo (C)", x, ym + 22 * R);
-    }
-    { const falta = Math.max(0, tortaListaEn - ahora), ty = ym + (accEquipado("cuerno") ? 44 : 26) * R, ts = 26 * R;   /* la torta (F) */
-      g.globalAlpha = tortaRota ? 0.35 : falta ? 0.45 : 1; g.drawImage(IMG_TORTA, x, ty - ts * 0.75, ts, ts); g.globalAlpha = 1;
-      if (tortaRota) { g.strokeStyle = "#ef4444"; g.lineWidth = 3 * R; g.beginPath(); g.moveTo(x + 3 * R, ty - ts * 0.75 + 3 * R); g.lineTo(x + ts - 3 * R, ty + ts * 0.25 - 3 * R); g.moveTo(x + ts - 3 * R, ty - ts * 0.75 + 3 * R); g.lineTo(x + 3 * R, ty + ts * 0.25 - 3 * R); g.stroke(); }
-      g.font = `700 ${12 * R}px system-ui`; g.fillStyle = tortaRota ? "#f87171" : falta ? "rgba(134,239,172,.55)" : "#4ade80"; g.shadowColor = "#000"; g.shadowBlur = 6 * R;
-      g.fillText(tortaRota ? "Torta rota" : falta ? `Torta: ${Math.ceil(falta / 1000)} s` : "Torta lista (F)", x + ts + 6 * R, ty); g.shadowBlur = 0; }
+    /* ►► HUD abajo a la izquierda (igual que en la pelea de JP): Moral · Vida · íconos R / C / F / G */
+    const rrH = (x0, y0, w0, h0, r0, col) => { g.fillStyle = col; g.beginPath(); if (g.roundRect) g.roundRect(x0, y0, w0, h0, r0); else g.rect(x0, y0, w0, h0); g.fill(); };
+    const bx = 16 * R, by = H - 84 * R, bw = 220 * R, bh = 20 * R;
+    rrH(bx, by, bw, bh, 10 * R, "rgba(0,0,0,.6)");                                                   // vida
+    if (q > 0) rrH(bx + 3 * R, by + 3 * R, Math.max(14 * R, (bw - 6 * R) * q), bh - 6 * R, 7 * R, q > 0.35 ? "#22c55e" : "#ef4444");
+    g.font = `700 ${12 * R}px system-ui`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.fillText(`Vida ${Math.ceil(vidaJug)}`, bx + 10 * R, by + bh / 2 + 0.5 * R);
+    const m = Math.round(moral), conCuerno = ahora < cuernoHasta, ym = by - 16 * R, wm = 150 * R;     // moral, arriba de la vida
+    g.font = `800 ${12 * R}px system-ui`; g.lineWidth = 3 * R; g.strokeStyle = "rgba(0,0,0,.8)";
+    const tm = `Moral · ${m}%${conCuerno ? " 📯" : ""}`; g.fillStyle = m === 0 ? "#f87171" : conCuerno ? "#fde047" : "#c4b5fd"; g.strokeText(tm, bx + 2 * R, ym - 9 * R); g.fillText(tm, bx + 2 * R, ym - 9 * R);
+    rrH(bx, ym, wm, 7 * R, 3.5 * R, "rgba(255,255,255,.14)");
+    const gm = g.createLinearGradient(bx, 0, bx + wm, 0); gm.addColorStop(0, conCuerno ? "#f59e0b" : "#8b5cf6"); gm.addColorStop(1, conCuerno ? "#fde047" : "#c4b5fd");
+    if (m > 0) rrH(bx, ym, Math.max(7 * R, wm * Math.min(1, m / (conCuerno ? 200 : 100))), 7 * R, 3.5 * R, gm);
+    let hx = bx + bw + 10 * R; const iy = H - 88 * R;                                                // íconos con su recarga
+    const ic = (txt, listo, resta, roto) => { rrH(hx, iy, 30 * R, 28 * R, 8 * R, roto ? "rgba(127,29,29,.8)" : listo ? "rgba(63,209,132,.85)" : "rgba(0,0,0,.6)");
+      g.fillStyle = "#fff"; g.font = `700 ${12 * R}px system-ui`; g.textAlign = "center"; g.fillText(roto ? "✕" : listo ? txt : String(resta), hx + 15 * R, iy + 14 * R);
+      if (roto) { g.font = `700 ${8 * R}px system-ui`; g.fillStyle = "#fecaca"; g.fillText(txt, hx + 24 * R, iy + 7 * R); } hx += 36 * R; };
+    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `R×${tpCargas}` : "R", tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
+    if (accEquipado("ninja")) ic("🥷", ahora >= ninjaListoEn, Math.ceil((ninjaListoEn - ahora) / 1000));
+    if (accEquipado("raqueta")) ic("V", ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
+    if (accEquipado("cuerno")) ic(conCuerno ? "📯" : "C", ahora >= cuernoListoEn || conCuerno, Math.ceil((cuernoListoEn - ahora) / 1000));
+    ic("F", ahora >= tortaListaEn, Math.ceil((tortaListaEn - ahora) / 1000), tortaRota);
+    if (esVisor()) ic("G", true, 0, gRota);
+    g.textBaseline = "alphabetic";
+    if (verityAcc.aplasta) aplastarVerity(performance.now(), UNIDAD * R);   // las 4 manos aplastan a Verity (encima de David)
+    dibujarGRota();
     if (avisoCuerno && ahora - avisoCuerno.t0 < 2200) { g.font = `800 ${18 * R}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fde047"; g.shadowColor = "#000"; g.shadowBlur = 8 * R; g.fillText(avisoCuerno.txt, W / 2, H * 0.78); }
     g.restore();
   }
@@ -1798,8 +1829,10 @@
     if (salon || (espejo && espejo.davidFuera) || (holo && holo.oculta)) return false;        // en el salón (o mientras pelea tu sombra) David no está
     const a = altoDavidU(), rx = a * 0.32, ry = a * 0.4, dx = (x - davidW.x) / rx, dy = (y - davidW.y) / ry; return dx * dx + dy * dy < 1;
   }
+  let golpeVerity = false;
   function danarDavid(n, x, y) {
     if (muerte || finalG || desesp) return;
+    if (!golpeVerity) { const m = (accEquipado("correaVerity") ? 0.5 : 1) * (accEquipado("guantes") ? 1.15 : 1); if (m !== 1) n = Math.max(1, Math.round(n * m)); }   // Correa de Verity: −50 % · Guantes del Coach: +15 %
     if (estado === "pelea" && escudoArriba()) { golpeEscudo(x, y); return; }   // el escudo (escuela, armada, navegadores, constelaciones, hoyo negro)
     if (estado !== "pelea" || faseIntro !== "pelea" || transf || anillos || escuela) return;   // transformándose o en los anillos: invencible
     if (performance.now() < aturdidoHasta) n *= 2;                    // aturdido por un parry: daño doble
@@ -1868,7 +1901,7 @@
       g.globalAlpha = 1 - q; g.fillStyle = "#fef08a"; g.beginPath(); g.arc(x, y, (4 + q * 14) * R, 0, Math.PI * 2); g.fill();
       g.font = `800 ${14 * R}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fff"; g.fillText(`-${c.n}`, x, y - (10 + q * 30) * R); });
     g.globalAlpha = 1; g.font = `800 ${13 * R}px system-ui`; g.textAlign = "left"; g.fillStyle = "#fde68a"; g.shadowColor = "#000"; g.shadowBlur = 6 * R;
-    g.fillText(`${ARMA.nombre}${armaPrestada ? " (prestada)" : ""} · ${ARMA.esRayo ? "clic: rayo · mantén P o el clic: cargado · G: definitivo" : "clic"}`, 16 * R, H - 96 * R);
+    g.fillText(`${ARMA.nombre}${armaPrestada ? " (prestada)" : ""} · ${ARMA.esRayo ? "clic: rayo · mantén P o el clic: cargado · G: " + (gRota ? "ROTO" : "definitivo") : "clic"}`, 16 * R, H - 122 * R);
     g.restore();
     dibujarVisor();
   }
@@ -1942,10 +1975,28 @@
       sacudir(60, 5);
     }
   }
+  /* ►► LA G: David Pro no se deja. En cuanto la intentas te interrumpe ("NO PUEDES USAR ESOS TRUCOS CONTRA MÍ") y te la rompe. */
+  let gRota = false, gInterrumpe = null;
+  function interrumpirG() {
+    gRota = true; gInterrumpe = { t0: performance.now() }; avisoVisor("David Pro te rompió el rayo definitivo.");
+    sfx("habla"); try { sfx("relojRompe"); } catch (e) {} sacudir(500, 22); flashCorto(160);
+  }
+  function dibujarGRota() {
+    if (!gInterrumpe) return; const e = (performance.now() - gInterrumpe.t0) / 1000, dura = 2.8; if (e > dura) { gInterrumpe = null; return; }
+    const entra = Math.min(1, e / 0.25), sale = e > dura - 0.35 ? Math.max(0, (dura - e) / 0.35) : 1;
+    g.save(); const vi = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.hypot(W, H) * 0.65); vi.addColorStop(0, "rgba(0,0,0,0)"); vi.addColorStop(1, `rgba(40,0,0,${0.75 * entra * sale})`); g.fillStyle = vi; g.fillRect(0, 0, W, H);
+    if (e < 0.6) { g.globalCompositeOperation = "lighter"; g.strokeStyle = `rgba(255,255,255,${1 - e / 0.6})`; g.lineWidth = 3 * R; const cx = W / 2, cy = H * 0.55;   // la G se estrella como vidrio
+      for (let k = 0; k < 12; k++) { let a = k / 12 * Math.PI * 2 + 0.3, x = cx, y = cy; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 5; j++) { a += Math.sin(k * 5 + j) * 0.4; x += Math.cos(a) * 40 * R; y += Math.sin(a) * 40 * R; g.lineTo(x, y); } g.stroke(); }
+      g.font = `900 ${Math.round(H * 0.16)}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = `rgba(255,220,220,${0.9 * (1 - e / 0.6)})`; g.fillText("G", cx, cy); }
+    g.restore();
+    textoEnojado("NO PUEDES USAR ESOS TRUCOS CONTRA MÍ", e, H * 0.3, entra, sale);
+  }
   function activarRayoUltra() {
     if (!esVisor()) return avisoVisor("Necesitas el visor de energía para usar esto.");
     if (estado !== "pelea" || faseIntro !== "pelea") return;
     const ahora = performance.now();
+    if (gRota) return avisoVisor("El rayo definitivo está roto. David Pro no te deja usarlo.");
+    if (!ritmo) return interrumpirG();                                  // ►► David te interrumpe y te la rompe
     if (ritmo) return cancelarUltra("Rayo cancelado. Recarga de 3 minutos.");
     if (ahora < rayoPListoEn) { const s = Math.ceil((rayoPListoEn - ahora) / 1000); return avisoVisor(`Rayo en recarga: ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`); }
     const notas = []; let t = RITMO_GRACIA; const huecos = [0.6, 0.7, 0.8, 0.9, 1.0];
@@ -3724,6 +3775,59 @@
   function volverEco(c, ahora, poca) { c.modo = "eco"; c.sigEsp = ahora + ESPEJO.especialCada * 1000 * (poca ? 0.7 : 1); c.sigTiro = ahora + 600; espejo.sigD = espejo.disparos.length; }
   /* ---- DASH: hologramas que te siguen (= eres invulnerable mientras se ven) ---- */
   const fantasmas = []; let ultFantasma = 0;
+  /* ---- Accesorio Verity: te sigue y a veces le dispara a David (poquito daño) · efectos de Ninja y Raqueta ---- */
+  const verityAcc = { x: 0, y: 0, sig: 0, ok: false, balas: [] };
+  function verityYAccesorios(t) {
+    const ahora = performance.now(), u = UNIDAD * R, [jx, jy] = aPant(jug.x, jug.y - 0.6);
+    if (accEquipado("ninja") && ahora >= ninjaListoEn) { g.save(); g.strokeStyle = "rgba(203,213,225,.55)"; g.lineWidth = 2 * R; g.setLineDash([3 * R, 4 * R]); g.beginPath(); g.arc(jx, jy, 0.85 * u, 0, Math.PI * 2); g.stroke(); g.restore(); }
+    { const q = (ahora - ninjaT) / 500; if (q < 1) { g.save(); g.strokeStyle = `rgba(241,245,249,${1 - q})`; g.lineWidth = 6 * R * (1 - q); g.beginPath(); g.arc(jx, jy, u * (0.9 + q), 0, Math.PI * 2); g.stroke(); g.restore(); } }
+    { const q = (ahora - raquetaSwingT) / 400; if (q < 1) { g.save(); g.translate(jx, jy); g.rotate(-1.2 + q * 2.6); g.font = `${Math.round(u * 0.9)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🏓", u * 0.6, 0); g.restore(); } }
+    { const q = (ahora - parryAccT) / 600; if (q < 1) { g.save(); g.globalAlpha = 1 - q; g.font = `900 ${22 * R}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fde047"; g.strokeStyle = "#000"; g.lineWidth = 4 * R; g.strokeText("¡PARRY!", jx, jy - u * 1.6 - q * 20 * R); g.fillText("¡PARRY!", jx, jy - u * 1.6 - q * 20 * R); g.restore(); } }
+    if (!accEquipado("verity") || verityAcc.fuera) return;
+    if (!verityAcc.ok) { verityAcc.ok = true; verityAcc.x = jug.x - 1; verityAcc.y = jug.y - 1.2; }
+    /* ►► Al empezar la pelea: 4 MANOS agarran a Verity y la APLASTAN. «SOLO SEREMOS TÚ Y YO.» */
+    if (!verityAcc.aplasta && estado === "pelea" && faseIntro === "pelea") { verityAcc.aplasta = { t0: ahora + 2200 }; invulHasta = Math.max(invulHasta, ahora + 6000); }   // (2.2 s después: ya se ve bien la pantalla)
+    if (verityAcc.aplasta) return;                                     // (la escena se dibuja encima de todo, en el HUD)
+    const k = Math.min(1, 0.06); verityAcc.x += (jug.x - 1.0 - verityAcc.x) * k; verityAcc.y += (jug.y - 1.3 - verityAcc.y) * k;
+    if (estado === "pelea" && faseIntro === "pelea" && ahora >= verityAcc.sig) { verityAcc.sig = ahora + 1300 + Math.random() * 900;
+      const a = Math.atan2(davidW.y - verityAcc.y, davidW.x - verityAcc.x); verityAcc.balas.push({ x: verityAcc.x, y: verityAcc.y, dx: Math.cos(a), dy: Math.sin(a), t0: ahora }); }
+    verityAcc.balas = verityAcc.balas.filter(b => { b.x += b.dx * 16 / 60; b.y += b.dy * 16 / 60; if (dentroDeDavid(b.x, b.y)) { golpeVerity = true; danarDavid(30 * (accEquipado("correaVerity") ? 3 : 1), b.x, b.y); golpeVerity = false; return false; } return ahora - b.t0 < 2500; });
+    g.save(); g.fillStyle = "#fde047"; verityAcc.balas.forEach(b => { const [x, y] = aPant(b.x, b.y); g.beginPath(); g.arc(x, y, 4 * R, 0, Math.PI * 2); g.fill(); });
+    const [vx, vy] = aPant(verityAcc.x, verityAcc.y + Math.sin(ahora / 250) * 0.08), r = u * 0.3;
+    const gr = g.createRadialGradient(vx - r * 0.3, vy - r * 0.3, 1, vx, vy, r); gr.addColorStop(0, "#fff7a6"); gr.addColorStop(0.6, "#ffd21f"); gr.addColorStop(1, "#d9a300");
+    g.fillStyle = gr; g.beginPath(); g.arc(vx, vy, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#8a6400"; g.lineWidth = 1.5 * R; g.stroke();
+    g.fillStyle = "#3a2a00"; g.beginPath(); g.ellipse(vx - r * 0.33, vy - r * 0.15, 1.6 * R, 2.4 * R, 0, 0, Math.PI * 2); g.ellipse(vx + r * 0.33, vy - r * 0.15, 1.6 * R, 2.4 * R, 0, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  function aplastarVerity(ahora, u) {
+    const A = verityAcc.aplasta, e = (ahora - A.t0) / 1000;
+    if (e < 0) { verityAcc.x = jug.x - 1.1; verityAcc.y = jug.y - 1.4;   // (hasta que empieza, Verity sigue junto a ti, tranquila)
+      const [x0, y0] = aPant(verityAcc.x, verityAcc.y + Math.sin(ahora / 250) * 0.08), r0 = u * 0.3, g0 = g.createRadialGradient(x0 - r0 * 0.3, y0 - r0 * 0.3, 1, x0, y0, r0);
+      g0.addColorStop(0, "#fff7a6"); g0.addColorStop(0.6, "#ffd21f"); g0.addColorStop(1, "#d9a300"); g.save(); g.fillStyle = g0; g.beginPath(); g.arc(x0, y0, r0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#3a2a00"; g.beginPath(); g.ellipse(x0 - r0 * 0.33, y0 - r0 * 0.15, 1.6 * R, 2.4 * R, 0, 0, Math.PI * 2); g.ellipse(x0 + r0 * 0.33, y0 - r0 * 0.15, 1.6 * R, 2.4 * R, 0, 0, Math.PI * 2); g.fill(); g.restore(); return; }
+    const CIERRA = 0.9, APRIETA = 1.25, FIN = 3.6;                       // segundos: se cierran las manos · ¡CRUNCH! · se acaba
+    const [vx, vy] = aPant(verityAcc.x, verityAcc.y), r = u * 0.3;
+    if (e < APRIETA) {                                                 // Verity asustada (tiembla)
+      const sx = vx + (Math.random() - 0.5) * 4 * R * Math.min(1, e), sy = vy + (Math.random() - 0.5) * 4 * R * Math.min(1, e);
+      const gr = g.createRadialGradient(sx - r * 0.3, sy - r * 0.3, 1, sx, sy, r); gr.addColorStop(0, "#fff7a6"); gr.addColorStop(0.6, "#ffd21f"); gr.addColorStop(1, "#d9a300");
+      g.save(); g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fill(); g.fillStyle = "#3a2a00"; g.beginPath(); g.arc(sx - r * 0.33, sy - r * 0.1, 2.6 * R, 0, Math.PI * 2); g.arc(sx + r * 0.33, sy - r * 0.1, 2.6 * R, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(sx, sy + r * 0.38, 3 * R, 4 * R, 0, 0, Math.PI * 2); g.fill(); g.restore();   // ojos de miedo y boquita abierta
+    }
+    if (listo(IMG_M.manos) && e < FIN - 0.4) {                          // LAS 4 MANOS (de las 4 diagonales)
+      const al = e > FIN - 1 ? Math.max(0, (FIN - 0.4 - e) / 0.6) : 1;
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + k * Math.PI / 2, q = Math.min(1, e / CIERRA), qq = 1 - Math.pow(1 - q, 3), d = u * (5 - 4.1 * qq) + (e > APRIETA ? 0 : 0) - (e > CIERRA && e < APRIETA + 0.3 ? u * 0.25 : 0);
+        const [sx, sw] = e < CIERRA ? MANOS.abierta : MANOS.puno, h = u * 3.8, w = h * sw / 300;
+        g.save(); g.globalAlpha = al; g.translate(vx + Math.cos(a) * d + (e > CIERRA && e < APRIETA + 0.4 ? (Math.random() - 0.5) * 6 * R : 0), vy + Math.sin(a) * d * 0.85); g.rotate(a + Math.PI / 2);
+        g.drawImage(IMG_M.manos, sx, 0, sw, 300, -w / 2, -h / 2, w, h); g.restore();
+      }
+    }
+    if (e >= APRIETA && !A.crunch) { A.crunch = true; sacudir(500, 24); flashCorto(120); sfx("golpePantalla"); try { explosionDbz(0.6); } catch (err) {}   // ¡CRUNCH!
+      A.gotas = Array.from({ length: 26 }, () => { const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 6) * u; return { vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, r: (2 + Math.random() * 4) * R }; }); }
+    if (A.gotas) { const t2 = e - APRIETA, al = Math.max(0, 1 - t2 / 1.6);   // jugo amarillo de Verity
+      g.save(); g.globalAlpha = al; g.fillStyle = "#facc15"; A.gotas.forEach(p => { g.beginPath(); g.arc(vx + p.vx * Math.min(t2, 0.5), vy + p.vy * Math.min(t2, 0.5) + 60 * R * t2 * t2, p.r, 0, Math.PI * 2); g.fill(); }); g.restore(); }
+    if (e > APRIETA - 0.1 && e < FIN) textoEnojado("SOLO SEREMOS TÚ Y YO", e - (APRIETA - 0.1), H * 0.3, Math.min(1, (e - APRIETA + 0.1) / 0.25), Math.min(1, (FIN - e) / 0.3));
+    if (e >= FIN) { verityAcc.fuera = true; verityAcc.aplasta = null; }
+  }
   function dibujarFantasmasDash(t) {
     const ahora = performance.now();
     if (ahora < jug.dashHasta && ahora - ultFantasma > 45) { ultFantasma = ahora; fantasmas.push({ x: jug.x, y: jug.y, dir: jug.dir, mov: jug.mov, paso: jug.paso, t0: ahora }); }
@@ -7262,7 +7366,7 @@
   document.head.appendChild(dbgEstilo);
   const btnDebug = document.createElement("button"); btnDebug.type = "button"; btnDebug.id = "btnDebug"; btnDebug.textContent = "🐞 Debug";
   $("btnDios").parentNode.insertBefore(btnDebug, $("btnDios"));
-  const toggleDebug = () => { dbgPanel.classList.toggle("on"); btnDebug.style.background = dbgPanel.classList.contains("on") ? "rgba(250,204,21,.35)" : ""; };
+  const toggleDebug = () => { dbgPanel.classList.toggle("on"); document.querySelector(".prueba").classList.toggle("on", dbgPanel.classList.contains("on")); btnDebug.style.background = dbgPanel.classList.contains("on") ? "rgba(250,204,21,.35)" : ""; };
   btnDebug.onclick = e => { e.currentTarget.blur(); toggleDebug(); };
   addEventListener("keydown", e => { if (e.key === "F2") { e.preventDefault(); toggleDebug(); } });
   dbgPanel.addEventListener("pointerdown", e => e.stopPropagation());
@@ -7368,11 +7472,6 @@
       if (avisoMarca && performance.now() - avisoMarca.t0 < 1800) { g.save(); g.font = `700 ${14 * R}px system-ui`; g.fillStyle = "#fde68a"; g.textAlign = "left"; g.fillText(avisoMarca.txt, 16 * R, 80 * R, W * 0.6); g.restore(); }
       efectosTP = efectosTP.filter(e => performance.now() - e.t0 < 450);
       efectosTP.forEach(e => { const q = (performance.now() - e.t0) / 450; g.strokeStyle = `rgba(192,132,252,${1 - q})`; g.lineWidth = 3 * R; g.beginPath(); g.arc(aPant(e.x, e.y)[0], aPant(e.x, e.y)[1] - 20 * R, (10 + q * 40) * R, 0, Math.PI * 2); g.stroke(); });
-      if (accEquipado("mascara")) {                                     // recarga de la máscara (abajo a la izquierda)
-        const falta = Math.max(0, tpListoEn - performance.now());
-        g.font = `700 ${13 * R}px system-ui`; g.fillStyle = falta ? "rgba(221,214,254,.6)" : "#c084fc"; g.textAlign = "left";
-        g.fillText(falta ? `Máscara: ${Math.ceil(falta / 1000)} s` : "Máscara lista (R)", 16 * R, H - 74 * R);
-      }
       const peleando = faseIntro === "pelea" && estado === "pelea";
       if (peleando && !muerte) { actualizarMoral(dt); actualizarAtaques(dt); revisarEscudo(); if (estado === "pelea") actualizarRayosAmarillos(); if (estado === "pelea" && moco) actualizarMocos(dt, t); if (estado === "pelea") actualizarTrozos(dt); if (estado === "pelea" && (rayosP || manosR)) actualizarRayosM(); if (estado === "pelea") actualizarCuadrantes(); if (estado === "pelea") { revisarEmbSuelta(); actualizarEmbestida(dt); actualizarGrietasEmb(); } if (estado === "pelea") actualizarGalaxia(dt); if (estado === "pelea") actualizarReloj(dt); dibujarReloj(t); if (estado === "pelea") actualizarArsenal(dt); dibujarArsenal(t); dibujarMocos(t); dibujarRayosM(); dibujarBurbujas(); dibujarTrozos(); if (salon && salon.dentro) dibujarSalonAbajo(); }
       if (nav) dibujarNav(t);
@@ -7381,7 +7480,7 @@
       if (peleando && performance.now() - golpeDavidT < 90) { g.save(); g.globalAlpha = 0.5; dibujarDavid(t, "blanco"); g.restore(); }   // destello cuando le pegas
       if (peleando && estado === "pelea") actualizarArma(dt);
       if (peleando) dibujarNubes(t);                                    // la nube tapa las burbujas, pero a ti sí te ves
-      if (!(salon && salon.ocultaJug) && !(nav && nav.ocultaJug)) dibujarFantasmasDash(t);   // hologramas del dash
+      if (!(salon && salon.ocultaJug) && !(nav && nav.ocultaJug)) { dibujarFantasmasDash(t); verityYAccesorios(t); }   // hologramas del dash + accesorios
       if (!(salon && salon.ocultaJug) && !(nav && nav.ocultaJug) && !(performance.now() < invulHasta && Math.floor(performance.now() / 70) % 2)) dibujarJugador(t);   // parpadeas cuando te pegan
       aplicarSacudida();
       if (peleando) { dibujarNovas(); dibujarGalaxia(t); dibujarEmbestida(t); dibujarCuadrantes(t); dibujarCuadRotos(); dibujarNavFrente(t); dibujarAnillos(t); if (escudoAtaque() && !nav) dibujarEscudo(t); dibujarConste(t); dibujarSol(t); dibujarHolo(t); dibujarAgujero(t); dibujarEspejo(t); dibujarEscuela(t); dibujarFinal(t); dibujarDesesp(t); dibujarArma(); dibujarReventones(); dibujarRayosAmarillos(); dibujarSalpicones(); dibujarEscudoRoto(); lineasCancion(); dibujarPocaVida(); dibujarTorta(); dibujarVidaJug(); }

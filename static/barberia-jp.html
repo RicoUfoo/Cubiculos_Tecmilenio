@@ -29,6 +29,7 @@
   .frase.arriba { bottom: auto; top: 92px; }   /* cuando está el hackeo abajo, el texto se va arriba para no tapar los números */
   /* Barra de pruebas (abajo) */
   .barra { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; gap: 10px; align-items: center; z-index: 8; pointer-events: none; }
+  body:not(.debug) .barra .der, body:not(.debug) .solo-debug { display: none !important; }   /* lo de prueba solo sale con F2 */
   .barra .der { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .bp { pointer-events: auto; margin: 0; padding: 8px 13px; font-size: 13px; font-weight: 700; color: #e9e3ff; cursor: pointer;
     background: rgba(17,10,32,.82); border: 2px solid #6d28d9; border-radius: 10px; }
@@ -73,23 +74,23 @@
 </div>
 
 <div class="ajustes" id="panelAjustes" hidden>
-  <h3>⚙ Ajustes de prueba</h3>
-  <label>Empezar / saltar a la fase</label>
-  <div class="fila"><button class="bp" data-fase="1">Fase 1 · JP normal</button><button class="bp" data-fase="4">Fase 2 · JP mecha</button></div>
-  <label>Velocidad del juego: <b id="velTxt">1×</b></label>
-  <input type="range" id="vel" min="0.25" max="2" step="0.25" value="1">
-  <label>Daño de tus balas: <b id="danoTxt">13</b></label>
-  <input type="range" id="dano" min="5" max="200" step="5" value="13">
-  <div class="fila" style="margin-top:10px"><button class="bp" id="btnCurar">Curarme</button><button class="bp" id="btnLimpiar">Quitar ataques</button></div>
+  <h3>⚙ Ajustes</h3>
+  <label class="solo-debug">Empezar / saltar a la fase</label>
+  <div class="fila solo-debug"><button class="bp" data-fase="1">Fase 1 · JP normal</button><button class="bp" data-fase="4">Fase 2 · JP mecha</button></div>
+  <label class="solo-debug">Velocidad del juego: <b id="velTxt">1×</b></label>
+  <input class="solo-debug" type="range" id="vel" min="0.25" max="2" step="0.25" value="1">
+  <label class="solo-debug">Daño de tus balas: <b id="danoTxt">13</b></label>
+  <input class="solo-debug" type="range" id="dano" min="5" max="200" step="5" value="13">
+  <div class="fila solo-debug" style="margin-top:10px"><button class="bp" id="btnCurar">Curarme</button><button class="bp" id="btnLimpiar">Quitar ataques</button></div>
   <label>Volumen de la música: <b id="volMusTxt">100%</b></label>
   <input type="range" id="volMus" min="0" max="1" step="0.05" value="1">
   <label>Volumen de los efectos: <b id="volEfTxt">100%</b></label>
   <input type="range" id="volEf" min="0" max="1" step="0.05" value="1">
-  <label>Ataques de la fase 1 · JP normal (clic = lo hace ya)</label>
-  <div class="fila listaAtq" id="listaAtaques"></div>
-  <label>Ataques de la fase 2 · JP mecha</label>
-  <div class="fila listaAtq" id="listaAtaques2"></div>
-  <label><input type="checkbox" id="repetirAtq"> Repetir siempre el último ataque elegido</label>
+  <label class="solo-debug">Ataques de la fase 1 · JP normal (clic = lo hace ya)</label>
+  <div class="fila listaAtq solo-debug" id="listaAtaques"></div>
+  <label class="solo-debug">Ataques de la fase 2 · JP mecha</label>
+  <div class="fila listaAtq solo-debug" id="listaAtaques2"></div>
+  <label class="solo-debug"><input type="checkbox" id="repetirAtq"> Repetir siempre el último ataque elegido</label>
 </div>
 <div class="mochila" id="mochila" hidden><h3>🎒 Comida (I para cerrar)</h3><ul id="mochilaLista"></ul></div>
 <div class="barra">
@@ -109,7 +110,7 @@
     <h1>JP, EL BARBERO ENFURECIDO</h1>
     <h2>«Con todo el respeto del mundo, hermano»</h2>
     <p>Las luces se pusieron rojas y la puerta ya está cerrada. 2500 de vida, tres fases.</p>
-    <p><span class="tecla">W</span><span class="tecla">A</span><span class="tecla">S</span><span class="tecla">D</span> para moverte ·
+    <p><span class="tecla">W</span><span class="tecla">A</span><span class="tecla">S</span><span class="tecla">D</span> para moverte · <span class="tecla">SHIFT</span> para correr ·
        <span class="tecla">clic</span> para disparar hacia el mouse</p>
     <p><span class="tecla">ESPACIO</span> para el dash: te hace <b>invulnerable</b> un instante. Es como se esquiva todo.</p>
     <p>Cada ataque se avisa en rojo antes de pegar. Sal de la zona o dashea.</p>
@@ -519,10 +520,14 @@ function jpTirado() {                                                // lo bajas
   avisos = []; proy = []; trastos = []; errores = []; seguros = []; azulHasta = 0; balas = []; torretas = []; pezon = null; misiles = []; clones = []; lluvia = null; misArco = []; rebote = null; ocho = null; robots = []; if (superD) { jp.x = superD.vuelta[0]; jp.y = superD.vuelta[1]; superD = null; } estampa = null; jug.atrapado = false;
   pararSande(); jp.estado = "tirado"; jp.hp = 0; jp.anim = null; estadoJuego = "dialogo"; elFrase.classList.remove("ver");
   sacudir(20);
-  if (jp.fase < 4) abrirDialogo(DIALOGO_TIRADO, iniciarFase4);
-  else abrirDialogo(DIALOGO_FINAL, () => { estadoJuego = "jugando"; terminar(true); });
+  if (jp.fase < 4) { callarMusica(); abrirDialogo(DIALOGO_TIRADO, iniciarFase4); }   // se cae: la canción se para
+  else { fadeMusica(4000); abrirDialogo(DIALOGO_FINAL, () => { estadoJuego = "jugando"; terminar(true); }); }   // ¡le ganaste! la canción se va apagando
 }
+// JP no recibe daño mientras suena King Psycho, cuando está tirado, ni mientras se arma el mecha (inicio de la fase 2)
+const jpSinDano = () => jp.estado === "psico" || jp.estado === "tirado" || (jp.fase === 4 && jp.estado === "grito");
 function iniciarFase4() {
+  if (accEquipado("verity") && verityAcc.ok && !verityAcc.fuera) verityAcc.rasura = { t0: performance.now() + 900 };   // ►► JP agarra a Verity y la rasura
+  musicaCallada = false; if (musica) { try { musica.volume = volMusica * 0.6; musica.play().catch(() => {}); } catch (e) {} }   // y regresa en la fase 2 (desde 1:06)
   despiertaHasta = performance.now() + 1500;                         // abre los ojos con el sonido de shanks…
   empezarArmado(despiertaHasta);                                     // …y luego llegan las piezas
   try { hakiConquistador(); } catch (e) {}
@@ -802,10 +807,22 @@ const _q = new URLSearchParams(location.search);
 const ACC = (_q.get("acc") || (() => { try { return (JSON.parse(localStorage.getItem("espacio.accesorios.v1")) || {}).equipados.join(","); } catch (e) { return ""; } })()).split(",").filter(Boolean), accEquipado = id => ACC.includes(id);   // (si no vienen en el enlace, se leen de lo que tienes equipado en el mapa)
 let COMIDA = {};   // (la comida del inventario ya NO cura en la pelea de JP; solo la Torta de La Aglomeración con F)
 const comido = {};                                                     // lo que te comes aquí se descuenta al volver al mapa
-const VEL = 6.4 * (accEquipado("pantalones") ? 1.6 : 1), DASH_VEL = 17, DASH_DUR = 280,   /* ►► DASH_DUR: ms que dura el dash (más = te lleva más lejos; antes 190, luego 240) */ DASH_RECARGA = accEquipado("sticker") ? 550 : 750;   // ►► Sticker: recarga del dash (ms)
+/* ►► CAMINAR y CORRER (Shift), como en el mapa: los Pantalones perdidos te hacen correr ×1.6 */
+/* ►► EFECTOS DE ACCESORIOS (los mismos que en el mapa) */
+const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
+const DEFENSA_ACC = Math.min(0.7, Object.entries(ACC_EF.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
+const VEL_ACC = Object.entries(ACC_EF.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
+const REGEN_ACC = Object.entries(ACC_EF.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
+let ninjaListoEn = 0, ninjaT = -1e9, raquetaHasta = 0, raquetaListoEn = 0, parryT = -1e9, raquetaSwingT = -1e9;
+const VEL_CAMINAR = 5.2 * VEL_ACC, VEL_CORRER = 8.2 * (accEquipado("pantalones") ? 1.6 : 1) * VEL_ACC;
+const DASH_VEL = 17, DASH_DUR = 280,   /* ►► DASH_DUR: ms que dura el dash (más = te lleva más lejos; antes 190, luego 240) */ DASH_RECARGA = accEquipado("sticker") ? 550 : 750;   // ►► Sticker: recarga del dash (ms)
 const TP_COOLDOWN = 20000, TP_RANGO = 9, CUERNO_DURA = 20000, CUERNO_RECARGA = 40000;
 const JP_ENERGIA = 1000, COSTO_ATAQUE = 100;                              // energía de JP en la fase 2 y lo que gasta cada ataque                                                 // energía máxima de JP en la fase 2
 let tpListoEn = 0, cuernoHasta = 0, cuernoListoEn = 0;
+/* ----- MORAL (igual que en el mapa y en David Pro): te curas solo 3 de vida/s × moral.
+   Si te pegan baja a 0 % y sube 12.5 %/s hasta 100 %. Cuerno de guerra (C): +100 % por 20 s (hasta 200 %, te curas el doble). ----- */
+const MORAL_SUBE = 12.5, CURA_POR_SEG = 3;
+let moral = 100;
 /* ===== LA TORTA DE LA AGLOMERACIÓN (F) — igual que en la pelea de David Pro: te cura TODA la vida, recarga 1 minuto =====
    Solo si ya la tienes (misión de Mayte y Don Carlos). La recarga se comparte con el mapa. */
 const TORTA_RECARGA = 60000;
@@ -845,7 +862,7 @@ function dibujarTorta() {                                              // la ani
   c.restore();
 }
 
-let modoDios = false, velJuego = 1, danoBala = 13;
+let modoDios = false, velJuego = 1, danoBala = Math.round(13 * (accEquipado("correaVerity") ? 0.5 : 1) * (accEquipado("guantes") ? 1.15 : 1));   // (Correa de Verity: −50 % · Guantes del Coach: +15 %)
 // Arma que traes equipada en el mapa (mismos números, escalados a esta pelea)
 const ARMAS_JP = {
   pistola: { nombre: "Pistola", mult: 1, cad: 260, n: 1, disp: 0.02, vel: 16 },
@@ -877,11 +894,54 @@ function actualizarRayoCargado(ahora) {
   if (!rayoCargado) zumbidoVisor(true);
   const ux = Math.cos(jug.ang), uy = Math.sin(jug.ang), dx = jp.x - jug.x, dy = jp.y - jug.y, alc = ARMA.alcance * VISOR_CARGA.alcanceMult;
   const al = dx * ux + dy * uy, lat = Math.abs(-dx * uy + dy * ux); let largo = alc, pego = false;
-  if (al > 0 && al < alc && lat < jp.radio + 0.2 && jp.estado !== "psico" && jp.estado !== "tirado") {   // ¡le está pegando! (daño continuo)
+  if (al > 0 && al < alc && lat < jp.radio + 0.2 && !jpSinDano()) {   // ¡le está pegando! (daño continuo)
     largo = al; pego = true; jp.hp -= (ahora < jp.vulnHasta ? 2 : 1) * danoBala * ARMA.mult * VISOR_CARGA.dpsMult * dt;
     if (jp.hp <= 0 && estadoJuego === "jugando") { if (jp.fase === 4 && !jp.psicoMax) entrarPsicoMax(); else jpTirado(); }
   }
   rayoCargado = { x: jug.x, y: jug.y, x2: jug.x + ux * largo, y2: jug.y + uy * largo, pego };
+}
+/* ---- Accesorio Verity: te sigue y a veces le dispara a JP (poquito daño) ---- */
+const verityAcc = { x: 0, y: 0, sig: 0, ok: false };
+/* ►► FASE 2: si traes a Verity, JP la agarra con la máquina y la RASURA (se va de la pelea) */
+const RASURA = { jala: 0.7, rasura: 1.8, poof: 0.5 };                 // segundos: la jala hacia él · la rasura · desaparece
+let pelos = [];
+function zumbidoRasura() { try { const A = new (window.AudioContext || window.webkitAudioContext)(), t0 = A.currentTime, o = A.createOscillator(), l = A.createOscillator(), lg = A.createGain(), gg = A.createGain();
+  o.type = "sawtooth"; o.frequency.value = 118; l.frequency.value = 38; lg.gain.value = 22; l.connect(lg).connect(o.frequency);
+  gg.gain.setValueAtTime(0.0001, t0); gg.gain.exponentialRampToValueAtTime(0.12 * volEfectos + 0.0002, t0 + 0.05); gg.gain.setValueAtTime(0.12 * volEfectos + 0.0002, t0 + RASURA.rasura - 0.1); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + RASURA.rasura);
+  o.connect(gg).connect(A.destination); o.start(t0); l.start(t0); o.stop(t0 + RASURA.rasura + 0.05); l.stop(t0 + RASURA.rasura + 0.05); setTimeout(() => A.close(), (RASURA.rasura + 0.5) * 1000); } catch (e) {} }
+function pasoVerity(ahora) {
+  if (!accEquipado("verity") || verityAcc.fuera) return;
+  if (verityAcc.rasura) {                                              // la escena de la rasurada
+    const R0 = verityAcc.rasura, e = (ahora - R0.t0) / 1000; if (e < 0) return;
+    const hx = jp.x + 0.9, hy = jp.y - 1.6;                            // en la mano de JP
+    if (e < RASURA.jala) { const q = e / RASURA.jala; verityAcc.x += (hx - verityAcc.x) * Math.min(1, q * 0.35 + dt * 6); verityAcc.y += (hy - verityAcc.y) * Math.min(1, q * 0.35 + dt * 6); }
+    else { verityAcc.x = hx + (Math.random() - 0.5) * 0.06; verityAcc.y = hy + (Math.random() - 0.5) * 0.06;
+      if (!R0.zumbo) { R0.zumbo = true; zumbidoRasura(); decir("JP: «¿Y esta bolita? Ven pa'cá… un degradado de cortesía, hermano.»"); sacudir(8); }
+      if (e < RASURA.jala + RASURA.rasura) for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 2 + Math.random() * 4;   // los pelitos amarillos volando
+        pelos.push({ x: hx, y: hy - 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, t0: ahora, rot: Math.random() * 6 }); } }
+    if (e >= RASURA.jala + RASURA.rasura + RASURA.poof) { verityAcc.fuera = true; verityAcc.rasura = null; decir("*Verity quedó pelona y se fue llorando. Ya no te va a ayudar.*"); sacudir(6); }
+    return;
+  }
+  if (!verityAcc.ok) { verityAcc.ok = true; verityAcc.x = jug.x - 0.8; verityAcc.y = jug.y - 0.8; }
+  const tx = jug.x - 0.9, ty = jug.y - 1.0, dx = tx - verityAcc.x, dy = ty - verityAcc.y; verityAcc.x += dx * Math.min(1, dt * 4); verityAcc.y += dy * Math.min(1, dt * 4);
+  if (estadoJuego === "jugando" && ahora >= verityAcc.sig && !jpSinDano()) { verityAcc.sig = ahora + 1300 + Math.random() * 900;
+    balas.push({ x: verityAcc.x, y: verityAcc.y, ang: Math.atan2(jp.y - verityAcc.y, jp.x - verityAcc.x), t0: ahora, vel: 13, dano: 30 * (accEquipado("correaVerity") ? 3 : 1), verity: true }); }
+}
+function dibujarVerityAcc(ahora) {
+  pelos = pelos.filter(p => ahora - p.t0 < 900);                       // pelitos de Verity
+  pelos.forEach(p => { const q = (ahora - p.t0) / 900, t = (ahora - p.t0) / 1000, [x, y] = P(p.x + p.vx * t, p.y + p.vy * t + 4 * t * t);
+    c.save(); c.globalAlpha = 1 - q; c.translate(x, y); c.rotate(p.rot + t * 8); c.strokeStyle = "#facc15"; c.lineWidth = 2; c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(0, -3, 4, 0); c.stroke(); c.restore(); });
+  if (!verityAcc.ok || verityAcc.fuera) return;
+  let esc = 1, pelona = false; const R0 = verityAcc.rasura;
+  if (R0) { const e = (ahora - R0.t0) / 1000, t1 = RASURA.jala + RASURA.rasura;
+    if (e > RASURA.jala) { pelona = (e - RASURA.jala) / RASURA.rasura > 0.6; const [mx, my] = P(verityAcc.x, verityAcc.y - 0.75);   // la máquina de cortar encima
+      c.save(); c.translate(mx + Math.sin(ahora / 20) * 3, my); c.rotate(0.4); rr(c, -9, -18, 18, 30, 4, "#1f2937"); rr(c, -11, -22, 22, 7, 2, "#9ca3af"); c.restore(); }
+    if (e > t1) { const q = (e - t1) / RASURA.poof; esc = 1 - q; const [x, y] = P(verityAcc.x, verityAcc.y - 0.3);   // ¡poof!
+      c.save(); c.globalAlpha = 1 - q; c.fillStyle = "#e5e7eb"; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.beginPath(); c.arc(x + Math.cos(a) * 24 * q, y + Math.sin(a) * 24 * q, 8 * (1 - q * 0.5), 0, TAU); c.fill(); } c.restore(); if (esc <= 0) return; } }
+  const [px, py] = P(verityAcc.x, verityAcc.y - 0.3 + Math.sin(ahora / 250) * 0.08), r = S * 0.28 * esc;
+  const gr = c.createRadialGradient(px - r * 0.3, py - r * 0.3, 1, px, py, r); gr.addColorStop(0, pelona ? "#fde7d4" : "#fff7a6"); gr.addColorStop(0.6, pelona ? "#f5c6a5" : "#ffd21f"); gr.addColorStop(1, pelona ? "#d9a27a" : "#d9a300");   // pelona = color piel
+  c.fillStyle = gr; c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill(); c.strokeStyle = "#8a6400"; c.lineWidth = 1.5; c.stroke();
+  c.fillStyle = "#3a2a00"; c.beginPath(); c.ellipse(px - r * 0.33, py - r * 0.15, 1.6, 2.4, 0, 0, TAU); c.ellipse(px + r * 0.33, py - r * 0.15, 1.6, 2.4, 0, 0, TAU); c.fill();
 }
 function dibujarRayoCargado(ahora) {
   if (estadoJuego !== "jugando") { disparando = false; if (rayoCargado) { zumbidoVisor(false); rayoCargado = null; } return; }   // en diálogos/escenas (JP tirado, etc.) el rayo se apaga
@@ -900,8 +960,11 @@ function golpear(cant) {
   if (modoDios) return;
   if (t < jug.dashHasta || t < (jug.invulHasta || 0)) return;        // el dash (y el teletransporte) te hacen invulnerable
   if (t - jug.ultimoGolpe < 420) return;
+  if (accEquipado("raqueta") && t < raquetaHasta) { jug.ultimoGolpe = t; parryT = t; decir("🏓 ¡PARRY!"); return; }   // Raqueta: parry a CUALQUIER ataque
+  if (accEquipado("ninja") && t >= ninjaListoEn) { jug.ultimoGolpe = t; jug.invulHasta = t + 1000; ninjaListoEn = t + ACC_EF.NINJA_CD; ninjaT = t; decir("🥷 ¡El accesorio ninja te protegió!"); return; }   // Ninja: un golpe gratis cada 30 s
+  cant *= 1 - DEFENSA_ACC;                                           // Tinte / Suéter
   jug.ultimoGolpe = t;
-  jug.vida = acotar(jug.vida - cant * (jp.fase === 4 ? 0.75 : 1), 0, VIDA_MAX);   // en la fase 2 los ataques pegan 25 % menos
+  jug.vida = acotar(jug.vida - cant * (jp.fase === 4 ? 0.75 : 1), 0, VIDA_MAX); moral = 0;   // en la fase 2 los ataques pegan 25 % menos · si te pegan, la moral se va a 0
   sacudir(7);
   if (jug.vida <= 0) terminar(false);
 }
@@ -935,9 +998,9 @@ function decir(txt) { elFrase.textContent = txt; elFrase.classList.add("ver"); f
 
 function aviso(o) { avisos.push(Object.assign({ t0: performance.now(), dano: 16, forma: "circulo" }, o)); }
 /* ►► ATAQUE "AGARRAR ARMAS": cuántas balas saca (antes era casi imposible de esquivar) */
-const ARMAS_CADA = [180, 130],      // ms entre disparo y disparo: normal · al 100 %   (antes 125 · 85)
-      ARMAS_A_LA_VEZ = 1,           // armas que disparan en cada disparo (antes 2)
-      ARMAS_ESCOPETAZO = 0.2;       // probabilidad de que salga un escopetazo de 3 (antes 0.4)
+const ARMAS_CADA = [230, 160],      // ms entre disparo y disparo: normal · al 100 %   (antes 125 · 85)
+      ARMAS_A_LA_VEZ = 2,           // armas que disparan en cada disparo
+      ARMAS_ESCOPETAZO = 0.3;       // probabilidad de que salga un escopetazo de 3
 function tiro(o) { proy.push(Object.assign({ t0: performance.now(), r: 0.42, dano: 12, vel: 9, nace: performance.now(), tipo: "peine" }, o)); }
 function dentroAviso(a, x, y) {
   const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
@@ -1294,7 +1357,7 @@ function resolver(ahora) {
     if (fuera(b.x, b.y, 0) || chocaMueble(b.x, b.y, 0.1) || ahora - b.t0 > 1600) { balas.splice(i, 1); continue; }
     if (Math.hypot(b.x - jp.x, b.y - jp.y) < jp.radio + 0.25) {
       balas.splice(i, 1);
-      if (jp.estado === "psico") continue;                           // mientras suena King Psycho no le entra nada
+      if (jpSinDano()) continue;                                     // King Psycho / tirado / se está armando el mecha: no le entra nada
       const db = b.dano || danoBala; jp.hp -= ahora < jp.vulnHasta ? db * 2 : db;                       // le entra el doble mientras está agotado
       if (jp.hp <= 0 && estadoJuego === "jugando") { if (jp.fase === 4 && !jp.psicoMax) entrarPsicoMax(); else jpTirado(); }
     }
@@ -1311,10 +1374,12 @@ function pasoJugador(ahora) {
   const enDash = ahora < jug.dashHasta;
   if (enDash) { mx = Math.cos(jug.dashAng); my = Math.sin(jug.dashAng); }
   else if (n) { mx /= n; my /= n; }
-  const v = (enDash ? DASH_VEL : VEL) * dt;
+  const corriendo = teclas.has("shift"); jug.corre = corriendo;
+  const v = (enDash ? DASH_VEL : corriendo ? VEL_CORRER : VEL_CAMINAR) * dt;
   revisarDesarme(ahora);
 
-  if (ahora < cuernoHasta) jug.vida = acotar(jug.vida + 6 * dt, 0, VIDA_MAX);   // cuerno: regeneración
+  { const tope = ahora < cuernoHasta ? 200 : 100; moral = moral < tope ? Math.min(tope, moral + MORAL_SUBE * dt) : tope;   // la moral sube sola
+    if (jug.vida > 0 && jug.vida < VIDA_MAX && moral > 0) jug.vida = acotar(jug.vida + CURA_POR_SEG * REGEN_ACC * (moral / 100) * dt, 0, VIDA_MAX); }   // y te cura según la moral
   if (jug.atrapado && (!estampa || jp.estado !== "estampar" || ahora - estampa.t0 > 5000)) { jug.atrapado = false; if (estampa && jp.estado !== "estampar") estampa = null; }   // nunca te quedas trabado
   if (jug.atrapado) { mx = 0; my = 0; }                                // atrapado por la gravedad o en manos de JP
   if (mx || my) {
@@ -1331,7 +1396,7 @@ function pasoJugador(ahora) {
       const ux = Math.cos(jug.ang), uy = Math.sin(jug.ang), dx = jp.x - jug.x, dy = jp.y - jug.y;
       const al = dx * ux + dy * uy, lat = Math.abs(-dx * uy + dy * ux);
       let largo = ARMA.alcance;
-      if (al > 0 && al < ARMA.alcance && lat < jp.radio + 0.2 && jp.estado !== "psico" && jp.estado !== "tirado") {
+      if (al > 0 && al < ARMA.alcance && lat < jp.radio + 0.2 && !jpSinDano()) {
         largo = al; jp.hp -= (ahora < jp.vulnHasta ? 2 : 1) * Math.round(danoBala * ARMA.mult);
         if (jp.hp <= 0 && estadoJuego === "jugando") { if (jp.fase === 4 && !jp.psicoMax) entrarPsicoMax(); else jpTirado(); }
       }
@@ -1341,22 +1406,30 @@ function pasoJugador(ahora) {
   }
 }
 function avisoAcc(t) { decir(t); }
+const TIENE_TP = accEquipado("mascara") || accEquipado("mascaraPopo"), TP_MAX = accEquipado("mascaraPopo") ? 2 : 1;   // la máscara manchada de popó: 2 TPs
+let tpCargas = TP_MAX;
+function tpRecargar(ahora) { while (tpCargas < TP_MAX && ahora >= tpListoEn) { tpCargas++; if (tpCargas < TP_MAX) tpListoEn += TP_COOLDOWN; } }
+function usarRaqueta() {                                               // V: parry con la raqueta de pádel
+  if (!accEquipado("raqueta") || estadoJuego !== "jugando") return;
+  const ahora = performance.now(); if (ahora < raquetaListoEn) { decir(`La raqueta se recupera: ${Math.ceil((raquetaListoEn - ahora) / 1000)} s.`); return; }
+  raquetaHasta = ahora + ACC_EF.RAQUETA_VENTANA; raquetaListoEn = ahora + ACC_EF.RAQUETA_CD; raquetaSwingT = ahora;
+}
 function teletransportar() {                                           // Máscara de Enderman: R te manda hacia el mouse
-  if (!accEquipado("mascara") || estadoJuego !== "jugando") return;
-  const ahora = performance.now();
-  if (ahora < tpListoEn) { avisoAcc(`La máscara se recupera: ${Math.ceil((tpListoEn - ahora) / 1000)} s.`); return; }
+  if (!TIENE_TP || estadoJuego !== "jugando") return;
+  const ahora = performance.now(); tpRecargar(ahora);
+  if (tpCargas <= 0) { avisoAcc(`La máscara se recupera: ${Math.ceil((tpListoEn - ahora) / 1000)} s.`); return; }
   const [wx, wy] = aMundo(raton[0], raton[1]), dx = wx - jug.x, dy = wy - jug.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, TP_RANGO / d);
   let nx = jug.x + dx * k, ny = jug.y + dy * k;
   for (let i = 0; i < 20 && choca(nx, ny, 0.3); i++) { nx -= dx / d * 0.3; ny -= dy / d * 0.3; }
   if (choca(nx, ny, 0.3)) return;
-  jug.x = nx; jug.y = ny; tpListoEn = ahora + TP_COOLDOWN; jug.invulHasta = ahora + 250; sacudir(6);   // invulnerable un instante, SIN hacer dash
+  if (tpCargas >= TP_MAX) tpListoEn = ahora + TP_COOLDOWN; tpCargas--; jug.x = nx; jug.y = ny; jug.invulHasta = ahora + 250; sacudir(6);   // invulnerable un instante, SIN hacer dash
 }
 function tocarCuerno() {                                               // Cuerno de guerra: C, te curas solo por 20 s
   if (!accEquipado("cuerno") || estadoJuego !== "jugando") return;
   const ahora = performance.now();
   if (ahora < cuernoListoEn) { avisoAcc(`El cuerno se está recuperando: ${Math.ceil((cuernoListoEn - ahora) / 1000)} s.`); return; }
-  cuernoHasta = ahora + CUERNO_DURA; cuernoListoEn = ahora + CUERNO_RECARGA;
-  avisoAcc("📯 ¡BWOOOOOM! Te curas solo por 20 segundos.");
+  cuernoHasta = ahora + CUERNO_DURA; cuernoListoEn = ahora + CUERNO_RECARGA; moral = Math.min(200, moral + 100);
+  avisoAcc("📯 ¡BWOOOOOM! +100 % de Moral por 20 segundos.");
 }
 function abrirMochila() {                                              // I: comida del mapa, igual que en tu inventario
   const m = $("mochila"); if (!m.hidden) { m.hidden = true; return; }
@@ -2328,6 +2401,10 @@ function dibujarJug() {
   c.fillStyle = ahora >= jug.dashListo ? "rgba(134,239,172,.9)" : "rgba(120,113,108,.6)";   // marquita del dash
   c.beginPath(); c.arc(px, py + S * 0.36, 4, 0, TAU); c.fill();
   dibujarTorta();
+  if (accEquipado("ninja") && ahora >= ninjaListoEn) { c.save(); c.strokeStyle = "rgba(148,163,184,.55)"; c.lineWidth = 2; c.setLineDash([3, 4]); c.beginPath(); c.arc(px, py - S * 0.45, S * 0.75, 0, TAU); c.stroke(); c.restore(); }   // escudo ninja listo
+  { const q = (ahora - ninjaT) / 500; if (q < 1) { c.save(); c.strokeStyle = `rgba(226,232,240,${1 - q})`; c.lineWidth = 5 * (1 - q); c.beginPath(); c.arc(px, py - S * 0.45, S * (0.8 + q), 0, TAU); c.stroke(); c.restore(); } }
+  { const q = (ahora - raquetaSwingT) / 400; if (q < 1) { c.save(); c.translate(px, py - S * 0.5); c.rotate(-1.2 + q * 2.6); c.font = `${Math.round(S * 0.9)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🏓", S * 0.55, 0); c.restore(); } }
+  { const q = (ahora - parryT) / 600; if (q < 1) { c.save(); c.globalAlpha = 1 - q; c.font = "900 20px system-ui"; c.textAlign = "center"; c.fillStyle = "#fde047"; c.strokeStyle = "#000"; c.lineWidth = 4; c.strokeText("¡PARRY!", px, py - S * 1.8 - q * 20); c.fillText("¡PARRY!", px, py - S * 1.8 - q * 20); c.restore(); } }
 }
 // Caja donde va JP mecha (y adonde llegan las piezas)
 function cajaMecha() { const [tx, ty] = P(jp.x, jp.y), hh = S * 4.4, w = hh * 609 / 646; return { x: tx - w / 2, y: ty - hh * 0.82, w, h: hh }; }
@@ -2535,7 +2612,7 @@ function dibujar() {
   balas.forEach(b => { const [qx, qy] = P(b.x, b.y);
     if (IMG_BALA.complete && IMG_BALA.naturalWidth) dibujarBalaSprite(b.ang, qx, qy, S * 0.8);
     else { c.fillStyle = "#fde047"; c.beginPath(); c.arc(qx, qy, 4, 0, TAU); c.fill(); } });
-  dibujarRayoCargado(ahora);
+  dibujarRayoCargado(ahora); pasoVerity(ahora); dibujarVerityAcc(ahora);
   rayos = rayos.filter(z => ahora - z.t0 < 160);
   rayos.forEach(z => { const [a1, b1] = P(z.x, z.y - 0.45), [a2, b2] = P(z.x2, z.y2 - 0.45), k = 1 - (ahora - z.t0) / 160;
     c.save(); c.lineCap = "round"; c.shadowColor = "#ef4444"; c.shadowBlur = 14;
@@ -2627,10 +2704,18 @@ function dibujar() {
   if (ahora < chinHasta) dibujarChin(ahora);
   { let hx = 246; const ic = (txt, listo, resta) => { rr(c, hx, alto - 88, 30, 28, 8, listo ? "rgba(63,209,132,.85)" : "rgba(0,0,0,.6)");
       c.fillStyle = "#fff"; c.font = "700 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(listo ? txt : String(resta), hx + 15, alto - 74); hx += 36; };
-    if (accEquipado("mascara")) ic("R", ahora >= tpListoEn, Math.ceil((tpListoEn - ahora) / 1000));
+    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `R×${tpCargas}` : "R", tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
+    if (accEquipado("ninja")) ic("🥷", ahora >= ninjaListoEn, Math.ceil((ninjaListoEn - ahora) / 1000));
+    if (accEquipado("raqueta")) ic("V", ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
     if (accEquipado("cuerno")) ic(ahora < cuernoHasta ? "📯" : "C", ahora >= cuernoListoEn || ahora < cuernoHasta, Math.ceil((cuernoListoEn - ahora) / 1000));
     if (TIENE_TORTA) { const lista = ahora >= tortaListaEn; ic("F", lista, Math.ceil((tortaListaEn - ahora) / 1000)); }   // la torta (F)
     if (Object.values(COMIDA).some(it => it.n > 0)) ic("I", true, 0); }
+  { const m = Math.round(moral), cc = ahora < cuernoHasta, wm = 150, ym = alto - 100;   // la MORAL, arriba de la vida
+    c.font = "800 12px system-ui"; c.textAlign = "left"; c.textBaseline = "middle"; c.lineWidth = 3; c.strokeStyle = "rgba(0,0,0,.8)";
+    const tm = `Moral · ${m}%${cc ? " 📯" : ""}`; c.fillStyle = m === 0 ? "#f87171" : cc ? "#fde047" : "#c4b5fd"; c.strokeText(tm, 18, ym - 9); c.fillText(tm, 18, ym - 9);
+    rr(c, 16, ym, wm, 7, 3.5, "rgba(255,255,255,.14)");
+    const gm = c.createLinearGradient(16, 0, 16 + wm, 0); gm.addColorStop(0, cc ? "#f59e0b" : "#8b5cf6"); gm.addColorStop(1, cc ? "#fde047" : "#c4b5fd");
+    if (m > 0) rr(c, 16, ym, Math.max(7, wm * Math.min(1, m / (cc ? 200 : 100))), 7, 3.5, gm); }
   rr(c, 16, alto - 84, 220, 20, 10, "rgba(0,0,0,.6)");
   rr(c, 19, alto - 81, 214 * (jug.vida / VIDA_MAX), 14, 7, jug.vida > 35 ? "#22c55e" : "#ef4444");
   c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(`Vida ${Math.ceil(jug.vida)}`, 26, alto - 74);
@@ -2639,7 +2724,7 @@ function dibujar() {
 }
 
 /* ---------- Fin y regreso al juego ---------- */
-function terminar(ganaste) { zumbidoVisor(false); rayoCargado = null; pararSande(); if (musica) musica.pause(); if (audioKing) { audioKing.pause(); audioKing = null; }
+function terminar(ganaste) { zumbidoVisor(false); rayoCargado = null; pararSande(); if (musica) { if (ganaste) fadeMusica(); else musica.pause(); } if (audioKing) { audioKing.pause(); audioKing = null; }
   if (estadoJuego !== "jugando") return;
   estadoJuego = "fin"; finT = performance.now();
   const st = leer(CLAVE, {}) || {};
@@ -2671,9 +2756,22 @@ function empezar() {
   musicaJefe();
 }
 /* ►► MÚSICA POR FASE: cada fase repite (loopea) solo su pedazo de la canción (en segundos)
-   Fase 1 (JP barbero): 0:00–1:40 · Fase 2 (JP mecha): 1:40–3:37 · Fase 3 (cyberpsicosis al 100 %): 3:38–4:58 */
-const TRAMOS_MUSICA = { 1: [0, 100], 2: [100, 217], 3: [218, 298] };
+   Fase 1 (JP barbero): 0:00–1:40 · Fase 2 (JP mecha): 1:06–3:37 · Fase 3 (cyberpsicosis al 100 %): 3:38–4:51 */
+const TRAMOS_MUSICA = { 1: [0, 100], 2: [66, 217], 3: [218, 291] };   // (la fase 2 empieza en 1:06)
 const MUSICA_100 = TRAMOS_MUSICA[3][0];
+let tramoPrevio = null, musicaFuera = false, musicaCallada = false;
+function callarMusica() {                                                // la pausa (con un fade cortito) mientras JP está tirado
+  if (!musica || musicaCallada) return; musicaCallada = true;
+  const v0 = musica.volume, t0 = performance.now(), m = musica;
+  const paso = () => { if (!musicaCallada) return; const q = Math.min(1, (performance.now() - t0) / 700); try { m.volume = v0 * (1 - q); } catch (e) {} if (q < 1) requestAnimationFrame(paso); else m.pause(); };
+  requestAnimationFrame(paso);
+}
+function fadeMusica(ms = 3000) {                                         // la canción se apaga poco a poco (al ganarle a JP)
+  if (!musica || musicaFuera) return; musicaFuera = true;
+  const v0 = musica.volume, t0 = performance.now(), m = musica;
+  const paso = () => { const q = Math.min(1, (performance.now() - t0) / ms); try { m.volume = v0 * (1 - q); } catch (e) {} if (q < 1) requestAnimationFrame(paso); else m.pause(); };
+  requestAnimationFrame(paso);
+}
 const tramoActual = () => TRAMOS_MUSICA[jp.psicoMax ? 3 : jp.fase === 4 ? 2 : 1];
 let musica = null, interactuo = false, intentoMusica = 0;
 ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, () => { if (!interactuo) { interactuo = true; if (estadoJuego !== "fin") musicaJefe(); } }));
@@ -2742,12 +2840,14 @@ $("btnLimpiar").addEventListener("click", () => { avisos = []; proy = []; trasto
 
 /* ---------- Entrada ---------- */
 addEventListener("keydown", ev => {
+  if (ev.key === "F2") { ev.preventDefault(); document.body.classList.toggle("debug"); return; }   // F2: muestra/esconde lo de prueba
   const k = ev.key.toLowerCase();
   if (k === " " || ev.code === "Space") { ev.preventDefault(); intentarDash(); return; }
   if (hack && ["1", "2", "3"].includes(k)) { ev.preventDefault(); teclaHack(+k); return; }
   if (k === "q" && !ev.repeat) { iniciarHack(); return; }
   if (k === "r" && !ev.repeat) { teletransportar(); return; }
   if (k === "c" && !ev.repeat) { tocarCuerno(); return; }
+  if (k === "v" && !ev.repeat) { usarRaqueta(); return; }
   if (k === "f" && !ev.repeat) { comerTorta(); return; }
   teclas.add(k);
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) ev.preventDefault();
@@ -2762,10 +2862,10 @@ lienzo.addEventListener("pointermove", ev => { raton = [ev.clientX, ev.clientY];
 let ultimo = performance.now();
 function bucle(ahora) {
   dt = Math.min(0.05, (ahora - ultimo) / 1000) * velJuego; ultimo = ahora;
-  if (interactuo && estadoJuego !== "fin" && (!musica || musica.paused) && ahora - intentoMusica > 1000) { intentoMusica = ahora; musicaJefe(); }
-  if (musica && !musica.paused && estadoJuego !== "fin") {            // cada fase loopea su pedazo de la canción
-    const [ini, fin] = tramoActual(), tc = musica.currentTime;
-    if (tc >= fin || tc < ini - 0.5) { try { musica.currentTime = ini; } catch (e) {} }
+  if (interactuo && !musicaFuera && !musicaCallada && estadoJuego !== "fin" && (!musica || musica.paused) && ahora - intentoMusica > 1000) { intentoMusica = ahora; musicaJefe(); }
+  if (musica && !musicaFuera && !musica.paused && estadoJuego !== "fin") {            // cada fase loopea su pedazo de la canción
+    const tr = tramoActual(), [ini, fin] = tr, tc = musica.currentTime, cambio = tr !== tramoPrevio; tramoPrevio = tr;
+    if (cambio || tc >= fin || tc < ini - 0.5) { try { musica.currentTime = ini; } catch (e) {} }   // al cambiar de fase, empieza su pedazo desde el inicio
   }
   if (estadoJuego === "jugando") { pasoJugador(ahora); pasoJP(ahora); resolver(ahora); }
   dibujar();
