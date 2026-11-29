@@ -2335,7 +2335,7 @@ function dibujarHackeo(ahora) {
     rr(c, x0 + 16, y0 + 104, (w - 32) * rest, 9, 4, rest > 0.3 ? "#22d3ee" : "#ef4444");
   } else {
     const listo = ahora >= hackListo, cerca = Math.hypot(jp.x - jug.x, jp.y - jug.y) <= HACK_RANGO, agotado = ahora < jp.vulnHasta;
-    const txt = !agotado ? "Cánsalo: solo se puede hackear cuando JP está AGOTADO" : !listo ? "Hackeo recargando…" : cerca ? "Q · ¡HACKEAR A JP!" : "¡Está agotado! Acércate para hackearlo";
+    const txt = !agotado ? "Cánsalo: solo se puede hackear cuando JP está AGOTADO" : !listo ? "Hackeo recargando…" : cerca ? `${window.mandoTexto?.("X") || "Q"} · ¡HACKEAR A JP!` : "¡Está agotado! Acércate para hackearlo";
     const ya = agotado && listo && cerca, pul = ya ? 1 + 0.05 * Math.sin(ahora / 110) : 1;
     c.font = `800 ${ya ? 24 : 17}px system-ui`; const tw = c.measureText(txt).width + 44, th = ya ? 58 : 44;
     c.save(); c.translate(ancho / 2, y0 + 80); c.scale(pul, pul);
@@ -2704,11 +2704,12 @@ function dibujar() {
   if (ahora < chinHasta) dibujarChin(ahora);
   { let hx = 246; const ic = (txt, listo, resta) => { rr(c, hx, alto - 88, 30, 28, 8, listo ? "rgba(63,209,132,.85)" : "rgba(0,0,0,.6)");
       c.fillStyle = "#fff"; c.font = "700 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(listo ? txt : String(resta), hx + 15, alto - 74); hx += 36; };
-    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `R×${tpCargas}` : "R", tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
+    const tec = (boton, tecla) => window.mandoTexto?.(boton) || tecla;
+    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `${tec("RB", "R")}×${tpCargas}` : tec("RB", "R"), tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
     if (accEquipado("ninja")) ic("🥷", ahora >= ninjaListoEn, Math.ceil((ninjaListoEn - ahora) / 1000));
-    if (accEquipado("raqueta")) ic("V", ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
-    if (accEquipado("cuerno")) ic(ahora < cuernoHasta ? "📯" : "C", ahora >= cuernoListoEn || ahora < cuernoHasta, Math.ceil((cuernoListoEn - ahora) / 1000));
-    if (TIENE_TORTA) { const lista = ahora >= tortaListaEn; ic("F", lista, Math.ceil((tortaListaEn - ahora) / 1000)); }   // la torta (F)
+    if (accEquipado("raqueta")) ic(tec("B", "V"), ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
+    if (accEquipado("cuerno")) ic(ahora < cuernoHasta ? "📯" : tec("R3", "C"), ahora >= cuernoListoEn || ahora < cuernoHasta, Math.ceil((cuernoListoEn - ahora) / 1000));
+    if (TIENE_TORTA) { const lista = ahora >= tortaListaEn; ic(tec("L3", "F"), lista, Math.ceil((tortaListaEn - ahora) / 1000)); }   // la torta (F)
     if (Object.values(COMIDA).some(it => it.n > 0)) ic("I", true, 0); }
   { const m = Math.round(moral), cc = ahora < cuernoHasta, wm = 150, ym = alto - 100;   // la MORAL, arriba de la vida
     c.font = "800 12px system-ui"; c.textAlign = "left"; c.textBaseline = "middle"; c.lineWidth = 3; c.strokeStyle = "rgba(0,0,0,.8)";
@@ -2838,6 +2839,34 @@ $("dano").addEventListener("input", ev => { danoBala = +ev.target.value; $("dano
 $("btnCurar").addEventListener("click", () => { jug.vida = VIDA_MAX; });
 $("btnLimpiar").addEventListener("click", () => { avisos = []; proy = []; trastos = []; errores = []; seguros = []; azulHasta = 0; });
 
+/* ---------- Mando (ver mando.js) ---------- */
+window.mandoOrigen = () => {                                          // dónde estás en la pantalla y si se pinta la mira
+  const [x, y] = P(jug.x, jug.y);
+  return [x, y, estadoJuego === "jugando" && (!sinArma || TIENE_TP), 0];
+};
+window.mandoEstado = () => {                                          // los botones que sirven AHORA MISMO
+  const ahora = performance.now(), lista = [];
+  const poner = (b, t, listoEn = 0, alerta = false) => {
+    const s = Math.ceil((listoEn - ahora) / 1000);
+    lista.push(s > 0 ? { b, t: `${t} (${s} s)`, apagado: true } : { b, t, alerta });
+  };
+  if (estadoJuego === "jugando") {
+    if (hack) { poner("X", "Hackeo: 1", 0, true); poner("Y", "Hackeo: 2", 0, true); poner("B", "Hackeo: 3", 0, true); }
+    else if (sinArma) poner("X", "Hackear a JP (agotado y cerca)", hackListo, ahora < jp.vulnHasta);
+    if (!sinArma) { poner("RT", "Disparar"); if (ARMA.rayo) poner("LT", "Rayo cargado (mantén)"); }
+    poner("A", "Dash");
+    poner("LB", "Correr");
+    if (TIENE_TP) { tpRecargar(ahora); poner("RB", TP_MAX > 1 ? `Teletransporte ×${tpCargas}` : "Teletransporte", tpCargas > 0 ? 0 : tpListoEn); }
+    if (!hack && accEquipado("raqueta")) poner("B", "Parry (raqueta)", raquetaListoEn);
+    if (accEquipado("cuerno")) poner("R3", "Cuerno", cuernoListoEn);
+    if (TIENE_TORTA) poner("L3", "Torta (cura todo)", tortaListaEn);
+  }
+  poner("SELECT", "Elegir botones");
+  poner("START", "Ajustes");
+  return lista;
+};
+window.mandoHackeando = () => !!hack;
+
 /* ---------- Entrada ---------- */
 addEventListener("keydown", ev => {
   if (ev.key === "F2") { ev.preventDefault(); document.body.classList.toggle("debug"); return; }   // F2: muestra/esconde lo de prueba
@@ -2873,5 +2902,6 @@ function bucle(ahora) {
 }
 requestAnimationFrame(bucle);
 </script>
+<script src="mando.js"></script>
 </body>
 </html>

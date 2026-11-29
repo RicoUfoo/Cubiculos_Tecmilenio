@@ -491,6 +491,37 @@
   }
 
   // ----- Controles -----
+  window.mandoOrigen = () => {                                        // para mando.js: dónde estás en la pantalla
+    let dx = (jug.x - cam.x) * UNIDAD, dy = (jug.y - 0.5 - cam.y) * UNIDAD;
+    if (giroMundo) { const c = Math.cos(giroMundo), s = Math.sin(giroMundo); [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
+    return [innerWidth / 2 + dx, innerHeight / 2 + dy, estado === "pelea" && faseIntro === "pelea" && !nav, 0];
+  };
+  // ¿Ya es el momento exacto del parry?
+  const parryYa = () => !!emb && (emb.lento || (emb.fase === "carga" ? EMB.tCarga - emb.e : emb.fase === "pausa" ? EMB.pausa - emb.e + EMB.tCarga : 99) <= EMB.ventana);
+  window.mandoEstado = () => {                                        // para mando.js: los botones que sirven AHORA MISMO
+    if (estado !== "pelea") return [{ b: "A", t: "Continuar", alerta: true }, { b: "SELECT", t: "Elegir botones" }, { b: "START", t: "Ajustes" }];
+    const ahora = performance.now(), lista = [];
+    const poner = (b, t, listoEn = 0, alerta = false) => {
+      const s = Math.ceil((listoEn - ahora) / 1000);
+      lista.push(s > 0 ? { b, t: `${t} (${s} s)`, apagado: true } : { b, t, alerta });
+    };
+    const peleando = faseIntro === "pelea";
+    if (emb) poner("B", "¡PARRY!", 0, parryYa());
+    if (ritmo) { poner("A", "¡Al ritmo!", 0, true); poner("Y", "Cancelar rayo"); }
+    if (peleando && !nav) {
+      poner("RT", "Disparar");
+      if (esVisor() && !ritmo) { poner("LT", "Rayo cargado (mantén)"); if (!gRota) poner("Y", "Rayo definitivo", rayoPListoEn); }
+    }
+    if (!ritmo) poner("A", "Dash");
+    poner("LB", "Correr");
+    if (TIENE_TP) { tpRecargar(ahora); poner("RB", TP_MAX > 1 ? `Teletransporte ×${tpCargas}` : "Teletransporte", tpCargas > 0 ? 0 : tpListoEn); }
+    if (!emb && accEquipado("raqueta")) poner("B", "Parry (raqueta)", raquetaListoEn);
+    if (accEquipado("cuerno")) poner("R3", "Cuerno", cuernoListoEn);
+    if (peleando && !tortaRota) poner("L3", "Torta (cura todo)", tortaListaEn);
+    poner("SELECT", "Elegir botones");
+    poner("START", "Ajustes");
+    return lista;
+  };
   addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
     if (k === " " && !e.repeat && estado === "pelea") { e.preventDefault(); if (ritmo) golpeRitmo(); else dashEspacio(); }   // con el rayo definitivo, ESPACIO es para el ritmo
@@ -1250,12 +1281,13 @@
     const ic = (txt, listo, resta, roto) => { rrH(hx, iy, 30 * R, 28 * R, 8 * R, roto ? "rgba(127,29,29,.8)" : listo ? "rgba(63,209,132,.85)" : "rgba(0,0,0,.6)");
       g.fillStyle = "#fff"; g.font = `700 ${12 * R}px system-ui`; g.textAlign = "center"; g.fillText(roto ? "✕" : listo ? txt : String(resta), hx + 15 * R, iy + 14 * R);
       if (roto) { g.font = `700 ${8 * R}px system-ui`; g.fillStyle = "#fecaca"; g.fillText(txt, hx + 24 * R, iy + 7 * R); } hx += 36 * R; };
-    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `R×${tpCargas}` : "R", tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
+    const tec = (boton, tecla) => window.mandoTexto?.(boton) || tecla;
+    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `${tec("RB", "R")}×${tpCargas}` : tec("RB", "R"), tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
     if (accEquipado("ninja")) ic("🥷", ahora >= ninjaListoEn, Math.ceil((ninjaListoEn - ahora) / 1000));
-    if (accEquipado("raqueta")) ic("V", ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
-    if (accEquipado("cuerno")) ic(conCuerno ? "📯" : "C", ahora >= cuernoListoEn || conCuerno, Math.ceil((cuernoListoEn - ahora) / 1000));
-    ic("F", ahora >= tortaListaEn, Math.ceil((tortaListaEn - ahora) / 1000), tortaRota);
-    if (esVisor()) ic("G", true, 0, gRota);
+    if (accEquipado("raqueta")) ic(tec("B", "V"), ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
+    if (accEquipado("cuerno")) ic(conCuerno ? "📯" : tec("R3", "C"), ahora >= cuernoListoEn || conCuerno, Math.ceil((cuernoListoEn - ahora) / 1000));
+    ic(tec("L3", "F"), ahora >= tortaListaEn, Math.ceil((tortaListaEn - ahora) / 1000), tortaRota);
+    if (esVisor()) ic(tec("Y", "G"), true, 0, gRota);
     g.textBaseline = "alphabetic";
     if (verityAcc.aplasta) aplastarVerity(performance.now(), UNIDAD * R);   // las 4 manos aplastan a Verity (encima de David)
     dibujarGRota();
@@ -1901,7 +1933,7 @@
       g.globalAlpha = 1 - q; g.fillStyle = "#fef08a"; g.beginPath(); g.arc(x, y, (4 + q * 14) * R, 0, Math.PI * 2); g.fill();
       g.font = `800 ${14 * R}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fff"; g.fillText(`-${c.n}`, x, y - (10 + q * 30) * R); });
     g.globalAlpha = 1; g.font = `800 ${13 * R}px system-ui`; g.textAlign = "left"; g.fillStyle = "#fde68a"; g.shadowColor = "#000"; g.shadowBlur = 6 * R;
-    g.fillText(`${ARMA.nombre}${armaPrestada ? " (prestada)" : ""} · ${ARMA.esRayo ? "clic: rayo · mantén P o el clic: cargado · G: " + (gRota ? "ROTO" : "definitivo") : "clic"}`, 16 * R, H - 122 * R);
+    g.fillText(window.mandoTexto?.("A") ? `${ARMA.nombre}${armaPrestada ? " (prestada)" : ""}` : `${ARMA.nombre}${armaPrestada ? " (prestada)" : ""} · ${ARMA.esRayo ? "clic: rayo · mantén P o el clic: cargado · G: " + (gRota ? "ROTO" : "definitivo") : "clic"}`, 16 * R, H - 122 * R);
     g.restore();
     dibujarVisor();
   }
@@ -2003,7 +2035,7 @@
     while (t < RITMO_MAX - 0.3) { notas.push({ t, ok: false }); t += huecos[Math.floor(Math.random() * huecos.length)]; }
     ritmo = { t: 0, notas, perfects: 0, flash: -9, texto: "" }; ritmoCv.style.display = "block";
     try { if (audioUltra) audioUltra.pause(); audioUltra = new Audio(AUDIO_RAYO_P); audioUltra.volume = Math.min(1, 0.85 * volSfx); audioUltra.play().catch(() => {}); } catch (e) {}
-    avisoVisor("¡Rayo de energía al máximo! Pulsa ESPACIO justo cuando las barras toquen la línea.");
+    avisoVisor(`¡Rayo de energía al máximo! Pulsa ${window.mandoTexto?.("A") || "ESPACIO"} justo cuando las barras toquen la línea.`);
   }
   function cancelarUltra(msj) {
     rayoUltra = null; ritmo = null; ritmoCv.style.display = "none"; rayoPListoEn = performance.now() + COOLDOWN_RAYO_P;
@@ -2055,7 +2087,7 @@
     q.textAlign = "center";
     if (r.t < RITMO_GRACIA) { q.font = "700 12px system-ui"; q.fillStyle = "#ffd6d2"; q.fillText(`¡Prepárate! ${(RITMO_GRACIA - r.t).toFixed(1)}`, W2 / 2, carril.y0 + 30); }
     if (r.t - r.flash < 0.45) { q.font = "900 20px system-ui"; q.fillStyle = "#ffe08a"; q.fillText(r.texto, W2 / 2, lineaY - 34); }
-    q.font = "700 11px system-ui"; q.fillStyle = "#ffd6d2"; q.fillText("ESPACIO", W2 / 2, H2 - 10);
+    q.font = "700 11px system-ui"; q.fillStyle = "#ffd6d2"; q.fillText(window.mandoTexto?.("A") || "ESPACIO", W2 / 2, H2 - 10);
   }
   // Dibujo de los tres rayos (con el mismo estilo del mapa)
   function linea(a, b, c2, d, ancho, col) { g.lineWidth = ancho; g.strokeStyle = col; g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); }
@@ -2627,9 +2659,9 @@
       g.save(); g.fillStyle = "rgba(10,10,30,.35)"; g.fillRect(0, 0, W, H);
       const s = u * (1.4 + 0.15 * pul);
       g.fillStyle = "#fde047"; g.strokeStyle = "#1f2937"; g.lineWidth = 4 * R; g.beginPath(); if (g.roundRect) g.roundRect(jx - s / 2, jy - u * 2.6 - s / 2, s, s, 10 * R); else g.rect(jx - s / 2, jy - u * 2.6 - s / 2, s, s); g.fill(); g.stroke();
-      g.fillStyle = "#1f2937"; g.font = `900 ${Math.round(s * 0.65)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Q", jx, jy - u * 2.6);
+      g.fillStyle = "#1f2937"; g.font = `900 ${Math.round(s * 0.65)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(window.mandoTexto?.("B") || "Q", jx, jy - u * 2.6);
       g.font = `900 ${Math.round(H * 0.05)}px Georgia, serif`; g.fillStyle = "#fef9c3"; g.shadowColor = "#000"; g.shadowBlur = 12 * R; g.textBaseline = "alphabetic";
-      g.fillText("¡PRESIONA Q PARA HACER PARRY!", W / 2, H * 0.8); g.restore();
+      g.fillText(`¡PRESIONA ${window.mandoTexto?.("B") || "Q"} PARA HACER PARRY!`, W / 2, H * 0.8); g.restore();
     }
     if (emb.critT && ahora - emb.critT < 500) {                         // destello rojo del crítico
       const q = (ahora - emb.critT) / 500; g.save(); g.fillStyle = `rgba(220,38,38,${0.55 * (1 - q)})`; g.fillRect(0, 0, W, H); g.restore(); }
@@ -2642,7 +2674,8 @@
       const ya = falta <= EMB.ventana, pul = 0.5 + 0.5 * Math.sin(ahora / 40);
       g.save(); g.textAlign = "center"; g.textBaseline = "top"; g.shadowColor = ya ? "#facc15" : "#000"; g.shadowBlur = (ya ? 22 : 8) * R;
       g.font = `900 ${Math.round(H * (ya ? 0.05 + 0.006 * pul : 0.034))}px Georgia, serif`; g.fillStyle = ya ? "#fef08a" : "rgba(226,232,240,.75)";
-      g.fillText(ya ? "¡PARRY! (Q)" : "PARRY (Q)", jx, jy + u * 1.3); g.restore();
+      const tecQ = window.mandoTexto?.("B") || "Q";
+      g.fillText(ya ? `¡PARRY! (${tecQ})` : `PARRY (${tecQ})`, jx, jy + u * 1.3); g.restore();
     }
     if (!emb.suelta) { g.save(); g.font = `800 ${Math.round(H * 0.028)}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fde68a"; g.shadowColor = "#000"; g.shadowBlur = 8 * R;
     g.fillText(`PARRY ${emb.exitos} / ${EMB.cargas}`, W / 2, H * 0.12); g.restore(); }
@@ -7500,5 +7533,6 @@
   decir(DISCURSO, aLaPelea);
 })();
 </script>
+<script src="mando.js"></script>
 </body>
 </html>
