@@ -63,6 +63,17 @@ const BASE = {
   musicaPianoSoul: "Musica/soul-within-dreamcore.mp3",  // piano del balcón · Soul Within Dreamcore (juego libre)
   musicaPianoZelda: "Musica/zeldas-lullaby.mp3",  // piano del balcón · Zelda's Lullaby (juego libre)
   musicaPianoNhelv: "Musica/nhelv.mp3",  // piano del balcón · Nhelv (juego libre)
+  // Texturas del piso: imagen que se repite y cuántas unidades del mundo mide cada repetición (sombra: 0 a 1, la oscurece)
+  texturas: {
+    cuarzo: { url: "Texturas/cuarzo.jpg", mide: 1.5 },   // explanada, balcón, cafetería y baños
+    cuarzoOscuro: { url: "Texturas/cuarzo.jpg", mide: 1.5, sombra: 0.22 },   // OXXO
+    madera: { url: "Texturas/madera.jpg", mide: 3.5 },   // salones
+    asfalto: { url: "Texturas/asfalto.jpg", mide: 5 },   // exterior: estacionamiento y frente de la escuela
+  },
+  // Banca de herrería del estacionamiento (silla de guardado): imagen con fondo transparente y cuántas se ponen en fila
+  bancaVerde: { url: "Texturas/banca-verde.png", piezas: 2 },
+  // Logotipo en el piso del OXXO: centro y ancho en coordenadas del plano del primer piso
+  logoOxxo: { url: "Texturas/oxxo-logo.png", x: 16.45, y: 21.45, ancho: 2.2 },
   claveColiseo: "espacio.coliseo.v1",
   claveDispositivo: "espacio.dispositivo.v1",
   clavePistola: "espacio.pistola.v1",
@@ -3387,6 +3398,26 @@ function montar(raiz, opciones = {}) {
   }
   function rectPiso(x, y, w, d, fill, stroke, lw = 1.5) { poli([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], fill, stroke, lw); }
   /* ---------- 5.7 Construcción del mundo ---------- */
+  // Piso con textura (cfg.texturas). Mientras la imagen no cargue (o si falta) se pinta el color de respaldo
+  const texturas = {};
+  function textura(nombre, respaldo) {
+    const def = cfg.texturas && cfg.texturas[nombre];
+    if (!def) return respaldo;
+    let t = texturas[nombre];
+    if (!t) { t = texturas[nombre] = { img: new Image(), patron: null }; t.img.src = new URL(def.url, document.baseURI).href; }
+    if (!t.patron && t.img.complete && t.img.naturalWidth) {
+      let fuente = t.img;
+      if (def.sombra) {
+        fuente = document.createElement("canvas"); fuente.width = t.img.naturalWidth; fuente.height = t.img.naturalHeight;
+        const g = fuente.getContext("2d"); g.drawImage(t.img, 0, 0);
+        g.fillStyle = `rgba(30,28,26,${def.sombra})`; g.fillRect(0, 0, fuente.width, fuente.height);
+      }
+      t.patron = c.createPattern(fuente, "repeat");
+      const k = def.mide * S2 / t.img.naturalWidth;      // anclada al mundo: se mueve junto con el piso
+      t.patron.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+    }
+    return t.patron || respaldo;
+  }
   const solidos = [], estaticos = [], decals = [];
   const dentro = {};                                  // id de cuarto -> jugador dentro
   const agregar = (cx, cy, h, fn, extra = {}) => estaticos.push(Object.assign({ k: cx + cy, h, fn, cy }, extra));
@@ -9417,15 +9448,24 @@ function montar(raiz, opciones = {}) {
 
     // Suelos por zona (estacionamiento, jardín, pasillos, salones, cafetería, tiendas)
     const zonas = [
-      [0, 0, 32, 6, "#7d8389"], [0, 6, 32, 6, "#7fb070"],
-      [9.9, 12, 27.2, 34, "#e8e1cf"], [0, 12, 4.9, 34, "#e8e1cf"],
-      [4.9, 12, 9.9, 16.7, "#cfe0e8"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8"], [4.9, 27.4, 9.9, 34, "#f0d9b5"],
-      [27.2, 12, 32, 16.5, "#cfe0e8"], [27.2, 16.5, 32, 22, "#cfe0e8"], [27.2, 22, 32, 28.3, "#cfe0e8"], [27.2, 28.3, 32, 34, "#cfe0e8"],
-      [14.0, 12, 22.9, 15.5, "#d8d2e6"], [14.4, 18, 18.5, 22.4, "#f3c9c0"], [18.7, 18, 23.0, 22.4, "#f7e2b8"]
+      [0, 0, 32, 12, "#7d8389", "asfalto"],                    // estacionamiento y frente de la escuela
+      [9.9, 12, 27.2, 34, "#e8e1cf", "cuarzo"], [0, 12, 4.9, 34, "#e8e1cf", "cuarzo"],
+      [4.9, 12, 9.9, 16.7, "#cfe0e8", "madera"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8", "madera"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8", "madera"], [4.9, 27.4, 9.9, 34, "#f0d9b5", "cuarzo"],
+      [27.2, 12, 32, 16.5, "#cfe0e8", "madera"], [27.2, 16.5, 32, 22, "#cfe0e8", "madera"], [27.2, 22, 32, 28.3, "#cfe0e8", "madera"], [27.2, 28.3, 32, 34, "#cfe0e8", "madera"],
+      [14.0, 12, 22.9, 15.5, "#d8d2e6"], [14.4, 18, 18.5, 22.4, "#c9c7c4", "cuarzoOscuro"], [18.7, 18, 23.0, 22.4, "#f7e2b8"]
     ];
     decals.push(() => {
       rectPiso(0, FY, PW, PH, PAL.piso, PAL.junta, 1);
-      zonas.forEach(([x0, y0, x1, y1, col]) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); rectPiso(a, b, c2 - a, d - b, col, PAL.junta, 1); });
+      zonas.forEach(([x0, y0, x1, y1, col, tex]) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); rectPiso(a, b, c2 - a, d - b, tex ? textura(tex, col) : col, PAL.junta, 1); });
+    });
+
+    // Logotipo del OXXO pintado en el piso, junto a la puerta
+    const imgOxxo = new Image(); imgOxxo.src = new URL(cfg.logoOxxo.url, document.baseURI).href;
+    decals.push(() => {
+      if (!imgOxxo.complete || !imgOxxo.naturalWidth) return;
+      const L = cfg.logoOxxo, [px, py] = P(...PL(L.x, L.y)), w = L.ancho * K * S2, h = w * imgOxxo.naturalHeight / imgOxxo.naturalWidth;
+      c.save(); rr(c, px - w / 2, py - h / 2, w, h, 12, "#fff"); c.clip();
+      c.drawImage(imgOxxo, px - w / 2, py - h / 2, w, h); c.restore();
     });
 
     // Rótulos del plano (texto en el suelo)
@@ -9474,7 +9514,7 @@ function montar(raiz, opciones = {}) {
     });
     // Silla de guardado (banca), junto a la mureta del estacionamiento
     const sg = PL(14.8, 6.3);
-    sofa("p1-silla-guardado", sg[0], sg[1], 4.0 * K, "#8a6b4f");
+    sofa("p1-silla-guardado", sg[0], sg[1], 4.0 * K, "#8a6b4f", cfg.bancaVerde);
 
     // Bajadas hacia el lobby: cajas sólidas junto a la columna izquierda
     [[3.1, 17.7, 4.9, 19.3], [2.8, 20.9, 4.9, 22.5]].forEach(p => {
@@ -9639,7 +9679,7 @@ function montar(raiz, opciones = {}) {
     // Piso de azulejo de los dos bloques
     decals.push(() => [IZQ, DER].forEach(([a, b]) => {
       const r = RECT(a, Y0, b, Y1);
-      rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], "#ccd4d7", PAL.junta, 1);
+      rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], textura("cuarzo", "#ccd4d7"), PAL.junta, 1);
     }));
     // Perímetro de la zona y muros que separan los dos bloques del pasillo de en medio
     muros([[0, Y1, 32, Y1], [0, Y0, 0, Y1], [32, Y0, 32, Y1], [IZQ[1], Y0, IZQ[1], Y1], [DER[0], Y0, DER[0], Y1]]);
@@ -9766,8 +9806,8 @@ function montar(raiz, opciones = {}) {
     const { x0, y0, x1, y1 } = pz, IZQ = 13, DER = 51.6, cortes = [0, 12, 24, 36, 48];
     decals.push(() => {
       rectPiso(x0, y0, x1 - x0, y1 - y0, "#e8e1cf", PAL.junta, 1);
-      rectPiso(x0, y0, IZQ, 48, "#cfe0e8", PAL.junta, 1);
-      rectPiso(DER, y0, x1 - DER, 48, "#cfe0e8", PAL.junta, 1);
+      rectPiso(x0, y0, IZQ, 48, textura("madera", "#cfe0e8"), PAL.junta, 1);               // salones
+      rectPiso(DER, y0, x1 - DER, 48, textura("madera", "#cfe0e8"), PAL.junta, 1);
     });
     // Perímetro
     muroLinea(x0, y0, x1, y0); muroLinea(x0, y1, x1, y1); muroLinea(x0, y0, x0, y1); muroLinea(x1, y0, x1, y1);
@@ -9873,9 +9913,20 @@ function montar(raiz, opciones = {}) {
       cil(x, y, r, 0, 0.14, tono(col, 0.78)); cil(x, y, r * 0.93, 0.1, 0.2, col); cil(x, y, r * 0.66, 0.28, 0.06, tono(col, 1.12));
     });
   }
-  function sofa(id, x, y, w, col) {
+  // dibujo (opcional): { url, piezas } para pintarlo con una imagen; si no carga, se ve el sofá de siempre
+  function sofa(id, x, y, w, col, dibujo = null) {
     const seats = [0, 1, 2].map(i => [x + (i + 0.5) * w / 3, y + 0.62, "S"]);
+    let img = null;
+    if (dibujo) { img = new Image(); img.src = new URL(dibujo.url, document.baseURI).href; }
     agregar(x + w / 2, y + 0.5, 1.1, () => {
+      if (img && img.complete && img.naturalWidth) {                       // sin deformar, apoyada en el borde sur
+        const n = dibujo.piezas || 1, [x0, y1] = P(x, y + 1.4), ancho = w * S2 / n, alto = ancho * img.naturalHeight / img.naturalWidth;
+        for (let i = 0; i < n; i++) {
+          c.fillStyle = "rgba(0,0,0,.22)"; c.beginPath(); c.ellipse(x0 + (i + 0.5) * ancho, y1 - 3, ancho * 0.42, 7, 0, 0, TAU); c.fill();   // sombra
+          c.drawImage(img, x0 + i * ancho, y1 - alto, ancho, alto);
+        }
+        return;
+      }
       caja(x, y, w, 0.3, 0.1, 0.9, col);
       caja(x, y + 0.3, w, 0.7, 0, 0.42, tono(col, 0.92));
       for (let i = 0; i < 3; i++) caja(x + 0.28 + i * (w - 0.56) / 3, y + 0.34, (w - 0.56) / 3 - 0.04, 0.62, 0.42, 0.12, tono(col, 1.12));
