@@ -2851,7 +2851,7 @@ function montar(raiz, opciones = {}) {
       audioUltra.volume = acotar(0.85 * volumen.sfx, 0, 1);
       audioUltra.play().catch(() => {});
     } catch (e) { /* si el navegador bloquea el audio, el rayo sigue funcionando igual */ }
-    avisar("¡Rayo de energía al máximo! Pulsa ESPACIO justo cuando las barras toquen la línea.");
+    avisar(`¡Rayo de energía al máximo! Pulsa ${window.mandoTexto?.("A") || "ESPACIO"} justo cuando las barras toquen la línea.`);
     anunciar("Rayo de energía máximo activado. Minijuego de ritmo: pulsa espacio cuando las barras lleguen a la línea.");
   }
   function cancelarRayoUltra(msj) {
@@ -2946,7 +2946,7 @@ function montar(raiz, opciones = {}) {
     g.textAlign = "center";
     if (r.t < RITMO_GRACIA) { g.font = "700 12px system-ui"; g.fillStyle = "#ffd6d2"; g.fillText(`¡Prepárate! ${(RITMO_GRACIA - r.t).toFixed(1)}`, W2 / 2, carril.y0 + 30); }
     if (r.t - r.flash < 0.45) { g.font = "900 20px system-ui"; g.fillStyle = "#ffe08a"; g.fillText(r.texto, W2 / 2, lineaY - 34); }
-    g.font = "700 11px system-ui"; g.fillStyle = "#ffd6d2"; g.fillText("ESPACIO", W2 / 2, H2 - 10);
+    g.font = "700 11px system-ui"; g.fillStyle = "#ffd6d2"; g.fillText(window.mandoTexto?.("A") || "ESPACIO", W2 / 2, H2 - 10);
   }
   function rrPath(g, x, y, w, h, rad) { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); }
   function sonidoTono(freq, dur) {
@@ -10461,6 +10461,36 @@ function montar(raiz, opciones = {}) {
     const sx = (px - r.left - r.width / 2) / zoom + cam.px, sy = (py - r.top - r.height / 2) / zoom + cam.py;
     return [sx / S2, sy / S2];
   }
+  // Para mando.js: dónde estás en la pantalla (inverso de aMundo), si hay que pintar la mira y cuánto sube (el visor dispara desde la cabeza)
+  window.mandoOrigen = () => {
+    const r = lienzo.getBoundingClientRect();
+    return [r.left + r.width / 2 + (jug.x * S2 - (cam.px || 0)) * zoom, r.top + r.height / 2 + (jug.y * S2 - (cam.py || 0)) * zoom,
+      (tienePistola || tieneTP()) && !panelId, armaActual && armaActual.esRayo ? -40 * zoom : 0];
+  };
+  // Para mando.js: los botones que sirven AHORA MISMO, según lo que esté haciendo el jugador
+  window.mandoEstado = () => {
+    const ahora = performance.now(), lista = [];
+    const poner = (b, t, listoEn = 0, alerta = false) => {
+      const s = Math.ceil((listoEn - ahora) / 1000);
+      lista.push(s > 0 ? { b, t: `${t} (${s} s)`, apagado: true } : { b, t, alerta });
+    };
+    if (ritmo) { poner("A", "¡Al ritmo!", 0, true); if (armaActual && armaActual.esRayo) poner("Y", "Cancelar rayo"); }
+    if (cercano && !panelId) poner("X", cercanoEsNPC ? `${cercano.etiquetaAccion || "Hablar con"} ${cercano.nombre}` : `Ver ${cercano.nombre}`, 0, true);
+    if (panelId) poner("B", "Cerrar detalle");
+    else if (armaActual) {
+      poner("RT", "Disparar");
+      if (armaActual.esRayo && !ritmo) { poner("LT", "Rayo cargado (mantén)"); poner("Y", "Rayo definitivo", rayoPListoEn); }
+    }
+    if (!ritmo) poner("A", "Dash");
+    poner("LB", "Correr");
+    if (!panelId && tieneTP()) { const listo = tpPuede(ahora); poner("RB", tpMax() > 1 ? `Teletransporte ×${tpCargas}` : "Teletransporte", listo ? 0 : tpListoEn); }
+    if (!panelId && accEquipado("raqueta")) poner("B", "Parry (raqueta)", raquetaListoEn);
+    if (!panelId && accEquipado("cuerno")) poner("R3", "Cuerno", cuernoListoEn);
+    if (!panelId && tieneTorta()) poner("L3", "Torta (cura todo)", tortaListaEn);
+    poner("SELECT", "Elegir botones");
+    poner("START", "Cursor");
+    return lista;
+  };
   const etiquetasPantalla = [];
   let arrastre = null;
   lienzo.addEventListener("pointerdown", ev => {
