@@ -5,7 +5,7 @@
 1:39 {enorme, rojo} And now you'll pay the price
 1:41.8 {enorme, rojo, glitch} With your sacred life
 1:44 {enorme, rojo, glitchintenso} When you ascend past yourself
-1:47 enorme, {rojo, glitchintenso} You will gaze down below
+1:47 {enorme, rojo, glitchintenso} You will gaze down below
 1:49.5 {enorme, temblorintenso} A reflection of exactly 
 1:52 {enorme, frente, caos} how far you've come
 1:54 {enorme, rojo, temblorintenso} Well, don't you want to shine?
