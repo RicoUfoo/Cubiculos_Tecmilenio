@@ -4,7 +4,8 @@
    Archivo independiente: lee el mando y lo traduce a las mismas teclas y movimientos
    de puntero que ya usa el juego. Se carga en mapa.html, plano-espiritual.html y barberia-jp.html.
 
-   Los nombres de botones son los de Xbox (en PlayStation: A = ✕, B = ○, X = □, Y = △).
+   Los nombres de botones son los de Xbox y valen por posición (en PlayStation: A = ✕, B = ○, X = □, Y = △;
+   en Nintendo: A = B, B = A, X = Y, Y = X). La guía en pantalla usa los iconos de la carpeta Mando/.
 
    JUGANDO                                  EN MENÚS, DIÁLOGOS Y MINIJUEGOS
      Stick izq. / cruceta  moverse            Cruceta / stick izq.  elegir botón o moverse
@@ -132,21 +133,45 @@ function colocar(el, padre, x, y) {
   el.style.top = (y - base.top) + "px";
 }
 /* ---------- Guía de botones según la situación ---------- */
-const XBOX = { A: ["A", "#3f9e3f"], B: ["B", "#d0342c"], X: ["X", "#2467c9"], Y: ["Y", "#c79200"], LB: ["LB"], RB: ["RB"], LT: ["LT"], RT: ["RT"],
-  L3: ["L3"], R3: ["R3"], SELECT: ["⧉ Back"], START: ["☰ Start"], CRUZ: ["✚"], LS: ["L ◉"], RS: ["R ◉"] };
-const PLAY = { ...XBOX, A: ["✕", "#4a6fd0"], B: ["○", "#d0342c"], X: ["□", "#b0579e"], Y: ["△", "#2f9c7c"], LB: ["L1"], RB: ["R1"], LT: ["L2"], RT: ["R2"],
-  SELECT: ["Share"], START: ["Options"] };
-let botonera = XBOX;                    // cambia a PLAY si el mando es de PlayStation
+// Cada botón se nombra por su POSICIÓN estándar (la de Xbox). El texto es lo que trae impreso cada plataforma
+// y el icono sale de Mando/<id>/<botón>.png. En Nintendo, A/B y X/Y vienen cruzados respecto a Xbox.
+const XBOX = { id: "xbox", A: "A", B: "B", X: "X", Y: "Y", LB: "LB", RB: "RB", LT: "LT", RT: "RT",
+  L3: "L3", R3: "R3", SELECT: "⧉ Back", START: "☰ Start", CRUZ: "✚", LS: "L ◉", RS: "R ◉" };
+const PLAY = { ...XBOX, id: "ps", A: "✕", B: "○", X: "□", Y: "△", LB: "L1", RB: "R1", LT: "L2", RT: "R2", SELECT: "Share", START: "Options" };
+const NINTENDO = { ...XBOX, id: "nintendo", A: "B", B: "A", X: "Y", Y: "X", LB: "L", RB: "R", LT: "ZL", RT: "ZR", SELECT: "−", START: "+" };
+let botonera = XBOX;                    // cambia según el mando conectado
+function detectarBotonera(id = "") {
+  if (/xbox|xinput/i.test(id)) return XBOX;
+  if (/057e|nintendo|joy-?con|pro controller|switch/i.test(id)) return NINTENDO;
+  if (/054c|playstation|dualsense|dualshock|wireless controller/i.test(id)) return PLAY;
+  return XBOX;
+}
+const CARPETA_ICONOS = new URL("Mando/", document.currentScript.src).href;
+// Icono del botón en la plataforma actual; si la imagen falta, se queda el texto.
+function icono(b) {
+  const img = document.createElement("img");
+  img.className = "mando-icono"; img.alt = botonera[b];
+  if (botonera.id !== "nintendo" && "ABXY".includes(b)) img.classList.add("mando-icono--color");   // estos conservan su color
+  if (botonera.id === "ps" && (b === "SELECT" || b === "START")) img.classList.add("mando-icono--alto");   // llevan letrero
+  img.onerror = () => { const t = document.createElement("b"); t.textContent = img.alt; img.replaceWith(t); };
+  img.src = `${CARPETA_ICONOS}${botonera.id}/${b}.png`;
+  return img;
+}
 
 const estilo = document.createElement("style");
 estilo.textContent = `
   .mando-ayuda { position:fixed; left:0; top:0; pointer-events:none; z-index:2147483645; font:700 13px/1.2 system-ui,sans-serif; }
   .mando-ayuda ul { display:flex; flex-direction:column; align-items:flex-end; gap:5px; margin:0; padding:0; list-style:none; width:max-content; }
   .mando-ayuda--fila ul { flex-direction:row; flex-wrap:wrap; justify-content:center; max-width:calc(100vw - 24px); }
-  .mando-ayuda li { display:flex; align-items:center; gap:8px; padding:4px 6px 4px 12px; border-radius:999px; background:rgba(8,10,18,.82); color:#fff; border:2px solid rgba(255,255,255,.18); white-space:nowrap; }
+  .mando-ayuda li { display:flex; align-items:center; gap:8px; padding:4px 6px 4px 12px; border-radius:999px; background:rgba(7,48,31,.92); color:#eaf6ef; border:2px solid transparent; box-shadow:0 6px 18px rgba(0,0,0,.25); white-space:nowrap; }
   .mando-ayuda li.alerta { border-color:#ffd84a; box-shadow:0 0 12px #ffd84a; }
   .mando-ayuda li.apagado { opacity:.5; }
-  .mando-ayuda b, .mando-boton { display:inline-grid; place-items:center; min-width:24px; height:24px; padding:0 6px; box-sizing:border-box; border-radius:12px; background:#454b5c; color:#fff; font:800 12px system-ui,sans-serif; border:2px solid rgba(255,255,255,.75); }`;
+  .mando-ayuda b { display:inline-grid; place-items:center; min-width:24px; height:24px; padding:0 6px; box-sizing:border-box; border-radius:12px; background:#454b5c; color:#fff; font:800 12px system-ui,sans-serif; border:2px solid rgba(255,255,255,.75); }
+  .mando-icono { display:block; height:30px; width:auto; filter:invert(.94); }   /* los dibujos en negro se ven claros sobre el verde */
+  .mando-icono--color { filter:brightness(1.4); }
+  .mando-icono--alto { height:38px; }
+  .ee-pista kbd.mando-boton { display:inline-flex; align-items:center; flex:none; min-width:0; height:auto; padding:0; border:0; background:none; box-shadow:none; }
+  .ee-pista:has(.mando-boton):not([hidden]) { display:flex; align-items:center; gap:10px; }`;
 document.head.appendChild(estilo);
 const ayuda = document.createElement("div");
 ayuda.className = "mando-ayuda";
@@ -156,7 +181,7 @@ const listaAyuda = ayuda.appendChild(document.createElement("ul"));
 let firmaAyuda = "";
 
 // El juego pregunta qué texto poner en sus avisos: el botón del mando, o null si se está usando teclado.
-window.mandoTexto = b => usandoMando ? botonera[b][0] : null;
+window.mandoTexto = b => usandoMando ? botonera[b] : null;
 
 const h = (b, t, alerta = false) => ({ b, t, alerta });
 function ayudaMenu(dlg) {
@@ -187,15 +212,13 @@ function ayudaActual(dlg) {
 function pintarAyuda(dlg) {
   if (!usandoMando) { colocar(ayuda, null, null); return; }
   const lista = ayudaActual(dlg);
-  const firma = JSON.stringify([botonera === PLAY, lista]);
+  const firma = JSON.stringify([botonera.id, lista]);
   if (firma !== firmaAyuda) {
     firmaAyuda = firma;
     listaAyuda.replaceChildren(...lista.map(({ b, t, alerta, apagado }) => {
-      const li = document.createElement("li"), icono = document.createElement("b");
+      const li = document.createElement("li");
       li.className = (alerta ? "alerta " : "") + (apagado ? "apagado" : "");
-      icono.textContent = botonera[b][0];
-      if (botonera[b][1]) icono.style.background = botonera[b][1];
-      li.append(t, icono);
+      li.append(t, icono(b));
       return li;
     }));
   }
@@ -216,13 +239,16 @@ function pintarAyuda(dlg) {
 function pintarPista() {
   const pie = document.getElementById("pista");               // pelea final: "CLIC O ESPACIO PARA CONTINUAR"
   if (pie) {
-    const t = usandoMando ? `PRESIONA ${botonera.A[0]} PARA CONTINUAR` : "CLIC O ESPACIO PARA CONTINUAR";
+    const t = usandoMando ? `PRESIONA ${botonera.A} PARA CONTINUAR` : "CLIC O ESPACIO PARA CONTINUAR";
     if (pie.textContent !== t) pie.textContent = t;
   }
   const k = document.querySelector(".ee-pista kbd");
   if (!k) return;
-  const texto = usandoMando ? botonera.X[0] : "E";
-  if (k.textContent !== texto) { k.textContent = texto; k.classList.toggle("mando-boton", usandoMando); k.style.background = usandoMando ? botonera.X[1] : ""; }
+  const marcaK = usandoMando ? botonera.id : "";                    // solo se redibuja cuando cambia
+  if ((k.dataset.mando || "") !== marcaK) {
+    k.dataset.mando = marcaK; k.classList.toggle("mando-boton", usandoMando);
+    if (usandoMando) k.replaceChildren(icono("X")); else k.textContent = "E";
+  }
 }
 
 function pintarCursor(dlg) {
@@ -474,7 +500,7 @@ function cuadro(ahora) {
   const botones = m.buttons.map(b => b.pressed || b.value > 0.5);
   const izq = stick(m, 0), der = stick(m, 2, ZONA_MUERTA_MIRA);
   const activo = botones.some(Boolean) || izq.l > 0 || der.l > 0;
-  botonera = /054c|playstation|dualsense|dualshock|wireless controller/i.test(m.id || "") && !/xbox/i.test(m.id) ? PLAY : XBOX;
+  botonera = detectarBotonera(m.id || "");
   if (!usandoMando) {
     if (!activo) return;                // no interfiere con teclado/ratón hasta que toques el mando
     usandoMando = true;
