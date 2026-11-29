@@ -491,37 +491,6 @@
   }
 
   // ----- Controles -----
-  window.mandoOrigen = () => {                                        // para mando.js: dónde estás en la pantalla
-    let dx = (jug.x - cam.x) * UNIDAD, dy = (jug.y - 0.5 - cam.y) * UNIDAD;
-    if (giroMundo) { const c = Math.cos(giroMundo), s = Math.sin(giroMundo); [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
-    return [innerWidth / 2 + dx, innerHeight / 2 + dy, estado === "pelea" && faseIntro === "pelea" && !nav, 0];
-  };
-  // ¿Ya es el momento exacto del parry?
-  const parryYa = () => !!emb && (emb.lento || (emb.fase === "carga" ? EMB.tCarga - emb.e : emb.fase === "pausa" ? EMB.pausa - emb.e + EMB.tCarga : 99) <= EMB.ventana);
-  window.mandoEstado = () => {                                        // para mando.js: los botones que sirven AHORA MISMO
-    if (estado !== "pelea") return [{ b: "A", t: "Continuar", alerta: true }, { b: "SELECT", t: "Elegir botones" }, { b: "START", t: "Ajustes" }];
-    const ahora = performance.now(), lista = [];
-    const poner = (b, t, listoEn = 0, alerta = false) => {
-      const s = Math.ceil((listoEn - ahora) / 1000);
-      lista.push(s > 0 ? { b, t: `${t} (${s} s)`, apagado: true } : { b, t, alerta });
-    };
-    const peleando = faseIntro === "pelea";
-    if (emb) poner("B", "¡PARRY!", 0, parryYa());
-    if (ritmo) { poner("A", "¡Al ritmo!", 0, true); poner("Y", "Cancelar rayo"); }
-    if (peleando && !nav) {
-      poner("RT", "Disparar");
-      if (esVisor() && !ritmo) { poner("LT", "Rayo cargado (mantén)"); if (!gRota) poner("Y", "Rayo definitivo", rayoPListoEn); }
-    }
-    if (!ritmo) poner("A", "Dash");
-    poner("LB", "Correr");
-    if (TIENE_TP) { tpRecargar(ahora); poner("RB", TP_MAX > 1 ? `Teletransporte ×${tpCargas}` : "Teletransporte", tpCargas > 0 ? 0 : tpListoEn); }
-    if (!emb && accEquipado("raqueta")) poner("B", "Parry (raqueta)", raquetaListoEn);
-    if (accEquipado("cuerno")) poner("R3", "Cuerno", cuernoListoEn);
-    if (peleando && !tortaRota) poner("L3", "Torta (cura todo)", tortaListaEn);
-    poner("SELECT", "Elegir botones");
-    poner("START", "Ajustes");
-    return lista;
-  };
   addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
     if (k === " " && !e.repeat && estado === "pelea") { e.preventDefault(); if (ritmo) golpeRitmo(); else dashEspacio(); }   // con el rayo definitivo, ESPACIO es para el ritmo
@@ -1281,13 +1250,12 @@
     const ic = (txt, listo, resta, roto) => { rrH(hx, iy, 30 * R, 28 * R, 8 * R, roto ? "rgba(127,29,29,.8)" : listo ? "rgba(63,209,132,.85)" : "rgba(0,0,0,.6)");
       g.fillStyle = "#fff"; g.font = `700 ${12 * R}px system-ui`; g.textAlign = "center"; g.fillText(roto ? "✕" : listo ? txt : String(resta), hx + 15 * R, iy + 14 * R);
       if (roto) { g.font = `700 ${8 * R}px system-ui`; g.fillStyle = "#fecaca"; g.fillText(txt, hx + 24 * R, iy + 7 * R); } hx += 36 * R; };
-    const tec = (boton, tecla) => window.mandoTexto?.(boton) || tecla;
-    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `${tec("RB", "R")}×${tpCargas}` : tec("RB", "R"), tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
+    if (TIENE_TP) { tpRecargar(ahora); ic(TP_MAX > 1 ? `R×${tpCargas}` : "R", tpCargas > 0, Math.ceil((tpListoEn - ahora) / 1000)); }
     if (accEquipado("ninja")) ic("🥷", ahora >= ninjaListoEn, Math.ceil((ninjaListoEn - ahora) / 1000));
-    if (accEquipado("raqueta")) ic(tec("B", "V"), ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
-    if (accEquipado("cuerno")) ic(conCuerno ? "📯" : tec("R3", "C"), ahora >= cuernoListoEn || conCuerno, Math.ceil((cuernoListoEn - ahora) / 1000));
-    ic(tec("L3", "F"), ahora >= tortaListaEn, Math.ceil((tortaListaEn - ahora) / 1000), tortaRota);
-    if (esVisor()) ic(tec("Y", "G"), true, 0, gRota);
+    if (accEquipado("raqueta")) ic("V", ahora >= raquetaListoEn, Math.ceil((raquetaListoEn - ahora) / 1000));
+    if (accEquipado("cuerno")) ic(conCuerno ? "📯" : "C", ahora >= cuernoListoEn || conCuerno, Math.ceil((cuernoListoEn - ahora) / 1000));
+    ic("F", ahora >= tortaListaEn, Math.ceil((tortaListaEn - ahora) / 1000), tortaRota);
+    if (esVisor()) ic("G", true, 0, gRota);
     g.textBaseline = "alphabetic";
     if (verityAcc.aplasta) aplastarVerity(performance.now(), UNIDAD * R);   // las 4 manos aplastan a Verity (encima de David)
     dibujarGRota();
@@ -1933,7 +1901,7 @@
       g.globalAlpha = 1 - q; g.fillStyle = "#fef08a"; g.beginPath(); g.arc(x, y, (4 + q * 14) * R, 0, Math.PI * 2); g.fill();
       g.font = `800 ${14 * R}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fff"; g.fillText(`-${c.n}`, x, y - (10 + q * 30) * R); });
     g.globalAlpha = 1; g.font = `800 ${13 * R}px system-ui`; g.textAlign = "left"; g.fillStyle = "#fde68a"; g.shadowColor = "#000"; g.shadowBlur = 6 * R;
-    g.fillText(window.mandoTexto?.("A") ? `${ARMA.nombre}${armaPrestada ? " (prestada)" : ""}` : `${ARMA.nombre}${armaPrestada ? " (prestada)" : ""} · ${ARMA.esRayo ? "clic: rayo · mantén P o el clic: cargado · G: " + (gRota ? "ROTO" : "definitivo") : "clic"}`, 16 * R, H - 122 * R);
+    g.fillText(`${ARMA.nombre}${armaPrestada ? " (prestada)" : ""} · ${ARMA.esRayo ? "clic: rayo · mantén P o el clic: cargado · G: " + (gRota ? "ROTO" : "definitivo") : "clic"}`, 16 * R, H - 122 * R);
     g.restore();
     dibujarVisor();
   }
@@ -2035,7 +2003,7 @@
     while (t < RITMO_MAX - 0.3) { notas.push({ t, ok: false }); t += huecos[Math.floor(Math.random() * huecos.length)]; }
     ritmo = { t: 0, notas, perfects: 0, flash: -9, texto: "" }; ritmoCv.style.display = "block";
     try { if (audioUltra) audioUltra.pause(); audioUltra = new Audio(AUDIO_RAYO_P); audioUltra.volume = Math.min(1, 0.85 * volSfx); audioUltra.play().catch(() => {}); } catch (e) {}
-    avisoVisor(`¡Rayo de energía al máximo! Pulsa ${window.mandoTexto?.("A") || "ESPACIO"} justo cuando las barras toquen la línea.`);
+    avisoVisor("¡Rayo de energía al máximo! Pulsa ESPACIO justo cuando las barras toquen la línea.");
   }
   function cancelarUltra(msj) {
     rayoUltra = null; ritmo = null; ritmoCv.style.display = "none"; rayoPListoEn = performance.now() + COOLDOWN_RAYO_P;
@@ -2087,7 +2055,7 @@
     q.textAlign = "center";
     if (r.t < RITMO_GRACIA) { q.font = "700 12px system-ui"; q.fillStyle = "#ffd6d2"; q.fillText(`¡Prepárate! ${(RITMO_GRACIA - r.t).toFixed(1)}`, W2 / 2, carril.y0 + 30); }
     if (r.t - r.flash < 0.45) { q.font = "900 20px system-ui"; q.fillStyle = "#ffe08a"; q.fillText(r.texto, W2 / 2, lineaY - 34); }
-    q.font = "700 11px system-ui"; q.fillStyle = "#ffd6d2"; q.fillText(window.mandoTexto?.("A") || "ESPACIO", W2 / 2, H2 - 10);
+    q.font = "700 11px system-ui"; q.fillStyle = "#ffd6d2"; q.fillText("ESPACIO", W2 / 2, H2 - 10);
   }
   // Dibujo de los tres rayos (con el mismo estilo del mapa)
   function linea(a, b, c2, d, ancho, col) { g.lineWidth = ancho; g.strokeStyle = col; g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); }
@@ -2659,9 +2627,9 @@
       g.save(); g.fillStyle = "rgba(10,10,30,.35)"; g.fillRect(0, 0, W, H);
       const s = u * (1.4 + 0.15 * pul);
       g.fillStyle = "#fde047"; g.strokeStyle = "#1f2937"; g.lineWidth = 4 * R; g.beginPath(); if (g.roundRect) g.roundRect(jx - s / 2, jy - u * 2.6 - s / 2, s, s, 10 * R); else g.rect(jx - s / 2, jy - u * 2.6 - s / 2, s, s); g.fill(); g.stroke();
-      g.fillStyle = "#1f2937"; g.font = `900 ${Math.round(s * 0.65)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(window.mandoTexto?.("B") || "Q", jx, jy - u * 2.6);
+      g.fillStyle = "#1f2937"; g.font = `900 ${Math.round(s * 0.65)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Q", jx, jy - u * 2.6);
       g.font = `900 ${Math.round(H * 0.05)}px Georgia, serif`; g.fillStyle = "#fef9c3"; g.shadowColor = "#000"; g.shadowBlur = 12 * R; g.textBaseline = "alphabetic";
-      g.fillText(`¡PRESIONA ${window.mandoTexto?.("B") || "Q"} PARA HACER PARRY!`, W / 2, H * 0.8); g.restore();
+      g.fillText("¡PRESIONA Q PARA HACER PARRY!", W / 2, H * 0.8); g.restore();
     }
     if (emb.critT && ahora - emb.critT < 500) {                         // destello rojo del crítico
       const q = (ahora - emb.critT) / 500; g.save(); g.fillStyle = `rgba(220,38,38,${0.55 * (1 - q)})`; g.fillRect(0, 0, W, H); g.restore(); }
@@ -2674,8 +2642,7 @@
       const ya = falta <= EMB.ventana, pul = 0.5 + 0.5 * Math.sin(ahora / 40);
       g.save(); g.textAlign = "center"; g.textBaseline = "top"; g.shadowColor = ya ? "#facc15" : "#000"; g.shadowBlur = (ya ? 22 : 8) * R;
       g.font = `900 ${Math.round(H * (ya ? 0.05 + 0.006 * pul : 0.034))}px Georgia, serif`; g.fillStyle = ya ? "#fef08a" : "rgba(226,232,240,.75)";
-      const tecQ = window.mandoTexto?.("B") || "Q";
-      g.fillText(ya ? `¡PARRY! (${tecQ})` : `PARRY (${tecQ})`, jx, jy + u * 1.3); g.restore();
+      g.fillText(ya ? "¡PARRY! (Q)" : "PARRY (Q)", jx, jy + u * 1.3); g.restore();
     }
     if (!emb.suelta) { g.save(); g.font = `800 ${Math.round(H * 0.028)}px system-ui`; g.textAlign = "center"; g.fillStyle = "#fde68a"; g.shadowColor = "#000"; g.shadowBlur = 8 * R;
     g.fillText(`PARRY ${emb.exitos} / ${EMB.cargas}`, W / 2, H * 0.12); g.restore(); }
@@ -3981,8 +3948,8 @@
     ancho: 1.7,         // ►► qué tan ancha es la súper embestida (casillas, de cada lado)
     dano: 30,           // ►► vida que quita la súper embestida
     rift: 4,            // ►► segundos que se queda abierto el rift (partiendo el mapa)
-    anchoRift: 8,       // ►► qué tan GORDO se hace el rift (casillas, de cada lado) — ¡hay que correr!
-    abreRift: 1.6,      // ►► segundos que tarda en abrirse completo (se abre a ~5 casillas/s: caminando te alcanza)
+    anchoRift: 11,      // ►► qué tan GORDO se hace el rift (casillas, de cada lado) — ¡hay que correr!
+    abreRift: 2.2,      // ►► segundos que tarda en abrirse completo (se abre a ~5 casillas/s: caminando te alcanza)
     danoRift: 12,       // vida que quita cada vez que te alcanza la orilla
     largoRift: 3,       // qué tan largo es (veces la pantalla): parte el mapa de lado a lado
   };
@@ -4016,7 +3983,7 @@
       const l = Hh.linea, q = Math.min(1, Hh.e / HOLO.superCruza), hx = l.ax + (l.bx - l.ax) * q, hy = l.ay + (l.by - l.ay) * q;
       if (!Hh.pego && distSeg(jug.x, jug.y - 0.5, l.ax, l.ay, hx, hy) < HOLO.ancho) { Hh.pego = true; golpearJug(HOLO.dano, 900, true); }
       if (q >= 1) {                                                    // se abre el rift a lo largo de la línea
-        Hh.fase = "rift"; Hh.e = 0; sfx("rift"); sacudir(700, 18);
+        Hh.fase = "rift"; Hh.e = 0; sfx("rift"); sfx("boomFase2"); sacudir(1000, 30); flashCorto(250);
         const nx = -Math.sin(l.a), ny = Math.cos(l.a); Hh.lado = Math.sign((jug.x - l.ax) * nx + (jug.y - 0.5 - l.ay) * ny) || 1;   // de qué lado quedaste
         Hh.pico = Array.from({ length: 90 }, () => [0.72 + Math.random() * 0.38, Math.random() * 6]);
         davidW.x = limX(l.bx); davidW.y = limY(l.by); davidW.vx = davidW.vy = 0; Hh.oculta = false;
@@ -4072,15 +4039,10 @@
       const abre = holoAbre(Hh), mx0 = (l.ax + l.bx) / 2, my0 = (l.ay + l.by) / 2, ext = HOLO.largoRift;
       const [ax, ay] = aPant(mx0 + (l.ax - mx0) * ext, my0 + (l.ay - my0) * ext), [bx, by] = aPant(mx0 + (l.bx - mx0) * ext, my0 + (l.by - my0) * ext), len = Math.hypot(bx - ax, by - ay), w = HOLO.anchoRift * u * abre;
       if (w > 0.5) {
-        g.save(); g.translate(ax, ay); g.rotate(Math.atan2(by - ay, bx - ax));
-        const n = Hh.pico.length, borde = (lado) => { g.lineTo(len, 0); for (let k = n - 1; k >= 0; k--) { const [r, f] = Hh.pico[k]; g.lineTo(k / (n - 1) * len, lado * w * r * (1 + 0.12 * Math.sin(ahora / 90 + f))); } };
-        g.beginPath(); g.moveTo(0, 0); for (let k = 0; k < n; k++) { const [r, f] = Hh.pico[k]; g.lineTo(k / (n - 1) * len, -w * r * (1 + 0.12 * Math.sin(ahora / 90 + f))); } borde(1); g.closePath();
-        g.shadowColor = "#d946ef"; g.shadowBlur = 30 * R; g.fillStyle = "#05010d"; g.fill();
-        g.shadowBlur = 0; g.save(); g.clip(); g.fillStyle = "#fff";            // estrellitas adentro del rift
-        for (let k = 0; k < 160; k++) { const x = ((k * 97.3 + ahora / 20) % len), y = ((k * 53) % 100 / 100 - 0.5) * w * 1.6; g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(ahora / 300 + k)); g.fillRect(x, y, 2 * R, 2 * R); }
-        g.restore();
-        g.strokeStyle = `rgba(232,121,249,${0.95})`; g.lineWidth = 6 * R; g.stroke();
-        g.globalCompositeOperation = "lighter"; g.strokeStyle = "rgba(168,85,247,.55)"; g.lineWidth = 26 * R; g.stroke(); g.strokeStyle = "rgba(217,70,239,.25)"; g.lineWidth = 60 * R; g.stroke();
+        g.save(); g.translate(ax, ay); g.rotate(Math.atan2(by - ay, bx - ax));   // ¡EL RIFT SÚPER ENORME! (el mejorado, partiendo el mapa)
+        const n = Hh.pico.length, ond = k => { const [r, f] = Hh.pico[k], fin = Math.min(1, Math.sin(Math.PI * k / (n - 1)) * 4); return w * r * fin * (1 + 0.12 * Math.sin(ahora / 90 + f)); };
+        const pts = []; for (let k = 0; k < n; k++) pts.push([k / (n - 1) * len, -ond(k)]); for (let k = n - 1; k >= 0; k--) pts.push([k / (n - 1) * len, ond((k + 45) % n)]);
+        riftDibujar(Hh.rst || (Hh.rst = {}), pts, len / 2, 0, len / 2, w, Math.min(1, abre * 1.4), ahora, { esc: 2.2, halo: 1.2, haloA: 0.55, grietas: 34, largoGrieta: 2.4, sonido: 1.5, chispas: 1.6 });
         g.restore();
       }
     }
@@ -6976,30 +6938,132 @@
     g.restore();
   }
   // ---------- El rift (grieta en el espacio) ----------
-  function dibujarGrieta(cx, cy, rx, ry, pico, estrellas, ahora, semilla, galaxia) {
-    if (rx < 2 || ry < 0.5) return;
-    const forma = () => { g.beginPath(); pico.forEach(([a, f, ph], k) => { const tiembla = 1 + 0.06 * Math.sin(ahora / 90 + ph * 3) , x = cx + Math.cos(a) * rx * f * tiembla, y = cy + Math.sin(a) * ry * f * (0.85 + 0.15 * Math.sin(ahora / 120 + ph)); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
-    g.save(); g.globalCompositeOperation = "lighter";                  // resplandor de afuera
-    const halo = g.createRadialGradient(cx, cy, ry * 0.3, cx, cy, rx * 1.25); halo.addColorStop(0, "rgba(244,114,182,.45)"); halo.addColorStop(0.45, "rgba(129,140,248,.25)"); halo.addColorStop(1, "rgba(99,102,241,0)");
-    g.translate(cx, cy); g.scale(1, Math.max(0.3, ry / rx * 2.2)); g.translate(-cx, -cy); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, rx * 1.25, 0, Math.PI * 2); g.fill(); g.restore();
-    g.save(); forma();
-    const fondo = g.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry); fondo.addColorStop(0, "#0b0626"); fondo.addColorStop(0.5, "#2e1f73"); fondo.addColorStop(1, "#140a3d");
-    g.fillStyle = fondo; g.fill(); g.clip();
-    if (galaxia && listo(IMG_GALAXIA)) {                               // el cosmos de adentro: tu galaxia girando
-      const n = Math.floor(ahora / 300) % 9, gw = rx * 1.5, gh = gw * 200 / 300;
-      g.save(); g.globalAlpha = 0.85; g.globalCompositeOperation = "lighter"; g.translate(cx + Math.sin(ahora / 1500) * rx * 0.1, cy); g.rotate(ahora / 4000); g.drawImage(IMG_GALAXIA, n * 300, 0, 300, 200, -gw / 2, -gh / 2, gw, gh); g.restore();
-    }
-    for (let k = 0; k < 7; k++) { g.fillStyle = "rgba(139,92,246,.13)"; g.save(); g.translate(cx + (k - 3) * rx * 0.3 + Math.sin(ahora / 900 + k + semilla) * 20 * R, cy); g.rotate(-0.6); g.fillRect(-rx * 0.05, -ry * 4, rx * 0.1, ry * 8); g.restore(); }
-    estrellas.forEach(([x, y, b]) => { const dx = ((x + ahora / 9000 * (0.3 + b)) % 2 + 3) % 2 - 1;   // estrellas que pasan (parallax)
-      g.fillStyle = `rgba(255,255,255,${0.45 + 0.55 * Math.sin(ahora / 200 + b * 20)})`; g.beginPath(); g.arc(cx + dx * rx, cy + y * ry, (0.8 + b * 1.8) * R, 0, Math.PI * 2); g.fill(); });
-    const sombra = g.createRadialGradient(cx, cy, 0, cx, cy, rx); sombra.addColorStop(0.55, "rgba(0,0,0,0)"); sombra.addColorStop(1, "rgba(0,0,0,.55)");   // profundidad hacia las orillas
-    g.fillStyle = sombra; g.fillRect(cx - rx, cy - ry * 2, rx * 2, ry * 4);
+  /* ===== 🌀 RIFT MEJORADO (el de rift-demo.html): orilla ardiendo, otra dimensión adentro, el espacio estrellado,
+     chispas, relámpagos y su ZUMBIDO mientras está abierto. Lo usan TODOS los rifts (dibujarGrieta y el de los hologramas).
+     Los rifts se dibujan "acostados" (largo en x) en el sistema de coordenadas actual. ===== */
+  const RIFTX = { tono: 318, dron: 0.16, chasquido: 0.07 };   // ►► color (tono) · volumen del zumbido · volumen de los chasquidos
+  const rxh = (k, s) => { const v = Math.sin(k * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const rxr = (x, s) => { const i = Math.floor(x), f = x - i, q = f * f * (3 - 2 * f); return rxh(i, s) * (1 - q) + rxh(i + 1, s) * q; };
+  let RIFTX_NUBES = null;
+  function riftNubes() {                                               // nebulosas de adentro (se hacen una vez)
+    if (RIFTX_NUBES) return RIFTX_NUBES;
+    RIFTX_NUBES = [[255, 80, 200], [140, 60, 255], [60, 140, 255], [255, 60, 110]].map((c, k) => {
+      const n = 96, cv = document.createElement("canvas"); cv.width = cv.height = n; const x = cv.getContext("2d"), im = x.createImageData(n, n), d = im.data;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i - n / 2, j - n / 2) / (n / 2), cae = Math.max(0, 1 - r) ** 1.6;
+        let v = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) { v += rxr(i / 12 * f + rxr(j / 12 * f, 3 + k + o) * 3, 9 + k * 5 + o * 7) * a; f *= 2; a *= 0.5; }
+        const al = Math.max(0, cae * (v * 1.8 - 0.5)), p = (j * n + i) * 4; d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = Math.min(255, al * 255); }
+      x.putImageData(im, 0, 0); return cv; });
+    return RIFTX_NUBES;
+  }
+  setTimeout(() => { try { riftNubes(); } catch (e) {} }, 3000);
+  // ---- el sonido: zumbido grave mientras haya un rift abierto + chasquidos de los relámpagos ----
+  let riftDron = null, riftDronMeta = 0, riftDronUlt = 0, ultChasquido = 0;
+  function riftSonido(nivel) { riftDronMeta = Math.max(riftDronMeta, Math.min(1.6, nivel)); riftDronUlt = performance.now(); if (!riftDron && nivel > 0.02) prenderRiftDron(); }
+  function prenderRiftDron() {
+    if (!volSfx) return;
+    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const o1 = actx.createOscillator(), o2 = actx.createOscillator(), o3 = actx.createOscillator(), lfo = actx.createOscillator(), lg = actx.createGain(), f = actx.createBiquadFilter(), v = actx.createGain();
+      o1.type = "sawtooth"; o1.frequency.value = 46; o2.type = "sawtooth"; o2.frequency.value = 46.7; o3.type = "sine"; o3.frequency.value = 23; lfo.frequency.value = 0.35; lg.gain.value = 260;
+      f.type = "lowpass"; f.frequency.value = 380; f.Q.value = 6; lfo.connect(lg).connect(f.frequency); v.gain.value = 0;
+      o1.connect(f); o2.connect(f); o3.connect(f); f.connect(v).connect(actx.destination); [o1, o2, o3, lfo].forEach(o => o.start()); riftDron = { v, f, oscs: [o1, o2, o3, lfo] };
+    } catch (e) {}
+  }
+  setInterval(() => {                                                  // si nadie dibujó un rift en un ratito, el zumbido se apaga solo
+    if (!riftDron || !actx) return;
+    const vivo = performance.now() - riftDronUlt < 150, n = vivo ? riftDronMeta : 0;
+    try { riftDron.v.gain.setTargetAtTime(RIFTX.dron * volSfx * Math.min(1.6, n), actx.currentTime, vivo ? 0.08 : 0.25); riftDron.f.frequency.setTargetAtTime(260 + 320 * Math.min(1.5, n), actx.currentTime, 0.2); } catch (e) {}
+    if (!vivo) riftDronMeta = 0; else riftDronMeta *= 0.6;
+  }, 60);
+  function riftChasquido(vol) {
+    const ahora = performance.now(); if (!volSfx || !actx || ahora - ultChasquido < 70) return; ultChasquido = ahora;
+    try { const n = actx.createBuffer(1, actx.sampleRate * 0.12, actx.sampleRate), d = n.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (Math.random() < 0.3 ? 1 : 0.2) * (1 - k / d.length);
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), v = actx.createGain(); s.buffer = n; f.type = "highpass"; f.frequency.value = 1800; v.gain.value = vol * volSfx; s.connect(f).connect(v).connect(actx.destination); s.start(); } catch (e) {}
+  }
+  // ---- el dibujo ----
+  // st = estado del rift (se guarda entre cuadros) · pts = orilla [[x,y]...] · (cx,cy,rx,ry) = centro y medio-largo/medio-alto · a = qué tan abierto (0..1)
+  // o: { esc: grosor de líneas, halo, grietas: cuántas, largoGrieta, sonido: volumen relativo, extra(): dibuja algo más adentro, chispas }
+  function riftDibujar(st, pts, cx, cy, rx, ry, a, ahora, o = {}) {
+    if (a <= 0.01 || pts.length < 3) return;
+    const tt = ahora / 1000, dt = Math.min(0.05, st.ult ? (ahora - st.ult) / 1000 : 0.016); st.ult = ahora; if (st.t0 == null) st.t0 = ahora;
+    const col = (dh, s, l, al) => `hsla(${(RIFTX.tono + dh + 360) % 360},${s}%,${l}%,${al})`, esc = o.esc || 1, rm = Math.min(rx, ry), largo = rx > ry * 2.2;
+    const camino = () => { g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+    const afuera = (x, y) => { const sx = Math.max(cx - rx + ry, Math.min(cx + rx - ry, x)), dx = x - (largo ? sx : cx), dy = y - cy, d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; };
+    riftSonido(a * (o.sonido == null ? 1 : o.sonido));
+    g.save(); g.globalCompositeOperation = "lighter";
+    { g.save(); g.translate(cx, cy); g.scale(rx * (o.halo || 1.6), Math.max(ry * 2.6, rm * (o.halo || 1.6))); const h = g.createRadialGradient(0, 0, 0.1, 0, 0, 1);   // halo enorme
+      const ha = o.haloA == null ? 1 : o.haloA; h.addColorStop(0, col(0, 100, 55, 0.5 * a * ha)); h.addColorStop(0.45, col(-40, 100, 45, 0.18 * a * ha)); h.addColorStop(1, col(0, 100, 30, 0)); g.fillStyle = h; g.fillRect(-1, -1, 2, 2); g.restore(); }
+    // el espacio se estrella alrededor (grietas de vidrio que crecen)
+    if (!st.grietas) st.grietas = Array.from({ length: o.grietas || 16 }, (_, k) => { const seg = [[0, 0]]; let ang = 0, x = 0, y = 0; const n = 8 + Math.floor(Math.random() * 8);
+      for (let j = 0; j < n; j++) { ang += (Math.random() - 0.5) * 0.7; x += Math.cos(ang); y += Math.sin(ang); seg.push([x, y]); } return { i: (k + Math.random() * 0.8) / (o.grietas || 16), seg, f: Math.random() * 6 }; });
+    { const crece = Math.min(1, (ahora - st.t0) / 450), L = rm * 0.11 * (o.largoGrieta || 1); g.lineCap = "round";
+      st.grietas.forEach(gr => { const p = pts[Math.floor(gr.i * pts.length) % pts.length], [nx, ny] = afuera(p[0], p[1]), n = Math.max(2, Math.floor(gr.seg.length * crece)), pul = 0.6 + 0.4 * Math.sin(tt * 3 + gr.f);
+        [[6, 0.14, -10, 60], [2, 0.6, 20, 85]].forEach(([w, al, dh, l]) => { g.strokeStyle = col(dh, 100, l, al * pul * a); g.lineWidth = w * R * esc; g.beginPath();
+          for (let k = 0; k < n; k++) { const [u1, v1] = gr.seg[k], x = p[0] + (nx * u1 - ny * v1) * L, y = p[1] + (ny * u1 + nx * v1) * L; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }); }); }
     g.restore();
-    g.save(); forma(); g.lineJoin = "round";                           // la orilla: rosa gruesa → magenta → blanca
+    // ADENTRO: otra dimensión (nebulosas, túnel, corrientes, estrellas warp, ojo)
+    g.save();
+    camino(); g.clip();
+    { g.save(); g.translate(cx, cy); g.scale(rx * 1.15, ry * 1.15); const f = g.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, col(0, 90, 20, 1)); f.addColorStop(0.55, col(-30, 80, 7, 1)); f.addColorStop(1, "#000"); g.fillStyle = f; g.fillRect(-1.5, -1.5, 3, 3); g.restore(); }
     g.globalCompositeOperation = "lighter";
-    g.shadowColor = "#f0abfc"; g.shadowBlur = 30 * R; g.strokeStyle = "rgba(236,72,153,.5)"; g.lineWidth = 10 * R; g.stroke();
-    g.shadowBlur = 14 * R; g.strokeStyle = "rgba(244,114,182,.8)"; g.lineWidth = 4.5 * R; g.stroke();
-    g.shadowBlur = 8 * R; g.shadowColor = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 2.4 * R; g.stroke(); g.restore();
+    const NB = riftNubes(), nTiles = Math.max(1, Math.round(rx / ry));
+    for (let i = 0; i < nTiles; i++) NB.forEach((nb, k) => { const s = ry * (2.6 + 0.4 * Math.sin(tt * 0.5 + k + i)), x = cx - rx + (i + 0.5) * rx * 2 / nTiles + Math.sin(tt * 0.3 + k * 2 + i) * ry * 0.3;
+      g.save(); g.globalAlpha = 0.38 * a; g.translate(x, cy); g.rotate(tt * (0.15 + k * 0.07) * (k % 2 ? -1 : 1) + k + i); g.drawImage(nb, -s / 2, -s / 2, s, s); g.restore(); });
+    if (o.extra) o.extra();
+    for (let k = 0; k < 12; k++) { const q = ((tt * 0.35 + k / 12) % 1), f = 1.35 * Math.pow(1 - q, 2.2), al = q * (1 - q) * 3 * a;   // túnel: anillos que se van al fondo
+      g.strokeStyle = col(k % 2 ? 40 : -20, 100, 65, al * 0.6); g.lineWidth = (1 + 5 * (1 - q)) * R * esc; g.beginPath(); if (largo) for (let i = 0; i < nTiles; i++) { const x = cx - rx + (i + 0.5) * rx * 2 / nTiles; g.moveTo(x + ry * f, cy); g.ellipse(x, cy, Math.max(1, ry * f), Math.max(1, ry * f * 0.95), 0, 0, Math.PI * 2); } else g.ellipse(cx, cy, Math.max(1, rx * f), Math.max(1, ry * f * 0.95), 0, 0, Math.PI * 2); g.stroke(); }
+    if (!largo) for (let b = 0; b < 4; b++) {                          // espiral
+      g.beginPath(); for (let j = 0; j < 50; j++) { const f = j / 50, an = b * Math.PI / 2 + f * 5 - tt * 1.6; const x = cx + Math.cos(an) * rx * 1.2 * f, y = cy + Math.sin(an) * ry * 1.2 * f; j ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.strokeStyle = col(b * 25, 100, 70, 0.26 * a); g.lineWidth = 6 * R * esc; g.stroke(); g.strokeStyle = col(b * 25, 100, 90, 0.5 * a); g.lineWidth = 1.5 * R * esc; g.stroke(); }
+    else for (let b = 0; b < 5; b++) {                                 // (rift largo) corrientes de energía que fluyen a lo largo
+      g.beginPath(); for (let j = 0; j <= 60; j++) { const f = j / 60, x = cx - rx + f * rx * 2, y = cy + Math.sin(f * nTiles * 4 + tt * (2 + b * 0.4) + b * 1.3) * ry * (0.2 + b * 0.11); j ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.strokeStyle = col(b * 20, 100, 70, 0.22 * a); g.lineWidth = 7 * R * esc; g.stroke(); g.strokeStyle = col(b * 20, 100, 92, 0.45 * a); g.lineWidth = 1.6 * R * esc; g.stroke(); }
+    const nWarp = largo ? Math.min(140, 40 * nTiles) : 90;
+    for (let k = 0; k < nWarp; k++) {                                  // estrellas en warp
+      const q = ((tt * (0.3 + rxh(k, 3) * 0.5) + rxh(k, 1)) % 1), an = rxh(k, 2) * Math.PI * 2, dw = largo ? 0.8 : 1.3, d1 = q * q * dw, d0 = Math.max(0, q - 0.07) ** 2 * dw;
+      const ox = largo ? cx - rx + rxh(k, 5) * rx * 2 : cx, sx = largo ? ry : rx;
+      g.strokeStyle = `rgba(255,255,255,${q * a})`; g.lineWidth = (0.6 + q * 2) * R * Math.min(esc, 1.3); g.beginPath(); g.moveTo(ox + Math.cos(an) * d0 * sx, cy + Math.sin(an) * d0 * ry); g.lineTo(ox + Math.cos(an) * d1 * sx, cy + Math.sin(an) * d1 * ry); g.stroke(); }
+    { const r0 = rm * 0.5 * (0.9 + 0.1 * Math.sin(tt * 5));             // el ojo / la columna de luz
+      if (largo) { const lg = g.createLinearGradient(0, cy - ry * 0.45, 0, cy + ry * 0.45); lg.addColorStop(0, col(0, 100, 50, 0)); lg.addColorStop(0.5, `rgba(255,255,255,${0.55 * a})`); lg.addColorStop(1, col(0, 100, 50, 0)); g.fillStyle = lg; g.fillRect(cx - rx, cy - ry * 0.45, rx * 2, ry * 0.9); }
+      const ojo = g.createRadialGradient(cx, cy, 0, cx, cy, r0); ojo.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); ojo.addColorStop(0.25, col(10, 100, 75, 0.7 * a)); ojo.addColorStop(1, col(0, 100, 50, 0));
+      g.fillStyle = ojo; g.beginPath(); g.arc(cx, cy, r0, 0, Math.PI * 2); g.fill(); }
+    g.globalCompositeOperation = "source-over"; { g.save(); g.translate(cx, cy); g.scale(rx, ry); const s = g.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(0.6, "rgba(0,0,0,0)"); s.addColorStop(1, "rgba(0,0,0,.5)"); g.fillStyle = s; g.fillRect(-1.2, -1.2, 2.4, 2.4); g.restore(); }
+    g.restore();
+    // LA ORILLA ardiendo (5 capas)
+    g.save(); g.globalCompositeOperation = "lighter"; g.lineJoin = "round"; g.lineCap = "round";
+    [[34, -10, 55, 0.10], [20, 0, 60, 0.18], [10, 10, 65, 0.4], [5, 20, 75, 0.85], [2, 40, 96, 1]].forEach(([w, dh, l, al]) => { camino(); g.strokeStyle = col(dh, 100, l, al * a * (0.85 + 0.15 * Math.sin(tt * 9 + w))); g.lineWidth = w * R * esc * (0.6 + a * 0.4); g.stroke(); });
+    // chispas y relámpagos
+    st.chispas = st.chispas || []; st.arcos = st.arcos || [];
+    const tasa = (o.chispas || 1) * Math.max(1, rx / rm * 0.5);
+    for (let k = 0, n = Math.floor(dt * 40 * tasa + Math.random()); k < n; k++) { const p = pts[Math.floor(Math.random() * pts.length)], [nx, ny] = afuera(p[0], p[1]), v = (0.6 + Math.random() * 1.6) * rm;
+      st.chispas.push({ x: p[0], y: p[1], vx: nx * v + (Math.random() - 0.5) * rm * 0.6, vy: ny * v + (Math.random() - 0.5) * rm * 0.6, e: 0, vida: 0.4 + Math.random() * 0.7 }); }
+    if (st.chispas.length > 400) st.chispas.splice(0, st.chispas.length - 400);
+    if (Math.random() < dt * 6 * tasa) { const p = pts[Math.floor(Math.random() * pts.length)], [nx, ny] = afuera(p[0], p[1]), L = (0.4 + Math.random() * 0.7) * rm, seg = [[p[0], p[1]]]; let x = p[0], y = p[1], an = Math.atan2(ny, nx);
+      for (let k = 0; k < 7; k++) { an += (Math.random() - 0.5) * 1.4; x += Math.cos(an) * L / 7; y += Math.sin(an) * L / 7; seg.push([x, y]); } st.arcos.push({ seg, t0: ahora }); riftChasquido(RIFTX.chasquido * (o.sonido == null ? 1 : o.sonido)); }
+    st.chispas = st.chispas.filter(c => (c.e += dt) < c.vida);
+    st.chispas.forEach(c => { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 1 - dt * 1.5; c.vy *= 1 - dt * 1.5; const q = c.e / c.vida;
+      g.strokeStyle = col(20, 100, 70 + 25 * (1 - q), (1 - q) * Math.min(1, a * 1.5)); g.lineWidth = 2 * R * esc * (1 - q * 0.5); g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x - c.vx * 0.04, c.y - c.vy * 0.04); g.stroke(); });
+    st.arcos = st.arcos.filter(z => ahora - z.t0 < 180);
+    st.arcos.forEach(z => { const q = (ahora - z.t0) / 180; [[7, 0.25, 60], [2, 1, 92]].forEach(([w, al, l]) => { g.strokeStyle = col(40, 100, l, al * (1 - q) * a); g.lineWidth = w * R * esc; g.beginPath();
+      z.seg.forEach(([x, y], k) => k ? g.lineTo(x + (Math.random() - 0.5) * 4 * R, y + (Math.random() - 0.5) * 4 * R) : g.moveTo(x, y)); g.stroke(); }); });
+    g.restore();
+  }
+
+  function riftContorno(cx, cy, rx, ry, tt, sem) {                    // la orilla picuda de la demo (acostada): gorda en medio, en punta a los lados
+    const pts = [], N = 64;
+    for (let lado = 0; lado < 2; lado++) for (let k = 0; k <= N / 2; k++) {
+      const q = lado ? 1 - k / (N / 2) : k / (N / 2), x = -rx + q * rx * 2, base = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x / rx), 1.6)), 0.8);
+      const pico = (k % 3 === 1 ? 0.55 : 0) * rxr(k * 1.3 + lado * 50 + tt * 2, 2 + sem), n = (rxr(q * 9 + lado * 20 + tt * 0.9, 1 + sem) - 0.5) * 0.5 + pico;
+      pts.push([cx + x, cy + (lado ? 1 : -1) * ry * base * (0.75 + n) + Math.sin(q * 7 + tt) * ry * 0.12 + Math.sin(tt * 7 + k) * 0.02 * ry]);
+    }
+    return pts;
+  }
+  function dibujarGrieta(cx, cy, rx, ry, pico, estrellas, ahora, semilla, galaxia) {   // (ahora con el RIFT MEJORADO)
+    if (rx < 2 || ry < 0.5) return;
+    const pts = riftContorno(cx, cy, rx, ry, ahora / 1000, (semilla || 0) * 7);
+    const st = pico._rift || (pico._rift = {}), grande = rx > 80 * R;
+    riftDibujar(st, pts, cx, cy, rx, ry, 1, ahora, { esc: grande ? 1 : Math.min(1, 0.35 + rx / (250 * R)), halo: grande ? 1.5 : 1.3, grietas: grande ? 22 : 8, largoGrieta: grande ? 1.6 : 1, sonido: grande ? 1.2 : 0.45, chispas: grande ? 1.6 : 0.6,
+      extra: galaxia && listo(IMG_GALAXIA) ? () => { const n = Math.floor(ahora / 300) % 9, gw = rx * 1.5, gh = gw * 200 / 300;   // tu galaxia girando adentro
+        g.save(); g.globalAlpha = 0.7; g.translate(cx + Math.sin(ahora / 1500) * rx * 0.1, cy); g.rotate(ahora / 4000); g.drawImage(IMG_GALAXIA, n * 300, 0, 300, 200, -gw / 2, -gh / 2, gw, gh); g.restore(); } : null });
   }
   const RIFT_T = { sale: 0.85, agarra: 1.12, jala: 1.65, dentro: 2.1, cierra: 2.15, entra: 2.65 };   // ►► tiempos del rift (s): salen las manos · te agarran · te jalan · ya estás adentro · se cierra · apareces en el salón
   const easeAtras = q => { const c = 2.2; return 1 + (c + 1) * Math.pow(q - 1, 3) + c * Math.pow(q - 1, 2); };   // se pasa tantito y regresa (golpe)
@@ -7008,7 +7072,7 @@
     g.fillStyle = `rgba(30,8,60,${0.5 * Math.min(1, e / 0.5)})`; g.fillRect(0, 0, W, H);
     // 1) se rasga: una línea blanca que crece de en medio hacia los lados
     const RT = RIFT_T, raja = Math.min(1, e / 0.3), abre = e < 0.3 ? 0 : e < 0.85 ? 1 - Math.pow(1 - (e - 0.3) / 0.55, 3) : e < RT.cierra ? 1 : Math.max(0, 1 - (e - RT.cierra) / 0.2);
-    const rx = W * 0.37 * raja * (e > RT.cierra ? Math.max(0.2, abre) : 1), ry = H * 0.12 * abre * (S.agarre && e < RT.jala ? 1 + 0.08 * Math.sin(ahora / 25) : 1);
+    const rx = W * 0.37 * raja * (e > RT.cierra ? Math.max(0.2, abre) : 1), ry = H * 0.17 * abre * (S.agarre && e < RT.jala ? 1 + 0.08 * Math.sin(ahora / 25) : 1);
     if (e < RT.cierra + 0.25) {
       g.save(); g.globalCompositeOperation = "lighter"; g.shadowColor = "#f0abfc"; g.shadowBlur = 25 * R; g.strokeStyle = "#fff"; g.lineWidth = (3 + (1 - abre) * 3) * R;
       g.beginPath(); for (let k = 0; k <= 24; k++) { const x = cx - rx + k / 24 * rx * 2, y = cy + (k % 2 ? -1 : 1) * 4 * R * Math.sin(k * 1.7 + ahora / 60); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.restore();
@@ -7533,6 +7597,5 @@
   decir(DISCURSO, aLaPelea);
 })();
 </script>
-<script src="mando.js"></script>
 </body>
 </html>
