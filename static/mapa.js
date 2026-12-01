@@ -48,10 +48,10 @@ const BASE = {
   musicaPisosAltos: "Musica/color-your-night.mp3",                                          // segundo y tercer piso
   musicaPlantaBaja: ["Musica/sans.mp3", "Musica/joy.mp3"],   // se turnan: al acabar una sigue la otra          // lobby y patio (cubículos y JP)
   musicaMecha: "Musica/exo-mechs.mp3",          // Gran Hocico mecánico (segunda fase del coliseo)
-  musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Vive
+  musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Simen
   musicaRexi: "Musica/stains-of-time.mp3",      // pelea contra Rexi en la sala de estudio
   musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Luigi (Stream Meme Messiah)
-  musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Vive (misión «El Mata Bebés»; cámbiala por la que quieras)
+  musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Simen (misión «El Mata Bebés»; cámbiala por la que quieras)
   urlBarberia: "barberia-jp.html",             // la pelea contra JP vive en otro archivo, junto a la página del juego
   urlBaile: "duelo-baile.html",                 // post-game: el duelo de estilo contra Axel Hurtado Nicolás (la Paloma 12) (otro archivo, junto a la página del juego)
   musicaBaile: "Musica/invincible.mp3",          // salón de baile (abajo del gimnasio) · DEAF KEV - Invincible
@@ -384,15 +384,15 @@ function dibujarAvatar0(g, ap, o) {
     g.drawImage(IMG_JP, o.x - ancho / 2, o.y + 2 * e - alto, ancho, alto); g.restore();
     return;
   }
-  const dir = o.dir || "down", sent = !!o.sentado;
-  const tq = !!ap.tresCuartos && dir === "down";
+  let dir = o.dir || "down"; const sent = !!o.sentado;
+  let tq = (!!ap.tresCuartos || !!o.tq) && dir === "down";
   const sw = o.mov ? Math.sin(o.paso) * 3.4 : 0;
-  g.save(); g.translate(o.x, o.y); g.scale(o.esc || 1, o.esc || 1);
+  g.save(); g.translate(o.x, o.y); g.scale(o.esc || 1, o.esc || 1); if (o.espejo) g.scale(-1, 1);   // espejo: para las diagonales hacia la izquierda
   if (!o._soloPeloAtras) { g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(0, 0, 11, 4.5, 0, 0, TAU); g.fill(); }
 
   const pierna = sent ? 5 : 13, cad = -pierna, torsoH = 17, top = cad - torsoH;
-  const lado = dir === "left" || dir === "right";
-  const sgn = dir === "left" ? -1 : 1;
+  let lado = dir === "left" || dir === "right";
+  let sgn = dir === "left" ? -1 : 1;
   const mochCol = "#3b3f46";
 
   // Pelo largo: la parte de atrás va DETRÁS del cuerpo (de frente o de lado); de espaldas sí cae sobre la espalda
@@ -439,8 +439,10 @@ function dibujarAvatar0(g, ap, o) {
   }
   if (ap.mochila && dir === "up") rr(g, -7.5, top + 3, 15, 13, 4, mochCol);
 
-  // Cabeza
+  // Cabeza (puede ver hacia otro lado que el cuerpo: p. ej. hacia donde apuntas)
+  if (o.dirCabeza && o.dirCabeza !== dir) { dir = o.dirCabeza; lado = dir === "left" || dir === "right"; sgn = dir === "left" ? -1 : 1; tq = !!ap.tresCuartos && dir === "down"; }
   const cy = top - 8.2, R = 9;
+  if (o.giroCabeza) { g.translate(0, cy + R * 0.8); g.rotate(o.giroCabeza); g.translate(0, -(cy + R * 0.8)); }   // la cabeza se ladea hacia donde apuntas
   const peinado = ap.peinado;
   if (peinado === "largo") {
     if (o._sinPeloAtras) { /* gordo: el pelo va en su propia pasada, sin estirar */ }
@@ -521,7 +523,15 @@ function dibujarAvatar0(g, ap, o) {
     const mx = lado ? sgn * 3.8 : tq ? 3.8 : 0, mw = lado ? 6.5 : 9, my = cy + 6.2;          // abajo: tapa boca y barbilla, no los ojos
     g.fillStyle = "#f1f5f9"; g.beginPath(); g.ellipse(mx, my, mw / 2, 2.4, 0, 0, TAU); g.fill();
     g.strokeStyle = "#94a3b8"; g.lineWidth = 0.7; g.stroke();
-    g.fillStyle = "#92400e"; [[-1.6, -0.6], [1.9, 0.7], [0.3, -0.1]].forEach(([ox, oy]) => { g.beginPath(); g.arc(mx + ox, my + oy, 0.7, 0, TAU); g.fill(); });
+    // la mancha de popó: aureola, embarrado y una popocita con su brillito
+    g.fillStyle = "rgba(146,64,14,.28)"; g.beginPath(); g.ellipse(mx + 0.4, my + 0.2, mw * 0.42, 1.9, -0.15, 0, TAU); g.fill();
+    g.strokeStyle = "#7c2d12"; g.lineWidth = 0.9; g.lineCap = "round"; g.beginPath(); g.moveTo(mx - 2.6, my + 0.9); g.quadraticCurveTo(mx - 1, my - 0.4, mx + 2.4, my + 0.6); g.stroke();
+    const px2 = mx + (lado ? 0 : 1.2), py2 = my - 0.2;
+    [[0, 0.9, 1.6, 0.75], [0.1, 0.1, 1.15, 0.6], [0.2, -0.65, 0.7, 0.45]].forEach(([ox, oy, rx, ry]) => { g.fillStyle = "#78350f"; g.beginPath(); g.ellipse(px2 + ox, py2 + oy, rx, ry, 0, 0, TAU); g.fill();
+      g.strokeStyle = "#451a03"; g.lineWidth = 0.35; g.stroke(); });
+    g.fillStyle = "#a16207"; g.beginPath(); g.ellipse(px2 - 0.5, py2 + 0.6, 0.45, 0.22, -0.3, 0, TAU); g.fill();
+    g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.arc(px2 - 0.35, py2 - 0.75, 0.22, 0, TAU); g.fill();
+    g.fillStyle = "#92400e"; [[-3.2, 0.4], [3.0, -0.3], [-2.1, 1.3]].forEach(([ox, oy]) => { g.beginPath(); g.arc(mx + ox, my + oy, 0.4, 0, TAU); g.fill(); });
     if (!lado) { g.strokeStyle = "#e2e8f0"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(mx - mw / 2, my - 0.8); g.lineTo(-R + 0.6, cy + 3); g.moveTo(mx + mw / 2, my - 0.8); g.lineTo(R - 0.6, cy + 3); g.stroke(); }
   }
   // Visor de energía equipado: franja roja brillante sobre los ojos, encima de cualquier otro accesorio
@@ -546,24 +556,34 @@ function montar(raiz, opciones = {}) {
   const ac = new AbortController();           // para quitar todos los listeners al destruir
   const sig = { signal: ac.signal };
 
-  /* ---------- 5.1 Reloj ---------- */
-  let desfase = 0;
-  (function leerHoraUrl() {
-    try {
-      const m = /[?&]hora=(\d{1,2}):(\d{2})/.exec(location.search);
-      if (!m) return;
-      const partes = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona }).formatToParts(new Date());
-      const act = Number(partes.find(p => p.type === "hour").value) * 60 + Number(partes.find(p => p.type === "minute").value);
-      desfase = (Number(m[1]) * 60 + Number(m[2]) - act) * 60000;
-    } catch (e) {}
+  /* ---------- 5.1 Reloj del JUEGO: ya no usa la hora de tu compu. Un día entero dura 20 minutos reales ---------- */
+  const CLAVE_RELOJ = "espacio.relojJuego.v1", VEL_RELOJ = 72;          // ►► 72 = 24 h de juego en 20 min reales (súbelo para que pase más rápido)
+  const minZona = d => { const p = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona }).formatToParts(d);
+    return Number(p.find(x => x.type === "hour").value) * 60 + Number(p.find(x => x.type === "minute").value); };
+  let relojJuego0 = (leer(CLAVE_RELOJ, null) || {}).juego;
+  if (typeof relojJuego0 !== "number") { const d = new Date(); relojJuego0 = d.getTime() + (7 * 60 - minZona(d)) * 60000; }   // la primera vez empieza a las 7:00 a. m.
+  (function leerHoraUrl() {                                             // ?hora=18:35 pone el reloj del juego a esa hora (para probar)
+    try { const m = /[?&]hora=(\d{1,2}):(\d{2})/.exec(location.search); if (!m) return;
+      relojJuego0 += ((Number(m[1]) * 60 + Number(m[2])) - minZona(new Date(relojJuego0))) * 60000; } catch (e) {}
   })();
-  const ahoraFn = () => (cfg.ahora ? cfg.ahora() : new Date(Date.now() + desfase));
+  let relojReal0 = Date.now();
+  let velReloj = VEL_RELOJ;
+  const ahoraFn = () => (cfg.ahora ? cfg.ahora() : new Date(relojJuego0 + (Date.now() - relojReal0) * velReloj));
+  const ponerHoraJuego = (h, m = 0) => { const a = ahoraFn().getTime(); relojJuego0 = a + ((h * 60 + m) - minZona(new Date(a))) * 60000; relojReal0 = Date.now(); escribir(CLAVE_RELOJ, { juego: relojJuego0 }); };
+  const ponerVelReloj = v => { relojJuego0 = ahoraFn().getTime(); relojReal0 = Date.now(); velReloj = v; };
+  window.__horaJuego = ponerHoraJuego;                                  // (para probar desde la consola: __horaJuego(18, 35))
+  setInterval(() => escribir(CLAVE_RELOJ, { juego: ahoraFn().getTime() }), 3000);
   const fmtHM = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona });
   const fmtISO = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: cfg.zona });
   const fmtReloj = new Intl.DateTimeFormat(cfg.locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: cfg.zona });
   const fmtFecha = new Intl.DateTimeFormat(cfg.locale, { weekday: "long", day: "numeric", month: "long", timeZone: cfg.zona });
   const horaDec = (d = ahoraFn()) => { const p = fmtHM.formatToParts(d); const v = t => Number(p.find(x => x.type === t).value); return v("hour") + v("minute") / 60; };
   const hoyISO = (d = ahoraFn()) => fmtISO.format(d);
+  // ¿Es de noche? (de 9 p. m. a 6:30 a. m. los alumnos que no importan se van a su casa)
+  const esNoche = (() => { let t = 0, v = false; return () => { const n = performance.now(); if (n - t > 400) { t = n; const h = horaDec(); v = h >= 21 || h < 6.5; } return v; }; })();
+  // Qué tan oscuro está: 0 de día, 1 de noche (atardece de 6 a 8 p. m. y amanece de 5 a 7 a. m.)
+  const nivelNoche = (() => { let t = 0, v = 0; return () => { const n = performance.now(); if (n - t > 250) { t = n; const h = horaDec();
+    v = h >= 20 || h < 5 ? 1 : h >= 18 ? (h - 18) / 2 : h < 7 ? 1 - (h - 5) / 2 : 0; } return v; }; })();
 
   /* ---------- 5.2 Espacios (derivados del mundo) ---------- */
   const espacios = [
@@ -777,7 +797,7 @@ function montar(raiz, opciones = {}) {
   raiz.innerHTML = `
     <canvas class="ee-lienzo" tabindex="0" role="application" aria-label="Mapa de la sala. Muévete con las flechas o WASD. Pulsa E para ver el espacio cercano. También puedes usar la lista de espacios."></canvas>
     <header class="ee-hud">
-      <div class="ee-marca"><p class="ee-eyebrow" data-r="zona">${esc(cfg.titulo)}</p><h1>${esc(cfg.subtitulo)}</h1></div>
+      <div class="ee-marca"><h1 data-r="zona">${esc(cfg.titulo)}</h1></div>
       <div class="ee-vida-fila">
       <div class="ee-tp" data-r="tpCaja" data-tecla="R" hidden title="Teletransporte (R)"><span class="ee-tp-num" data-r="tpNum"></span></div><div class="ee-tp" data-r="ninjaCaja" hidden title="Accesorio Ninja: te protege de un golpe cada 30 s"><span class="ee-tp-num" data-r="ninjaNum"></span></div><div class="ee-tp" data-r="raquetaCaja" data-tecla="V" hidden title="Raqueta de pádel (V): parry"><span class="ee-tp-num" data-r="raquetaNum"></span></div><div class="ee-tp" data-r="tortaCaja" data-tecla="F" hidden title="Torta de La Aglomeración (F): te cura toda la vida"><span class="ee-tp-num" data-r="tortaNum"></span></div>
       <div class="ee-vida" data-r="vidaCaja" role="group" aria-label="Vida del personaje">
@@ -904,6 +924,7 @@ function montar(raiz, opciones = {}) {
     sonidoCuerno();
     avisar("📯 ¡BWOOOOOM! +100 % de Moral por 20 segundos.");
     anunciar("Cuerno de guerra: moral aumentada.");
+    if (window.__hordaBano) window.__hordaBano();                  // en el baño: llega una horda de alumnos a ver quién fue
   }
   function sonidoCuerno() {
     const ctx = getAudioCtx(); if (!ctx) return;
@@ -1693,6 +1714,85 @@ function montar(raiz, opciones = {}) {
     };
     abrirDlg(dlg);
     q("[data-mov]").focus();
+    anim = requestAnimationFrame(dibujar);
+  }
+
+  /* ---------- Minijuego: PING PONG (contra un alumno). Tú abajo, él arriba. Gana el primero en llegar a 5 ----------
+     Mueve la raqueta con el mouse / el dedo o con ← → (A D). El efecto depende de dónde le pegues a la pelota. */
+  function abrirPingPong({ rival = "Rival", dificultad = 1, meta = 5, titulo = "🏓 Ping pong", intro = "", alTerminar = () => {} } = {}) {
+    const dlg = el.dlgPersonaje, W = 340, H = 500, PW = 64, PH = 10, BR = 6;
+    dlg.classList.add("ee-dlg--personaje");
+    dlg.innerHTML = `<div class="ee-personaje">
+      <div class="ee-personaje-cab"><h2 id="eePersTit">${esc(titulo)}</h2><span class="ee-ed-reloj" data-marcador>0 - 0</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
+      <div class="ee-dg-cuerpo">
+        <p class="ee-ed-paso">${esc(intro || `Reta contra ${rival}. Primero en llegar a ${meta}. Mouse / dedo o ← → para moverte.`)}</p>
+        <div class="ee-cc-marco" style="display:flex;justify-content:center"><canvas class="ee-cc-lienzo" width="${W}" height="${H}" style="max-width:100%;height:auto;touch-action:none;cursor:none" aria-label="Mesa de ping pong"></canvas></div>
+        <p class="ee-juego-msj" data-msj role="status" aria-live="polite">Haz clic o pulsa Espacio para sacar.</p>
+      </div>
+    </div>`;
+    const q = s => dlg.querySelector(s), lienzo = q("canvas"), g = lienzo.getContext("2d"), msj = q("[data-msj]");
+    const mensaje = (t, cl) => { msj.textContent = t; msj.className = "ee-juego-msj " + (cl || ""); };
+    const corte = new AbortController(), sig = { signal: corte.signal };
+    let yo = W / 2, el2 = W / 2, pts = [0, 0], fin = false, saque = true, quienSaca = 0, anim = 0, tAnt = performance.now(), teclas = { l: false, r: false }, rally = 0;
+    let b = { x: W / 2, y: H - 60, vx: 0, vy: 0, z: 0 };
+    const velBase = 260 + dificultad * 40, velCpu = 170 + dificultad * 70, errorCpu = Math.max(4, 30 - dificultad * 7);
+    const colocar = () => { saque = true; rally = 0; b = quienSaca === 0 ? { x: yo, y: H - 46, vx: 0, vy: 0 } : { x: el2, y: 46, vx: 0, vy: 0 };
+      mensaje(quienSaca === 0 ? "Tu saque: clic o Espacio." : `Saca ${rival}…`); if (quienSaca === 1) setTimeout(() => { if (saque && !fin) sacar(); }, 900); };
+    const sacar = () => { if (!saque || fin) return; saque = false; const dir = quienSaca === 0 ? -1 : 1; b.vy = dir * velBase; b.vx = (Math.random() - 0.5) * 160; mensaje(""); };
+    const punto = gano => { pts[gano]++; q("[data-marcador]").textContent = `${pts[0]} - ${pts[1]}`; quienSaca = gano === 0 ? 1 : 0;
+      if (pts[gano] >= meta) { fin = true; const ok = gano === 0; mensaje(ok ? `¡Le ganaste a ${rival}! ${pts[0]} - ${pts[1]}` : `${rival} te ganó ${pts[1]} - ${pts[0]}.`, ok ? "ee-juego-msj--ok" : "ee-juego-msj--fallo");
+        setTimeout(() => { if (!dlg.open) return; corte.abort(); cancelAnimationFrame(anim); alTerminar(ok, pts.slice()); }, 1600); return; }
+      mensaje(gano === 0 ? "¡Punto para ti!" : `Punto para ${rival}.`, gano === 0 ? "ee-juego-msj--ok" : "ee-juego-msj--fallo"); setTimeout(() => { if (!fin) colocar(); }, 700); };
+    const xDe = ev => { const r = lienzo.getBoundingClientRect(); return (ev.clientX - r.left) / r.width * W; };
+    lienzo.addEventListener("pointermove", ev => { yo = Math.max(PW / 2, Math.min(W - PW / 2, xDe(ev))); }, sig);
+    lienzo.addEventListener("pointerdown", ev => { yo = Math.max(PW / 2, Math.min(W - PW / 2, xDe(ev))); if (quienSaca === 0) sacar(); }, sig);
+    dlg.addEventListener("keydown", ev => { const k = ev.key;
+      if (k === "ArrowLeft" || k === "a" || k === "A") { teclas.l = true; ev.preventDefault(); ev.stopPropagation(); }
+      if (k === "ArrowRight" || k === "d" || k === "D") { teclas.r = true; ev.preventDefault(); ev.stopPropagation(); }
+      if (k === " " || k === "Enter") { ev.preventDefault(); ev.stopPropagation(); if (quienSaca === 0) sacar(); } }, sig);
+    dlg.addEventListener("keyup", ev => { const k = ev.key; if (k === "ArrowLeft" || k === "a" || k === "A") teclas.l = false; if (k === "ArrowRight" || k === "d" || k === "D") teclas.r = false; }, sig);
+    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    const golpe = (yPala, xPala, haciaArriba) => {                                  // rebote en una raqueta: el ángulo depende de dónde pegó
+      const off = (b.x - xPala) / (PW / 2); rally++;
+      const v = Math.min(620, Math.hypot(b.vx, b.vy) * 1.06 + 8);
+      const ang = off * 1.0; b.vx = Math.sin(ang) * v; b.vy = (haciaArriba ? -1 : 1) * Math.cos(ang) * v; b.y = yPala + (haciaArriba ? -BR - 1 : BR + 1);
+      sonido(haciaArriba ? 880 : 660);
+    };
+    let actx = null; const sonido = f => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), v = actx.createGain();
+      o.type = "square"; o.frequency.value = f; v.gain.setValueAtTime(0.06 * (typeof volEfectosMapa === "function" ? volEfectosMapa() : 1), actx.currentTime); v.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.08);
+      o.connect(v).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.09); } catch (e) {} };
+    const dibujar = ahora => {
+      if (!dlg.open) return;
+      const dt = Math.min(0.033, (ahora - tAnt) / 1000); tAnt = ahora;
+      if (teclas.l) yo = Math.max(PW / 2, yo - 380 * dt); if (teclas.r) yo = Math.min(W - PW / 2, yo + 380 * dt);
+      // la compu sigue la pelota (con su chiste de error)
+      const meta2 = (b.vy < 0 ? b.x + Math.sin(ahora / 300) * errorCpu : W / 2);
+      el2 += Math.max(-velCpu * dt, Math.min(velCpu * dt, meta2 - el2)); el2 = Math.max(PW / 2, Math.min(W - PW / 2, el2));
+      if (saque) { b.x = quienSaca === 0 ? yo : el2; }
+      else if (!fin) {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx); } if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx); }
+        const yYo = H - 34, yEl = 34;
+        if (b.vy > 0 && b.y + BR >= yYo - PH / 2 && b.y < yYo + PH && Math.abs(b.x - yo) <= PW / 2 + BR) golpe(yYo - PH / 2, yo, true);
+        if (b.vy < 0 && b.y - BR <= yEl + PH / 2 && b.y > yEl - PH && Math.abs(b.x - el2) <= PW / 2 + BR) golpe(yEl + PH / 2, el2, false);
+        if (b.y > H + 10) punto(1); else if (b.y < -10) punto(0);
+      }
+      // mesa
+      g.fillStyle = "#0f172a"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#1d6fb8"; g.fillRect(14, 20, W - 28, H - 40); g.strokeStyle = "#f8fafc"; g.lineWidth = 3; g.strokeRect(14, 20, W - 28, H - 40);
+      g.lineWidth = 1.5; g.beginPath(); g.moveTo(W / 2, 20); g.lineTo(W / 2, H - 20); g.stroke();
+      g.fillStyle = "#e5e7eb"; g.fillRect(4, H / 2 - 3, W - 8, 6); g.fillStyle = "#111827"; g.fillRect(0, H / 2 - 5, 6, 10); g.fillRect(W - 6, H / 2 - 5, 6, 10);
+      g.font = "800 13px system-ui"; g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,.55)"; g.fillText(rival, W / 2, 14); g.fillText("Tú", W / 2, H - 6);
+      // raquetas
+      [[el2, 34, "#111827"], [yo, H - 34, "#b91c1c"]].forEach(([x, y, col]) => { g.fillStyle = col; g.beginPath(); if (g.roundRect) g.roundRect(x - PW / 2, y - PH / 2, PW, PH, 5); else g.rect(x - PW / 2, y - PH / 2, PW, PH); g.fill();
+        g.strokeStyle = "#f8fafc"; g.lineWidth = 1.5; g.stroke(); });
+      // pelota (con sombrita)
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(b.x + 3, b.y + 5, BR, BR * 0.6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fff7ed"; g.beginPath(); g.arc(b.x, b.y, BR, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#f97316"; g.lineWidth = 1.5; g.stroke();
+      if (rally >= 6) { g.fillStyle = "#facc15"; g.font = "900 14px system-ui"; g.fillText(`¡Rally de ${rally}!`, W / 2, H / 2 - 14); }
+      anim = requestAnimationFrame(dibujar);
+    };
+    abrirDlg(dlg); lienzo.focus && lienzo.focus(); colocar();
     anim = requestAnimationFrame(dibujar);
   }
 
@@ -3559,7 +3659,8 @@ function montar(raiz, opciones = {}) {
     }
     return t.patron || respaldo;
   }
-  const solidos = [], estaticos = [], decals = [];
+  const solidos = [], estaticos = [], decals = [], HOOKS_DYN = [];
+  let EXPLANADA_OCUPADA = false; const SOLIDOS_EXPLANADA = [], SOLIDOS_EVENTO = [];   // eventos de Hora Simen: quitan la tele / el ping pong   // HOOKS_DYN: cosas que se mueven y se agregan cada cuadro
   const dentro = {};                                  // id de cuarto -> jugador dentro
   const agregar = (cx, cy, h, fn, extra = {}) => estaticos.push(Object.assign({ k: cx + cy, h, fn, cy }, extra));
   /* ===================================================================================
@@ -3608,14 +3709,14 @@ function montar(raiz, opciones = {}) {
   const ACC_EFECTO = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
   // Objetos de misiones: no se equipan, se guardan en el inventario
   const ITEMS_MISION = {
-    "paquete-hv": { nombre: "Paquete confidencial 📦", desc: "«PAQUETE CONFIDENCIAL · No abrir». Destinatario: F. / Hora Vive. Contenido desconocido." },
-    "tarjeta-hv": { nombre: "Tarjeta de contacto de Hora Vive", desc: "Una tarjeta negra con dos letras: HV. Atrás, escrito a mano: «De parte de F.». Hora Vive te reconoce como alguien de confianza." },
+    "paquete-hv": { nombre: "Paquete confidencial 📦", desc: "«PAQUETE CONFIDENCIAL · No abrir». Destinatario: F. / Hora Simen. Contenido desconocido." },
+    "tarjeta-hv": { nombre: "Tarjeta de contacto de Hora Simen", desc: "Una tarjeta negra con dos letras: HS. Atrás, escrito a mano: «De parte de F.». Hora Simen te reconoce como alguien de confianza." },
     "ropa-podrida": { nombre: "Ropa podrida 👕", desc: "Huele peor de lo que parece. Nadie sabe cuánto tiempo lleva sin lavarse. (Objeto común)" },
     "seguro-carro": { nombre: "Seguro de carro 📄", desc: "Documento del vehículo que Luigi perdió en el accidente. Enséñaselo a Luigi. (Objeto especial)" },
     "trozos-carro": { nombre: "Trozos de carro roto 🔩", desc: "Pedazos del antiguo automóvil de Luigi. Todavía huelen a gasolina. Podrían servir para fabricar algo. (Material)" },
     "miados-paciente": { nombre: "Miados de un paciente 🧪", desc: "Una muestra médica que Luigi llevaba consigo por alguna razón. No preguntes. (Objeto extraño)" },
-    "libro-cuentas": { nombre: "Cuaderno de Franky 📒", desc: "Nombres de alumnos de primero, cantidades y fechas. Columnas «M.B.» y «HV». Al final: «Erick firma, nadie lee.»" },
-    "tarjeta-hv-adentro": { nombre: "Tarjeta de Hora Vive (de las de adentro)", desc: "Ya eres de los nuestros. Acceso a la sala de los líderes. Último encargo de Franky: vigilar a Erick." },
+    "libro-cuentas": { nombre: "Cuaderno de Franky 📒", desc: "Nombres de alumnos de primero, cantidades y fechas. Columnas «M.B.» y «HS». Al final: «Erick firma, nadie lee.»" },
+    "tarjeta-hv-adentro": { nombre: "Tarjeta de Hora Simen (de las de adentro)", desc: "Ya eres de los nuestros. Acceso a la sala de los líderes. Último encargo de Franky: vigilar a Erick." },
     "citatorio-direccion": { nombre: "Citatorio de la dirección", desc: "Investigación abierta por el cuaderno que Erick subió al foro. Primer sospechoso: tú." },
     modem: { nombre: "Modem FiberHome Modelo HG6145F", desc: "Objeto de misión. Llévalo a quien lo necesite." },
     "gameplay-zelda": { nombre: "Gameplay de Zelda", desc: "400 horas de gameplay del Glazer. Para el video de Hormiga." },
@@ -3636,8 +3737,8 @@ function montar(raiz, opciones = {}) {
     "cupon-vencido": { nombre: "Cupón 2x1 del Coliseo (caducado)", desc: "«Válido hasta ayer. No se aceptan reclamaciones. El buffet nunca existió.»" },
     "craneo-bangladesh": { nombre: "Cráneo de un wey bangladesh", desc: "Objeto legendario. Rareza: extremadamente cuestionable. Un cráneo de procedencia desconocida. El Viltrumita asegura que perteneció a un guerrero de una civilización antigua. Nadie ha confirmado esta historia." },
     "reliquia-suprema": { nombre: "La Reliquia Suprema del Dios Benevolente", desc: "Las reliquias del Güero, comprimidas en una sola. Dicen que despierta el poder del visor de energía." },
-    "frasco-mb": { nombre: "Frasco del «Lote M.B.» 🫙", desc: "Formol y algo chiquito flotando adentro. La prueba de lo que Hora Vive mandaba en sus paquetes." },
-    "expediente-hv": { nombre: "Expediente de Hora Vive", desc: "Lo último que quedó de Hora Vive. Cuentas, firmas de Erick y, en la última hoja, solo un sello morado con forma de aro: «para la casa. —el que llegó primero»." },
+    "frasco-mb": { nombre: "Frasco del «Lote M.B.» 🫙", desc: "Formol y algo chiquito flotando adentro. La prueba de lo que Hora Simen mandaba en sus paquetes." },
+    "expediente-hv": { nombre: "Expediente de Hora Simen", desc: "Lo último que quedó de Hora Simen. Cuentas, firmas de Erick y, en la última hoja, solo un sello morado con forma de aro: «para la casa. —el que llegó primero»." },
     "botella-brandon": { nombre: "Botella de agua del Güero 💧", desc: "La botella de agua de Brandon. Para el culto, el tercer artilugio. Para Brandon, una botella." },
     "ficha-david": { nombre: "Ficha de admisión de David P.", desc: "Sin fecha de ingreso. Sin foto: un aro dorado dibujado donde iba la cara. «Ya estaba aquí cuando llegamos.» Sigue tibia." },
     "peine-rexi": { nombre: "Peine de Rexi", desc: "Coleccionable. Rexi ya no lo necesita… casi." },
@@ -3648,7 +3749,7 @@ function montar(raiz, opciones = {}) {
     "prueba-chats": { nombre: "Capturas del Discord de Erick", desc: "Prueba: «bro el richie ni se va a dar cuenta, yo le muevo la lana del server»." },
     "prueba-plan": { nombre: "Plan «Operación Cubitos»", desc: "Prueba: el plan de Erick para quedarse con los fondos del servidor." },
     "acceso-minecraft": { nombre: "Acceso al servidor de Minecraft", desc: "Cortesía de Richie. Ya puedes entrar a su server." },
-    "nota-gabo": { nombre: "Nota de Gaby", desc: "Gaby sospecha de lo que preparan en Mensajería Hora Vive. Esto apenas empieza." },
+    "nota-gabo": { nombre: "Nota de Gaby", desc: "Gaby sospecha de lo que preparan en Mensajería Hora Simen. Esto apenas empieza." },
     "llave-baile": { nombre: "Llave del salón de baile", desc: "Abre la reja de las escaleras del gimnasio. El Coach la tenía guardada desde que Axel, la Paloma 12, los humilló a todos." },
     "trofeo-estilo": { nombre: "Trofeo de estilo 🪩", desc: "Le ganaste a Axel Hurtado Nicolás, la Paloma 12, en su terreno: la pista de baile." },
     "favor-coach": { nombre: "Favor del Coach", desc: "El Coach te debe una. Guárdalo: algún día te servirá." },
@@ -4097,13 +4198,13 @@ function montar(raiz, opciones = {}) {
       else if (transicion.destino === "salonBaile") { jug.x = (DISCO.x0 + DISCO.x1) / 2; jug.y = DISCO.y1 - 4.6; jug.dir = "up"; avisar("🪩 Bajaste al salón de baile. Se siente el flow."); }
       else if (transicion.destino === "gymDesdeBaile") { jug.x = BAILE_GYM.x0 - 1.0; jug.y = BAILE_GYM.y0 + 1.6; jug.dir = "left"; avisar("Regresaste al gimnasio."); }
       else if (transicion.destino === "lideres") { jug.x = LIDERES.x0 + 15; jug.y = LIDERES.y0 + 2.8; jug.dir = "down"; avisar("Entraste a la sala de los líderes."); }
-      else if (transicion.destino === "mensajeriaFondo") { jug.x = PUERTA_HV[0]; jug.y = FYS2 + 18.2; jug.dir = "up"; avisar("Regresaste a Mensajería Hora Vive."); }
-      else if (transicion.destino === "sotano") { jug.x = LLEGADA_SOTANO.x; jug.y = LLEGADA_SOTANO.y; avisar("Bajaste a Mensajería Hora Vive."); }
+      else if (transicion.destino === "mensajeriaFondo") { jug.x = PUERTA_HV[0]; jug.y = FYS2 + 18.2; jug.dir = "up"; avisar("Regresaste a Mensajería Hora Simen."); }
+      else if (transicion.destino === "sotano") { jug.x = LLEGADA_SOTANO.x; jug.y = LLEGADA_SOTANO.y; avisar("Bajaste a Mensajería Hora Simen."); }
       else if (transicion.destino === "salonAbajo") { jug.x = LLEGADA_SALON_ABAJO.x; jug.y = LLEGADA_SALON_ABAJO.y; avisar("Subiste al salón de abajo."); }
       else if (transicion.destino === "piso2") { jug.x = LLEGADA_PISO2_ABAJO.x; jug.y = LLEGADA_PISO2_ABAJO.y; avisar("Subiste al segundo piso."); }
       else if (transicion.destino === "piso2Arriba") { jug.x = LLEGADA_PISO2_ARRIBA.x; jug.y = LLEGADA_PISO2_ARRIBA.y; avisar("Bajaste al segundo piso."); }
       else if (transicion.destino === "barberia") { jug.x = LLEGADA_BARBERIA.x; jug.y = LLEGADA_BARBERIA.y; avisar("Llegaste a LIONS BARBER SHOP."); }
-      else if (transicion.destino === "estacionamiento") { const [ex, ey] = PL(16, 2.9); jug.x = ex; jug.y = ey; avisar("Regresaste al estacionamiento de la escuela."); }
+      else if (transicion.destino === "estacionamiento") { const [ex, ey] = PL(16, -5.0); jug.x = ex; jug.y = ey; avisar("Regresaste al estacionamiento de la escuela."); }
       else if (transicion.destino === "piso3") { jug.x = LLEGADA_PISO3.x; jug.y = LLEGADA_PISO3.y; avisar("Subiste al tercer piso."); }
       else if (transicion.destino === "explanada") { const [ex, ey] = PL(18.6, 27.3); jug.x = ex; jug.y = ey; avisar("Bajaste al primer piso."); }
       else if (transicion.destino === "lobby") { jug.x = LLEGADA_LOBBY.x; jug.y = LLEGADA_LOBBY.y; avisar("Bajaste al lobby."); }
@@ -4148,7 +4249,7 @@ function montar(raiz, opciones = {}) {
     actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 1 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando ? 1 : 0;
@@ -4487,7 +4588,7 @@ function montar(raiz, opciones = {}) {
   const FYS = FY + PH + 20;                               // el sótano va más abajo, lejos de todo lo demás
   const SOTANO = { x0: 0, y0: FYS, x1: 48, y1: FYS + 30 };          // sala de estudio (con la rola)
   const FYS2 = FYS + 40;
-  const SOTANO2 = { x0: 0, y0: FYS2, x1: 48, y1: FYS2 + 20 };      // Mensajería Hora Vive, bajando por las escaleras chicas del salón de abajo a la derecha
+  const SOTANO2 = { x0: 0, y0: FYS2, x1: 48, y1: FYS2 + 20 };      // Mensajería Hora Simen, bajando por las escaleras chicas del salón de abajo a la derecha
   // Segundo y tercer piso: salones a los lados, una pared grande al centro y el pasillo alrededor (64 x 48)
   const PISO2 = { x0: 0, y0: SOTANO2.y1 + 20, x1: 64, y1: SOTANO2.y1 + 68 };
   const PISO3 = { x0: 0, y0: PISO2.y1 + 20, x1: 64, y1: PISO2.y1 + 68 };
@@ -4499,7 +4600,7 @@ function montar(raiz, opciones = {}) {
   const LIDERES = { x0: 9, y0: BARBERIA.y1 + 45, x1: 39, y1: BARBERIA.y1 + 59 };
   const MARIO_ARENA = { x0: 0, y0: LIDERES.y1 + 45, x1: 34, y1: LIDERES.y1 + 69 };
   const HV_ARENA = { x0: 0, y0: MARIO_ARENA.y1 + 45, x1: 40, y1: MARIO_ARENA.y1 + 70 };
-  const DISCO = { x0: 0, y0: HV_ARENA.y1 + 45, x1: 34, y1: HV_ARENA.y1 + 75 };   // 🪩 el salón de baile (abajo del gimnasio; post-game)   // el Cuarto de admisiones por dentro (la base de Hora Vive)   // «El salón apestoso»: la arena del jefe Luigi   // Sala de los líderes de Hora Vive: lejos de todo para que no se vea desde ningún piso
+  const DISCO = { x0: 0, y0: HV_ARENA.y1 + 45, x1: 34, y1: HV_ARENA.y1 + 75 };   // 🪩 el salón de baile (abajo del gimnasio; post-game)   // el Cuarto de admisiones por dentro (la base de Hora Simen)   // «El salón apestoso»: la arena del jefe Luigi   // Sala de los líderes de Hora Simen: lejos de todo para que no se vea desde ningún piso
   // Tele de la barbería: el video va metido en el archivo y se repite; el sonido solo se oye cerca de la tele
   const TELE_BARBERIA = { x: 21.6, y: BARBERIA.y0 + 5.6 };
   const videoTele = document.createElement("video");
@@ -4562,7 +4663,7 @@ function montar(raiz, opciones = {}) {
     zona: RECT(18.0, 15.5, 23.4, 16.5), ancla: PL(20.7, 16.0), alHablar: () => empezarTransicion("salaEstudio") };
   const SUBIR_SOTANO = { id: "subir-desde-sotano", nombre: "al primer piso", etiquetaAccion: "Subir",
     zona: [35, FYS + 6.5, 47, FYS + 11], ancla: [41, FYS + 8.6], alHablar: () => empezarTransicion("salaArriba") };
-  const BAJAR_MENSAJERIA = { id: "bajar-mensajeria", nombre: "a Mensajería Hora Vive", etiquetaAccion: "Bajar",
+  const BAJAR_MENSAJERIA = { id: "bajar-mensajeria", nombre: "a Mensajería Hora Simen", etiquetaAccion: "Bajar",
     zona: RECT(28.8, 31.4, 32.0, 34.0), ancla: PL(30.6, 32.3), alHablar: () => empezarTransicion("sotano") };
   const SUBIR_SOTANO2 = { id: "subir-desde-sotano2", nombre: "al primer piso", etiquetaAccion: "Subir",
     zona: [3, FYS2 + 6.5, 15, FYS2 + 11], ancla: [9, FYS2 + 8.6], alHablar: () => empezarTransicion("salonAbajo") };
@@ -4610,9 +4711,9 @@ function montar(raiz, opciones = {}) {
       { id: "cafe-helado", nombre: "Café helado", precio: 40, energia: 35 },
     ],
   };
-  [[NPC_OXXO, 16.45, 18.45, [14.5, 19.5, 18.4, 22.3]], [NPC_CREAMIO, 20.85, 18.45, [18.8, 19.5, 22.9, 22.3]]].forEach(([n, x, y, z]) => {
+  [[NPC_OXXO, 16.45, 19.3, [14.5, 20.1, 18.4, 22.3]], [NPC_CREAMIO, 21.3, 19.3, [18.8, 20.1, 22.9, 22.3]]].forEach(([n, x, y, z]) => {
     [n.x, n.y] = PL(x, y);
-    n.ancla = PL(x, y + 1.4);
+    n.ancla = PL(x, y + 1.1);
     n.zona = RECT(...z);
     n.hit = [n.x - 1.2, n.y - 1.2, n.x + 1.2, n.y + 1.2];
     n.alHablar = () => abrirTienda(n);
@@ -4636,6 +4737,100 @@ function montar(raiz, opciones = {}) {
       paginas: (typeof n.paginas === "function" ? n.paginas() : n.paginas) || ["¡Hola!"], npcId: n.id, idTitulo: "eePersTit", retrato: n.retrato });
     NPCS_EXTRA.push(n);
     return n;
+  }
+  /* ---------------- PASEANTES: alumnos que nomás andan por la escuela ----------------
+     Cada uno tiene su personalidad (y su plática, que va avanzando cada vez que le hablas) y cambia de "modo" seguido:
+     camina, va con prisa, se regresa porque olvidó algo, se para a ver algo, ve el celular, se pone a bailar o se va
+     siguiendo a un compa. Si te acercas se paran y te voltean a ver; si se topan entre ellos, platican. De noche se van. */
+  { const TIPOS = {
+      chismoso: ["¿Ya supiste? Dicen que en el tercer piso hay un culto. Neta.", "Ayer vi a Franky hablando bien raro con unos de primero…", "Dicen que el Diseñer de afuera lleva TRES días ahí. Nadie lo despierta.", "No le digas a nadie, pero Ratatoskar y Óscar… ya sabes.", "Yo no dije nada, ¿eh? Yo nomás pasaba."],
+      nerd: ["¿Ya hiciste la tarea de estructuras de datos? Yo la hice dos veces.", "¿Sabías que el ping pong mejora los reflejos un 12 %? Me lo inventé, pero suena bien.", "Estoy estudiando para un examen que es en tres semanas.", "La biblioteca de la planta baja tiene wifi más rápido. Secreto.", "Si ves mis lentes, son estos que traigo puestos. Ya los encontré."],
+      deportista: ["¿Vas al gym? El Coach está de buenas hoy… creo.", "Hice 200 lagartijas en la mañana. Bueno, 20.", "¿Me echas una reta de ping pong? Bueno, luego.", "Dicen que en el coliseo hay un jefe bien mamado.", "Proteína, agua y dormir. Ese es el secreto."],
+      flojo: ["Zzz… ah, perdón. ¿Qué?", "Estoy dando vueltas para que se vea que hago algo.", "Ya me voy a mi casa. Bueno, en un rato.", "¿Ya es viernes? …¿No? Ah.", "La neta yo vine nomás por el café de Doña Chuy."],
+      fiestero: ["¿Viste a Axel bailando? Ese vato es otro nivel.", "Hoy hay 2x1 en El Cremas, aprovecha.", "Dicen que abajo del gym hay un salón de baile. ¿Será cierto?", "Ponle una rola, aunque sea en tu cel.", "¡Qué onda, qué onda! Ya me voy, me están esperando."],
+      dramatico: ["¿Por qué la vida es así? Se me acabó la batería.", "Reprobé el parcial… otra vez.", "Nadie me entiende. Bueno, tú tampoco.", "Hoy no es mi día. Ayer tampoco.", "Si me ves llorando en el baño, no fue en el baño."],
+    };
+    const NOMBRES = ["Kevin", "Fer", "Dani", "Valeria", "Sebas", "Ximena", "Emi", "Jessica", "Brayan", "Montse", "Iker", "Renata", "Chuy", "Paola", "Toño", "Andrea", "Beto", "Sofi", "Rodrigo", "Majo", "Uriel", "Karla"];
+    const CHARLAS = [["¿Ya hiciste la tarea?", "¿Cuál tarea?", "Ya valimos."], ["¿Vas al Loxo?", "Simón, ¿quieres algo?", "Unas papitas porfa."],
+      ["¿Viste a Axel bailando?", "Ese vato es otro nivel", "Dicen que nadie le ha ganado"], ["Wey, el parcial…", "Ni me digas", "Vamos a sacar 6 con suerte"],
+      ["¿Qué onda?", "Aquí nomás", "Va, nos vemos"], ["¿Ya comiste?", "No, ¿vamos a la cafe?", "Va, vámonos"], ["Oye, ¿tienes cargador?", "Nel, se me olvidó", "Ni modo"],
+      ["¿Viste el estanque del baño?", "¿El de pipí?", "Sí… ¿quién pesca ahí?"], ["¿Me pasas la tarea?", "¿A cambio de qué?", "Un café de Doña Chuy", "Trato hecho"],
+      ["Wey, te ves cansado", "Dormí 2 horas", "Igual que el Diseñer"], ["¿Ya viste el stand de JP?", "Sí, todo carísimo", "Pero se ve bien chido"],
+      ["¿Jugamos ping pong?", "Está ocupada la mesa", "Siempre está ocupada"], ["¿Y tu novia?", "¿Cuál novia?", "Ah… perdón"],
+      ["Hoy el profe no vino", "¡Nooo, me desvelé de a gratis!"], ["¿Escuchaste eso?", "¿Qué?", "Nada, creo que era el estómago del Diseñer"],
+      ["¿A qué hora sales?", "A las 8", "Uff, yo a las 9"], ["Me caí en la escalera", "¿Cuál?", "Todas"]];
+    const MIRAR = ["👀", "😮", "🤔", "🤩"], PRISA = ["¡Voy tarde!", "¡Se me hizo tarde!", "¡Ya empezó la clase!"], OLVIDO = ["¡Ay, mi mochila!", "Se me olvidó algo…", "¿Dónde dejé mi cel?"];
+    const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const verPiso3 = () => { try { return !nocheLDP(); } catch (e) { return true; } };
+    const RUTAS = [
+      { pts: rect(12.6, 16.0, 25.05, 27.05).map(p => PL(...p)), ciclo: true, n: 6 },          // pasillos del primer piso (alrededor de la explanada)
+      { pts: [[1.5, 10.7], [31.0, 10.7]].map(p => PL(...p)), ciclo: false, n: 3 },             // plaza de enfrente de la escuela
+      { pts: [[3.5, 27.5], [29.0, 27.5]], ciclo: false, n: 2 },                                  // patio (camino de lado a lado)
+      { pts: [[16.0, 23.4], [16.0, 32.8]], ciclo: false, n: 1 },                                 // patio (camino de la puerta al fondo)
+      { pts: rect(16, PISO2.y0 + 4.5, 49, PISO2.y0 + 46.3), ciclo: true, n: 4 },                 // segundo piso
+      { pts: rect(16, PISO3.y0 + 4.5, 49, PISO3.y0 + 46.3), ciclo: true, n: 4, visible: verPiso3 } ];   // tercer piso
+    RUTAS.forEach(r => { r.seg = r.pts.map((p, i) => { const q = r.pts[(i + 1) % r.pts.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }); if (!r.ciclo) r.seg.pop(); r.L = r.seg.reduce((a, b) => a + b, 0); });
+    const enRuta = (r, s) => {
+      if (r.ciclo) s = ((s % r.L) + r.L) % r.L; else { const m = ((s % (2 * r.L)) + 2 * r.L) % (2 * r.L); s = m > r.L ? 2 * r.L - m : m; }
+      for (let i = 0; i < r.seg.length; i++) { if (s <= r.seg[i] || i === r.seg.length - 1) { const p = r.pts[i], q = r.pts[(i + 1) % r.pts.length], k = r.seg[i] ? Math.min(1, s / r.seg[i]) : 0; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; } s -= r.seg[i]; }
+      return r.pts[0]; };
+    const dirDe = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    const azarDe = l => l[Math.floor(Math.random() * l.length)];
+    const PASEANTES = []; let num = 0;
+    const tiposL = Object.keys(TIPOS);
+    RUTAS.forEach(r => { for (let i = 0; i < r.n; i++) {
+      const nom = NOMBRES[num % NOMBRES.length], ap = avatarAleatorio(9100 + num * 13), tipo = tiposL[num % tiposL.length]; ap.nombre = nom; num++;
+      const p = { r, s: r.L * (i / r.n) + Math.random() * 2, base: 1.2 + Math.random() * 0.8, sent: r.ciclo && i % 2 ? -1 : 1, dir: "down", mov: false, modo: "camina", modoHasta: performance.now() + 4000 + Math.random() * 12000,
+        charla: null, cd: 0, burbuja: null, platica: 0, sigue: null, baila: false };
+      const n = npcHablante({ id: "paseante-" + num, nombre: nom, x: 0, y: 0, apariencia: ap,
+        paginas: () => { const L = TIPOS[tipo], t = L[p.platica % L.length]; p.platica++; return [t]; } });
+      n.visible = () => (!r.visible || r.visible()) && !esNoche(); n.dibujar = () => true;   // se dibuja aparte (caminando)
+      p.n = n; [n.x, n.y] = enRuta(r, p.s); PASEANTES.push(p); } });
+    function nuevoModo(p, ahora) {
+      const r = Math.random();
+      p.modo = r < 0.45 ? "camina" : r < 0.55 ? "prisa" : r < 0.63 ? "regresa" : r < 0.75 ? "mira" : r < 0.85 ? "celular" : r < 0.92 ? "baila" : "sigue";
+      p.modoHasta = ahora + (p.modo === "camina" ? 8000 + Math.random() * 14000 : p.modo === "prisa" ? 5000 + Math.random() * 4000 : 2500 + Math.random() * 3500);
+      if (p.modo === "prisa") p.burbuja = { txt: azarDe(PRISA), hasta: ahora + 1800 };
+      if (p.modo === "regresa") { p.sent *= -1; p.burbuja = { txt: azarDe(OLVIDO), hasta: ahora + 1800 }; p.modo = "camina"; }
+      if (p.modo === "mira") { p.burbuja = { txt: azarDe(MIRAR), hasta: p.modoHasta }; p.dirMira = azarDe(["up", "down", "left", "right"]); }
+      if (p.modo === "celular") p.burbuja = { txt: "📱", hasta: p.modoHasta };
+      if (p.modo === "baila") p.burbuja = { txt: "🎶", hasta: p.modoHasta };
+      if (p.modo === "sigue") { const o = PASEANTES.find(q => q !== p && q.r === p.r && !q.sigue && Math.abs(q.s - p.s) < 6); if (o) { p.sigue = o; p.modoHasta = ahora + 12000 + Math.random() * 8000; } else p.modo = "camina"; }
+    }
+    let tAnt = performance.now();
+    HOOKS_DYN.push(dyn => {
+      const ahora = performance.now(), dt = Math.min(0.05, (ahora - tAnt) / 1000); tAnt = ahora;
+      PASEANTES.forEach(p => {
+        const n = p.n; if (!n.visible()) { n.zona = [-99, -99, -98, -98]; return; }
+        const dj = Math.hypot(jug.x - n.x, jug.y - n.y);
+        p.mov = false; let salto = 0;
+        if (ahora > p.modoHasta && !p.charla) { if (p.modo === "sigue") p.sigue = null; nuevoModo(p, ahora); }
+        if (dj < 2.3) p.dir = dirDe(jug.x - n.x, jug.y - n.y);                                   // te ve y se para
+        else if (p.charla) { const c2 = p.charla; p.dir = dirDe(c2.con.n.x - n.x, c2.con.n.y - n.y);
+          if (ahora > c2.fin) { p.charla = null; p.cd = ahora + 14000 + Math.random() * 10000; } }
+        else if (p.modo === "mira") p.dir = p.dirMira;
+        else if (p.modo === "celular") p.dir = "down";
+        else if (p.modo === "baila") { const b2 = Math.floor(ahora / 280) % 4; p.dir = ["left", "down", "right", "down"][b2]; salto = Math.abs(Math.sin(ahora / 140)) * 0.12; p.mov = true; }
+        else {
+          let v = p.base * p.sent * (p.modo === "prisa" ? 2.1 : 1);
+          if (p.modo === "sigue" && p.sigue) { const d = p.sigue.s - p.s - p.sigue.sent * 1.1; v = Math.max(-3, Math.min(3, d * 1.5)); }   // camina junto a su compa
+          const [x0, y0] = [n.x, n.y]; p.s += v * dt; [n.x, n.y] = enRuta(p.r, p.s);
+          if (Math.hypot(n.x - x0, n.y - y0) > 0.0005) { p.dir = dirDe(n.x - x0, n.y - y0); p.mov = true; }
+          if (ahora > p.cd) { const o = PASEANTES.find(q => q !== p && q !== p.sigue && !q.charla && ahora > q.cd && q.n.visible() && Math.hypot(q.n.x - n.x, q.n.y - n.y) < 1.6);
+            if (o) { const lin = azarDe(CHARLAS), dur = lin.length * 2300, t0 = ahora + 300;
+              p.charla = { con: o, fin: t0 + dur }; o.charla = { con: p, fin: t0 + dur };
+              lin.forEach((txt, k) => { const quien = k % 2 ? o : p; setTimeout(() => { quien.burbuja = { txt, hasta: performance.now() + 2200 }; }, 300 + k * 2300); }); } }
+        }
+        n.zona = [n.x - 2.0, n.y - 2.0, n.x + 2.0, n.y + 2.2]; n.ancla = [n.x, n.y + 0.9]; n.hit = [n.x - 1, n.y - 1, n.x + 1, n.y + 1];
+        const bur = p.burbuja && ahora < p.burbuja.hasta ? p.burbuja.txt : null, dir = p.dir, mov = p.mov, x = n.x, y = n.y;
+        dyn.push({ k: x + y, h: 97, fn: () => { const [px, py0] = P(x, y), py = py0 - salto * S2; dibujarAvatar(c, n.apariencia, { x: px, y: py, dir, mov, paso: ahora / (p.modo === "prisa" ? 35 : 60) });
+          if (p.modo === "celular" && !p.charla) { rr(c, px + 6, py - 36, 7, 11, 2, "#111827"); c.fillStyle = "#60a5fa"; c.fillRect(px + 7, py - 35, 5, 8); }
+          c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+          const w = c.measureText(n.nombre).width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText(n.nombre, px, py - 57.5);
+          if (bur) { c.font = "700 10px system-ui"; const bw = c.measureText(bur).width + 14; rr(c, px - bw / 2, py - 92, bw, 18, 8, "#fff"); c.strokeStyle = "#1f2937"; c.lineWidth = 1.2; c.strokeRect(px - bw / 2 + 2, py - 92, bw - 4, 18);
+            c.fillStyle = "#fff"; c.beginPath(); c.moveTo(px - 4, py - 74.5); c.lineTo(px + 4, py - 74.5); c.lineTo(px, py - 69); c.fill(); c.fillStyle = "#111827"; c.fillText(bur, px, py - 83); } } });
+      });
+    });
   }
   // NPC de los baños: cambia los textos de `paginas` para cambiar su diálogo (cada texto es una página)
   const NPC_BANOS = npcHablante({
@@ -4755,7 +4950,7 @@ function montar(raiz, opciones = {}) {
     }
   };
 
-  /* ---------------- OPERACIÓN CUBITOS: Erick Gaming, Richie y Hora Vive ---------------- */
+  /* ---------------- OPERACIÓN CUBITOS: Erick Gaming, Richie y Hora Simen ---------------- */
   // Richie: primer piso, salón de arriba a la izquierda (abajo a la derecha del salón, junto a su laptop)
   const NPC_RICHIE = npcHablante({
     id: "npc-richie", nombre: "Richie",
@@ -4789,14 +4984,14 @@ function montar(raiz, opciones = {}) {
       c.fillStyle = "#22c55e"; c.fillRect(a + w * 0.42, b - 3, w * 0.16, 6); },
   });
 
-  // Erick Gaming: rincón de Mensajería Hora Vive, jugando Minecraft
+  // Erick Gaming: rincón de Mensajería Hora Simen, jugando Minecraft
   const NPC_ERICK = npcHablante({
     id: "npc-erick", nombre: "Erick Gaming",
     x: 44.4, y: FYS2 + 16.6,
     apariencia: { nombre: "Erick Gaming", piel: PIEL[1], pelo: PELO[0], peinado: "rizado", ropa: "#111827", pantalon: "#374151", accesorio: "audifonos" },
     paginas: () => Misiones.estado.completadas.includes("operacionCubitos")
       ? ["...", "Tú. El traidor de los cubitos.", "Tranquilo. Erick Gaming no olvida… bueno, a veces sí. Pero esto no."]
-      : ["¿Sabías que soy uno de los líderes de Hora Vive? Encargado de TODA la división gamer.",
+      : ["¿Sabías que soy uno de los líderes de Hora Simen? Encargado de TODA la división gamer.",
          "Tengo contactos importantes en la comunidad gamer. Conozco a un streamer que una vez me dio like.",
          "Los otros líderes hacen fiestas. Yo hago lo verdaderamente importante: Minecraft."],
   });
@@ -4813,9 +5008,9 @@ function montar(raiz, opciones = {}) {
       const [ka, kb] = P(o.x - 0.6, o.y + 0.1, 0), [kc, kd] = P(o.x + 0.6, o.y + 0.35, 0); c.fillRect(ka, kb, kc - ka, kd - kb); },
   });
   objetoInteractivo({
-    id: "obj-tablero-hv", nombre: "Tablero de Hora Vive", icono: "📌",
+    id: "obj-tablero-hv", nombre: "Tablero de Hora Simen", icono: "📌",
     x: 27, y: FYS2 + 0.9, solido: [25.4, FYS2 + 0.4, 28.6, FYS2 + 1.1],
-    paginas: ["Tablero de Hora Vive: «Fiesta el viernes. Organizan: los líderes de verdad».",
+    paginas: ["Tablero de Hora Simen: «Fiesta el viernes. Organizan: los líderes de verdad».",
       "Abajo, en chiquito: «Erick: tú solo encárgate de la playlist del Minecraft»."],
     acertijo: { pregunta: "Entre los avisos hay un mensaje cifrado: «GPOEPT EF SJDIJF».",
       pista: "Al lado alguien escribió: «cada letra, una atrás en el abecedario»",
@@ -4877,6 +5072,16 @@ function montar(raiz, opciones = {}) {
     x: PL(7.5, 5.25)[0], y: PL(7.5, 5.25)[1], solido: [PL(6.3, 5.05)[0], PL(6.3, 5.05)[1], PL(8.7, 5.45)[0], PL(8.7, 5.45)[1]],
     dibujar: o => { rectMundo(PL(6.3, 5.05)[0], PL(6.3, 5.05)[1], PL(8.7, 5.45)[0], PL(8.7, 5.45)[1], "#b9b4aa", "#8a857b"); },
   });
+  // Estacionamiento grande: dos filas nuevas de coches arriba (la de hasta arriba, con hueco para la banqueta del paso de cebra)
+  { const COLS = ["#dc2626", "#2563eb", "#9ca3af", "#16a34a", "#f59e0b", "#111827", "#e5e7eb", "#7c3aed", "#0891b2", "#be185d", "#65a30d", "#78350f"];
+    const nuevos = [];
+    [1.2, 2.8, 4.4, 7.6, 9.2, 22.0, 23.6, 26.8, 28.4, 30.0].forEach((px, i) => nuevos.push([px, -7.5, -5.5, COLS[i % COLS.length]]));             // fila de hasta arriba
+    [1.2, 4.4, 6.0, 7.6, 10.8, 12.4, 15.6, 17.2, 20.4, 23.6, 25.2, 28.4, 30.0].forEach((px, i) => nuevos.push([px, -2.4, -0.4, COLS[(i * 5 + 3) % COLS.length]]));   // fila de en medio
+    nuevos.forEach(([px, ya, yb, col], i) => { const [x0, y0] = PL(px, ya), [x1, y1] = PL(px + 1.0, yb);
+      objetoInteractivo({ id: "obj-coche-n" + i, nombre: "Coche", decorativo: true, x: (x0 + x1) / 2, y: (y0 + y1) / 2, solido: [x0, y0, x1, y1],
+        dibujar: () => { const [a, b, w, h] = rectMundo(x0, y0, x1, y1, col, "#111");
+          c.fillStyle = "rgba(186,230,253,.85)"; c.fillRect(a + w * 0.15, b + h * 0.18, w * 0.7, h * 0.16); c.fillRect(a + w * 0.15, b + h * 0.68, w * 0.7, h * 0.12);
+          c.fillStyle = "#111"; [[0, 0.12], [0, 0.78], [1, 0.12], [1, 0.78]].forEach(([sx, sy]) => c.fillRect(a + sx * w - (sx ? 2 : 3), b + sy * h, 5, h * 0.12)); } }); }); }
   // Coches estacionados (decoración sólida)
   [[1.2, "#dc2626"], [2.8, "#9ca3af"], [4.4, "#2563eb"], [23.5, "#16a34a"], [25.1, "#f59e0b"], [26.7, "#111827"], [28.3, "#e5e7eb"], [29.9, "#7c3aed"]].forEach(([px, col], i) => {
     const [x0, y0] = PL(px, 0.5), [x1, y1] = PL(px + 1.0, 2.5);
@@ -4889,7 +5094,7 @@ function montar(raiz, opciones = {}) {
   });
   // Salida a la calle (arriba del estacionamiento): minijuego para cruzar a LIONS BARBER SHOP
   const CRUZAR_CALLE = { id: "cruzar-calle", nombre: "hacia LIONS BARBER SHOP", etiquetaAccion: "Cruzar la calle",
-    zona: RECT(11.5, 0.1, 20.5, 1.9), ancla: PL(16, 1.0),
+    zona: RECT(11.5, -7.9, 20.5, -6.1), ancla: PL(16, -7.0),
     alHablar: () => abrirCruzarCalle(ok => { if (ok) { cerrarDlg(el.dlgPersonaje); empezarTransicion("barberia"); } }) };
   const SALIR_BARBERIA = { id: "salir-barberia", nombre: "a la escuela (estacionamiento)", etiquetaAccion: "Regresar",
     zona: [9.5, BARBERIA.y1 - 2.6, 14.5, BARBERIA.y1], ancla: [12, BARBERIA.y1 - 1.2], alHablar: () => empezarTransicion("estacionamiento") };
@@ -5005,6 +5210,284 @@ function montar(raiz, opciones = {}) {
       normal();
     };
   }
+  /* ---------------- EVENTOS DE HORA SIMEN (por las mañanas, de 7 a 11 a. m. del juego) ----------------
+     Cada día toca uno: tianguis (pines, crochet, negocios de alumnos e impresiones de anime), kermés, torneo de
+     ping pong, lavado de coches o rifa. A veces en la explanada (ahí quitan la tele y las mesas de ping pong) y a
+     veces en el estacionamiento. */
+  const CLAVE_HS = "espacio.horaSimen.v1";
+  const HS = Object.assign({ compras: 0, rifa: "", lavado: "", torneo: "", avisado: "" }, leer(CLAVE_HS, {}) || {});
+  const guardarHS = () => escribir(CLAVE_HS, HS);
+  const PUESTOS_HS = {
+    tianguis: [
+      { titulo: "📌 Pines y stickers", vende: "Kevin", col: ["#7c3aed", "#f5f3ff"], icos: ["📌", "🏷️", "⭐"], items: [
+        ["Pin de Axel bailando", 15, "Lo pegas en tu mochila. Brilla cuando le da el sol."], ["Sticker del Diseñer dormido", 10, "Edición limitada. Huele un poquito a sopa."], ["Pin de TETAS DEL MILENIO", 20, "Mejor no lo enseñes en la dirección."]] },
+      { titulo: "🧶 Crochet de la Montse", vende: "Montse", col: ["#db2777", "#fdf2f8"], icos: ["🧶", "🐦", "🧸"], items: [
+        ["Llavero de paloma de crochet", 35, "Tiene el 12 en la panza. Es Axel, obvio."], ["Gorrito de crochet", 60, "Te queda un poco chico, pero es de amor."], ["Mini Luigi de crochet", 45, "Tiene cara de que ya perdió el seguro del carro."]] },
+      { titulo: "🍪 Negocios de alumnos", vende: "Brayan", col: ["#ca8a04", "#fefce8"], icos: ["🍪", "📿", "🧁"], items: [
+        ["Brownie «casero»", 25, "Está buenísimo. No preguntes la receta.", 20], ["Pulsera de hilo", 15, "Dice tu nombre. Mal escrito, pero lo dice."], ["Galleta de avena", 10, "Saludable. Eso dice el letrero.", 10]] },
+      { titulo: "🖼️ Impresiones de anime", vende: "Uriel", col: ["#0891b2", "#ecfeff"], icos: ["🖼️", "🎴", "✨"], items: [
+        ["Póster de anime tamaño carta", 30, "Impresión láser. Un poquito pixeleado, pero se ve chido."], ["Postal de waifu", 15, "Uriel te la da en una bolsita para que no se doble."], ["Impresión de Naoya Zen'in", 40, "24 cuadros por segundo de puro estilo."]] } ],
+    kermes: [
+      { titulo: "🌽 Elotes y esquites", vende: "Doña Lupe", col: ["#16a34a", "#f0fdf4"], icos: ["🌽", "🧀", "🌶️"], items: [["Elote con todo", 25, "Mayonesa, queso y chile. Te manchaste.", 30], ["Esquite chico", 20, "Calientito.", 25]] },
+      { titulo: "🍿 Tostilocos", vende: "Iker", col: ["#ea580c", "#fff7ed"], icos: ["🍿", "🥒", "🍋"], items: [["Tostilocos preparados", 35, "Pica bien rico.", 40], ["Dorilocos", 35, "Pica más que los tostilocos.", 40]] },
+      { titulo: "🥤 Aguas frescas", vende: "Karla", col: ["#0ea5e9", "#f0f9ff"], icos: ["🥤", "🍉", "🍋"], items: [["Agua de horchata", 15, "Bien fría.", 20], ["Agua de jamaica", 15, "Refrescante.", 20]] },
+      { titulo: "🥨 Churros", vende: "Beto", col: ["#a16207", "#fffbeb"], icos: ["🥨", "🍫", "☕"], items: [["Churros con azúcar", 20, "Crujientes.", 25], ["Churro relleno de cajeta", 25, "Te embarraste toda la mano.", 30]] } ] };
+  const LUGARES_HS = {
+    explanada: { slots: [[14.6, 24.9], [16.9, 24.9], [19.4, 24.9], [21.7, 24.9]].map(p => PL(...p)), banner: PL(18.15, 23.55), host: PL(18.15, 26.6), nombre: "la explanada del primer piso" },
+    estacionamiento: { slots: [[7.5, -3.9], [12.5, -3.9], [19.5, -3.9], [24.5, -3.9]].map(p => PL(...p)), banner: PL(16, -4.9), host: PL(16, -3.2), nombre: "el estacionamiento" } };
+  const diaJuego = () => Math.floor(ahoraFn().getTime() / 86400000);
+  let HS_FORZADO = null; window.__eventoHS = (tipo, lugar) => { HS_FORZADO = tipo ? { tipo, lugar, dia: "prueba" } : null; return EV_ACTUAL; };   // (para probar)
+  function eventoHS() {
+    if (HS_FORZADO) return HS_FORZADO;
+    const h = horaDec(); if (h < 7 || h >= 11) return null;
+    const d = diaJuego(), tipos = ["tianguis", "kermes", "torneo", "tianguis", "lavado", "rifa"], tipo = tipos[((d % tipos.length) + tipos.length) % tipos.length];
+    const lugar = tipo === "torneo" ? "explanada" : tipo === "lavado" || tipo === "rifa" ? "estacionamiento" : d % 2 ? "estacionamiento" : "explanada";
+    return { tipo, lugar, dia: String(d) };
+  }
+  const NOMBRE_EV = { tianguis: "🛍️ Tianguis de Hora Simen", kermes: "🌽 Kermés de Hora Simen", torneo: "🏓 Torneo de ping pong de Hora Simen", lavado: "🧽 Lavado de coches de Hora Simen", rifa: "🎟️ Rifa de Hora Simen" };
+  let EV_ACTUAL = null, HS_COMPRA = null;
+  const AP_HS = k => ({ nombre: "Hora Simen", piel: PIEL[[1, 2, 3, 0][k % 4]], pelo: PELO[k % 4], peinado: ["corto", "largo", "rapado", "cola"][k % 4], ropa: "#18181b", pantalon: "#3b0764", accesorio: k % 2 ? "lentes" : "ninguno", mochila: false });
+  // vendedores (uno por puesto y por lugar) y el organizador de cada lugar
+  Object.entries(LUGARES_HS).forEach(([lugar, L]) => {
+    L.slots.forEach(([sx, sy], k) => {
+      const n = npcHablante({ id: `hs-${lugar}-${k}`, nombre: "Vendedor", x: sx, y: sy - 0.75, apariencia: avatarAleatorio(7700 + k * 11 + (lugar === "explanada" ? 0 : 5)) });
+      n.visible = () => !!EV_ACTUAL && EV_ACTUAL.lugar === lugar && !!PUESTOS_HS[EV_ACTUAL.tipo];
+      n.zona = [sx - 1.6, sy - 1.6, sx + 1.6, sy + 1.9]; n.ancla = [sx, sy + 1.0];
+      n.alHablar = () => { const P2 = PUESTOS_HS[EV_ACTUAL.tipo][k]; HS_COMPRA = P2.items;
+        dialogoPersonaje(el.dlgPersonaje, { nombre: `${P2.vende} · ${P2.titulo}`, apariencia: n.apariencia, idTitulo: "eePersTit",
+          paginas: [EV_ACTUAL.tipo === "tianguis" ? `${P2.vende}: «¡Pásele, pásele! Todo hecho por alumnos. Apoye al negocio local.»` : `${P2.vende}: «¿Qué le doy? Todo lo de la kermés es para Hora Simen.»`],
+          botones: P2.items.map((it, i) => ({ texto: `${it[0]} — $${it[1]}`, accion: "hsComprar", id: String(i) })) }); };
+      Object.defineProperty(n.apariencia, "nombre", { get: () => EV_ACTUAL && PUESTOS_HS[EV_ACTUAL.tipo] ? PUESTOS_HS[EV_ACTUAL.tipo][k].vende : "Vendedor", configurable: true });
+    });
+    const host = npcHablante({ id: `hs-host-${lugar}`, nombre: "Organizadora de Hora Simen", x: L.host[0], y: L.host[1], apariencia: Object.assign(AP_HS(lugar === "explanada" ? 1 : 3), { nombre: "Hora Simen" }) });
+    host.visible = () => !!EV_ACTUAL && EV_ACTUAL.lugar === lugar;
+    host.alHablar = () => { const t = EV_ACTUAL.tipo, base = { nombre: "Organizadora de Hora Simen", apariencia: host.apariencia, idTitulo: "eePersTit" };
+      if (t === "torneo") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["«¡Torneo de ping pong! Si le ganas a nuestro campeón te llevas $120.»", HS.torneo === EV_ACTUAL.dia ? "«Ya le ganaste hoy. Vuelve mañana… o cuando haya torneo.»" : "«La inscripción cuesta $10.»"],
+        botones: HS.torneo === EV_ACTUAL.dia ? [] : [{ texto: "🏓 Retar al campeón ($10)", accion: "hsTorneo" }] });
+      if (t === "lavado") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["«Hoy hay lavado de coches para juntar fondos. Lo organiza el Glazer, es su negocio.»", "«Háblale a él si quieres chambear.»"] });
+      if (t === "rifa") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["«¡Rifa de Hora Simen! El boleto cuesta $20 y el premio es de $150.»", HS.rifa === EV_ACTUAL.dia ? "«Ya compraste tu boleto de hoy.»" : "«¿Le entras?»"],
+        botones: HS.rifa === EV_ACTUAL.dia ? [] : [{ texto: "🎟️ Comprar boleto ($20)", accion: "hsRifa" }] });
+      dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`«¡Bienvenido al ${NOMBRE_EV[t].slice(2).trim()}! Todo lo que compres apoya a Hora Simen.»`, "«Bueno… a nosotros. Somos Hora Simen.»"] });
+    };
+  });
+  { const [gx, gy] = PL(13.6, -3.3);
+    const G = npcHablante({ id: "glazer-lavado", nombre: "El Glazer", x: gx, y: gy, apariencia: Object.assign({}, NPC_GLAZER.apariencia, { ropa: "#1d4ed8" }) });
+    G.visible = () => !!EV_ACTUAL && EV_ACTUAL.tipo === "lavado";
+    G.alHablar = () => dialogoPersonaje(el.dlgPersonaje, { nombre: "El Glazer · Glazer's Car Wash", apariencia: G.apariencia, idTitulo: "eePersTit",
+      paginas: ["Glazer: «¡Bro! Bienvenido a Glazer's Car Wash. Es mi negocio, bro. Lo hago con Hora Simen porque ellos ponen el agua.»",
+        "Glazer: «Lavado premium: shampoo, cera y una capa de proteína para que el coche quede mamado.»",
+        HS.lavado === (EV_ACTUAL && EV_ACTUAL.dia) ? "Glazer: «Ya trabajaste hoy, bro. Descansa ese bíceps.»" : "Glazer: «¿Me echas la mano? Te pago $40. Nomás no toques el Tesla del CAPI sin guantes.»"],
+      botones: HS.lavado === (EV_ACTUAL && EV_ACTUAL.dia) ? [] : [{ texto: "🧽 Ayudarle al Glazer (+$40)", accion: "hsLavar" }] });
+    const vis = NPC_GLAZER.visible;                                     // mientras tanto, en el gym no está (salvo que una misión lo esté esperando)
+    NPC_GLAZER.visible = () => (!vis || vis()) && !(EV_ACTUAL && EV_ACTUAL.tipo === "lavado" && !Misiones.esperando("npc-glazer"));
+  }
+  window.__hsAccion = (a, id) => {                                       // (lo llama el manejador de botones de los diálogos)
+    const base = { nombre: "Hora Simen", icono: "🛍️", idTitulo: "eePersTit" };
+    if (a === "hsComprar") { const it = HS_COMPRA && HS_COMPRA[+id]; if (!it) return;
+      if (saldo < it[1]) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`No te alcanza: ${it[0]} cuesta $${it[1]} y traes $${saldo}.`] });
+      saldo -= it[1]; guardarSaldo(); HS.compras++; guardarHS(); if (it[3]) { moral = Math.min(200, moral + it[3]); moralMostrada = -1; }
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`🛍️ Compraste: ${it[0]} (−$${it[1]})`, it[2] + (it[3] ? ` (+${it[3]} de moral)` : "")] }); }
+    if (a === "hsRifa") { if (!EV_ACTUAL || HS.rifa === EV_ACTUAL.dia) return; if (saldo < 20) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["No te alcanza para el boleto."] });
+      saldo -= 20; HS.rifa = EV_ACTUAL.dia; guardarHS(); const gana = Math.random() < 0.25; if (gana) saldo += 150; guardarSaldo();
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, icono: "🎟️", paginas: ["*Sacan un papelito de una cubeta…*", gana ? "🎉 ¡GANASTE LA RIFA! +$150" : "No salió tu número. «Gracias por apoyar a Hora Simen.»"] }); }
+    if (a === "hsLavar") { if (!EV_ACTUAL || HS.lavado === EV_ACTUAL.dia) return; HS.lavado = EV_ACTUAL.dia; guardarHS(); saldo += 40; guardarSaldo();
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, icono: "🧽", paginas: ["*Lavas tres coches con el Glazer. Uno era el Tesla del CAPI.*", "Glazer: «¡Eso, bro! Así se lava. Toma lo tuyo.»", "*Terminas empapado.* +$40"] }); }
+    if (a === "hsTorneo") { if (!EV_ACTUAL || HS.torneo === EV_ACTUAL.dia) return; if (saldo < 10) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["No te alcanza para la inscripción."] });
+      saldo -= 10; guardarSaldo(); const dia = EV_ACTUAL.dia;
+      abrirPingPong({ rival: "Campeón de Hora Simen", dificultad: 3, titulo: "🏓 Torneo de Hora Simen", intro: "Final del torneo contra el campeón de Hora Simen. Primero en llegar a 5.",
+        alTerminar: ok => { if (ok) { HS.torneo = dia; guardarHS(); saldo += 120; guardarSaldo(); }
+          dialogoPersonaje(el.dlgPersonaje, { ...base, icono: "🏓", paginas: [ok ? "🏆 ¡Le ganaste al campeón de Hora Simen! +$120" : "El campeón te ganó. «Vuelve a intentar, la inscripción sigue en $10.»"] }); } }); }
+  };
+  // Dibujo: puestos, letrero, miembros de Hora Simen y espuma del lavado
+  Object.entries(LUGARES_HS).forEach(([lugar, L]) => {
+    L.slots.forEach(([sx, sy], k) => {
+      agregar(sx, sy, 2.2, () => { const ev = EV_ACTUAL; if (!ev || ev.lugar !== lugar || !PUESTOS_HS[ev.tipo]) return;
+        const P2 = PUESTOS_HS[ev.tipo][k], [a, b] = P(sx - 0.95, sy - 0.35), [a2, b2] = P(sx + 0.95, sy + 0.35), w = a2 - a, t = performance.now() / 1000;
+        c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(a + 5, b + 7, w, b2 - b);
+        rr(c, a, b, w, b2 - b, 3, P2.col[1]); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.strokeRect(a, b, w, b2 - b);   // mesa con mantel
+        c.fillStyle = P2.col[0]; c.fillRect(a, b2 - 6, w, 6);
+        P2.icos.forEach((ic, i) => { c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ic, a + w * (0.2 + i * 0.3), b + (b2 - b) * 0.45 + Math.sin(t * 2 + i + k) * 1); });
+        const ty = b - 46, n = 6;                                                                  // toldo de rayas
+        for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? P2.col[0] : "#fafafa"; c.beginPath(); c.moveTo(a - 4 + (w + 8) * i / n, ty); c.lineTo(a - 4 + (w + 8) * (i + 1) / n, ty); c.lineTo(a - 4 + (w + 8) * (i + 1) / n, ty + 14); c.arc(a - 4 + (w + 8) * (i + 0.5) / n, ty + 14, (w + 8) / n / 2, 0, Math.PI); c.closePath(); c.fill(); }
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 1.5; c.strokeRect(a - 4, ty, w + 8, 14);
+        c.fillStyle = "#57534e"; c.fillRect(a - 3, ty + 14, 3, b - ty - 14); c.fillRect(a2, ty + 14, 3, b - ty - 14);
+        c.font = "800 9px system-ui"; const tw = c.measureText(P2.titulo).width + 10; rr(c, (a + a2) / 2 - tw / 2, ty - 16, tw, 14, 5, "rgba(24,24,27,.88)"); c.fillStyle = "#fff"; c.fillText(P2.titulo, (a + a2) / 2, ty - 9);
+      });
+    });
+    agregar(L.banner[0], L.banner[1], 3.5, () => { const ev = EV_ACTUAL; if (!ev || ev.lugar !== lugar) return;
+      const [px, py] = P(...L.banner), t = performance.now() / 1000, txt = `✦ ${NOMBRE_EV[ev.tipo].toUpperCase()} ✦`;
+      c.font = "900 15px system-ui"; const w = c.measureText(txt).width + 36;
+      c.strokeStyle = "#a1a1aa"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - w / 2 - 30, py - 30); c.lineTo(px - w / 2, py - 18); c.moveTo(px + w / 2 + 30, py - 30); c.lineTo(px + w / 2, py - 18); c.stroke();
+      rr(c, px - w / 2, py - 30, w, 26, 8, "#18181b"); c.strokeStyle = `rgba(168,85,247,${0.7 + 0.3 * Math.sin(t * 3)})`; c.lineWidth = 2.5; c.strokeRect(px - w / 2 + 2, py - 28, w - 4, 22);
+      c.fillStyle = "#e9d5ff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, px, py - 16.5);
+      for (let k = 0; k < 10; k++) { c.fillStyle = ["#a855f7", "#facc15", "#22d3ee", "#f472b6"][k % 4]; c.beginPath(); c.moveTo(px - w / 2 - 30 + k * (w + 60) / 9, py - 32); c.lineTo(px - w / 2 - 24 + k * (w + 60) / 9, py - 32); c.lineTo(px - w / 2 - 27 + k * (w + 60) / 9, py - 24); c.fill(); }
+      // dos miembros de Hora Simen repartiendo volantes
+      [[-w / 2 - 20, 16], [w / 2 + 20, 16]].forEach(([dx, dy], k) => { const ap = AP_HS(k + (lugar === "explanada" ? 0 : 2)); dibujarAvatar(c, ap, { x: px + dx, y: py + dy + 30, dir: "down", mov: false });
+        c.save(); c.translate(px + dx + 9, py + dy + 8); c.rotate(Math.sin(t * 2 + k) * 0.3); c.fillStyle = "#fef3c7"; c.fillRect(-4, -5, 8, 10); c.fillStyle = "#7c3aed"; c.fillRect(-3, -3, 6, 2); c.restore(); });
+      if (ev.tipo === "lavado") {                                                                  // espuma y cubetas en los coches de enfrente
+        for (let k = 0; k < 30; k++) { const bx = px - 260 + (k * 53 % 520), by = py + 50 + Math.sin(k * 1.7) * 30 + Math.sin(t * 2 + k) * 3, r = 4 + (k % 4) * 2;
+          c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(bx, by, r, 0, TAU); c.fill(); c.strokeStyle = "rgba(125,211,252,.8)"; c.lineWidth = 1; c.stroke(); }
+        [[-120, 70], [140, 72]].forEach(([dx, dy]) => { rr(c, px + dx - 8, py + dy - 10, 16, 14, 3, "#2563eb"); c.fillStyle = "#e0f2fe"; c.fillRect(px + dx - 6, py + dy - 10, 12, 3); });
+        { const lx = px - 230, ly = py + 40, tx = "💪 GLAZER'S CAR WASH 🧽"; c.font = "900 12px system-ui"; const lw = c.measureText(tx).width + 24;   // letrero del negocio del Glazer
+          c.fillStyle = "#57534e"; c.fillRect(lx - 2, ly, 4, 26);
+          rr(c, lx - lw / 2, ly - 28, lw, 30, 7, "#1d4ed8"); c.strokeStyle = "#fde047"; c.lineWidth = 2; c.strokeRect(lx - lw / 2 + 2, ly - 26, lw - 4, 26);
+          c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tx, lx, ly - 13); }
+      }
+    });
+  });
+  // Cada cuadro: ¿hay evento? (quita la tele y el ping pong si se pone en la explanada) y el aviso una vez por día
+  HOOKS_DYN.push(() => {
+    EV_ACTUAL = eventoHS();
+    EXPLANADA_OCUPADA = !!EV_ACTUAL && EV_ACTUAL.lugar === "explanada" && !!PUESTOS_HS[EV_ACTUAL.tipo];
+    SOLIDOS_EXPLANADA.forEach(([r, orig]) => { const v = EXPLANADA_OCUPADA ? [-99, -99, -98, -98] : orig; r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3]; });
+    SOLIDOS_EVENTO.forEach(([r, orig, lugar]) => { const on = EV_ACTUAL && EV_ACTUAL.lugar === lugar && PUESTOS_HS[EV_ACTUAL.tipo]; const v = on ? orig : [-99, -99, -98, -98]; r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3]; });
+    if (EV_ACTUAL && HS.avisado !== EV_ACTUAL.dia) { HS.avisado = EV_ACTUAL.dia; guardarHS(); avisar(`📣 ${NOMBRE_EV[EV_ACTUAL.tipo]} en ${LUGARES_HS[EV_ACTUAL.lugar].nombre} (hasta las 11 a. m.)`); }
+  });
+  Object.entries(LUGARES_HS).forEach(([lugar, L]) => L.slots.forEach(([sx, sy]) => { const r = [sx - 0.95, sy - 0.35, sx + 0.95, sy + 0.35]; solidos.push(r); SOLIDOS_EVENTO.push([r, r.slice(), lugar]); }));
+  // Mesas de ping pong: con E juegas una reta (no aparecen si hay evento en la explanada)
+  [[15.3, 24.6, "Chuy", 1], [21.0, 24.6, "Montse", 2]].forEach(([mx, my, rival, dif], i) => { const [cx, cy] = PL(mx, my);
+    const o = objetoInteractivo({ id: "obj-pingpong-" + i, nombre: "Mesa de ping pong", icono: "🏓", etiquetaAccion: "Jugar ping pong en la", x: cx, y: cy, solido: [-99, -99, -98, -98], dibujar: () => {} });
+    o.zona = [cx - 1.6, cy - 2.4, cx + 1.6, cy + 2.6]; o.ancla = [cx + 1.3, cy];
+    o.visible = () => !EXPLANADA_OCUPADA;
+    o.alHablar = () => abrirPingPong({ rival, dificultad: dif, alTerminar: ok => { if (ok) { saldo += 15; guardarSaldo(); }
+      dialogoPersonaje(el.dlgPersonaje, { nombre: rival, icono: "🏓", idTitulo: "eePersTit", paginas: [ok ? `${rival}: «¡No manches, me ganaste! Toma, $15 de la apuesta.»` : `${rival}: «Jajaja, otra vez será. ¿La revancha?»`] }); } });
+  });
+  // Recepcionista del gym (en el cuarto de la izquierda del gimnasio)
+  { const FR = [["Recepcionista: «¡Bienvenido a TDM Gym! ¿Tienes membresía?»", "Recepcionista: «…Bueno, pásale. Nadie tiene membresía.»"],
+      ["Recepcionista: «El Coach está adentro. Hoy anda de buenas… creo.»"], ["Recepcionista: «No se permite entrenar en chanclas. Ni en pantuflas. Ni descalzo, Glazer.»"],
+      ["Recepcionista: «El agua es gratis. El Glazer dice que su proteína también, pero no le creas.»"], ["Recepcionista: «Abajo hay un salón de baile. Yo no he bajado. Dicen que hay una paloma.»"],
+      ["Recepcionista: «Firma aquí. …No, eso no es un contrato. Bueno, sí. Pero chiquito.»"]];
+    let i = 0;
+    npcHablante({ id: "npc-recepcion-gym", nombre: "Recepcionista", x: 32.2 + 2.45, y: 11.75,
+      apariencia: { nombre: "Recepcionista", piel: PIEL[1], pelo: PELO[3], peinado: "cola", ropa: "#7c3aed", pantalon: "#1f2937", accesorio: "audifonos", mochila: false },
+      paginas: () => FR[i++ % FR.length] });
+  }
+  // EL DIABLO: emo gótico recargado en el barandal del atrio del segundo piso (junto al Salón 205). Nonchalant. Misterioso.
+  { const FRASES = [["El Diablo: «…»", "*Ni te voltea a ver.*"], ["El Diablo: «No me hables. …Bueno, ya me hablaste.»"],
+      ["El Diablo: «Desde aquí se ve todo el primer piso. Nadie voltea para arriba.»"], ["El Diablo: «¿Que por qué me dicen El Diablo? …Pregúntale a tu mamá.»", "*Se acomoda el fleco.*"],
+      ["El Diablo: «Los vi a todos llegar. A ninguno lo he visto irse.»"], ["El Diablo: «El culto del tercer piso me invitó. Les dije que yo no sigo. A mí me siguen.»"],
+      ["El Diablo: «Tu sombra se mueve un poquito tarde. Nomás para que sepas.»"], ["El Diablo: «…Me gusta tu energía. Es mala. Pero me gusta.»"],
+      ["El Diablo: «A las 3:33 de la mañana este barandal está tibio. No preguntes cómo sé.»"], ["*Te mira por fin. Tiene los ojos rojos un segundo. Luego ya no.*", "El Diablo: «Vete.»"]];
+    let i = 0;
+    const AP_DIABLO = { nombre: "El Diablo", piel: "#f3e8e2", pelo: "#0a0a0a", peinado: "largo", ropa: "#0b0b0e", pantalon: "#141418", accesorio: "ninguno", mochila: false };
+    const n = npcHablante({ id: "npc-el-diablo", nombre: "El Diablo", x: 47.15, y: PISO2.y0 + 6.75, apariencia: AP_DIABLO, paginas: () => FRASES[i++ % FRASES.length] });
+    n.dibujar = (px, py) => {
+      const t = performance.now() / 1000;
+      c.save();
+      for (let k = 0; k < 7; k++) { const f = (t * 0.35 + k / 7) % 1; c.fillStyle = `rgba(20,6,24,${0.35 * (1 - f)})`;   // humito oscuro en los pies
+        c.beginPath(); c.arc(px + Math.sin(k * 2.1 + t) * 12, py - 2 - f * 22, 6 + f * 9, 0, TAU); c.fill(); }
+      c.restore();
+      dibujarAvatar(c, AP_DIABLO, { x: px, y: py, dir: "down" });
+      const cy = py - 38.2;
+      c.save();
+      c.fillStyle = "#0a0a0a"; c.beginPath(); c.moveTo(px - 10, cy - 4); c.quadraticCurveTo(px - 2, cy - 12, px + 10, cy - 6);   // fleco emo tapando un ojo
+      c.lineTo(px + 9.5, cy + 4); c.quadraticCurveTo(px + 4, cy + 7, px - 1, cy + 2.5); c.quadraticCurveTo(px - 4, cy - 1, px - 10, cy - 1); c.closePath(); c.fill();
+      c.fillStyle = "rgba(120,120,140,.45)"; c.beginPath(); c.moveTo(px + 2, cy - 7); c.lineTo(px + 7, cy + 2); c.lineTo(px + 5, cy + 2); c.closePath(); c.fill();   // brillo del pelo
+      const rojo = Math.sin(t * 0.7) > 0.96;                                                         // de vez en cuando le brilla el ojo
+      c.fillStyle = rojo ? "#ef4444" : "#111"; c.beginPath(); c.arc(px - 3.6, cy + 1, 1.5, 0, TAU); c.fill();
+      c.strokeStyle = "#111"; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 6.4, cy + 0.2); c.lineTo(px - 1.6, cy - 0.4); c.stroke();   // delineador
+      if (rojo) { c.fillStyle = "rgba(239,68,68,.35)"; c.beginPath(); c.arc(px - 3.6, cy + 1, 5, 0, TAU); c.fill(); }
+      c.strokeStyle = "#7f1d1d"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 2, cy + 6); c.lineTo(px + 1.5, cy + 6.2); c.stroke();   // boca seria
+      c.strokeStyle = "#cbd5e1"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 5, py - 14); c.quadraticCurveTo(px - 1, py - 8, px + 4, py - 13); c.stroke();   // cadena
+      c.fillStyle = "#e5e7eb"; c.font = "8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✝", px, py - 24);   // estampado de la playera
+      c.restore();
+      c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      const w = c.measureText(n.nombre).width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(40,6,12,.9)"); c.fillStyle = "#fecaca"; c.fillText(n.nombre, px, py - 57.5);
+      marcaMision(n.id, px, py);
+      return true;
+    };
+  }
+  /* ---------------- EVENTO RARO: RajaMaxX ----------------
+     De la nada llega corriendo hacia ti y te habla a fuerzas. Pasa de vez en cuando (no en peleas ni en diálogos). */
+  { const dirDeVec = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    const AP_RAJA = { nombre: "RajaMaxX", piel: PIEL[2], pelo: PELO[0], peinado: "rapado", ropa: "#dc2626", pantalon: "#111827", accesorio: "audifonos", mochila: true };
+    const R = { fase: null, x: 0, y: 0, x0: 0, y0: 0, dir: "down", proxima: performance.now() + 60000 + Math.random() * 120000 };
+    const aparecer = () => {
+      for (let k = 0; k < 16; k++) { const a = Math.random() * TAU, d = 8 + Math.random() * 3, x = jug.x + Math.cos(a) * d, y = jug.y + Math.sin(a) * d;
+        if (!fueraDeZona(x, y, 0.3) && !colisiona(x, y, 0.3)) { Object.assign(R, { fase: "viene", x, y, x0: x, y0: y }); return true; } }
+      return false; };
+    window.__rajamaxx = () => aparecer();                                // (para probar)
+    window.__rajaResp = i => {
+      const base = { nombre: "RajaMaxX", apariencia: AP_RAJA, idTitulo: "eePersTit" };
+      const r = [["RajaMaxX: «¿VERDAD QUE ESTÁ BIEN PERRONA?»", "RajaMaxX: «Bueno, bye.»", "*Se va corriendo igual que llegó.*"],
+        ["RajaMaxX: «¿CÓMO QUE NO?»", "RajaMaxX: «Ve a escucharla. Ahorita. Ya. YA.»", "*Se va corriendo, indignado.*"],
+        ["RajaMaxX: «…»", "*Te mira como si le hubieras dicho algo horrible.*", "RajaMaxX: «Olvídalo. Olvida que existo.»"]][i] || ["RajaMaxX: «…ok.»"];
+      dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: r }); R.fase = "seva";
+    };
+    HOOKS_DYN.push(dyn => {
+      const ahora = performance.now();
+      if (!R.fase) { if (ahora > R.proxima) { R.proxima = ahora + 90000 + Math.random() * 180000;
+          if (!hayDialogo() && !enemigos.length && Math.random() < 0.35 && !(jug.y >= DISCO.y0 - 1)) aparecer(); } return; }
+      const tx = R.fase === "seva" ? R.x0 : jug.x, ty = R.fase === "seva" ? R.y0 : jug.y, dx = tx - R.x, dy = ty - R.y, d = Math.hypot(dx, dy);
+      let mov = false;
+      if (R.fase === "viene") {
+        if (d > 1.2) { const v = 6.5 / 60; R.x += dx / d * v; R.y += dy / d * v; mov = true; }
+        else if (!hayDialogo()) { R.fase = "habla"; jug.dir = dirDeVec(R.x - jug.x, R.y - jug.y);
+          dialogoPersonaje(el.dlgPersonaje, { nombre: "RajaMaxX", apariencia: AP_RAJA, idTitulo: "eePersTit",
+            paginas: ["*Alguien llega corriendo directo hacia ti. No lo conoces.*", "*Huele horrible. Como a… mejor no pensarlo. Trae moscas.*", "RajaMaxX: «Oye, oye, OYE.»", "RajaMaxX: «¿Ya viste la nueva rola de NSQK?»"],
+            botones: [{ texto: "Sí", accion: "rajaResp", id: "0" }, { texto: "No", accion: "rajaResp", id: "1" }, { texto: "¿Quién es NSQK?", accion: "rajaResp", id: "2" }] }); }
+      } else if (R.fase === "habla") { if (!hayDialogo()) R.fase = "seva"; }
+      else if (R.fase === "seva") { if (d > 0.3) { const v = 7 / 60; R.x += dx / d * v; R.y += dy / d * v; mov = true; } else { R.fase = null; return; } }
+      R.dir = mov ? dirDeVec(dx, dy) : dirDeVec(jug.x - R.x, jug.y - R.y);
+      const x = R.x, y = R.y, dir = R.dir;
+      dyn.push({ k: x + y, h: 97, fn: () => { const [px, py] = P(x, y); dibujarAvatar(c, AP_RAJA, { x: px, y: py, dir, mov, paso: ahora / 35 });
+        c.font = "700 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        const w = c.measureText("RajaMaxX").width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(91,33,182,.92)"); c.fillStyle = "#f5f3ff"; c.fillText("RajaMaxX", px, py - 57.5);
+        // no se baña: rayitas de olor verdes y moscas dando vueltas
+        const tt = ahora / 1000; c.save(); c.lineWidth = 1.6; c.lineCap = "round";
+        for (let k = 0; k < 4; k++) { const f = (tt * 0.8 + k / 4) % 1, ox = px - 12 + k * 8; c.strokeStyle = `rgba(132,204,22,${0.75 * (1 - f)})`;
+          c.beginPath(); c.moveTo(ox, py - 30 - f * 22); c.quadraticCurveTo(ox + 5, py - 36 - f * 22, ox, py - 42 - f * 22); c.quadraticCurveTo(ox - 5, py - 48 - f * 22, ox, py - 54 - f * 22); c.stroke(); }
+        for (let k = 0; k < 5; k++) { const an = tt * (4 + k * 0.7) + k * 1.3, fx = px + Math.cos(an) * (14 + k * 3), fy = py - 26 + Math.sin(an * 1.4) * 12;
+          c.fillStyle = "#111"; c.beginPath(); c.arc(fx, fy, 1.7, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,.65)"; const ala = Math.sin(ahora / 20 + k) > 0 ? 1.4 : 0.6;
+          c.fillRect(fx - 2.6, fy - 1.6 - ala, 2, 1.2); c.fillRect(fx + 0.6, fy - 1.6 - ala, 2, 1.2); }
+        c.restore();
+        if (R.fase === "viene") { c.font = "900 16px system-ui"; c.fillStyle = "#facc15"; c.strokeStyle = "#111"; c.lineWidth = 3; c.strokeText("!!", px + 14, py - 74); c.fillText("!!", px + 14, py - 74); } } });
+    });
+  }
+  // Afuera del Salón de Diseñers: un vato dormido en el piso, en su cartón, con su sopita al lado
+  { const [dx, dy] = PL(25.95, 25.75), apDormido = Object.assign(avatarAleatorio(4106), { ropa: "#6b5a3e", pantalon: "#4a3f2c", piel: PIEL[0], pelo: PELO[0], peinado: "corto" });   // blanca, pelo negro, bien tierrosa
+    const DORMIDO = objetoInteractivo({ id: "obj-dormido-diseners", nombre: "Diseñer dormido", icono: "💤", etiquetaAccion: "Despertar",
+      x: dx, y: dy, solido: [dx - 0.95, dy - 0.38, dx + 0.95, dy + 0.38],
+      dibujar: o => {
+        const [px, py] = P(o.x, o.y, 0), t = performance.now() / 1000;
+        c.save();
+        c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(px - 33, py - 11, 72, 28);                        // cartón
+        c.fillStyle = "#a8794a"; c.fillRect(px - 36, py - 14, 72, 28); c.strokeStyle = "#7c5530"; c.lineWidth = 2; c.strokeRect(px - 36, py - 14, 72, 28);
+        c.strokeStyle = "rgba(124,85,48,.6)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px + 6, py - 14); c.lineTo(px + 6, py + 14); c.stroke();
+        c.fillStyle = "#7c5530"; c.font = "800 5.5px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("FRÁGIL ↑", px + 22, py + 9);
+        // el vato acostado de lado (cabeza a la izquierda), respirando
+        const resp = 1 + Math.sin(t * 1.6) * 0.03;
+        c.translate(px + 8, py + 2); c.rotate(-Math.PI / 2); c.scale(resp, 1);
+        dibujarAvatar(c, apDormido, { x: 0, y: 26, dir: "down", esc: 1.05 });
+        c.restore();
+        // mugre: manchas de tierra en el cartón y en él, y unas moscas
+        c.save(); [[-24, -6, 9], [-6, 6, 7], [14, -4, 8], [26, 7, 6], [-30, 8, 5], [4, -10, 5], [20, 2, 4], [-14, -2, 4]].forEach(([mx, my, r], k) => {
+          c.fillStyle = k % 2 ? "rgba(92,64,34,.42)" : "rgba(120,88,50,.35)"; c.beginPath(); c.ellipse(px + mx, py + my, r, r * 0.65, k, 0, TAU); c.fill(); });
+        c.fillStyle = "rgba(110,85,55,.5)"; for (let k = 0; k < 14; k++) c.fillRect(px - 34 + (k * 37 % 68), py - 12 + (k * 23 % 24), 2, 2);
+        c.strokeStyle = "rgba(120,100,70,.45)"; c.lineWidth = 1.2; for (let k = 0; k < 3; k++) { const ox = px - 10 + k * 10, f = (t * 0.6 + k / 3) % 1;   // olorcito
+          c.globalAlpha = 1 - f; c.beginPath(); c.moveTo(ox, py - 16 - f * 18); c.quadraticCurveTo(ox + 5, py - 22 - f * 18, ox, py - 28 - f * 18); c.stroke(); } c.globalAlpha = 1;
+        for (let k = 0; k < 3; k++) { const an = t * (3 + k) + k * 2, fx = px + Math.cos(an) * (16 + k * 5), fy = py - 14 + Math.sin(an * 1.3) * 8;
+          c.fillStyle = "#111"; c.beginPath(); c.arc(fx, fy, 1.6, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(fx - 2.5, fy - 2, 2, 1.2); c.fillRect(fx + 0.5, fy - 2, 2, 1.2); }
+        c.restore();
+        // sopa instantánea humeando
+        const [sx, sy] = P(o.x - 1.25, o.y + 0.15, 0);
+        c.fillStyle = "rgba(0,0,0,.2)"; c.beginPath(); c.ellipse(sx + 2, sy + 6, 11, 4, 0, 0, TAU); c.fill();
+        c.fillStyle = "#f8fafc"; c.beginPath(); c.moveTo(sx - 9, sy - 10); c.lineTo(sx + 9, sy - 10); c.lineTo(sx + 7, sy + 6); c.lineTo(sx - 7, sy + 6); c.closePath(); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.4; c.stroke();
+        c.fillStyle = "#dc2626"; c.fillRect(sx - 8.4, sy - 6, 16.8, 5);
+        c.fillStyle = "#facc15"; c.beginPath(); c.ellipse(sx, sy - 10, 9, 3, 0, 0, TAU); c.fill(); c.stroke();
+        c.strokeStyle = "#a16207"; c.lineWidth = 1; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(sx + k * 3 - 2, sy - 10); c.quadraticCurveTo(sx + k * 3, sy - 12, sx + k * 3 + 2, sy - 10); c.stroke(); }
+        c.strokeStyle = "#9ca3af"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(sx + 4, sy - 11); c.lineTo(sx + 10, sy - 22); c.moveTo(sx + 6, sy - 11); c.lineTo(sx + 12, sy - 21); c.stroke();   // palitos
+        for (let k = 0; k < 3; k++) { const f = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(255,255,255,${0.55 * (1 - f)})`; c.beginPath(); c.arc(sx - 3 + Math.sin(t * 2 + k) * 3, sy - 14 - f * 24, 2.5 + f * 4, 0, TAU); c.fill(); }
+        // Zzz
+        c.fillStyle = "#e0e7ff"; c.strokeStyle = "#1e1b4b"; c.lineWidth = 3; c.font = "900 13px system-ui";
+        for (let k = 0; k < 3; k++) { const f = (t * 0.45 + k / 3) % 1, zx = px - 26 + f * 14 + k * 2, zy = py - 22 - f * 34; c.globalAlpha = 1 - f; c.strokeText("z", zx, zy); c.fillText("z", zx, zy); }
+        c.globalAlpha = 1;
+      } });
+    const FRASES = [["*Está bien dormido sobre un cartón. Tiene una sopa instantánea a medio comer al lado.*", "Diseñer: «Zzz… nomás le muevo el kerning y ya… zzz…»"],
+      ["*Le picas el hombro.*", "Diseñer: «…¿ya es la entrega? …no… cinco minutos más…»", "*Se voltea y sigue roncando.*"],
+      ["Diseñer: «Zzz… ese azul no es el del manual de marca… zzz…»"],
+      ["*Abre un ojo.*", "Diseñer: «No me despiertes, llevo tres días sin dormir por el portafolio.»", "Diseñer: «Y no te comas mi sopa.»", "*Se vuelve a dormir.*"]];
+    Object.defineProperty(DORMIDO, "paginas", { get: () => FRASES[Math.floor(Math.random() * FRASES.length)] }); }
   // Reliquias (objetos que se revisan con E)
   objetoInteractivo({
     id: "obj-bebida-sagrada", nombre: "Bebida sagrada", icono: "🥤",
@@ -5133,15 +5616,15 @@ function montar(raiz, opciones = {}) {
     NPC_JP_BARBERO.paginas = () => Misiones.estado.completadas.includes("rexiCorte")
       ? ["¿QUÉ HICISTE CON MIS TIJERAS, HERMANO? ¿RASURASTE A UN LOBO?", "JAJAJA, ya me contaron. Eres leyenda, hermano."]
       : (typeof prev === "function" ? prev() : prev); }
-  // Otros miembros de Hora Vive: nadie toma en serio a Erick
+  // Otros miembros de Hora Simen: nadie toma en serio a Erick
   npcHablante({
-    id: "npc-pau-hv", nombre: "Pau (Hora Vive)", x: 30, y: FYS2 + 10.5,
+    id: "npc-pau-hv", nombre: "Pau (Hora Simen)", x: 30, y: FYS2 + 10.5,
     apariencia: { nombre: "Pau", piel: PIEL[2], pelo: PELO[2], peinado: "largo", ropa: "#f59e0b", pantalon: "#1f2937", accesorio: "ninguno" },
     paginas: ["¿Erick? Ah, sí, el de Minecraft. No le hagas mucho caso.",
       "Los demás líderes organizamos las fiestas y los negocios importantes. A él lo dejamos con los videojuegos para que no estorbe."],
   });
   npcHablante({
-    id: "npc-checo-hv", nombre: "Checo (Hora Vive)", x: 15, y: FYS2 + 13,
+    id: "npc-checo-hv", nombre: "Checo (Hora Simen)", x: 15, y: FYS2 + 13,
     apariencia: { nombre: "Checo", piel: PIEL[1], pelo: PELO[0], peinado: "rapado", ropa: "#be123c", pantalon: "#111827", accesorio: "gorra" },
     paginas: ["No sé por qué sigue siendo líder. La última vez intentó organizar una Diddy Party en un servidor de Roblox.",
       "Dice que tiene contactos en la comunidad gamer. Su contacto es un bot de Discord."],
@@ -6119,7 +6602,7 @@ function montar(raiz, opciones = {}) {
   const NPC_EST_SALA = npcHablante({ id: "npc-est-sala", nombre: "Estudiante", x: 20, y: FYS + 14, apariencia: avatarAleatorio(612),
     paginas: ["Estoy repasando para el examen.", "Bueno, estoy viendo memes. Pero con el cuaderno abierto."] });
   // Sentado en el primer inodoro del baño de la derecha (junto al estanque de pipí), con la puerta abierta
-  const INODORO_EST = [PL(19.7 + (32 - 19.7) / 10, 41.5)[0] + 0.3, PL(0, 41.5)[1]];
+  const INODORO_EST = [PL(19.7 + (32 - 19.7) / 10, 41.5)[0], PL(0, 41.55)[1]];   // sentado justo en medio de la taza
   const NPC_EST_BANOS = npcHablante({ id: "npc-est-banos", nombre: "Estudiante", x: INODORO_EST[0], y: INODORO_EST[1], apariencia: avatarAleatorio(613),
     paginas: ["*está sentado en el inodoro con la puerta abierta*", "¡OCUPADO!", "…bueno, ya que estás aquí: no pesques en ese estanque. Hazme caso."] });
   NPC_EST_BANOS.ancla = [INODORO_EST[0], INODORO_EST[1] - 1.6];          // le hablas desde la puerta del cubículo
@@ -6705,18 +7188,18 @@ function montar(raiz, opciones = {}) {
         "¡MUCHAS GRACIAS! De verdad, muchas gracias.", "Lo extrañaba. Ya me había acostumbrado a él.", ["Toma, por tu silencio.", "💰 +$80"],
         "Y si alguien pregunta, este cubrebocas siempre ha sido así, ¿eh?"] });
   }
-  /* ---------------- EL TRABAJO DE FRANKY (misión secreta de Hora Vive) ----------------
-     Franky, el de la sala de estudio, en realidad hace trabajitos para Hora Vive. Nunca lo admite.
-     Idea futura: Franky es el que recluta estudiantes para Hora Vive (no es líder, pero mueve gente). */
+  /* ---------------- EL TRABAJO DE FRANKY (misión secreta de Hora Simen) ----------------
+     Franky, el de la sala de estudio, en realidad hace trabajitos para Hora Simen. Nunca lo admite.
+     Idea futura: Franky es el que recluta estudiantes para Hora Simen (no es líder, pero mueve gente). */
   const francHecha = () => Misiones.estado.completadas.includes("trabajoFranc");
   const francActiva = () => !!Misiones.estado.activas.trabajoFranc;
-  const MENSAJES_HV = [["*A Franky le vibra el celular. Alcanzas a ver el contacto: «HV».*", "«¿Ya?»", "*Franky voltea el celular boca abajo.*"],
-    ["*Le llega otro mensaje. Contacto: «HV».*", "«No olvides lo de hoy.»", "Franky: «Es mi mamá.»"],
-    ["*El celular de Franky vibra tres veces seguidas. «HV», «HV», «HV».*", "Franky: «Spam.»"]];
+  const MENSAJES_HV = [["*A Franky le vibra el celular. Alcanzas a ver el contacto: «HS».*", "«¿Ya?»", "*Franky voltea el celular boca abajo.*"],
+    ["*Le llega otro mensaje. Contacto: «HS».*", "«No olvides lo de hoy.»", "Franky: «Es mi mamá.»"],
+    ["*El celular de Franky vibra tres veces seguidas. «HS», «HS», «HS».*", "Franky: «Spam.»"]];
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => {
       if (francHecha()) return [["Franky: «Qué onda, hermano.»", "*Te mira más tiempo del normal.*"],
-        ["*Le llega un mensaje de «HV». Esta vez no lo esconde.*", "Franky: «Tranquilo. Ya eres de confianza.»"],
+        ["*Le llega un mensaje de «HS». Esta vez no lo esconde.*", "Franky: «Tranquilo. Ya eres de confianza.»"],
         "Franky: «Si alguien te pregunta por un paquete, tú nunca viste nada.»",
         "Franky: «Y si algún día quieres ganar un dinerito extra… ya sabes dónde estudio.»",
         "Franky: «Bueno, \"estudio\".»"];
@@ -6729,7 +7212,7 @@ function montar(raiz, opciones = {}) {
     id: "obj-escritorio-franc", nombre: "Escritorio de Franky", icono: "📚",
     x: 42.8, y: FYS + 13.3,
     paginas: () => [["*Varios libros abiertos. Ninguno está subrayado. Uno está al revés.*"],
-      ["Hay una nota pegada en la portada de Cálculo:", "«Reunión después de clases.»", "Abajo, en letra chiquita: «HV»"]],
+      ["Hay una nota pegada en la portada de Cálculo:", "«Reunión después de clases.»", "Abajo, en letra chiquita: «HS»"]],
     dibujar: o => {
       const [a, b, w, h] = rectMundo(o.x - 0.55, o.y - 0.35, o.x + 0.55, o.y + 0.35, "#f8fafc", "#64748b");
       c.fillStyle = "#1d4ed8"; c.fillRect(a + w * 0.08, b + h * 0.15, w * 0.38, h * 0.7);
@@ -6757,10 +7240,10 @@ function montar(raiz, opciones = {}) {
   OBJ_PAQUETE.alHablar = () => {
     if (!Misiones.esperando("obj-paquete-franc")) return dialogoPersonaje(el.dlgPersonaje, { nombre: OBJ_PAQUETE.nombre, icono: "📦", idTitulo: "eePersTit", paginas: OBJ_PAQUETE.paginas });
     dialogoPersonaje(el.dlgPersonaje, { nombre: "Paquete confidencial", icono: "📦", idTitulo: "eePersTit",
-      paginas: [["PAQUETE CONFIDENCIAL", "No abrir"], ["Destinatario: F. / Hora Vive", "Contenido desconocido."]],
+      paginas: [["PAQUETE CONFIDENCIAL", "No abrir"], ["Destinatario: F. / Hora Simen", "Contenido desconocido."]],
       botones: [{ texto: "Recoger el paquete", accion: "francRecoger" }, { texto: "Abrirlo", accion: "francAbrir" }] });
   };
-  // Hora Vive te reconoce después del trabajo
+  // Hora Simen te reconoce después del trabajo
   [["npc-pau-hv", () => francHecha()
       ? ["Ah, eres tú. El del paquete de… bueno, ya sabes de quién.", "Aquí ya eres de confianza. No lo arruines."]
       : null],
@@ -6771,12 +7254,12 @@ function montar(raiz, opciones = {}) {
     n.paginas = () => extra() || [...(typeof prev === "function" ? prev() : prev),
       id === "npc-pau-hv" ? "Oye, si ves al de la sala de estudio… el de los libros… dile que lo estamos esperando. Él sabe." : "Uno de los nuestros estudia en la sala de estudio. Bueno, «estudia». No te diré quién."];
   });
-  /* ---------------- MENSAJERÍA HORA VIVE: máquinas raras que nadie sabe qué son ---------------- */
+  /* ---------------- MENSAJERÍA HORA SIMEN: máquinas raras que nadie sabe qué son ---------------- */
   const luzParpadeo = (fase, vel = 400) => (Math.sin(performance.now() / vel + fase) > 0.2);
   objetoInteractivo({
     id: "obj-maquina-tanque", nombre: "Máquina rara", icono: "⚗️",
     x: 46.4, y: FYS2 + 8.6, solido: [45.4, FYS2 + 7.0, 47.6, FYS2 + 10.2],
-    paginas: ["*Hace un zumbido grave. Tiene un tanque con un líquido verde que burbujea solo.*", "Una etiqueta escrita a mano dice: «NO TOCAR · HV».",
+    paginas: ["*Hace un zumbido grave. Tiene un tanque con un líquido verde que burbujea solo.*", "Una etiqueta escrita a mano dice: «NO TOCAR · HS».",
       "No tienes la menor idea de qué es."],
     dibujar: o => {
       const [a, b, w, h] = rectMundo(45.4, FYS2 + 7.0, 47.6, FYS2 + 10.2, "#334155", "#0f172a");
@@ -6818,7 +7301,7 @@ function montar(raiz, opciones = {}) {
   objetoInteractivo({
     id: "obj-maquina-antena", nombre: "Caja con antena", icono: "📡",
     x: 3.4, y: FYS2 + 12.4, solido: [2.4, FYS2 + 11.6, 4.4, FYS2 + 13.2],
-    paginas: ["*Una caja con una antena que gira sola.*", "Recibe algo. No sabes qué. Ni de dónde.", "Si te acercas mucho, se escucha alguien susurrando «Hora Vive»."],
+    paginas: ["*Una caja con una antena que gira sola.*", "Recibe algo. No sabes qué. Ni de dónde.", "Si te acercas mucho, se escucha alguien susurrando «Hora Simen»."],
     dibujar: o => {
       const [a, b, w, h] = rectMundo(2.4, FYS2 + 11.6, 4.4, FYS2 + 13.2, "#475569", "#0f172a");
       const cx = a + w / 2, cy = b + h / 2, ang = performance.now() / 350;
@@ -6832,7 +7315,7 @@ function montar(raiz, opciones = {}) {
   const PUFFS_HV = Array.from({ length: 14 }, (_, i) => ({ sx: (i * 0.618) % 1, sy: (i * 0.377 + 0.13) % 1, r: 170 + (i * 53) % 160, v: 8 + (i * 7) % 14, f: i * 1.7 }));
   function dibujarNieblaHV() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - nieblaT) / 1000); nieblaT = ahora;
-    if (nombreZona(jug.x, jug.y) !== "Mensajería Hora Vive") { nieblaHV = 0; return; }
+    if (nombreZona(jug.x, jug.y) !== "Mensajería Hora Simen") { nieblaHV = 0; return; }
     nieblaHV = Math.min(1, nieblaHV + dt / 6);                      // tarda ~6 s en llenarse el cuarto
     const n = nieblaHV, t = ahora / 1000, W = ancho + 600, Hh = alto + 600;
     c.save();
@@ -6850,7 +7333,7 @@ function montar(raiz, opciones = {}) {
     c.restore();
   }
   /* ---------------- LOS DE PRIMERO (misión larga, una sola noche: 6:40 p. m. – 11:58 p. m.) ----------------
-     Franky dirige a los «Mata Bebés», que cobran cuotas a los de primero; Hora Vive se queda con una parte.
+     Franky dirige a los «Mata Bebés», que cobran cuotas a los de primero; Hora Simen se queda con una parte.
      Lugares (tercer piso): aula 304 (izquierda, abajo), pasillo izquierdo, laboratorio de computación (Salón 305,
      derecha arriba) y las escaleras. La ruta (A: aceptas la oferta de Valeria · B: la rechazas) se guarda en st.ruta
      mientras dura y en CLAVE_LDP al terminar. */
@@ -6906,12 +7389,17 @@ function montar(raiz, opciones = {}) {
 
   // Acto 1 (6:40 p. m.): Franky recoge sus libros en la sala de estudio
   { const normal = NPC_SALA.alHablar;
-    NPC_SALA.alHablar = () => !Misiones.esperando("ldp-franc") ? normal() : escenaLDP("ldp-franc", NPC_SALA, {
+    NPC_SALA.alHablar = () => { if (!Misiones.esperando("ldp-franc")) return normal();
+      const h = horaDec();
+      if (h < 18 + 40 / 60 || h >= 20) return dialogoPersonaje(el.dlgPersonaje, { nombre: NPC_SALA.nombre, apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
+        paginas: h < 18 + 40 / 60 && h >= 6 ? ["Franky: «Todavía no, hermano. Aquí nos vemos a las 6:40 p. m. en punto.»", `(Son las ${fmtReloj.format(ahoraFn())}. Regresa a la sala de estudio a las 6:40 p. m.)`]
+          : ["Franky: «Ya se hizo bien tarde, hermano. Mañana, 6:40 p. m. No me falles.»", "(Regresa a la sala de estudio a las 6:40 p. m.)"] });
+      return escenaLDP("ldp-franc", NPC_SALA, {
       paginas: ["*Franky está recogiendo sus libros. Ni te mira.*", "Franky: «Aquí no. Sube al aula 304. Yo llego después, para que no nos vean juntos.»"],
       opciones: [
         { texto: "¿De qué es la reunión?", resp: ["Franky: «De negocios, hermano. Sube y escucha. Hoy no hablas mucho.»"] },
         { texto: "¿Y Sofía?", resp: ["Franky: «¿La de primero? Ya pagó. Hoy ya no es tu problema. Hoy es el de todos.»"] },
-        { texto: "Voy.", resp: ["Franky: «Así me gusta.»"] }] });
+        { texto: "Voy.", resp: ["Franky: «Así me gusta.»"] }] }); };
     const vis = NPC_SALA.visible;
     NPC_SALA.visible = () => (!vis || vis()) && !(ldpActiva() && etapaLDP() >= 1);   // esa noche Franky anda en el tercer piso
   }
@@ -6945,7 +7433,7 @@ function montar(raiz, opciones = {}) {
       c.fillStyle = "#3b82f6"; c.fillRect(a + w * 0.2, b + h * 0.55, w * 0.6, h * 0.3); },
   });
   const PAGINAS_LIBRO = [["📒 El cuaderno de Franky", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
-    ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HV» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"]];
+    ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HS» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"]];
   OBJ_MOCHILA_FRANC.alHablar = () => !Misiones.esperando("ldp-mochila")
     ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Mochila de Franky", icono: "🎒", idTitulo: "eePersTit", paginas: ["Ya no hay nada."] })
     : escenaLDP("ldp-mochila", { nombre: "Mochila de Franky", icono: "🎒" }, {
@@ -7004,7 +7492,7 @@ function montar(raiz, opciones = {}) {
       rr(c, px - w / 2, py - 8, w, 16, 6, "rgba(30,41,59,.85)"); c.fillStyle = "#e2e8f0"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, px, py); } });
   // Acto 6 (10:10 p. m.): Valeria, apoyada en la puerta del aula 304
   const quitarDe = ids => { inventario.misiones = inventario.misiones.filter(q => !ids.includes(q)); guardarInventario(); };
-  const OFERTA_VALERIA = { paginas: ["Valeria: «Entregas el libro. Cuando llegue la dirección, Erick es el que aparece en todas las firmas. Tú sales limpio. Y Hora Vive te da su tarjeta, de las de adentro.»"],
+  const OFERTA_VALERIA = { paginas: ["Valeria: «Entregas el libro. Cuando llegue la dirección, Erick es el que aparece en todas las firmas. Tú sales limpio. Y Hora Simen te da su tarjeta, de las de adentro.»"],
       opciones: [
         { texto: "Aceptar la oferta", efecto: () => { Misiones.estado.activas.losDePrimero.ruta = "A"; quitarDe(["libro-cuentas"]); },
           resp: ["*Le das el cuaderno.*", "Valeria: «Sabía que eras listo. Bienvenido adentro.»", "(10:40 p. m. · Erick te espera en el laboratorio de computación.)"] },
@@ -7057,6 +7545,17 @@ function montar(raiz, opciones = {}) {
     };
   });
   // Noche: el reloj de arriba marca la hora de la misión y todo se ve más oscuro (el aula 304, con las luces apagadas)
+  function dibujarDiaNoche() {
+    if (nocheLDP()) return;                                    // esa noche ya tiene su propia oscuridad
+    const v = nivelNoche(); if (v <= 0) return;
+    c.save();
+    const atard = Math.sin(Math.min(1, v) * Math.PI);           // tono naranja al atardecer / amanecer
+    if (atard > 0.05) { c.fillStyle = `rgba(255,120,40,${0.13 * atard})`; c.fillRect(0, 0, ancho, alto); }
+    const [jx0, jy0] = P(jug.x, jug.y, 0.9), jx = ancho / 2 + (jx0 - cam.px) * zoom, jy = alto / 2 + (jy0 - cam.py) * zoom;
+    const g = c.createRadialGradient(jx, jy, 60, jx, jy, Math.max(ancho, alto) * 0.7);
+    g.addColorStop(0, `rgba(10,16,48,${0.28 * v})`); g.addColorStop(1, `rgba(6,10,32,${0.62 * v})`); c.fillStyle = g; c.fillRect(0, 0, ancho, alto);
+    c.restore();
+  }
   function dibujarNocheLDP() {
     if (!nocheLDP()) return;
     c.save();
@@ -7069,8 +7568,8 @@ function montar(raiz, opciones = {}) {
     }
     c.restore();
   }
-  /* ---------------- SALA DE LOS LÍDERES (Hora Vive) ----------------
-     Detrás de una puerta con lector de tarjeta, al fondo de Mensajería Hora Vive. Solo entra quien tiene
+  /* ---------------- SALA DE LOS LÍDERES (Hora Simen) ----------------
+     Detrás de una puerta con lector de tarjeta, al fondo de Mensajería Hora Simen. Solo entra quien tiene
      la tarjeta «de las de adentro» (final A de «Los de primero»). */
   const CLAVE_LIDERES = "espacio.lideres.v1";
   const tarjetaAdentro = () => inventario.misiones.includes("tarjeta-hv-adentro");
@@ -7081,11 +7580,11 @@ function montar(raiz, opciones = {}) {
       if (tarjetaAdentro()) { avisar("*bip* Tarjeta aceptada."); return empezarTransicion("lideres"); }
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Puerta del fondo", icono: "🚪", idTitulo: "eePersTit",
         paginas: rutaLDP() === "B"
-          ? ["*Pasas tu tarjeta. El lector se pone rojo.*", "«TARJETA DESACTIVADA»", "(Te sacaron de Hora Vive. Esta puerta ya no es para ti.)"]
-          : ["*Una puerta negra con un lector de tarjetas. Tiene pintado «HV» en rojo.*", "«SOLO PERSONAL DE ADENTRO»",
+          ? ["*Pasas tu tarjeta. El lector se pone rojo.*", "«TARJETA DESACTIVADA»", "(Te sacaron de Hora Simen. Esta puerta ya no es para ti.)"]
+          : ["*Una puerta negra con un lector de tarjetas. Tiene pintado «HS» en rojo.*", "«SOLO PERSONAL DE ADENTRO»",
              inventario.misiones.includes("tarjeta-hv") ? "(Pasas tu tarjeta de contacto. El lector ni se inmuta. Necesitas una de las de adentro.)" : "(No tienes cómo abrirla.)"] });
     } };
-  const SALIR_LIDERES = { id: "salir-lideres", nombre: "a Mensajería Hora Vive", etiquetaAccion: "Salir",
+  const SALIR_LIDERES = { id: "salir-lideres", nombre: "a Mensajería Hora Simen", etiquetaAccion: "Salir",
     zona: [LIDERES.x0 + 13.2, LIDERES.y0, LIDERES.x0 + 16.8, LIDERES.y0 + 2.2], ancla: [LIDERES.x0 + 15, LIDERES.y0 + 1.2],
     alHablar: () => empezarTransicion("mensajeriaFondo") };
   INTERACTIVOS_ESCALERA.push(PUERTA_LIDERES, SALIR_LIDERES);
@@ -7144,9 +7643,9 @@ function montar(raiz, opciones = {}) {
         ["📹 Cámara 4 · Pasillo del tercer piso", "Dos de primero caminan pegados a la pared, sin levantar la vista."],
         ["📹 Cámara 5 · Baños", "…mejor ni ver."], "(Tu encargo: vigilar a Erick. Por ahora, nada que reportar.)"] }); }
   // Organigrama
-  objetoInteractivo({ id: "lid-organigrama", nombre: "Organigrama de Hora Vive", icono: "📌", x: L(7, 0.9)[0], y: L(7, 0.9)[1],
+  objetoInteractivo({ id: "lid-organigrama", nombre: "Organigrama de Hora Simen", icono: "📌", x: L(7, 0.9)[0], y: L(7, 0.9)[1],
     solido: [L(4.6, 0.3)[0], L(4.6, 0.3)[1], L(9.4, 1.0)[0], L(9.4, 1.0)[1]],
-    paginas: [["HORA VIVE · ORGANIGRAMA", "👑 Valeria — Líder", "📒 Tomás — Cuentas"],
+    paginas: [["HORA SIMEN · ORGANIGRAMA", "👑 Valeria — Líder", "📒 Tomás — Cuentas"],
       ["🍼 Franky — Mata Bebés y reclutamiento", "🎉 Pau y Checo — Fiestas y negocios"],
       ["🎮 Erick Gaming — División gamer", "(Alguien escribió abajo con plumón: «el que firma»)"],
       ["🆕 Tú — Nuevo de adentro", "(Tu foto está pegada con un clip. Es la de tu credencial. No sabes cómo la consiguieron.)"]],
@@ -7155,11 +7654,11 @@ function montar(raiz, opciones = {}) {
   // El cuaderno de Franky (el que entregaste) y el paquete misterioso, de trofeos
   objetoInteractivo({ id: "lid-cuaderno", nombre: "Cuaderno de Franky", icono: "📒", x: L(12.4, 7.4)[0], y: L(12.4, 7.4)[1], solido: [-99, -99, -99, -99],
     paginas: ["*El cuaderno que le entregaste a Valeria. Está sobre la mesa, abierto.*", "Ahora tiene una página nueva al final.",
-      ["Columna «HV»:", "Tu nombre. Con una cantidad fija cada mes."]],
+      ["Columna «HS»:", "Tu nombre. Con una cantidad fija cada mes."]],
     dibujar: o => { rectMundo(o.x - 0.3, o.y - 0.2, o.x + 0.3, o.y + 0.2, "#fef3c7", "#92400e"); } });
   objetoInteractivo({ id: "lid-vitrina", nombre: "Vitrina", icono: "🏆", x: L(2.0, 4.5)[0], y: L(2.0, 4.5)[1],
     solido: [L(1.2, 2.6)[0], L(1.2, 2.6)[1], L(2.8, 6.4)[0], L(2.8, 6.4)[1]],
-    paginas: ["*Una vitrina con «trofeos» de Hora Vive.*", "Una caja con la etiqueta «PAQUETE CONFIDENCIAL · No abrir». La reconoces: es la que le llevaste a Franky.",
+    paginas: ["*Una vitrina con «trofeos» de Hora Simen.*", "Una caja con la etiqueta «PAQUETE CONFIDENCIAL · No abrir». La reconoces: es la que le llevaste a Franky.",
       "Sigue sin abrir.", "Al lado: un control de Xbox firmado por «un streamer» (es la firma de Erick) y un vaso de El Cremas con la fecha de la primera fiesta."],
     dibujar: o => { const [a, b, w, h] = rectMundo(L(1.2, 2.6)[0], L(1.2, 2.6)[1], L(2.8, 6.4)[0], L(2.8, 6.4)[1], "rgba(186,230,253,.55)", "#475569");
       c.fillStyle = "#c08a4b"; c.fillRect(a + w * 0.2, b + h * 0.12, w * 0.6, h * 0.18);
@@ -7784,14 +8283,14 @@ function montar(raiz, opciones = {}) {
         paginas: ["*El plano espiritual te expulsó.*", "*La compu sigue prendida. Puedes volver a entrar.*"] });
     }
   }
-  /* ---------------- EL MATA BEBÉS (final de la historia de Hora Vive) ----------------
+  /* ---------------- EL MATA BEBÉS (final de la historia de Hora Simen) ----------------
      Se desbloquea al terminar «Los de primero». Te la da Erick (ruta A: aceptaste la oferta de Valeria y lo dejaste solo)
-     o Franky (ruta B: rechazaste la oferta y Hora Vive te corrió).
+     o Franky (ruta B: rechazaste la oferta y Hora Simen te corrió).
      1) Abres el paquete confidencial (vitrina de la sala de los líderes): frascos con fetos y, abajo, el suministro.
      2) Erick/Franky te explica por qué se llaman los «Mata Bebés» (y por qué a veces se pescan fetos).
-     3) Entras al Cuarto de admisiones (planta baja): por dentro es la base de verdad de Hora Vive.
-     4) ¡JEFE! Todos los líderes de Hora Vive a la vez.  5) Destruyes las 3 pilas del suministro y el cuarto arde.
-     Al terminar, Hora Vive deja de existir (sus miembros desaparecen y la sala de los líderes queda clausurada). */
+     3) Entras al Cuarto de admisiones (planta baja): por dentro es la base de verdad de Hora Simen.
+     4) ¡JEFE! Todos los líderes de Hora Simen a la vez.  5) Destruyes las 3 pilas del suministro y el cuarto arde.
+     Al terminar, Hora Simen deja de existir (sus miembros desaparecen y la sala de los líderes queda clausurada). */
   const CLAVE_MB = "espacio.mataBebes.v1";
   let estMB = Object.assign({ cajas: [false, false, false], vencidos: false }, leer(CLAVE_MB, {}) || {});
   const guardarMB = () => escribir(CLAVE_MB, estMB);
@@ -7803,7 +8302,7 @@ function montar(raiz, opciones = {}) {
   const MB_DADOR_DONDE = () => (rutaLDP() === "B" ? "Franky (sala de estudio)" : "Erick (laboratorio de computación, tercer piso)");
   const AP_PAU = { nombre: "Pau", piel: PIEL[2], pelo: PELO[2], peinado: "largo", ropa: "#f59e0b", pantalon: "#1f2937", accesorio: "ninguno" };
   const AP_CHECO = () => (NPCS_EXTRA.find(n => n.id === "npc-checo-hv") || {}).apariencia || { nombre: "Checo", piel: PIEL[1], pelo: PELO[0], peinado: "rapado", ropa: "#7f1d1d", pantalon: "#111827", accesorio: "gorra" };
-  // Los de Hora Vive y los líderes desaparecen (están en admisiones o ya no existen)
+  // Los de Hora Simen y los líderes desaparecen (están en admisiones o ya no existen)
   ["npc-pau-hv", "npc-checo-hv", "lid-valeria", "lid-tomas", "lid-franc"].forEach(id => {
     const n = NPCS_EXTRA.find(x => x.id === id); if (!n) return;
     const v = n.visible; n.visible = () => (!v || v()) && !hvFuera();
@@ -7816,12 +8315,12 @@ function montar(raiz, opciones = {}) {
   { const prev = PUERTA_LIDERES.alHablar;
     PUERTA_LIDERES.alHablar = () => {
       if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { nombre: "Puerta del fondo", icono: "🚪", idTitulo: "eePersTit",
-        paginas: ["*La puerta tiene una cinta amarilla cruzada: «CLAUSURADO».*", "El lector de tarjetas está arrancado de la pared.", "(Hora Vive ya no existe.)"] });
+        paginas: ["*La puerta tiene una cinta amarilla cruzada: «CLAUSURADO».*", "El lector de tarjetas está arrancado de la pared.", "(Hora Simen ya no existe.)"] });
       if (mbActiva() && !tarjetaAdentro()) { avisar("*bip* Pasas la tarjeta vieja de Franky. Funciona."); return empezarTransicion("lideres"); }
       return prev();
     }; }
 
-  // ---------- La arena: el Cuarto de admisiones por dentro (la base de verdad de Hora Vive) ----------
+  // ---------- La arena: el Cuarto de admisiones por dentro (la base de verdad de Hora Simen) ----------
   const CAJAS_HV = [[6, 2.2], [20, 2.2], [34, 2.2]].map(([x, y]) => [HV_ARENA.x0 + x, HV_ARENA.y0 + y]);   // las 3 pilas del suministro (al fondo)
   const COBERTURAS_HV = [[7, 9], [17.2, 9], [27.4, 9], [12, 15.5], [22.4, 15.5], [5, 20.5], [31, 20.5]]
     .map(([x, y]) => [HV_ARENA.x0 + x, HV_ARENA.y0 + y, HV_ARENA.x0 + x + 3, HV_ARENA.y0 + y + 1.2]);
@@ -7834,7 +8333,7 @@ function montar(raiz, opciones = {}) {
       for (let x = x0 + 2; x < x1; x += 4) rectPiso(x, y0 + 0.2, 0.08, y1 - y0 - 0.4, "rgba(120,110,150,.18)", null, 0);
       rectPiso(x0 + 12, y0 + 0.15, 16, 0.55, "#1f2937", null, 0);                    // letrero
       const [lx, ly] = P(x0 + 20, y0 + 0.42, 0); c.save(); c.font = "800 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fde68a";
-      c.fillText("ADMISIONES · ¡Bienvenidos, de primero! · HV", lx, ly); c.restore();
+      c.fillText("ADMISIONES · ¡Bienvenidos, de primero! · HS", lx, ly); c.restore();
       if (estMB.destruido) quemaduras.forEach(([x, y, r]) => discoPiso(x, y, r, "rgba(20,12,10,.55)", null, 0));
     });
     muroLinea(x0, y0, x1, y0); muroLinea(x0, y1, x1, y1); muroLinea(x0, y0, x0, y1); muroLinea(x1, y0, x1, y1);
@@ -7844,17 +8343,17 @@ function montar(raiz, opciones = {}) {
       agregar((a + a2) / 2, (b + b2) / 2, 1.2, () => { caja(a, b, a2 - a, b2 - b, 0, 1.0, estMB.destruido ? "#3f3a36" : "#8b6f4e");
         if (!estMB.destruido) { caja(a + 0.3, b + 0.2, 0.9, 0.5, 1.0, 0.08, "#f8fafc"); caja(a + 1.6, b + 0.25, 0.7, 0.4, 1.0, 0.35, "#111827"); } });
     });
-    CAJAS_HV.forEach(([cx, cy], i) => {                               // pilas de cajas con el sello HV
+    CAJAS_HV.forEach(([cx, cy], i) => {                               // pilas de cajas con el sello HS
       solidos.push([cx - 1.6, cy - 1.1, cx + 1.6, cy + 1.1]);
       agregar(cx, cy, 2.2, () => {
         if (estMB.cajas[i]) { caja(cx - 1.6, cy - 1.0, 3.2, 2.0, 0, 0.35, "#2a211c"); return; }   // lo que quedó
         for (let k = 0; k < 3; k++) caja(cx - 1.5 + (k % 2) * 0.15, cy - 1.0, 3.0, 2.0, k * 0.75, 0.72, k % 2 ? "#a47b4c" : "#b98b5a");
-        const [px, py] = P(cx, cy + 1.05, 1.2); c.save(); c.font = "900 14px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b91c1c"; c.fillText("HV · NO ABRIR", px, py); c.restore();
+        const [px, py] = P(cx, cy + 1.05, 1.2); c.save(); c.font = "900 14px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b91c1c"; c.fillText("HS · NO ABRIR", px, py); c.restore();
       });
     });
   }
   // Las 3 pilas del suministro: se tiran después de la pelea
-  CAJAS_HV.forEach(([cx, cy], i) => INTERACTIVOS_ESCALERA.push({ id: `hv-caja-${i}`, nombre: "el suministro de Hora Vive", etiquetaAccion: "Tirar",
+  CAJAS_HV.forEach(([cx, cy], i) => INTERACTIVOS_ESCALERA.push({ id: `hv-caja-${i}`, nombre: "el suministro de Hora Simen", etiquetaAccion: "Tirar",
     zona: [cx - 2.4, cy - 1.6, cx + 2.4, cy + 3.0], ancla: [cx, cy + 1.8], visible: () => estMB.vencidos && !estMB.cajas[i] && mbActiva(),
     alHablar: () => tirarCajaHV(i) }));
   const SALIR_HV = { id: "hv-salir", nombre: "del Cuarto de admisiones", etiquetaAccion: "Salir",
@@ -7871,7 +8370,7 @@ function montar(raiz, opciones = {}) {
       const base = { nombre: "Cuarto de admisiones", icono: "🚪", idTitulo: "eePersTit" };
       if (!(mbPaso(1) || hvExtinta())) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Una puerta morada con un letrero: «ADMISIONES · Solo personal».*", "Está cerrada con llave. Adentro se escuchan voces… y algo que suena como cajas."] });
       if (Misiones.esperando("vv-restos-adm")) { Misiones.hablo("vv-restos-adm"); const p = Misiones._pendiente || []; Misiones._pendiente = null; return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p }); }
-      if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Cinta amarilla en la puerta: «CLAUSURADO POR LA DIRECCIÓN».*", "Adentro todo está negro. Huele a quemado… y a formol.", "(Aquí era donde Hora Vive «admitía» a los de primero.)"] });
+      if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Cinta amarilla en la puerta: «CLAUSURADO POR LA DIRECCIÓN».*", "Adentro todo está negro. Huele a quemado… y a formol.", "(Aquí era donde Hora Simen «admitía» a los de primero.)"] });
       if (estMB.destruido) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Sale humo por debajo de la puerta. Ya no se puede entrar.*", `(Regresa con ${mbDador()}.)`] });
       if (!tienePistola) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Se escuchan voces adentro. Son varios.*", "(Necesitas un arma antes de entrar. Consíguela con el encargado de objetos perdidos.)"] });
       if (Misiones.esperando("mb-admisiones")) Misiones.hablo("mb-admisiones");
@@ -7893,7 +8392,7 @@ function montar(raiz, opciones = {}) {
     }
   });
 
-  // ---------- ¡JEFE! Los líderes de Hora Vive ----------
+  // ---------- ¡JEFE! Los líderes de Hora Simen ----------
   const HV_HP = { valeria: 1100, tomas: 800, pau: 750, checo: 850, franc: 900 };   // ►► vida de cada líder
   const HV_TURNO = 1.05;                                              // ►► segundos entre el ataque de un líder y el siguiente
   let balasHV = [], caidasHV = [], charcosHV = [], hvTurno = 0, hvSigTurno = 0, hvCierre = 0;
@@ -7903,13 +8402,13 @@ function montar(raiz, opciones = {}) {
     const A = rutaLDP() !== "B";
     dialogoPersonaje(el.dlgPersonaje, { nombre: "Cuarto de admisiones", icono: "🚪", idTitulo: "eePersTit",
       paginas: ["*Por dentro, el Cuarto de admisiones es MUCHO más grande de lo que se ve desde el lobby.*",
-        "*Escritorios de «admisión», un letrero que dice «¡Bienvenidos, de primero!»… y al fondo, cajas. Muchas cajas con el sello HV.*",
+        "*Escritorios de «admisión», un letrero que dice «¡Bienvenidos, de primero!»… y al fondo, cajas. Muchas cajas con el sello HS.*",
         A ? "Valeria: «Sabía que alguien iba a abrir ese paquete. Nunca pensé que fueras tú, socio.»" : "Valeria: «El expulsado. Y viene solo. Qué valiente.»",
         "Valeria: «Aquí es donde «admitimos» a los de primero. Les damos la bienvenida, su credencial… y su primera deuda.»",
         "Tomás: *cierra su libreta* «Sin estas cajas no hay suplementos, no hay fiestas y no hay Mata Bebés. Las cuentas no mienten.»",
         A ? "Franky: *se para junto a Valeria* «Lo siento, socio. De aquí arriba nadie se baja.»" : "Pau: «¿Y Franky? ¿Te mandó solito? Típico de Franky.»",
         "Valeria: «¿Quieres saber quién nos manda los paquetes? Yo tampoco.»", "Valeria: «Solo llegan. Con un sello morado. Y una nota: «para la casa».»",
-        "Checo: «Ya estuvo de plática.»", ["⚠️ JEFE", "LOS LÍDERES DE HORA VIVE"]],
+        "Checo: «Ya estuvo de plática.»", ["⚠️ JEFE", "LOS LÍDERES DE HORA SIMEN"]],
       botones: [{ texto: "⚔️ ¡Pelear!", accion: "hvPelear" }] });
   }
   function arrancarHV() {
@@ -7925,8 +8424,8 @@ function montar(raiz, opciones = {}) {
     if (rutaLDP() !== "B") lideres.push({ tipo: "franc", nombre: "Franky · Mata Bebés", ap: NPC_SALA.apariencia, x: 34, y: 13 });
     lideres.forEach(l => enemigos.push({ esLiderHV: true, tipo: l.tipo, nombreJefe: l.nombre, ap: l.ap, hp: HV_HP[l.tipo], hpMax: HV_HP[l.tipo], radio: 0.85,
       x: x0 + l.x, y: y0 + l.y, estado: "mover", et: 0, dir: "down", paso: 0, mov: false, ang: 0, golpeT: 0, hpPrev: HV_HP[l.tipo] }));
-    temblorEvento = 18; avisar("¡JEFE: LOS LÍDERES DE HORA VIVE!");
-    anunciar("Comienza la pelea contra los líderes de Hora Vive. Atacan por turnos: lee los avisos.");
+    temblorEvento = 18; avisar("¡JEFE: LOS LÍDERES DE HORA SIMEN!");
+    anunciar("Comienza la pelea contra los líderes de Hora Simen. Atacan por turnos: lee los avisos.");
   }
   function atacaLiderHV(en, ahora) {
     en.estado = "carga"; en.et = ahora; en.mov = false;
@@ -7941,7 +8440,7 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     if (!enArenaHV(jug.x, jug.y)) {                                   // te desmayaste o saliste: se cancela
       enemigos.filter(e => e.esLiderHV).forEach(e => enemigos.splice(enemigos.indexOf(e), 1)); limpiarHV();
-      avisar("Los líderes de Hora Vive te sacaron. Regresa al Cuarto de admisiones para la revancha."); return;
+      avisar("Los líderes de Hora Simen te sacaron. Regresa al Cuarto de admisiones para la revancha."); return;
     }
     const todos = enemigos.filter(e => e.esLiderHV);
     if (en === todos[0]) {                                            // una sola vez por cuadro: turnos, velocidad tuya y peligros
@@ -8027,13 +8526,13 @@ function montar(raiz, opciones = {}) {
     if (Misiones.esperando("mb-lideres")) Misiones.hablo("mb-lideres");
     Misiones._pendiente = null;
     dialogoPersonaje(el.dlgPersonaje, { nombre: "Valeria", apariencia: AP_VALERIA, idTitulo: "eePersTit",
-      paginas: ["*Los líderes de Hora Vive están en el suelo.*", "Valeria: «…no entiendes. Nosotros solo repartíamos.»",
+      paginas: ["*Los líderes de Hora Simen están en el suelo.*", "Valeria: «…no entiendes. Nosotros solo repartíamos.»",
         "Valeria: «El que manda los paquetes nunca ha pisado este cuarto. Nadie lo ha visto entrar a la escuela. Nadie lo ha visto salir.»",
         "Valeria: «Una vez llegó un paquete sin sello. Solo decía, a mano: «Yo llegué primero. Ustedes solo son la casa.»»",
         "Tomás: «Le pagábamos a una cuenta sin nombre. Solo una letra: P.»",
         "*Por un segundo, todas las pantallas de los escritorios parpadean en morado. Luego se apagan.*",
-        ["🏆 LÍDERES DE HORA VIVE DERROTADOS", "Ahora destruye el suministro: las 3 pilas de cajas del fondo (E para tirarlas)."]] });
-    anunciar("Líderes de Hora Vive derrotados. Destruye las tres pilas de cajas del fondo.");
+        ["🏆 LÍDERES DE HORA SIMEN DERROTADOS", "Ahora destruye el suministro: las 3 pilas de cajas del fondo (E para tirarlas)."]] });
+    anunciar("Líderes de Hora Simen derrotados. Destruye las tres pilas de cajas del fondo.");
   }
   function tirarCajaHV(i) {
     if (estMB.cajas[i]) return;
@@ -8052,7 +8551,7 @@ function montar(raiz, opciones = {}) {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Cuarto de admisiones", icono: "🔥", idTitulo: "eePersTit",
         paginas: ["*Las cajas revientan. Polvo blanco por todos lados. Frascos rotos rodando por el piso.*",
           "*Una chispa de una pantalla cae sobre el polvo… y todo el Cuarto de admisiones empieza a arder.*",
-          ["🔥 HORA VIVE DEJÓ DE EXISTIR", "Sin paquetes no hay suplementos. Sin suplementos no hay dinero. Sin dinero no hay Mata Bebés."],
+          ["🔥 HORA SIMEN DEJÓ DE EXISTIR", "Sin paquetes no hay suplementos. Sin suplementos no hay dinero. Sin dinero no hay Mata Bebés."],
           `(¡Sal antes de que se caiga el techo! Luego regresa con ${MB_DADOR_DONDE()}.)`],
         botones: [{ texto: "🏃 Salir corriendo", accion: "hvSalir" }] });
     }, 3000);
@@ -8101,13 +8600,13 @@ function montar(raiz, opciones = {}) {
         c.save(); c.translate(px, py); c.rotate(p * 8);
         if (q.tipo === "moneda") { c.fillStyle = "#facc15"; c.strokeStyle = "#a16207"; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 9, 9 * Math.abs(Math.cos(p * 12)) + 2, 0, 0, TAU); c.fill(); c.stroke(); }
         if (q.tipo === "vaso") { c.fillStyle = "#fbcfe8"; c.fillRect(-6, -9, 12, 16); c.fillStyle = "#ec4899"; c.fillRect(-6, -9, 12, 4); c.fillStyle = "#fff"; c.fillRect(-1, -15, 2, 7); }
-        if (q.tipo === "paquete") { c.fillStyle = "#c08a4b"; c.fillRect(-11, -9, 22, 18); c.strokeStyle = "#7c2d12"; c.lineWidth = 2; c.strokeRect(-11, -9, 22, 18); c.fillStyle = "#b91c1c"; c.font = "800 7px system-ui"; c.textAlign = "center"; c.fillText("HV", 0, 3); }
+        if (q.tipo === "paquete") { c.fillStyle = "#c08a4b"; c.fillRect(-11, -9, 22, 18); c.strokeStyle = "#7c2d12"; c.lineWidth = 2; c.strokeRect(-11, -9, 22, 18); c.fillStyle = "#b91c1c"; c.font = "800 7px system-ui"; c.textAlign = "center"; c.fillText("HS", 0, 3); }
         c.restore(); } });
     });
     balasHV.forEach(b => dyn.push({ k: b.x + b.y + 1, h: 90, fn: () => {
       const [px, py] = P(b.x, b.y, 0.7); c.save(); c.translate(px, py); c.rotate(Math.atan2(b.vy, b.vx));
       c.fillStyle = "#111827"; c.strokeStyle = "#f43f5e"; c.lineWidth = 2; c.fillRect(-9, -5, 18, 10); c.strokeRect(-9, -5, 18, 10);
-      c.fillStyle = "#f43f5e"; c.font = "800 6px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HV", 0, 0.5); c.restore(); } }));
+      c.fillStyle = "#f43f5e"; c.font = "800 6px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HS", 0, 0.5); c.restore(); } }));
   }
   // Humo y fuego en el cuarto después de destruirlo (mientras sigas adentro)
   function dibujarFuegoHV() {
@@ -8159,7 +8658,7 @@ function montar(raiz, opciones = {}) {
   { const prev = NPC_BUSCADOR.alHablar;
     NPC_BUSCADOR.alHablar = () => (Misiones.disponible("verdaderaVerdad") || Misiones.estado.activas.verdaderaVerdad)
       ? dialogoPersonaje(el.dlgPersonaje, { nombre: "El Buscador", apariencia: NPC_BUSCADOR.apariencia, idTitulo: "eePersTit", npcId: "npc-buscador", paginas: ["Hermano en la fe."] }) : prev(); }
-  // Lo que dicen después de que Hora Vive deja de existir
+  // Lo que dicen después de que Hora Simen deja de existir
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => hvExtinta()
       ? (rutaLDP() === "B" ? ["*Franky está estudiando. El libro está al derecho.*", "Franky: «No me mires así. Estoy estudiando de verdad, hermano.»", "Franky: «…tengo un examen de recuperación por TODO lo del año.»"]
@@ -8214,7 +8713,7 @@ function montar(raiz, opciones = {}) {
   const guardarRata = () => escribir(CLAVE_RATA, estRata);
   const AP_RATA = { nombre: "Ratatoskar", piel: PIEL[1], pelo: "#6b3f1f", peinado: "largo", ropa: "#7c4a2d", pantalon: "#292524", accesorio: "ninguno", mochila: false };
   const AP_OSCAR = { nombre: "Óscar", piel: PIEL[2], pelo: PELO[0], peinado: "corto", ropa: "#0ea5e9", pantalon: "#1e3a8a", accesorio: "ninguno", mochila: true };
-  const MESA_CREAMIO = PL(20.85, 21.25), RATA_MOSTRADOR = PL(19.7, 18.45);
+  const MESA_CREAMIO = PL(20.85, 21.25), RATA_MOSTRADOR = PL(20.0, 19.3);
   const SILLA_RATA = [MESA_CREAMIO[0] - 1.35, MESA_CREAMIO[1] + 0.1], SILLA_OSCAR = [MESA_CREAMIO[0] + 1.35, MESA_CREAMIO[1] + 0.1];
   const PAGO_TURNO = 100, CLIENTES_TURNO = 5;
   let quietoHasta = 0, rataConOscarHasta = 0, oscarCiclo = { presente: false, hasta: 0 }, interrupciones = { n: 0, t: 0 }, cercaOscarS = 0;
@@ -8513,13 +9012,13 @@ function montar(raiz, opciones = {}) {
      1) Distracción: le enseñas los objetos raros y se va CORRIENDO al baño (cinemática: la cámara lo sigue).
      2) Hackeo: para entrar a su compu tienes que poner 4 cosas, cada una con su minijuego, antes de que regrese:
         el Modem (conectar cables), el server de Minecraft de Richie (minar bloques sin tocar creepers),
-        el Peine de Rexi (peinar la estática de la pantalla) y el Expediente de Hora Vive (la contraseña).
+        el Peine de Rexi (peinar la estática de la pantalla) y el Expediente de Hora Simen (la contraseña).
      3) Entras al plano espiritual. */
   const PIEZAS_DAVID = [
     { id: "modem", nombre: "Modem FiberHome HG6145F", ico: "📶", donde: "Cómpralo en la mesita de JP ($2000)" },
     { id: "acceso-minecraft", nombre: "Server de Minecraft de Richie", ico: "⛏️", donde: "Misión «Operación Cubitos»" },
     { id: "peine-rexi", nombre: "Peine de Rexi", ico: "🪮", donde: "Misión «¡A Rexi le falta un corte!»" },
-    { id: "expediente-hv", nombre: "Expediente de Hora Vive", ico: "🗂️", donde: "Misión «El Mata Bebés»" },
+    { id: "expediente-hv", nombre: "Expediente de Hora Simen", ico: "🗂️", donde: "Misión «El Mata Bebés»" },
   ];
   const HACKEO_SEG = 120;                                             // ►► segundos antes de que David regrese del baño
   let camObjetivo = null, cineDavid = null;
@@ -8618,7 +9117,7 @@ function montar(raiz, opciones = {}) {
       "1/4 · Pones el MODEM. Conecta cada cable de color a su puerto (clic en el cable y luego en su puerto).",
       "2/4 · Subes el SERVER DE RICHIE. Mina los bloques (3 clics cada uno)… ¡pero NO le piques a los creepers!",
       "3/4 · Sacas el PEINE DE REXI. La pantalla está llena de estática peluda: mantén presionado y péinala toda.",
-      "4/4 · Abres el EXPEDIENTE DE HORA VIVE. La compu pide contraseña. La pista está en la última hoja.",
+      "4/4 · Abres el EXPEDIENTE DE HORA SIMEN. La compu pide contraseña. La pista está en la última hoja.",
     ];
     function empezarEtapa(i) {
       etapa = i; pone = performance.now(); ops.innerHTML = ""; q("[data-paso]").textContent = TEXTOS[i];
@@ -8629,7 +9128,7 @@ function montar(raiz, opciones = {}) {
         est = { bloques: Array.from({ length: 12 }, (_, k) => ({ x: 110 + (k % 4) * 90, y: 60 + Math.floor(k / 4) * 80, golpes: 0, creeper: creepers.has(k), roto: false, tipo: Math.random() < 0.5 ? "tierra" : "piedra" })) }; }
       if (i === 2) { const rnd = azar(99); est = { pelos: Array.from({ length: 170 }, () => ({ x: 60 + rnd() * 440, y: 40 + rnd() * 240, a: rnd() * 6.28, l: 6 + rnd() * 10, ok: false })) }; }
       if (i === 3) {
-        ops.innerHTML = ["HORAVIVE", "MARIOKART", "PRIMOGENITO", "STEVE", "GUERO"].sort(() => Math.random() - 0.5).map(p => `<button type="button" class="ee-ed-op" data-pass="${p}">${p}</button>`).join("");
+        ops.innerHTML = ["HORASIMEN", "MARIOKART", "PRIMOGENITO", "STEVE", "GUERO"].sort(() => Math.random() - 0.5).map(p => `<button type="button" class="ee-ed-op" data-pass="${p}">${p}</button>`).join("");
         ops.querySelectorAll("[data-pass]").forEach(b => b.addEventListener("click", () => {
           if (fin) return;
           if (b.dataset.pass === "PRIMOGENITO") { ops.innerHTML = ""; ganar(); }
@@ -8722,7 +9221,7 @@ function montar(raiz, opciones = {}) {
         g.fillStyle = "#1e1b4b"; rr(g, 150, 60, 260, 120, 12, "#1e1b4b"); g.strokeStyle = "#7c3aed"; g.lineWidth = 2; g.strokeRect(152, 62, 256, 116);
         g.fillStyle = "#e9d5ff"; g.font = "800 15px monospace"; g.textAlign = "center"; g.fillText("david_pro_alma.exe", 280, 92); g.font = "700 13px monospace"; g.fillText("CONTRASEÑA: ________", 280, 124);
         g.fillStyle = "#fef3c7"; g.save(); g.translate(40, 200); g.rotate(-0.04); g.fillRect(0, 0, 480, 92); g.fillStyle = "#78350f"; g.font = "700 12px system-ui"; g.textAlign = "left";
-        g.fillText("🗂️ Expediente de Hora Vive · última hoja", 12, 20); g.font = "italic 14px system-ui"; g.fillText("Un sello morado con forma de aro:", 12, 46);
+        g.fillText("🗂️ Expediente de Hora Simen · última hoja", 12, 20); g.font = "italic 14px system-ui"; g.fillText("Un sello morado con forma de aro:", 12, 46);
         g.font = "800 16px system-ui"; g.fillText("«para la casa. —el que llegó primero»", 12, 72); g.restore();
       }
       if (colocando && etapa >= 0) {                                    // la pieza "se pone" (entra volando a la pantalla)
@@ -8879,9 +9378,9 @@ function montar(raiz, opciones = {}) {
           dialogo: ["Levantas la caja. Pesa más de lo que parece.", "(Regresa con Franky a la sala de estudio.)"] },
         { tipo: "hablar", npc: "npc-sala", texto: "Lleva el paquete con Franky (sala de estudio)",
           dialogo: ["Franky: «Excelente, hermano. Sabía que podía confiar en ti.»", "*Ni siquiera lo agarra. Solo lo mira.*",
-            "Franky: «Ahora necesito que lo lleves a Mensajería Hora Vive.»", "Tú: «¿Y por qué no lo llevas tú?»", "Franky: «Porque estoy estudiando, hermano.»",
+            "Franky: «Ahora necesito que lo lleves a Mensajería Hora Simen.»", "Tú: «¿Y por qué no lo llevas tú?»", "Franky: «Porque estoy estudiando, hermano.»",
             "*Tiene el libro al revés.*"] },
-        { tipo: "hablar", npc: "npc-checo-hv", quita: ["paquete-hv"], texto: "Entrega el paquete en Mensajería Hora Vive",
+        { tipo: "hablar", npc: "npc-checo-hv", quita: ["paquete-hv"], texto: "Entrega el paquete en Mensajería Hora Simen",
           dialogo: ["*Checo ve el paquete y se le cambia la cara.*", "Checo: «Ah, el envío de Franky.»",
             "Checo: «¿No te ha contado todavía?»", "Checo: «Ese cabrón lleva bastante tiempo trabajando con nosotros.»",
             "Checo: «Es de los pocos que todavía sabe mantener la boca cerrada.»", "*Se lleva la caja a la parte de atrás.*",
@@ -8892,7 +9391,7 @@ function montar(raiz, opciones = {}) {
         Misiones._cbFranc = listo; Misiones._francPregunto = false;
         dialogoPersonaje(el.dlgPersonaje, { nombre: "Franky", apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
           paginas: ["*Te quedas viendo a Franky un momento.*"],
-          botones: [{ texto: "Oye… ¿tú eres de Hora Vive?", accion: "francFin", id: "hv" }, { texto: "Nada. Todo bien.", accion: "francFin", id: "nada" }] });
+          botones: [{ texto: "Oye… ¿tú eres de Hora Simen?", accion: "francFin", id: "hv" }, { texto: "Nada. Todo bien.", accion: "francFin", id: "nada" }] });
       },
       dialogos: {
         ofrecer: ["*Franky está sentado en una esquina, mirando su celular. Tiene varios libros abiertos, pero no está estudiando.*",
@@ -8900,26 +9399,26 @@ function montar(raiz, opciones = {}) {
           "Franky: «Estoy esperando un paquete y necesito que alguien lo recoja por mí. No puedo salir de aquí.»",
           "Franky: «No preguntes qué contiene, solamente necesito que lo lleves a un lugar.»"],
         enCurso: () => Misiones.objetivoListo("trabajoFranc", 1)
-          ? ["Franky: «Mensajería Hora Vive, hermano. En el sótano. Rápido y sin abrirlo.»"]
+          ? ["Franky: «Mensajería Hora Simen, hermano. En el sótano. Rápido y sin abrirlo.»"]
           : ["Franky: «El paquete está en el primer piso, junto a la cafetería. No lo abras.»"],
         completar: ["*Franky sigue sentado como si nada hubiera pasado.*", "Franky: «¿Ya lo entregaste?»", "Franky: «Perfecto. Entonces estamos bien.»"],
         final: () => [...(Misiones._francPregunto
-            ? ["Franky: «¿Hora Vive? No sé de qué hablas, hermano.»", "Franky: «Tú sigue haciendo tus cosas y yo las mías.»", "*Su celular vibra. «HV». No lo contesta.*"]
+            ? ["Franky: «¿Hora Simen? No sé de qué hablas, hermano.»", "Franky: «Tú sigue haciendo tus cosas y yo las mías.»", "*Su celular vibra. «HS». No lo contesta.*"]
             : ["Franky: «Así me gusta. Sin preguntas.»"]),
-          ["Misión completada: Trabajo discreto", "• 200 monedas", "• Tarjeta de contacto de Hora Vive", "• Franky tiene nuevos diálogos", "• Hora Vive ahora te reconoce como alguien de confianza"]],
+          ["Misión completada: Trabajo discreto", "• 200 monedas", "• Tarjeta de contacto de Hora Simen", "• Franky tiene nuevos diálogos", "• Hora Simen ahora te reconoce como alguien de confianza"]],
       },
     },
     losDePrimero: {
       titulo: "Los de primero", npc: "npc-sala", secuencial: true, secreta: true, requisitos: ["trabajoFranc"],
-      descripcion: "Misión larga, una sola noche (6:40 p. m. – 11:58 p. m.). Franky dirige a los «Mata Bebés», que le cobran cuotas a los de primero. Hora Vive se queda con una parte.",
+      descripcion: "Misión larga, una sola noche (6:40 p. m. – 11:58 p. m.). Franky dirige a los «Mata Bebés», que le cobran cuotas a los de primero. Hora Simen se queda con una parte.",
       textoEntregar: "…",
       objetivos: [
-        { tipo: "hablar", npc: "ldp-franc", texto: "6:40 p. m. · Habla con Franky (sala de estudio)", dialogo: ["(7:00 p. m. · Sube al aula 304, en el tercer piso. Salón de la izquierda, hasta abajo.)"] },
+        { tipo: "hablar", npc: "ldp-franc", texto: "A las 6:40 p. m. · Habla con Franky (sala de estudio)", dialogo: ["(7:00 p. m. · Sube al aula 304, en el tercer piso. Salón de la izquierda, hasta abajo.)"] },
         { tipo: "hablar", npc: "ldp-reunion", texto: "7:00 p. m. · La reunión en el aula 304 (tercer piso)",
           dialogo: ["*La reunión termina. Uno por uno se van sin despedirse.*", "*Franky deja su mochila en una silla.*"] },
         { tipo: "hablar", npc: "ldp-mochila", da: "libro-cuentas", texto: "7:30 p. m. · Revisa la mochila de Franky (aula 304)",
           dialogo: [["📒 Cuaderno de Franky", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
-            ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HV» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"],
+            ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HS» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"],
             "(7:50 p. m. · Sal al pasillo del tercer piso.)"] },
         { tipo: "hablar", npc: "ldp-erick-pasillo", texto: "7:50 p. m. · Erick te espera en el pasillo del tercer piso", dialogo: ["(8:15 p. m. · Alguien te está esperando en la esquina del pasillo…)"] },
         { tipo: "hablar", npc: "ldp-franc-pasillo", texto: "8:15 p. m. · Franky, en la esquina del pasillo (junto a las escaleras)", dialogo: ["(9:00 p. m. · Ve con Erick al laboratorio de computación: Salón 305, a la derecha arriba.)"] },
@@ -8949,9 +9448,9 @@ function montar(raiz, opciones = {}) {
         final: () => rutaLDP() === "B"
           ? [["🕛 11:58 p. m.", "Final B: La venganza de Erick"],
              "*Justo antes del cierre, Erick sube la copia del libro a un foro de la escuela. En la última página está tu nombre.*",
-             "Valeria y Tomás te expulsan de Hora Vive. Tu tarjeta ya no sirve.", "*Franky se da la vuelta y se va. Te abandona.*",
+             "Valeria y Tomás te expulsan de Hora Simen. Tu tarjeta ya no sirve.", "*Franky se da la vuelta y se va. Te abandona.*",
              "Al día siguiente, la dirección abre una investigación. Eres el primer sospechoso."]
-          : [["🕛 11:58 p. m.", "Final A: Ascenso"], "Hora Vive te da un lugar en la organización y acceso a la sala de los líderes.",
+          : [["🕛 11:58 p. m.", "Final A: Ascenso"], "Hora Simen te da un lugar en la organización y acceso a la sala de los líderes.",
              "Franky: «Un último encargo: vigila a Erick.»", "*En el laboratorio, Erick se queda solo.*"],
       },
     },
@@ -9013,7 +9512,7 @@ function montar(raiz, opciones = {}) {
         completar: ["Marshmello: «Hermano, esto fue increíble.»", "Marshmello: «No encontré al Güero, pero encontré una comunidad.»",
           "Marshmello: «Ahora soy parte de algo más grande.»", "Marshmello: «Voy a ser el encargado de las redes del culto. ¡Vamos a hacer que esto se vuelva viral!»"],
         final: [["Recompensas:", "• 200 monedas", "• Acceso a la sala de estudio del culto", "• Nuevo contacto: Marshmello", "• Historias y publicaciones del culto"],
-          "(Marshmello ahora vive en la sala del culto, en el tercer piso.)"],
+          "(Marshmello ahora simen en la sala del culto, en el tercer piso.)"],
       },
     },
     gueroMitico: {
@@ -9124,20 +9623,20 @@ function montar(raiz, opciones = {}) {
     },
     operacionCubitos: {
       titulo: "Operación Cubitos", npc: "npc-erick", secuencial: true,
-      descripcion: "Misión de Hora Vive. Erick Gaming quiere los fondos del servidor de Minecraft de Richie.",
+      descripcion: "Misión de Hora Simen. Erick Gaming quiere los fondos del servidor de Minecraft de Richie.",
       objetivos: [
         { tipo: "hablar", npc: "npc-richie", texto: "Encuentra a Richie (primer piso, salón de arriba a la izquierda)",
           dialogo: ["*Richie está trabajando en su computadora y sonríe al verte*", "¡Amigo! ¿Qué haces por aquí?", "...Espera. ¿Erick te mandó?", "Déjame adivinar, quiere el dinero del servidor.",
             "Ese cabrón lleva semanas intentando quedarse con todo. Yo pago el hosting, yo mantengo el servidor y él ni siquiera sabe configurar un plugin.",
             "Pero tú no eres como él, se te nota. Si quieres ayudarme, necesito que encuentres las pruebas de que está intentando robarme.",
-            "Tres cosas: los recibos del hosting (están en mi mochila, aquí en el salón), las conversaciones de Erick (en su compu) y su plan (seguro anda en los mensajes de Hora Vive).",
+            "Tres cosas: los recibos del hosting (están en mi mochila, aquí en el salón), las conversaciones de Erick (en su compu) y su plan (seguro anda en los mensajes de Hora Simen).",
             "Confío en ti, amigo. ¡Tú puedes!"] },
         { tipo: "hablar", npc: "obj-mochila-richie", da: "prueba-recibos", texto: "Consigue los recibos del hosting (la mochila de Richie, en su salón)",
           dialogo: ["*clic* El candado abre.", "Adentro hay un fólder: «Recibos del hosting – pagado por Richie». Meses y meses, todos a su nombre.", "Te llevas copias."] },
-        { tipo: "hablar", npc: "obj-pc-erick", da: "prueba-chats", texto: "Consigue las conversaciones de Erick (su compu, en Mensajería Hora Vive)",
+        { tipo: "hablar", npc: "obj-pc-erick", da: "prueba-chats", texto: "Consigue las conversaciones de Erick (su compu, en Mensajería Hora Simen)",
           dialogo: ["Entras al Discord de Erick mientras él pelea con un creeper.", "«bro el richie ni se va a dar cuenta, yo le muevo la lana del server»",
             "«y ni una palabra a los otros líderes, esto es MÍO»", "Tomas capturas de pantalla sin que se dé cuenta."] },
-        { tipo: "hablar", npc: "obj-tablero-hv", da: "prueba-plan", texto: "Encuentra el plan de robo (los mensajes de Hora Vive, en Mensajería)",
+        { tipo: "hablar", npc: "obj-tablero-hv", da: "prueba-plan", texto: "Encuentra el plan de robo (los mensajes de Hora Simen, en Mensajería)",
           dialogo: ["Descifraste el mensaje: «FONDOS DE RICHIE».", "Debajo, con la letra de Erick: «Operación Cubitos. Paso 1: conseguir a alguien que haga el trabajo sucio».",
             "...ese alguien eres tú. Te llevas la nota."] },
         { tipo: "hablar", npc: "npc-richie", quita: ["prueba-recibos", "prueba-chats", "prueba-plan"], texto: "Entrégale las pruebas a Richie",
@@ -9151,7 +9650,7 @@ function montar(raiz, opciones = {}) {
         ofrecer: ["*Erick Gaming está en un rincón, jugando Minecraft*", "Ey, tú. Ven, ven. Necesito un favorcito.",
           "Mira, hay un pendejo llamado Richie que tiene un servidor de Minecraft y lleva meses usando MI infraestructura.",
           "Bueno... técnicamente él la paga, pero eso es un detalle administrativo.",
-          "Quiero que consigas acceso a sus fondos. Todo ese dinero debería estar en manos de Hora Vive.",
+          "Quiero que consigas acceso a sus fondos. Todo ese dinero debería estar en manos de Hora Simen.",
           "Y no le digas a los otros líderes. No necesito que sepan que estoy haciendo negocios por mi cuenta."],
         enCurso: ["¿Y? ¿Ya tienes acceso a los fondos? Richie está en el primer piso, en el salón de arriba a la izquierda.", "Y recuerda: ni una palabra a los otros líderes."],
         completar: ["¿Y MI DINERO?", "Espera... ¿QUÉ? ¿AYUDASTE A RICHIE?", "Hermano, literalmente eras mi única opción.",
@@ -9194,7 +9693,7 @@ function montar(raiz, opciones = {}) {
         { tipo: "hablar", npc: "npc-glazer", texto: "Pregúntale al Glazer (gimnasio) cuándo llega el siguiente cargamento",
           // Con el Favor del Coach el Glazer te lo cuenta sin contraseña (se completan todos los pasos)
           atajo: { item: "favor-coach", dialogo: ["¿El cargamento? Para ti no hay contraseña, campeón.", "Ya quisiera tener tu fuerza, neta.",
-            "Llega el viernes. Lo bajan por Mensajería Hora Vive, en el sótano; ahí lo preparan y me lo pasan.", "Aunque tú ni los necesitas, bro. Eres una bestia."] },
+            "Llega el viernes. Lo bajan por Mensajería Hora Simen, en el sótano; ahí lo preparan y me lo pasan.", "Aunque tú ni los necesitas, bro. Eres una bestia."] },
           dialogo: ["¿Cargamento? ¿Cuál cargamento, bro?", "...", "Mira, aquí no le hablo a cualquiera. Si vienes de parte de alguien, dime la contraseña.",
             "¿No te la sabes? Entonces no hay trato. Pregunta en la sala de estudio, a ver si alguien te conoce."] },
         { tipo: "hablar", npc: "npc-sala", texto: "Consigue la contraseña con alguien de la sala de estudio",
@@ -9202,7 +9701,7 @@ function montar(raiz, opciones = {}) {
             "Y ten cuidado: dicen que lo que vende no sale de ningún laboratorio."] },
         { tipo: "hablar", npc: "npc-glazer", texto: "Dile la contraseña al Glazer",
           dialogo: ["«Proteína de unicornio»... Va, eres de confianza.", "El siguiente cargamento llega el viernes.",
-            "Lo bajan por Mensajería Hora Vive, en el sótano. Ahí lo preparan y me lo pasan.", "Fuerza sobrehumana garantizada, bro. Tú no sabes nada, ¿eh?"] },
+            "Lo bajan por Mensajería Hora Simen, en el sótano. Ahí lo preparan y me lo pasan.", "Fuerza sobrehumana garantizada, bro. Tú no sabes nada, ¿eh?"] },
       ],
       recompensa: { saldo: 60, item: "nota-gabo" },
       dialogos: {
@@ -9210,7 +9709,7 @@ function montar(raiz, opciones = {}) {
           "Escucha: el Glazer del gimnasio tiene un negocio de suplementos. Según él, dan fuerza sobrehumana.",
           "Necesito saber cuándo llega su siguiente cargamento. Ve y pregúntale; a mí ya me tiene visto."],
         enCurso: ["¿Ya averiguaste lo del cargamento? El Glazer está en el gimnasio, junto a la máquina Smith."],
-        completar: ["¿El viernes? ¿Y viene de Mensajería Hora Vive? Lo sabía.",
+        completar: ["¿El viernes? ¿Y viene de Mensajería Hora Simen? Lo sabía.",
           "Te voy a confesar algo: no quiero comprar suplementos.",
           "Un compa del gimnasio se puso muy mal después de tomarlos. Quiero descubrir qué les están metiendo.",
           "Gracias. Ahora sé dónde buscar... y esto apenas empieza."],
@@ -9285,10 +9784,10 @@ function montar(raiz, opciones = {}) {
     },
     mataBebes: {
       titulo: "El Mata Bebés", get npc() { return rutaLDP() === "B" ? "npc-sala" : "ldp-erick-lab"; }, secuencial: true, requisitos: ["losDePrimero"],
-      descripcion: "Final de la historia de Hora Vive. Abre el paquete confidencial, entiende por qué existen los «Mata Bebés» y acaba con Hora Vive para siempre.",
+      descripcion: "Final de la historia de Hora Simen. Abre el paquete confidencial, entiende por qué existen los «Mata Bebés» y acaba con Hora Simen para siempre.",
       textoEntregar: "Ya se acabó",
       objetivos: [
-        { tipo: "hablar", npc: "lid-vitrina", da: "frasco-mb", texto: "Abre el paquete confidencial (vitrina de la sala de los líderes, al fondo de Mensajería Hora Vive)",
+        { tipo: "hablar", npc: "lid-vitrina", da: "frasco-mb", texto: "Abre el paquete confidencial (vitrina de la sala de los líderes, al fondo de Mensajería Hora Simen)",
           dialogo: ["*Rompes la cinta del paquete confidencial. Huele a formol.*",
             ["Adentro hay frascos.", "En cada uno flota… un feto. Chiquito, arrugado. Todos con la misma etiqueta: «LOTE M.B.»"],
             "*Debajo de los frascos hay un doble fondo: bolsitas de polvo blanco con el logo de una proteína.*",
@@ -9316,7 +9815,7 @@ function montar(raiz, opciones = {}) {
                  "Erick: «Tú tienes la tarjeta. Yo ya no tengo nada. Acaba con ellos.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"];
           } },
         { tipo: "hablar", npc: "mb-admisiones", texto: "Entra al Cuarto de admisiones (el cuarto morado del lobby de la planta baja)" },
-        { tipo: "hablar", npc: "mb-lideres", texto: "¡JEFE! Derrota a los líderes de Hora Vive (necesitas un arma)" },
+        { tipo: "hablar", npc: "mb-lideres", texto: "¡JEFE! Derrota a los líderes de Hora Simen (necesitas un arma)" },
         { tipo: "hablar", npc: "mb-suministro", texto: "Destruye el suministro: las 3 pilas de cajas del fondo" },
       ],
       recompensa: { saldo: 600, item: "expediente-hv" },
@@ -9327,14 +9826,14 @@ function montar(raiz, opciones = {}) {
                "Franky: «¿Te acuerdas del paquete que me recogiste? Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
                "Franky: «Toma mi tarjeta vieja. Todavía abre esa puerta. Ábrelo… y luego te cuento por qué nos dicen los Mata Bebés.»"]
             : ["*Erick está solo en el laboratorio. No voltea.*", "Erick: «¿Vienes a vigilarme? Franky te mandó, ¿no?»",
-               "Erick: «Te voy a decir algo que nadie en Hora Vive sabe que sé.»",
+               "Erick: «Te voy a decir algo que nadie en Hora Simen sabe que sé.»",
                "Erick: «El paquete confidencial. El que llevaste. Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
                "Erick: «Tú tienes la tarjeta. Ábrelo. Y luego dime si sigues queriendo ser «de los de adentro».»"];
         },
-        get enCurso() { return rutaLDP() === "B" ? ["Franky: «Hora Vive no se va a caer solita, hermano.»"] : ["Erick: «¿Ya? Cada día que pasa, más de primero firman.»"]; },
+        get enCurso() { return rutaLDP() === "B" ? ["Franky: «Hora Simen no se va a caer solita, hermano.»"] : ["Erick: «¿Ya? Cada día que pasa, más de primero firman.»"]; },
         get completar() {
           return rutaLDP() === "B"
-            ? ["*Franky huele el humo en tu ropa.*", "Franky: «Ya no hay Hora Vive. Y ya no hay Mata Bebés.»", "Franky: «Mañana voy a estudiar. De verdad. Con el libro al derecho.»"]
+            ? ["*Franky huele el humo en tu ropa.*", "Franky: «Ya no hay Hora Simen. Y ya no hay Mata Bebés.»", "Franky: «Mañana voy a estudiar. De verdad. Con el libro al derecho.»"]
             : ["*Erick ve el humo que sale del lobby en las cámaras viejas del laboratorio.*", "Erick: «Lo hiciste.»", "Erick: «Ya no tengo que firmar nada. Nunca más.»"];
         },
         final: () => [
@@ -9343,7 +9842,7 @@ function montar(raiz, opciones = {}) {
                "Franky: «Y la pantalla… se ponía morada.»"]
             : ["Erick: «¿Sabes qué es lo raro? Anoche la consola vieja se prendió sola.»", "Erick: «Escribió una sola línea y se apagó:»", ["C:\\> PRIMOGENITO.EXE", "«ya llegaste?»"],
                "Erick: «…yo no escribí eso.»"]),
-          ["Misión completada: El Mata Bebés", "• 600 monedas", "• Expediente de Hora Vive", "• Hora Vive dejó de existir: la sala de los líderes quedó clausurada"],
+          ["Misión completada: El Mata Bebés", "• 600 monedas", "• Expediente de Hora Simen", "• Hora Simen dejó de existir: la sala de los líderes quedó clausurada"],
           Misiones.estado.completadas.includes("influencerGuero")
             ? "(Dicen que el culto del tercer piso anda hablando de un nuevo dios…)"
             : "(Dicen que el culto del tercer piso anda raro… pero primero ayuda a Marshmello con su misión.)"],
@@ -9415,7 +9914,7 @@ function montar(raiz, opciones = {}) {
       recompensa: { saldo: 400, item: "reliquia-suprema" },
       dialogos: {
         ofrecer: ["*La vela del culto está apagada. En la mesa hay un periódico escolar: «CIERRAN EL CUARTO DE ADMISIONES TRAS INCENDIO».*",
-          "El Buscador: «Hermano. Hora Vive cayó. Dicen que adentro de sus paquetes había… cosas.»",
+          "El Buscador: «Hermano. Hora Simen cayó. Dicen que adentro de sus paquetes había… cosas.»",
           "El Profeta: «Y en sus papeles, una sola firma: «el que llegó primero».»",
           "El Buscador: «Llevamos meses buscando al Güero. ¿Y si nos equivocamos de dios?»", "El Iluminado: «¿Y si el verdadero es… el Primogénito?»",
           "El Buscador: «Tenemos que investigarlo. Marshmello encontró algo en sus historias viejas.»"],
@@ -9425,7 +9924,7 @@ function montar(raiz, opciones = {}) {
         final: ["El Buscador: «Dicen que despierta el poder del visor de energía. Que con él se ve lo que no se puede ver.»",
           "El Profeta: «Úsalo cuando el aro dorado aparezca. Lo soñé.»", "Brandon: «Y si ves a David… salúdamelo. Creo.»",
           ["Misión completada: El encuentro de la verdadera verdad", "• 400 monedas", "• La Reliquia Suprema del Dios Benevolente",
-            "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon ahora vive en la sala del culto"]],
+            "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon ahora simen en la sala del culto"]],
       },
     },
     // ── MISIÓN FINAL (al final de la lista) ──
@@ -9435,9 +9934,9 @@ function montar(raiz, opciones = {}) {
       textoEntregar: "…",
       objetivos: [
         { tipo: "hablar", npc: "david-distraer", texto: "Distrae a David Pro con los objetos del final (salón del primer piso)",
-          dialogo: ["*La compu de David quedó sola, prendida.*", ["Para entrar vas a tener que poner 4 cosas:", "📶 Modem FiberHome · ⛏️ Server de Minecraft de Richie", "🪮 Peine de Rexi · 🗂️ Expediente de Hora Vive"],
+          dialogo: ["*La compu de David quedó sola, prendida.*", ["Para entrar vas a tener que poner 4 cosas:", "📶 Modem FiberHome · ⛏️ Server de Minecraft de Richie", "🪮 Peine de Rexi · 🗂️ Expediente de Hora Simen"],
             "(Cuando empieces, tienes 2 minutos antes de que David regrese del baño.)"] },
-        { tipo: "hablar", npc: "compu-hackeo", texto: "Entra a la compu de David: pon el Modem, el server de Richie, el Peine de Rexi y el Expediente de Hora Vive (2 min)" },
+        { tipo: "hablar", npc: "compu-hackeo", texto: "Entra a la compu de David: pon el Modem, el server de Richie, el Peine de Rexi y el Expediente de Hora Simen (2 min)" },
         { tipo: "hablar", npc: "obj-compu-david", texto: "Entra a la computadora de David Pro y sobrevive al plano espiritual",
           dialogo: ["(David Pro ya volvió del baño. Habla con él.)"] },
       ],
@@ -9677,7 +10176,7 @@ function montar(raiz, opciones = {}) {
   }
   function alumnoSentado(x, y, dir, sem, visible = null) {
     const ap = avatarAleatorio(sem);
-    agregar(x, y, 1.5, () => { if (visible && !visible()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
+    agregar(x, y, 1.5, () => { if (visible && !visible()) return; if (esNoche()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
   }
   // Salón con pizarrón y 3 columnas de mesas; cada mesa tiene un alumno sentado (6 o más por salón)
   function salonMesas(x0, y0, x1, y1, sem, evitar = null, sinAlumno = null) {   // evitar: rectángulo del plano sin mesas · sinAlumno: [fila, columna] que ocupa un NPC
@@ -9772,7 +10271,7 @@ function montar(raiz, opciones = {}) {
         [[14, 2.4], [30.5, 1.3], [43, 3.8]].forEach(([x, l]) => rectPiso(x, FYS2 + 0.15, 0.22, l, "rgba(127,29,29,.8)", null, 0));   // escurrido en la pared norte
       });
     }
-    // Cajas por todos lados (pilas, con cinta; algunas con sello de HV)
+    // Cajas por todos lados (pilas, con cinta; algunas con sello de HS)
     [[0.6, 0.6, 2, 1.8], [2.8, 0.6, 1.6, 1.6], [15, 0.6, 2, 1.6], [17.4, 0.6, 1.8, 1.6], [32, 0.6, 2.2, 1.8], [34.6, 0.6, 1.6, 1.6], [42.8, 0.6, 2, 1.6], [45.4, 0.6, 2, 1.8],
      [45.6, 3.0, 1.8, 1.6], [0.6, 14.2, 2.2, 2], [0.6, 16.8, 2, 2.4], [3.0, 17.6, 1.8, 1.6], [7, 17, 2, 1.8], [9.6, 17.8, 1.6, 1.4], [19, 16.6, 2.4, 2],
      [21.8, 17.4, 1.8, 1.6], [24.6, 16.2, 2, 2], [32, 17, 2, 1.8], [35, 16.6, 2.2, 2], [24.2, 11.6, 1.6, 1.4], [35.4, 7.6, 1.6, 1.6], [18.6, 3.4, 1.4, 1.2]]
@@ -9784,12 +10283,12 @@ function montar(raiz, opciones = {}) {
           const [a, b] = P(x, y), [a2, b2] = P(x + w, y + d);
           c.fillStyle = "rgba(214,182,120,.85)"; c.fillRect(a + (a2 - a) * 0.45, b, (a2 - a) * 0.1, b2 - b);    // cinta
           if (pila) { caja(x + w * 0.15, y + d * 0.12, w * 0.7, d * 0.62, 0, 1.5, tono(col, 1.12)); c.fillStyle = "rgba(214,182,120,.85)"; c.fillRect(a + (a2 - a) * 0.15, b + (b2 - b) * 0.38, (a2 - a) * 0.7, (b2 - b) * 0.08); }
-          if (sello) { c.fillStyle = "rgba(153,27,27,.85)"; c.font = "800 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HV", a + (a2 - a) * 0.25, b + (b2 - b) * 0.7); }
+          if (sello) { c.fillStyle = "rgba(153,27,27,.85)"; c.font = "800 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HS", a + (a2 - a) * 0.25, b + (b2 - b) * 0.7); }
         });
       });
     // Puerta del fondo: sala de los líderes (lector de tarjeta)
     agregar(29.3, FYS2 + 19.7, 1.2, () => { caja(27.9, FYS2 + 19.5, 2.8, 0.45, 0, 2.2, "#111827");
-      const [px, py] = P(29.3, FYS2 + 19.7, 0); c.fillStyle = "#b91c1c"; c.font = "900 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HV", px, py);
+      const [px, py] = P(29.3, FYS2 + 19.7, 0); c.fillStyle = "#b91c1c"; c.font = "900 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HS", px, py);
       const [lx, ly] = P(31.0, FYS2 + 19.6, 0); c.fillStyle = "#1f2937"; c.fillRect(lx - 3, ly - 6, 6, 9); c.fillStyle = tarjetaAdentro() ? "#22c55e" : "#ef4444"; c.fillRect(lx - 1.5, ly - 4.5, 3, 3); });
     // Escaleras que suben al salón de abajo a la derecha del primer piso
     escaleras(6, FYS2 + 2, 6, 4);
@@ -9807,7 +10306,7 @@ function montar(raiz, opciones = {}) {
 
     // Suelos por zona (estacionamiento, jardín, pasillos, salones, cafetería, tiendas)
     const zonas = [
-      [0, 0, 32, 6, "#7d8389", "asfalto"], [0, 6, 32, 12, "#cfc9bd", "concreto"],   // estacionamiento (asfalto) y plaza de enfrente (concreto)
+      [0, -8, 32, 6, "#7d8389", "asfalto"], [0, 6, 32, 12, "#cfc9bd", "concreto"],   // estacionamiento (asfalto) y plaza de enfrente (concreto)
       [9.9, 12, 27.2, 34, "#e8e1cf", "cuarzo"], [0, 12, 4.9, 34, "#e8e1cf", "cuarzo"],
       [4.9, 12, 9.9, 16.7, "#cfe0e8", "madera"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8", "madera"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8", "madera"], [4.9, 27.4, 13.0, 34, "#f0d9b5", "cuarzo"],
       [27.2, 12, 32, 16.5, "#cfe0e8", "madera"], [27.2, 16.5, 32, 22, "#cfe0e8", "madera"], [27.2, 22, 32, 28.3, "#cfe0e8", "madera"], [27.2, 28.3, 32, 34, "#cfe0e8", "madera"],
@@ -9859,32 +10358,32 @@ function montar(raiz, opciones = {}) {
 
     // Muros: perímetro, mureta del estacionamiento, fachada con salidas y puerta, columnas y salones
     muros([
-      [0, 0, 32, 0], [0, 34, 12.6, 34], [14.3, 34, 21.8, 34], [23.5, 34, 32, 34], [0, 0, 0, 12], [32, 0, 32, 34],
+      [0, -8, 32, -8], [0, 34, 13.1, 34], [14.7, 34, 21.8, 34], [23.5, 34, 32, 34], [0, -8, 0, 12], [32, -8, 32, 34],
       [0, 6, 9.2, 6], [11.0, 6, 32, 6],                        // mureta del estacionamiento con paso
       [0, 12, 10.7, 12], [13.4, 12, 17.7, 12], [19.9, 12, 23.8, 12], [26.6, 12, 32, 12],
-      [4.9, 12, 4.9, 14.2], [4.9, 15.2, 4.9, 30], [4.9, 31, 4.9, 34],
-      [9.9, 12, 9.9, 13.8], [9.9, 14.8, 9.9, 19.0], [9.9, 20.0, 9.9, 24.5], [9.9, 25.5, 9.9, 27.4], [9.9, 27.4, 13.0, 27.4], [13.0, 27.4, 13.0, 29.9], [13.0, 31.1, 13.0, 34],
+      [4.9, 12, 4.9, 13.9], [4.9, 15.5, 4.9, 29.6], [4.9, 31.6, 4.9, 34],
+      [9.9, 12, 9.9, 13.5], [9.9, 15.1, 9.9, 18.7], [9.9, 20.3, 9.9, 24.2], [9.9, 25.8, 9.9, 27.4], [9.9, 27.4, 13.0, 27.4], [13.0, 27.4, 13.0, 29.5], [13.0, 31.5, 13.0, 34],
       [4.9, 16.7, 9.9, 16.7], [4.9, 22.5, 9.9, 22.5], [4.9, 27.4, 9.9, 27.4],
       [14.0, 12, 14.0, 15.5], [22.9, 12, 22.9, 15.5], [14.0, 15.5, 22.9, 15.5],
-      [14.4, 18, 18.5, 18], [14.4, 18, 14.4, 22.4], [18.5, 18, 18.5, 22.4], [14.4, 22.4, 15.8, 22.4], [17.1, 22.4, 18.5, 22.4],
-      [18.7, 18, 23.0, 18], [18.7, 18, 18.7, 22.4], [23.0, 18, 23.0, 22.4], [18.7, 22.4, 20.2, 22.4], [21.5, 22.4, 23.0, 22.4],
-      [27.2, 12, 27.2, 13.6], [27.2, 14.6, 27.2, 18.2], [27.2, 19.2, 27.2, 24.0], [27.2, 25.0, 27.2, 30.0], [27.2, 31.0, 27.2, 34],
+      [14.4, 18, 18.5, 18], [14.4, 18, 14.4, 22.4], [18.5, 18, 18.5, 22.4], [14.4, 22.4, 15.6, 22.4], [17.3, 22.4, 18.5, 22.4],
+      [18.7, 18, 23.0, 18], [18.7, 18, 18.7, 22.4], [23.0, 18, 23.0, 22.4], [18.7, 22.4, 20.0, 22.4], [21.7, 22.4, 23.0, 22.4],
+      [27.2, 12, 27.2, 13.3], [27.2, 14.9, 27.2, 17.9], [27.2, 19.5, 27.2, 23.7], [27.2, 25.3, 27.2, 29.7], [27.2, 31.3, 27.2, 34],
       [27.2, 16.5, 32, 16.5], [27.2, 22.0, 32, 22.0], [27.2, 28.3, 32, 28.3]
     ]);
     // Puertas y números de los salones del primer piso
     { const pt = (xw, ya, yb, lado, num, o) => { const [wx, wa] = PL(xw, ya), [, wb] = PL(xw, yb); puertaSalon(wx, wa, wb, lado, num, o); };
-      pt(9.9, 13.8, 14.8, -1, "101"); pt(9.9, 19.0, 20.0, -1, "102"); pt(9.9, 24.5, 25.5, -1, "103");
-      pt(4.9, 14.2, 15.2, 1, null);
-      pt(27.2, 13.6, 14.6, 1, "104"); pt(27.2, 18.2, 19.2, 1, "105"); pt(27.2, 24.0, 25.0, 1, "106"); pt(27.2, 30.0, 31.0, 1, "107");
-      pt(13.0, 29.9, 31.1, -1, null, { vidrio: true }); pt(4.9, 30.0, 31.0, 1, null, { vidrio: true });
+      pt(9.9, 13.5, 15.1, -1, "101"); pt(9.9, 18.7, 20.3, -1, "102"); pt(9.9, 24.2, 25.8, -1, "103");
+      pt(4.9, 13.9, 15.5, 1, null);
+      pt(27.2, 13.3, 14.9, 1, "104"); pt(27.2, 17.9, 19.5, 1, "105"); pt(27.2, 23.7, 25.3, 1, "Diseñers", { titulo: "SALÓN DE", ancho: 78 }); pt(27.2, 29.7, 31.3, 1, "107");
+      pt(13.0, 29.5, 31.5, -1, null, { vidrio: true }); pt(4.9, 29.6, 31.6, 1, null, { vidrio: true });
       const ph = (y, xa, xb, col, ic) => { const [wa, wy] = PL(xa, y), [wb] = PL(xb, y); puertaH(wy, wa, wb, -1, col, { icono: ic }); };
-      ph(22.4, 15.8, 17.1, "#dc2626", "🛒"); ph(22.4, 20.2, 21.5, "#ec4899", "🥤"); }
+      ph(22.4, 15.6, 17.3, "#dc2626", "🛒"); ph(22.4, 20.0, 21.7, "#ec4899", "🥤"); }
     // Balcón: barandal en la orilla (antes era pared)
     { const [bx, b0] = PL(0, 12), [, b1] = PL(0, 34); solidos.push([bx - 0.25, b0, bx + 0.12, b1]); barandal(bx + 0.06, b0, bx + 0.06, b1);
       decals.push(() => { const [a, y0] = P(bx - 3, b0), [a2, y1] = P(bx, b1); const g = c.createLinearGradient(a, 0, a2, 0); g.addColorStop(0, "rgba(125,180,220,0)"); g.addColorStop(1, "rgba(125,180,220,.35)"); c.fillStyle = g; c.fillRect(a, y0, a2 - a, y1 - y0); }); }
     // Paso de cebra y letrero hacia la calle (arriba del estacionamiento)
     decals.push(() => {
-      for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, 0.15), [c2, d] = PL(12.3 + i, 0.75); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
+      for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, -7.85), [c2, d] = PL(12.3 + i, -7.25); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
       const [lx, ly] = PL(16, 1.35); const [px2, py2] = P(lx, ly, 0);
       void px2; void py2;
     });
@@ -9892,10 +10391,16 @@ function montar(raiz, opciones = {}) {
     // Rayas de los cajones, topes, flechas y guarnición amarilla del estacionamiento
     decals.push(() => {
       const raya = (x0, y0, x1, y1, col) => { const [a, b] = P(...PL(x0, y0)), [c2, d] = P(...PL(x1, y1)); c.fillStyle = col; c.fillRect(a, b, c2 - a, d - b); };
+      for (let i = 0; i < 20; i++) { const xi = 0.8 + i * 1.6; if (xi > 31.5) break;                       // filas nuevas: arriba y en medio (espalda con espalda con la de siempre)
+        if (xi < 10.5 || xi > 21.3) raya(xi - 0.03, -7.7, xi + 0.03, -5.2, "rgba(245,245,240,.9)");
+        raya(xi - 0.03, -2.7, xi + 0.03, 2.9, "rgba(245,245,240,.9)"); }
+      raya(0.8, -5.25, 10.4, -5.19, "rgba(245,245,240,.9)"); raya(21.6, -5.25, 31.2, -5.19, "rgba(245,245,240,.9)"); raya(0.8, -2.73, 31.2, -2.67, "rgba(245,245,240,.9)");
+      raya(0.8, 0.02, 31.2, 0.08, "#e0b324");                                                                   // línea amarilla entre las dos filas
+      raya(11.0, -7.95, 21.0, -7.2, "rgba(214,207,195,1)");                                                    // banqueta junto al paso de cebra
       [[0.8, 5], [23.1, 6]].forEach(([x, n]) => { for (let i = 0; i < n; i++) { const xi = x + i * 1.6; raya(xi - 0.03, 0.3, xi + 0.03, 2.9, "rgba(245,245,240,.9)");
         if (i < n - 1) { raya(xi + 0.45, 0.32, xi + 1.15, 0.45, "#e0b324"); } } raya(x - 0.03, 2.86, x + (n - 1) * 1.6 + 0.03, 2.92, "rgba(245,245,240,.9)"); });
       c.fillStyle = "rgba(245,245,240,.85)";                                         // flechas del carril
-      [[5, 1], [14, 1], [27, -1]].forEach(([px, dir]) => { const [x, y] = P(...PL(px, 4.2)); c.beginPath();
+      [[5, 1, 4.2], [14, 1, 4.2], [27, -1, 4.2], [6, -1, -4.0], [16, -1, -4.0], [26, 1, -4.0]].forEach(([px, dir, fy]) => { const [x, y] = P(...PL(px, fy)); c.beginPath();
         c.moveTo(x + dir * 30, y); c.lineTo(x + dir * 12, y - 12); c.lineTo(x + dir * 12, y - 5); c.lineTo(x - dir * 22, y - 5); c.lineTo(x - dir * 22, y + 5); c.lineTo(x + dir * 12, y + 5); c.lineTo(x + dir * 12, y + 12); c.closePath(); c.fill(); });
       raya(0, 5.86, 9.2, 6, "#e8b923"); raya(11.0, 5.86, 32, 6, "#e8b923");            // guarnición amarilla junto a la mureta
       for (let x = 0.3; x < 32; x += 0.9) if (x < 9 || x > 11.2) raya(x, 5.86, x + 0.45, 6, "#2b2b2b");
@@ -9995,7 +10500,7 @@ function montar(raiz, opciones = {}) {
       });
       { const [hx, hy] = PL(12.05, 32.75); mesaAlta("p1-cafe-alta", hx, hy, "#b91c1c"); }
       // letrero grande de la cafetería, del lado del pasillo
-      { const [lx, ly] = PL(13.0, 28.6); agregar(lx + 0.1, ly, 3, () => { const [px, py] = P(lx + 1.25, ly), w = 128, h = 38;
+      { const [lx, ly] = PL(13.0, 28.6); agregar(lx + 0.1, ly, 3, () => { const w = 128, h = 38, [pw, py] = P(lx, ly), px = pw + w / 2 + 10;
           c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(px - w / 2 + 4, py - h / 2 + 5, w, h);
           rr(c, px - w / 2, py - h / 2, w, h, 9, "#5b3416"); rr(c, px - w / 2 + 3, py - h / 2 + 3, w - 6, h - 6, 7, "#92400e");
           c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(px - w / 2, py - h / 2, w, h);
@@ -10006,8 +10511,8 @@ function montar(raiz, opciones = {}) {
 
     // Tele gigante entre los dos sofás (pasa los videos de cfg.videosTele)
     { const T = TELE_GIGANTE;
-      solidos.push([T.x - 1.0, T.y - 0.35, T.x + 1.0, T.y + 0.35]);
-      agregar(T.x, T.y, 3.8, () => {
+      { const r = [T.x - 1.0, T.y - 0.35, T.x + 1.0, T.y + 0.35]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+      agregar(T.x, T.y, 3.8, () => { if (EXPLANADA_OCUPADA) return;   // (en el tianguis / la kermés de Hora Simen quitan la tele)
         rectMundo(T.x - 1.0, T.y - 0.35, T.x + 1.0, T.y + 0.35, "#27272a", "#09090b");            // base
         const [bx, by] = P(T.x, T.y, 0.4), W2 = 280, H2 = 158, marco = 9;
         rr(c, bx - 5, by - 24, 10, 24, 2, "#18181b");                                             // poste
@@ -10024,12 +10529,44 @@ function montar(raiz, opciones = {}) {
     }
     // Explanada: sofás y mesas redondas repartidas por toda la zona central
     const sx1 = PL(14.6, 23.7), sx2 = PL(19.2, 23.7);
-    sofa("p1-sofa-a", sx1[0], sx1[1], 3.0 * K, "#5b6e8a");
-    sofa("p1-sofa-b", sx2[0], sx2[1], 3.0 * K, "#8a5b6e");
+    void sx1; void sx2;                                   // (los sofás ya no están: ahora hay mesas de ping pong)
+    // Dos mesas de ping pong (verticales) a los lados de la tele, con dos alumnos peloteando en cada una
+    [[15.3, 24.6, 3101], [21.0, 24.6, 3202]].forEach(([mx, my, sem]) => {
+      const [cx, cy] = PL(mx, my), W2 = 1.6, D2 = 3.0, x0 = cx - W2 / 2, y0 = cy - D2 / 2;
+      { const r = [x0, y0, x0 + W2, y0 + D2]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+      const jA = avatarAleatorio(sem), jB = avatarAleatorio(sem + 7), fase = sem % 5;
+      agregar(cx, cy, 1.1, () => { if (EXPLANADA_OCUPADA) return;
+        const [a, b] = P(x0, y0), [a2, b2] = P(x0 + W2, y0 + D2), w = a2 - a, h = b2 - b;
+        c.fillStyle = "rgba(0,0,0,.22)"; c.fillRect(a + 6, b + 8, w, h);
+        c.fillStyle = "#374151"; [[0.1, 0.08], [0.9, 0.08], [0.1, 0.92], [0.9, 0.92]].forEach(([u, v]) => c.fillRect(a + u * w - 3, b + v * h - 3, 6, 10));   // patas
+        rr(c, a, b, w, h, 4, "#1d6fb8"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(a, b, w, h);
+        c.strokeStyle = "#f8fafc"; c.lineWidth = 2.5; c.strokeRect(a + 3, b + 3, w - 6, h - 6); c.lineWidth = 1.5; c.beginPath(); c.moveTo(a + w / 2, b + 3); c.lineTo(a + w / 2, b2 - 3); c.stroke();
+        c.fillStyle = "rgba(255,255,255,.12)"; c.fillRect(a + 4, b + 4, w * 0.25, h - 8);
+        c.fillStyle = "#e5e7eb"; c.fillRect(a - 6, b + h / 2 - 2, w + 12, 4);                                            // red
+        c.strokeStyle = "rgba(30,41,59,.55)"; c.lineWidth = 1; for (let xx = a - 4; xx < a2 + 6; xx += 4) { c.beginPath(); c.moveTo(xx, b + h / 2 - 2); c.lineTo(xx, b + h / 2 + 2); c.stroke(); }
+        c.fillStyle = "#111827"; c.fillRect(a - 8, b + h / 2 - 3, 3, 6); c.fillRect(a2 + 5, b + h / 2 - 3, 3, 6);
+      });
+      // los jugadores (arriba y abajo) y la pelotita que va y viene
+      [[cx, y0 - 0.5, "down", jA, 0], [cx, y0 + D2 + 0.45, "up", jB, 1]].forEach(([px0, py0, dir, ap, lado]) => {
+        { const r = [px0 - 0.25, py0 - 0.25, px0 + 0.25, py0 + 0.25]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+        agregar(px0, py0, 1.8, () => { if (esNoche() || EXPLANADA_OCUPADA) return;
+          const t = performance.now() / 1000 + fase, ciclo = (t * 0.9) % 2, pega = lado === 0 ? ciclo < 0.12 || ciclo > 1.88 : Math.abs(ciclo - 1) < 0.12;
+          const [qx, qy] = P(px0 + Math.sin(t * 3 + lado) * 0.2, py0); dibujarAvatar(c, ap, { x: qx, y: qy, dir, mov: pega, paso: t * 20 });
+          const sx = qx + 13, sy = qy - 26 + (lado ? -4 : 4) - (pega ? 3 : 0);                               // raqueta
+          c.fillStyle = "#b91c1c"; c.beginPath(); c.ellipse(sx, sy, 6, 7, 0, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.2; c.stroke(); c.fillStyle = "#92400e"; c.fillRect(sx - 1.5, sy + 6, 3, 6); });
+      });
+      agregar(cx, cy + 0.01, 2.0, () => { if (esNoche() || EXPLANADA_OCUPADA) return;
+        const t = performance.now() / 1000 + fase, ciclo = (t * 0.9) % 2, q = ciclo < 1 ? ciclo : 2 - ciclo;   // 0 → 1 → 0
+        const byW = y0 - 0.2 + q * (D2 + 0.4), [bx, by] = P(cx + Math.sin(t * 1.3) * 0.35, byW), alto = Math.abs(Math.sin(q * Math.PI * 2)) * 22 + 8;
+        c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(bx, by, 3.5, 1.8, 0, 0, TAU); c.fill();
+        c.fillStyle = "#fff7ed"; c.beginPath(); c.arc(bx, by - alto, 3.6, 0, TAU); c.fill(); c.strokeStyle = "#f97316"; c.lineWidth = 1; c.stroke(); });
+    });
+
     [[11.3, 14.5], [11.3, 17.5], [11.3, 20.5], [11.3, 23.5], [11.3, 26.5], [11.3, 29.5], [11.3, 32.3],
      [24.0, 14.5], [24.0, 17.5], [24.0, 20.5], [24.0, 23.5], [24.0, 26.5], [24.0, 29.5], [24.0, 32.3],
      [16.5, 25.2], [19.8, 25.2]].forEach(([x, y], i) => {
       if (x === 11.3 && y > 28) return;                        // ahí ya es la cafetería
+      if (y === 25.2 && (x === 16.5 || x === 19.8)) return;     // ahí ahora van las mesas de ping pong
       const [mx, my] = PL(x, y);
       mesaRedonda("p1-mesa-" + i, mx, my, 0.9, "#2f7d57");
     });
@@ -10044,7 +10581,7 @@ function montar(raiz, opciones = {}) {
     escaleras(ebA[0], ebA[1], ebA[2] - ebA[0], ebA[3] - ebA[1], { cartel: "Segundo piso", flecha: "▲" });
     escaleras(ebB[0], ebB[1], ebB[2] - ebB[0], ebB[3] - ebB[1], { cartel: "Planta baja", baja: "norte" });
 
-    // Escaleras chicas en el salón de abajo a la derecha que bajan a Mensajería Hora Vive
+    // Escaleras chicas en el salón de abajo a la derecha que bajan a Mensajería Hora Simen
     const emsg = RECT(29.3, 32.85, 31.85, 33.9);
     escaleras(emsg[0], emsg[1], emsg[2] - emsg[0], emsg[3] - emsg[1], { cartel: "Mensajería" });
 
@@ -10059,8 +10596,8 @@ function montar(raiz, opciones = {}) {
         agregar((a + c2) / 2, (b + d) / 2, 1.6, () => { caja(a, b, c2 - a, d - b, 0, 1.6, "#c0392b");
           const cols = ["#22c55e", "#facc15", "#3b82f6", "#f97316", "#ec4899", "#a3e635"];
           for (let yy = b + 0.25, n = 0; yy < d - 0.15; yy += 0.34) for (let xx = a + 0.14; xx < c2 - 0.12; xx += 0.27, n++) { const [px, py] = P(xx, yy); c.fillStyle = cols[(n * 7 + Math.floor(yy * 3)) % cols.length]; c.fillRect(px - 4, py - 4, 8, 8); c.strokeStyle = ESTILO.linea; c.lineWidth = 1; c.strokeRect(px - 4, py - 4, 8, 8); } }); };
-      mueble(15.0, 18.9, 17.9, 19.4, 1.0, "#e4e1da");   // mostrador
-      { const [rx, ry] = PL(17.3, 18.95); agregar(rx, ry + 0.1, 1.3, () => { caja(rx - 0.32, ry - 0.22, 0.64, 0.44, 1.0, 0.25, "#3f4448"); caja(rx - 0.2, ry - 0.12, 0.4, 0.18, 1.25, 0.05, "#7dd3fc"); }); }   // caja registradora
+      mueble(15.0, 19.6, 17.9, 20.1, 1.0, "#e4e1da");   // mostrador (más abajo: así se ve el letrero arriba de la cajera)
+      { const [rx, ry] = PL(17.3, 19.65); agregar(rx, ry + 0.1, 1.3, () => { caja(rx - 0.32, ry - 0.22, 0.64, 0.44, 1.0, 0.25, "#3f4448"); caja(rx - 0.2, ry - 0.12, 0.4, 0.18, 1.25, 0.05, "#7dd3fc"); }); }   // caja registradora
       estante(14.5, 19.9, 14.9, 22.0); estante(18.0, 19.9, 18.4, 22.0);
       { const [a, b] = PL(14.4, 18), [a2] = PL(18.5, 18); agregar((a + a2) / 2, b - 0.2, 3.2, () => {   // franja roja con el letrero
           const [x0, y0] = P(a, b), [x1] = P(a2, b), hb = 0.9 * S2;
@@ -10069,12 +10606,19 @@ function montar(raiz, opciones = {}) {
           const lw = Math.min((x1 - x0) * 0.55, 140), lh = hb * 1.25, lx = (x0 + x1) / 2 - lw / 2, ly = y0 - hb / 2 - lh / 2;
           rr(c, lx, ly, lw, lh, 6, "#f6c90e"); rr(c, lx + 4, ly + 4, lw - 8, lh - 8, 4, "#d62828"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(lx, ly, lw, lh, 6) : c.rect(lx, ly, lw, lh); c.stroke();
           c.font = `900 ${Math.round(lh * 0.62)}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText("Loxo", (x0 + x1) / 2, ly + lh / 2 + 1); }); }
+      { const [a, b] = PL(18.6, 18), [a2] = PL(23.0, 18); agregar((a + a2) / 2, b - 0.2, 3.2, () => {   // franja rosa con el letrero de El Cremas
+          const [x0, y0] = P(a, b), [x1] = P(a2, b), hb = 0.9 * S2;
+          c.fillStyle = "#e7a6c0"; c.fillRect(x0, y0 - hb, x1 - x0, hb); c.fillStyle = "#7c4a2d"; c.fillRect(x0, y0 - hb * 0.18, x1 - x0, hb * 0.18);
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(x0, y0 - hb, x1 - x0, hb);
+          const lw = Math.min((x1 - x0) * 0.62, 170), lh = hb * 1.25, lx = (x0 + x1) / 2 - lw / 2, ly = y0 - hb / 2 - lh / 2;
+          rr(c, lx, ly, lw, lh, 10, "#7c4a2d"); rr(c, lx + 4, ly + 4, lw - 8, lh - 8, 8, "#fbe3b4"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(lx, ly, lw, lh);
+          c.font = `900 ${Math.round(lh * 0.5)}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#be185d"; c.fillText("🥤 El Cremas", (x0 + x1) / 2, ly + lh / 2 + 1); }); }
     } else {
     mueble(15.0, 18.9, 17.9, 19.4, 1.0, "#d8a31a");     // mostrador del Loxo
     mueble(14.5, 19.9, 14.9, 22.0, 1.6, "#c0392b");     // estantes del Loxo
     mueble(18.0, 19.9, 18.4, 22.0, 1.6, "#c0392b");
     }
-    mueble(19.3, 18.9, 22.4, 19.4, 1.0, "#e7a6c0");     // mostrador de El Cremas
+    mueble(19.3, 19.6, 22.4, 20.1, 1.0, "#e7a6c0");     // mostrador de El Cremas
     mueble(18.8, 19.9, 19.2, 21.4, 1.4, "#f3d9a4");     // vitrinas de El Cremas
     mueble(22.5, 19.9, 22.9, 21.4, 1.4, "#f3d9a4");
     npcsDelMundo().forEach(n => {
@@ -10143,11 +10687,12 @@ function montar(raiz, opciones = {}) {
   // Se abre sola cuando te acercas. num: letrero con el número del salón del lado del pasillo (opcional).
   function puertaSalon(xw, ya, yb, lado, num, o = {}) {
     const L = yb - ya, cyM = (ya + yb) / 2, col = o.col || "#9a5b2e", vidrio = !!o.vidrio;
-    let ab = 0;
+    let ab = 0, lad = lado;
     agregar(xw, cyM, 2.4, () => {
       const cerca = Math.hypot(jug.x - xw, jug.y - cyM) < Math.max(2.3, L * 0.9 + 0.8);
+      if (cerca && ab < 0.08) lad = jug.x < xw ? 1 : -1;                                // se abre hacia el lado contrario de donde vienes
       ab += ((cerca ? 1 : 0) - ab) * 0.14;
-      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xw, ya), ex = px + lado * Math.sin(an) * L * S2, ey = py + Math.cos(an) * L * S2;
+      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xw, ya), ex = px + lad * Math.sin(an) * L * S2, ey = py + Math.cos(an) * L * S2;
       c.save(); c.lineCap = "round";
       c.strokeStyle = ESTILO.linea; c.lineWidth = 10; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
       c.strokeStyle = vidrio ? "#bfe3f5" : col; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
@@ -10158,7 +10703,7 @@ function montar(raiz, opciones = {}) {
       c.fillStyle = "#3f3f46"; c.beginPath(); c.arc(px, py, 3.6, 0, TAU); c.fill();    // bisagra
       c.restore();
       if (num) {                                                                        // placa con el número, del lado del pasillo
-        const [nx, ny] = P(xw - lado * 0.55, ya - 0.55), w = o.ancho || 50, h = 26;
+        const w = o.ancho || 50, h = 26, [pxw, ny] = P(xw, ya - 0.55), nx = pxw - lado * (w / 2 + 9);   // del lado del pasillo, sin tocar la pared
         c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(nx - w / 2 + 2, ny - h / 2 + 3, w, h);
         rr(c, nx - w / 2, ny - h / 2, w, h, 6, o.placa || "#1e3a5f");
         c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.strokeRect(nx - w / 2, ny - h / 2, w, h);
@@ -10188,11 +10733,12 @@ function montar(raiz, opciones = {}) {
   // Puerta en una pared horizontal (y), hueco de xa a xb; lado: +1 abre hacia abajo (y crece), -1 hacia arriba. Se abre sola al acercarte.
   function puertaH(y, xa, xb, lado, col, o = {}) {
     const L = xb - xa, cxM = (xa + xb) / 2;
-    let ab = 0;
+    let ab = 0, lad = lado;
     agregar(cxM, y + 0.05, 2.4, () => {
       const cerca = Math.hypot(jug.x - cxM, jug.y - y) < Math.max(2.3, L * 0.9 + 0.8);
+      if (cerca && ab < 0.08) lad = jug.y < y ? 1 : -1;                                 // se abre hacia el lado contrario de donde vienes
       ab += ((cerca ? 1 : 0) - ab) * 0.14;
-      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xa, y), ex = px + Math.cos(an) * L * S2, ey = py + lado * Math.sin(an) * L * S2;
+      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xa, y), ex = px + Math.cos(an) * L * S2, ey = py + lad * Math.sin(an) * L * S2;
       c.save(); c.lineCap = "round";
       c.strokeStyle = ESTILO.linea; c.lineWidth = 10; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
       c.strokeStyle = col; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
@@ -10204,6 +10750,24 @@ function montar(raiz, opciones = {}) {
       c.restore();
     });
   }
+  // Inodoro dibujado en código (blanco, sin contornos negros): tanque contra la pared de abajo y la taza viendo hacia la puerta
+  function dibujarInodoro(x0, y0, x1, y1) {
+    const [a, b] = P(x0, y0), [a2, b2] = P(x1, y1), w = a2 - a, h = b2 - b, cx = (a + a2) / 2, ln = "#94a3b8";
+    c.save(); c.lineWidth = 1.4; c.strokeStyle = ln;
+    c.fillStyle = "rgba(30,41,59,.15)"; c.beginPath(); c.ellipse(cx + 3, b + h * 0.62, w * 0.52, h * 0.5, 0, 0, TAU); c.fill();   // sombrita
+    // taza
+    const gT = c.createRadialGradient(cx - w * 0.12, b + h * 0.3, 2, cx, b + h * 0.4, w * 0.6); gT.addColorStop(0, "#ffffff"); gT.addColorStop(1, "#dbe3ea");
+    c.fillStyle = gT; c.beginPath(); c.ellipse(cx, b + h * 0.38, w * 0.46, h * 0.42, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = "#f1f5f9"; c.beginPath(); c.ellipse(cx, b + h * 0.36, w * 0.36, h * 0.31, 0, 0, TAU); c.fill(); c.stroke();     // asiento
+    const gA = c.createRadialGradient(cx, b + h * 0.38, 1, cx, b + h * 0.38, w * 0.3); gA.addColorStop(0, "#bae6fd"); gA.addColorStop(1, "#7dd3fc");
+    c.fillStyle = gA; c.beginPath(); c.ellipse(cx, b + h * 0.38, w * 0.24, h * 0.2, 0, 0, TAU); c.fill();                      // agua
+    c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(cx - w * 0.08, b + h * 0.32, w * 0.07, h * 0.04, -0.4, 0, TAU); c.fill();
+    // tanque
+    const ty = b + h * 0.68; rr(c, a - w * 0.04, ty, w * 1.08, h * 0.34, 4, "#f8fafc"); c.strokeRect(a - w * 0.04, ty, w * 1.08, h * 0.34);
+    c.fillStyle = "#e2e8f0"; c.fillRect(a, ty + h * 0.03, w, h * 0.08);
+    c.fillStyle = "#cbd5e1"; c.beginPath(); c.arc(a2 - w * 0.12, ty + h * 0.17, 2.6, 0, TAU); c.fill();                       // botón
+    c.restore();
+  }
   function construirBanos() {
     const Y0 = 34, Y1 = 42, YC = 40.5;                 // techo, piso y arranque de los cubículos (coords del plano)
     const IZQ = [0, 15.1], DER = [19.7, 32];           // bloque izquierdo (HOMBRES) y bloque derecho (MUJERES)
@@ -10213,7 +10777,7 @@ function montar(raiz, opciones = {}) {
     // Piso de azulejo: azul en el de hombres, rosita en el de mujeres; tapete en cada entrada
     decals.push(() => {
       [[IZQ, "h"], [DER, "m"]].forEach(([[a, b], t]) => { const r = RECT(a, Y0, b, Y1); rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], patronPiso(TEMA[t].piso, c), PAL.junta, 1); });
-      [[12.6, 14.3, "h"], [21.8, 23.5, "m"]].forEach(([a, b, t]) => { const [x0, y0] = P(...PL(a + 0.1, 34.1)), [x1, y1] = P(...PL(b - 0.1, 34.9));
+      [[13.1, 14.7, "h"], [21.8, 23.5, "m"]].forEach(([a, b, t]) => { const [x0, y0] = P(...PL(a + 0.1, 34.1)), [x1, y1] = P(...PL(b - 0.1, 34.9));
         rr(c, x0, y0, x1 - x0, y1 - y0, 6, TEMA[t].oscuro); c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; c.setLineDash([5, 4]); c.strokeRect(x0 + 5, y0 + 5, x1 - x0 - 10, y1 - y0 - 10); c.setLineDash([]); });
     });
     // Perímetro de la zona y muros que separan los dos bloques del pasillo de en medio
@@ -10228,7 +10792,7 @@ function montar(raiz, opciones = {}) {
         muros([[a, YC, cx - 0.55, YC], [cx + 0.55, YC, b, YC]]);
         { const r = RECT(cx - 0.32, Y1 - 0.75, cx + 0.32, Y1 - 0.2);           // inodoro (sprite de pixel art)
           solidos.push(r);
-          agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.85, () => dibujarSpriteGym("inodoro", r[0], r[1], r[2], r[3]));
+          agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.85, () => dibujarInodoro(r[0], r[1], r[2], r[3]));
           const zona = RECT(a + 0.05, YC - 0.6, b - 0.05, Y1), ino = { id: "inodoro-" + INODOROS.length, nombre: "el baño", etiquetaAccion: "Usar",
             zona, ancla: [(r[0] + r[2]) / 2, r[1] - 0.3], r };
           ino.alHablar = () => usarInodoro(ino);
@@ -10243,8 +10807,8 @@ function montar(raiz, opciones = {}) {
           const ocupadoFijo = t === "m" && i === 0;                                       // ahí está sentado el estudiante
           let ang = 1.45;
           agregar(hx, hy + 0.05, 1.6, () => {
-            const ocupado = ocupadoFijo || enRect(adentro) || (ino.popoHasta && performance.now() < ino.popoHasta);
-            ang += ((enRect(adentro) ? 0 : 1.45) - ang) * 0.2;
+            const ocupado = ocupadoFijo || enRect(adentro) || !!ino.npc || (ino.popoHasta && performance.now() < ino.popoHasta);
+            ang += ((enRect(adentro) || ino.npc ? 0 : 1.45) - ang) * 0.2;
             const [px, py] = P(hx, hy), L = largo * S2, ex = px - Math.cos(ang) * L, ey = py + Math.sin(ang) * L;
             c.save(); c.lineCap = "round";
             c.strokeStyle = ESTILO.linea; c.lineWidth = 9; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
@@ -10352,7 +10916,7 @@ function montar(raiz, opciones = {}) {
       c.font = "800 6px system-ui"; c.fillText("PISO MOJADO", px, py + 14); }); }
 
     // Puertas de entrada de cada baño (abren hacia adentro)
-    { const [xa] = PL(12.6, 0), [xb, yy] = PL(14.3, 34), [xc] = PL(21.8, 0), [xd] = PL(23.5, 0);
+    { const [xa] = PL(13.1, 0), [xb, yy] = PL(14.7, 34), [xc] = PL(21.8, 0), [xd] = PL(23.5, 0);
       puertaH(yy, xa, xb, 1, TEMA.h.puerta, { icono: "🚹" }); puertaH(yy, xc, xd, 1, TEMA.m.puerta, { icono: "🚺" }); }
     // ---------- Letreros de HOMBRES / MUJERES en la pared, junto a cada entrada ----------
     const monito = (x, y, s, mujer) => {
@@ -10371,6 +10935,95 @@ function montar(raiz, opciones = {}) {
         c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(px - w / 2 + 6, py - h / 2 + 5, w - 12, 3);
       });
     });
+
+    // ---------- ¡HORA PICO! De repente se llena un baño de ~20 vatos (o vatas): unos al cubículo, otros a lavarse, otros nomás platicando ----------
+    { const BLOQ = {
+        h: { puerta: [13.9, 34.4], bajoY: 39.45, altoY: 36.45, puertaX: 13.9, lavabos: [1.4, 11.2, 38.4, 5], ini: 0, n: 6,
+             platica: [[2.2, 36.4], [3.4, 36.4], [10.4, 36.45], [11.6, 36.45], [12.6, 38.9], [13.6, 38.9], [2.6, 39.4], [3.8, 39.4], [6.2, 39.45], [7.4, 39.45], [9.6, 39.4]] },
+        m: { puerta: [22.65, 34.4], bajoY: 40.05, altoY: 36.2, puertaX: 22.65, lavabos: [24.6, 31.2, 37.95, 3], ini: 6, n: 5,
+             platica: [[20.4, 35.4], [21.5, 35.4], [20.4, 36.9], [21.5, 36.9], [23.4, 36.4], [23.9, 37.6], [20.4, 38.2], [20.4, 39.55], [21.6, 40.0], [24.6, 40.05], [25.8, 40.05], [27.6, 40.05], [28.8, 40.05], [30.4, 40.05]] } };
+      const CHARLA = ["¿Ya hiciste la tarea de Java?", "Wey, ¿quién se aventó eso?", "Huele a crimen aquí", "Ya va a empezar la clase y yo aquí", "¿Viste a Axel bailando?",
+        "No mames, reprobé el parcial", "¿Vas al Loxo saliendo?", "El Coach me trae en friega", "Dicen que en el tercer piso hay un culto", "¿Me prestas tus apuntes?",
+        "Hoy hay 2x1 en El Cremas", "Ese Diseñer lleva 3 días dormido", "¿Quién dejó el estanque así?", "Neta no hay papel", "Jajaja no manches", "¿Y luego?", "Simón, simón", "Qué oso, wey"];
+      const HORDA = ["¡¿QUIÉN FUE?!", "¿QUIÉN TOCÓ EL CUERNO?", "¡¿QUÉ PASÓ?!", "¡¿Es la guerra?!", "¡Ya llegamos!", "¿Dónde es la pelea?", "¡¿FUISTE TÚ?!", "¿Quién anda tocando cuernos en el baño?", "¡AAAAAAH!", "¿Ya empezó?", "¡Llegó la horda!"];
+      const ARRANCA = {};
+      const REACCION = ["¡¿QUIÉN FUE?!", "NO MAMES 🤢", "Ay noo, ya me voy", "¡Abran la ventana!", "Jajajaja qué asco", "¡Respeten!"];
+      const BOLAS = [];
+      ["h", "m"].forEach(tB => {                                   // cada baño (hombres y mujeres) tiene su propia hora pico
+      const BOLA = { activo: false, proximo: performance.now() + 15000 + Math.random() * 40000, fin: 0, b: null, gente: [] }; BOLAS.push(BOLA);
+      const inoDe = t => INODOROS.slice(BLOQ[t].ini, BLOQ[t].ini + BLOQ[t].n);
+      INODOROS.forEach(ino => { const usar = ino.alHablar; ino.alHablar = () => ino.npc ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Cubículo ocupado", icono: "🚽", idTitulo: "eePersTit",
+        paginas: [["*Tocas la puerta.*", "«¡OCUPADO!»"], ["*Tocas la puerta.*", "«¡Ya voy, ya voy!» *ruidos sospechosos*"], ["*Se escucha a alguien viendo TikToks a todo volumen.*"]][Math.floor(Math.random() * 3)] }) : usar(); });
+      const enBano = () => jug.y > FY + 34 * K && jug.y < FY + 42 * K;
+      const ruta = (b, tx, ty) => { const yA = ty < 37.6 ? b.altoY : b.bajoY; return [b.puerta, [b.puertaX, yA], [tx, yA], [tx, ty]].map(p => PL(...p)); };
+      function empezarBola(horda = false) {
+        const t = tB, b = BLOQ[t], ahora = performance.now(), dura = horda ? 35000 : 45000 + Math.random() * 25000;
+        BOLA.gente.forEach(g2 => { if (g2.ino && g2.ino.npc === g2) g2.ino.npc = null; });
+        BOLA.activo = true; BOLA.b = t; BOLA.fin = ahora + dura; BOLA.gente = [];
+        const sem = Math.floor(Math.random() * 1e6), nuevo = (k, extra) => { const ap = avatarAleatorio(sem + k * 37);
+          if (t === "m") ap.peinado = ["largo", "cola", "largo", "rizado"][k % 4]; else if (ap.peinado === "largo" || ap.peinado === "cola") ap.peinado = "corto";
+          const llega = ahora + (horda ? 150 + k * (60 + Math.random() * 60) : 400 + k * (180 + Math.random() * 160)), sale = BOLA.fin - 6000 + Math.random() * 5000;
+          BOLA.gente.push(Object.assign({ ap, llega, sale, x: null, y: null, dir: "down", mov: false, horda, vel: horda ? 8 : 0,
+            habla: horda ? { txt: HORDA[Math.floor(Math.random() * HORDA.length)], hasta: llega + 3500 } : null }, extra)); };
+        let k = 0;
+        inoDe(t).forEach((ino, i) => { if (t === "m" && i === 0) return; const [rx] = [(ino.r[0] + ino.r[2]) / 2]; const tx = rx / K;
+          nuevo(k++, { tipo: "cubiculo", ino, ruta: ruta(b, tx, 40.15), dirFin: "down" }); });
+        const [la, lb, ly, ln] = b.lavabos; for (let i = 0; i < ln; i++) nuevo(k++, { tipo: "lavabo", ruta: ruta(b, la + (lb - la) * (i + 0.5) / ln, ly), dirFin: "up" });
+        const faltan = Math.max(0, (horda ? 26 : 20) - k), spots = b.platica.slice(0, Math.min(faltan, b.platica.length));
+        spots.forEach(([x, y], i) => { const comp = spots[i % 2 ? i - 1 : i + 1]; const dirFin = comp ? (comp[0] > x ? "right" : comp[0] < x ? "left" : comp[1] > y ? "down" : "up") : "down";
+          nuevo(k++, { tipo: "platica", ruta: ruta(b, x, y), dirFin, grupo: Math.floor(i / 2), habla: null }); });
+        if (horda) avisar("📯 ¡Llegó la horda! Todos quieren saber quién fue."); else if (enBano()) avisar("¡De repente se llenó el baño!");
+      }
+      ARRANCA[tB] = () => empezarBola(true);
+      function posRuta(p, s) {   // s = distancia recorrida (en unidades del mundo) → [x, y, dir]
+        let rest = s; for (let i = 0; i < p.length - 1; i++) { const [x0, y0] = p[i], [x1, y1] = p[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
+          if (rest <= L) { const q = L ? rest / L : 1, dx = x1 - x0, dy = y1 - y0; return [x0 + dx * q, y0 + dy * q, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"), false]; }
+          rest -= L; }
+        const u = p[p.length - 1]; return [u[0], u[1], null, true]; }
+      const largoRuta = p => p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+      const VEL = 4.2;                                                   // unidades del mundo por segundo
+      let ultimaCharla = 0;
+      HOOKS_DYN.push(dyn => {
+        const ahora = performance.now();
+        if (!BOLA.activo) { if (ahora > BOLA.proximo && !esNoche()) empezarBola(); else return; }
+        let vivos = 0;
+        BOLA.gente.forEach(g2 => {
+          if (ahora < g2.llega) { vivos++; return; }
+          const L = largoRuta(g2.ruta), V2 = g2.vel || VEL, sIda = (ahora - g2.llega) / 1000 * V2;
+          let x, y, dir, mov, llegado;
+          if (ahora < g2.sale) { [x, y, dir] = posRuta(g2.ruta, Math.min(sIda, L)); llegado = sIda >= L; mov = !llegado; if (llegado) dir = g2.dirFin; }
+          else { const sv = (ahora - g2.sale) / 1000 * V2; if (sv > L + 0.2) { if (g2.ino && g2.ino.npc === g2) g2.ino.npc = null; return; }
+            const atras = g2.ruta.slice().reverse(); [x, y, dir] = posRuta(atras, Math.min(sv, L)); mov = true; llegado = false; }
+          vivos++;
+          if (g2.tipo === "cubiculo") { if (llegado) { g2.ino.npc = g2; if (!g2.ya) { g2.ya = true; g2.pedoEn = ahora + 4000 + Math.random() * 25000; } }
+            else if (g2.ino.npc === g2 && ahora >= g2.sale) g2.ino.npc = null;
+            if (g2.pedoEn && ahora > g2.pedoEn && ahora < g2.sale) { g2.pedoEn = 0; g2.ino.popoHasta = ahora + 9000; g2.pedo = ahora;
+              if (enBano()) { sonidoPedo(Math.random() < 0.5); }
+              BOLA.gente.filter(o => o.tipo === "platica" && Math.random() < 0.5).forEach(o => { o.habla = { txt: REACCION[Math.floor(Math.random() * REACCION.length)], hasta: ahora + 2600 }; }); }
+            if (llegado && ahora < g2.sale) {                                         // adentro del cubículo: no se ve, nomás la nubecita si se echó una
+              if (g2.pedo && ahora - g2.pedo < 5000) { const [cx, cy] = [(g2.ino.r[0] + g2.ino.r[2]) / 2, g2.ino.r[1] - 0.6], q = (ahora - g2.pedo) / 5000;
+                dyn.push({ k: cx + cy + 2, h: 99, fn: () => { const [px, py] = P(cx, cy); c.save(); c.globalAlpha = 1 - q;
+                  for (let k2 = 0; k2 < 5; k2++) { c.fillStyle = "rgba(132,204,22,.45)"; c.beginPath(); c.arc(px + Math.sin(k2 * 2 + q * 6) * 14, py - q * 40 - k2 * 6, 10 + q * 14, 0, TAU); c.fill(); }
+                  c.font = "900 14px system-ui"; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = "#1a2e05"; c.strokeText("💨 PRRRT", px, py - 30 - q * 30); c.fillStyle = "#d9f99d"; c.fillText("💨 PRRRT", px, py - 30 - q * 30); c.restore(); } }); }
+              return; } }
+          // pláticas: de vez en cuando alguien dice algo
+          if (g2.tipo === "platica" && llegado && (!g2.habla || ahora > g2.habla.hasta) && ahora - ultimaCharla > 700 && Math.random() < 0.02) { ultimaCharla = ahora; g2.habla = { txt: CHARLA[Math.floor(Math.random() * CHARLA.length)], hasta: ahora + 2800 }; }
+          if (g2.tipo === "lavabo" && llegado) dir = "up";
+          if (g2.horda && llegado && g2.tipo === "platica") { const dx = jug.x - x, dy = jug.y - y; dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+            if ((!g2.habla || ahora > g2.habla.hasta) && Math.random() < 0.01) g2.habla = { txt: HORDA[Math.floor(Math.random() * HORDA.length)], hasta: ahora + 2200 }; }
+          const paso = ahora / 60, ap = g2.ap, habla = g2.habla && ahora < g2.habla.hasta ? g2.habla.txt : null;
+          dyn.push({ k: x + y, h: 98, fn: () => { const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py, dir, mov, paso });
+            if (g2.tipo === "lavabo" && llegado && Math.floor(ahora / 400) % 2) { c.fillStyle = "rgba(125,211,252,.8)"; c.fillRect(px - 4, py - 34, 2, 5); c.fillRect(px + 3, py - 31, 2, 5); }
+            if (habla) { c.font = "700 10px system-ui"; const w = c.measureText(habla).width + 14; rr(c, px - w / 2, py - 66, w, 18, 8, "#fff"); c.strokeStyle = "#1f2937"; c.lineWidth = 1.2; c.strokeRect(px - w / 2 + 2, py - 66, w - 4, 18);
+              c.fillStyle = "#fff"; c.beginPath(); c.moveTo(px - 4, py - 48.5); c.lineTo(px + 4, py - 48.5); c.lineTo(px, py - 43); c.fill();
+              c.fillStyle = "#111827"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(habla, px, py - 57); } } });
+        });
+        if (!vivos || ahora > BOLA.fin + 9000) { BOLA.activo = false; BOLA.gente.forEach(g2 => { if (g2.ino && g2.ino.npc === g2) g2.ino.npc = null; }); BOLA.gente = []; BOLA.proximo = ahora + 60000 + Math.random() * 90000; }
+      });
+      });
+      window.__bolaBano = () => { BOLAS.forEach(B => { B.proximo = 0; }); };    // (para probar: fuerza la hora pico en los dos)
+      window.__hordaBano = () => { if (!(jug.y > FY + 34 * K && jug.y < FY + 42 * K)) return false; const t = jug.x / K < 17.4 ? "h" : "m"; ARRANCA[t](); return true; };   // el cuerno de guerra en el baño
+    }
   }
 
   // LIONS BARBER SHOP: piso de cuadros, letrero, espejos, dos sillas (el cliente en la primera), poste de barbero y sala de espera
@@ -10524,9 +11177,9 @@ function montar(raiz, opciones = {}) {
     for (let i = 0; i < 4; i++) {
       const ya = y0 + cortes[i], yb = y0 + cortes[i + 1], ym = (ya + yb) / 2;
       if (i > 0) { muroLinea(x0, ya, IZQ, ya); muroLinea(DER, ya, x1, ya); }
-      [IZQ, DER].forEach(xp => { muroLinea(xp, ya, xp, ym - 1.3); muroLinea(xp, ym + 1.3, xp, yb); });
-      puertaSalon(IZQ, ym - 1.3, ym + 1.3, -1, `${num}0${i + 1}`);
-      puertaSalon(DER, ym - 1.3, ym + 1.3, 1, `${num}0${i + 5}`, num === 3 && i === 3 ? { col: "#4c1d95", placa: "#3b0764" } : {});
+      [IZQ, DER].forEach(xp => { muroLinea(xp, ya, xp, ym - 1.7); muroLinea(xp, ym + 1.7, xp, yb); });
+      puertaSalon(IZQ, ym - 1.7, ym + 1.7, -1, `${num}0${i + 1}`);
+      puertaSalon(DER, ym - 1.7, ym + 1.7, 1, `${num}0${i + 5}`, num === 3 && i === 3 ? { col: "#4c1d95", placa: "#3b0764" } : {});
       const deNoche = num === 3 ? () => !nocheLDP() : null;      // la noche de «Los de primero» el tercer piso está vacío
       if (num === 2 && i === 1) construirSalonMario(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20);   // el Salón 202: ahí duerme Luigi
       else salonMundo(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20, deNoche, num === 3 && i === 3 ? () => !nocheLDP() : null);
@@ -10670,38 +11323,55 @@ function montar(raiz, opciones = {}) {
   // contrahuella oscura, borde de luz en cada escalón, barandales a los lados y sombra.
   // o.baja: "sur" (por defecto: el escalón más alto está al norte) o "norte"; o.cartel: letrero sobre la escalera
   function escaleras(x, y, w, d, o = {}) {
-    const n = Math.max(6, Math.round(d / 0.42)), alNorte = o.baja === "norte";
-    const mezcla = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
-    const CLARO = [238, 232, 219], OSCURO = [176, 167, 150];
+    const n = Math.max(6, Math.round(d / 0.42)), sube = o.flecha === "▲";
+    // hacia dónde "va" la escalera: las que suben, hacia arriba (norte); las que bajan, hacia donde diga `baja` (sur por defecto)
+    const lejosNorte = sube ? o.baja !== "sur" : o.baja === "norte";
     agregar(x + w / 2, y + d / 2, 3.2, () => {
       const [x0, y0] = P(x, y), [x1, y1] = P(x + w, y + d);
-      const ancho = x1 - x0, alto = y1 - y0, riel = Math.max(6, Math.min(12, ancho * 0.05)), paso = alto / n;
+      const ancho = x1 - x0, alto = y1 - y0, riel = Math.max(7, Math.min(13, ancho * 0.055)), paso = alto / n, ix0 = x0 + riel, iw = ancho - 2 * riel;
       c.save();
-      c.fillStyle = "rgba(0,0,0,.16)"; c.fillRect(x0 + 5, y0 + 6, ancho, alto);           // sombra
-      c.fillStyle = "#7d7568"; c.fillRect(x0, y0, ancho, alto);                            // base
+      c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(x0 + 6, y0 + 7, ancho, alto);                      // sombra
+      c.fillStyle = sube ? "#8a8170" : "#3b3631"; c.fillRect(x0, y0, ancho, alto);                     // hueco / base
       for (let i = 0; i < n; i++) {
-        const sy = y0 + i * paso, t0 = n > 1 ? i / (n - 1) : 0, t = alNorte ? 1 - t0 : t0;
-        c.fillStyle = mezcla(CLARO, OSCURO, t); c.fillRect(x0 + riel, sy, ancho - 2 * riel, paso * 0.74);              // huella
-        c.fillStyle = mezcla([150, 141, 125], [112, 104, 90], t); c.fillRect(x0 + riel, sy + paso * 0.74, ancho - 2 * riel, paso * 0.26);  // contrahuella
-        c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x0 + riel, sy, ancho - 2 * riel, 1.5);                         // borde de luz
+        const sy = y0 + i * paso, t = lejosNorte ? 1 - i / (n - 1) : i / (n - 1);                    // t: 0 = cerca, 1 = lejos
+        const luz = sube ? 0.92 + 0.12 * t : 1 - 0.55 * t, base = (i % 2 ? [224, 217, 202] : [232, 226, 212]).map(v => Math.round(v * luz));
+        c.fillStyle = `rgb(${base.join(",")})`; c.fillRect(ix0, sy, iw, paso * 0.78);                // huella
+        c.fillStyle = `rgba(0,0,0,${0.18 + 0.25 * (sube ? 0 : t)})`; c.fillRect(ix0, sy + paso * 0.78, iw, paso * 0.22);   // contrahuella
+        c.fillStyle = "rgba(255,255,255,.55)"; c.fillRect(ix0, sy, iw, 1.5);                           // borde de luz
+        c.fillStyle = "rgba(60,52,40,.35)"; c.fillRect(ix0, sy + paso * 0.78 - 2.5, iw, 2.5);         // antiderrapante
+        c.fillStyle = "rgba(90,80,60,.12)"; c.fillRect(ix0 + iw * 0.42, sy + 2, iw * 0.16, paso * 0.6); // desgaste en medio
       }
-      // Barandales: base gris, brillo en el borde interior y postes en los extremos
+      // las que bajan se pierden en la oscuridad; las que suben tienen una luz arriba
+      const gx0 = lejosNorte ? y1 : y0, gx1 = lejosNorte ? y0 : y1, gr = c.createLinearGradient(0, gx0, 0, gx1);
+      if (sube) { gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(255,248,220,.28)"); }
+      else { gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.55, "rgba(10,8,6,.25)"); gr.addColorStop(1, "rgba(10,8,6,.72)"); }
+      c.fillStyle = gr; c.fillRect(ix0, y0, iw, alto);
+      // flechas pintadas en los escalones (a los lados del letrero), apuntando hacia donde vas
+      const apunta = lejosNorte ? -1 : 1, colF = sube ? "rgba(134,239,172,.75)" : "rgba(253,186,116,.75)";
+      [0.18, 0.82].forEach(fx => [0.3, 0.55, 0.8].forEach((fy, k) => {
+        const cx = x0 + ancho * fx, cy = (lejosNorte ? y1 - alto * fy : y0 + alto * fy), s2 = Math.min(10, alto * 0.08);
+        c.strokeStyle = colF; c.globalAlpha = 0.4 + k * 0.25; c.lineWidth = 3; c.lineCap = "round"; c.beginPath();
+        c.moveTo(cx - s2, cy - apunta * s2 * 0.6); c.lineTo(cx, cy + apunta * s2 * 0.4); c.lineTo(cx + s2, cy - apunta * s2 * 0.6); c.stroke(); c.globalAlpha = 1; }));
+      // barandales: muro lateral + tubo de metal con postes
       [x0, x1 - riel].forEach((rx, lado) => {
-        c.fillStyle = "#4f545b"; c.fillRect(rx, y0, riel, alto);
-        c.fillStyle = "#9aa1aa"; c.fillRect(lado ? rx : rx + riel - 2, y0, 2, alto);
-        c.fillStyle = "#33373c";
-        [y0, y1 - riel].forEach(py => c.fillRect(rx, py, riel, riel));
-      });
-      c.strokeStyle = "#4a443b"; c.lineWidth = 1.5; c.strokeRect(x0 + 0.75, y0 + 0.75, ancho - 1.5, alto - 1.5);
-      if (o.cartel) {                                                   // letrero: placa oscura con flecha hacia abajo
+        c.fillStyle = sube ? "#6b6358" : "#4a443d"; c.fillRect(rx, y0, riel, alto);
+        const g2 = c.createLinearGradient(rx, 0, rx + riel, 0); g2.addColorStop(0, "#6b7280"); g2.addColorStop(0.5, "#e5e7eb"); g2.addColorStop(1, "#4b5563");
+        const tx = rx + riel * 0.2, tw = riel * 0.6; c.fillStyle = g2; c.fillRect(tx, y0 - 2, tw, alto + 4);
+        c.strokeStyle = "#1f2937"; c.lineWidth = 1; c.strokeRect(tx, y0 - 2, tw, alto + 4);
+        for (let py = y0 + 4; py < y1; py += Math.max(14, alto / 6)) { c.fillStyle = "#374151"; c.beginPath(); c.arc(rx + riel / 2, py, riel * 0.32, 0, TAU); c.fill(); }
+        c.fillStyle = "#111827"; [y0, y1].forEach(py => { c.beginPath(); c.arc(rx + riel / 2, py, riel * 0.45, 0, TAU); c.fill(); });
+        void lado; });
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, ancho - 2, alto - 2);
+      if (o.cartel) {                                                   // letrero con la flecha
         const txt = (o.flecha || "▼") + " " + o.cartel;
-        c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-        const tw = c.measureText(txt).width + 18, th = 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        rr(c, cx - tw / 2, cy - th / 2, tw, th, 6, "rgba(8,32,15,.9)");
-        c.strokeStyle = "#4fd36a"; c.lineWidth = 1.5; c.beginPath();
-        if (c.roundRect) c.roundRect(cx - tw / 2, cy - th / 2, tw, th, 6); else c.rect(cx - tw / 2, cy - th / 2, tw, th);
+        c.font = "800 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        const tw = c.measureText(txt).width + 20, th = 24, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        rr(c, cx - tw / 2 + 2, cy - th / 2 + 3, tw, th, 7, "rgba(0,0,0,.3)");
+        rr(c, cx - tw / 2, cy - th / 2, tw, th, 7, sube ? "rgba(6,78,59,.95)" : "rgba(124,45,18,.95)");
+        c.strokeStyle = sube ? "#4ade80" : "#fb923c"; c.lineWidth = 1.8; c.beginPath();
+        if (c.roundRect) c.roundRect(cx - tw / 2, cy - th / 2, tw, th, 7); else c.rect(cx - tw / 2, cy - th / 2, tw, th);
         c.stroke();
-        c.fillStyle = "#eaf6ef"; c.fillText(txt, cx, cy + 0.5);
+        c.fillStyle = "#f8fafc"; c.fillText(txt, cx, cy + 0.5);
       }
       c.restore();
     });
@@ -10840,7 +11510,16 @@ function montar(raiz, opciones = {}) {
     { const x0 = gx(438), y0 = gy(190), x1 = gx(492), y1 = gy(262);
       solidos.push([x0, y0, x1, y1]);
       agregar((x0 + x1) / 2, (y0 + y1) / 2, 0.9, () => caja(x0, y0, x1 - x0, y1 - y0, 0, 0.9, "#a0764a")); }
-    muro(gx(546), gy(309), gx(560), gy(492));   // pared larga (antes equipo)
+    { const x0 = gx(546), y0 = gy(309), x1 = gx(560), y1 = gy(492); solidos.push([x0, y0, x1, y1]);    // espejo de cuerpo completo (antes pared larga)
+      agregar((x0 + x1) / 2, (y0 + y1) / 2, 2.7, () => { const [a, b] = P(x0, y0), [a2, b2] = P(x1, y1), w = a2 - a, h = b2 - b, t = performance.now() / 1000;
+        c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(a + 4, b + 5, w, h);
+        c.fillStyle = "#334155"; c.fillRect(a - 3, b - 3, w + 6, h + 6);
+        const gr = c.createLinearGradient(0, b, 0, b2); gr.addColorStop(0, "#dbeafe"); gr.addColorStop(0.5, "#f8fafc"); gr.addColorStop(1, "#bfdbfe"); c.fillStyle = gr; c.fillRect(a, b, w, h);
+        const cerca = Math.abs(jug.x - (x0 + x1) / 2) < 3 && jug.y > y0 - 1 && jug.y < y1 + 1;                    // tu reflejo (una sombrita que se mueve contigo)
+        if (cerca) { const [, jy] = P(0, jug.y); c.fillStyle = "rgba(30,41,59,.35)"; c.beginPath(); c.ellipse(a + w / 2, Math.max(b + 10, Math.min(b2 - 10, jy - 20)), w * 0.32, 18, 0, 0, TAU); c.fill(); }
+        c.strokeStyle = "rgba(255,255,255,.95)"; c.lineWidth = 1.5; const s1 = (t * 40) % (h + 60) - 30;
+        for (const off of [0, 22]) { c.beginPath(); c.moveTo(a + 2, b + s1 + off); c.lineTo(a2 - 2, b + s1 + off - 10); c.stroke(); }
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 1.5; c.strokeRect(a - 3, b - 3, w + 6, h + 6); }); }
     eq(426, 352, 461, 384, 0.9, "#3f5e8a", "", "m20");
     eq(428, 432, 460, 464, 0.9, "#3f5e8a", "", "m20");
     eq(614, 349, 648, 381, 0.9, "#3f5e8a", "", "m20");
@@ -10849,6 +11528,77 @@ function montar(raiz, opciones = {}) {
     eq(166, 505, 220, 560, 1.2, "#7a7a6a", "", "m14");
     eq(338, 603, 506, 622, 1.0, "#8c8c94", "", "m10");
     eq(633, 603, 800, 622, 1.0, "#8c8c94", "", "m09");
+    // ---------- Gimnasio más bonito ----------
+    { const sub = { x0: g.x0 + 0.2, y0: g.subY0 + 0.2, x1: g.subX1 - 0.2, y1: g.y1 };
+      decals.push(() => {
+        // piso de hule en losetas, con tapetes negros bajo las bancas, un tapete de estiramiento y el logo del gym
+        const [a, b] = P(g.subX1, 0), [a2, b2] = P(g.x1, g.y1);
+        c.strokeStyle = "rgba(30,41,59,.25)"; c.lineWidth = 1.2; c.beginPath();
+        for (let x = Math.ceil(g.x0); x < g.x1; x += 2) { const [px] = P(x, 0); c.moveTo(px, 0); c.lineTo(px, b2); }
+        for (let y = 2; y < g.y1; y += 2) { const [, py] = P(0, y); c.moveTo(P(g.x0, 0)[0], py); c.lineTo(a2, py); } c.stroke();
+        [[gx(405), gy(335), gx(675), gy(482)]].forEach(([x0, y0, x1, y1]) => { const [p0, q0] = P(x0, y0), [p1, q1] = P(x1, y1);
+          c.fillStyle = "#1f2328"; c.fillRect(p0, q0, p1 - p0, q1 - q0); c.strokeStyle = "#facc15"; c.lineWidth = 3; c.setLineDash([12, 8]); c.strokeRect(p0 + 3, q0 + 3, p1 - p0 - 6, q1 - q0 - 6); c.setLineDash([]); });
+        { const [p0, q0] = P(39.2, 0.9), [p1, q1] = P(45.2, 3.4); c.fillStyle = "#1d4ed8"; c.fillRect(p0, q0, p1 - p0, q1 - q0); c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 2;
+          for (let x = p0 + 30; x < p1; x += 30) { c.beginPath(); c.moveTo(x, q0); c.lineTo(x, q1); c.stroke(); } }                         // tapetes de estiramiento
+        { const [cx, cy] = P(50.6, 3.2); c.save(); c.globalAlpha = 0.5; c.strokeStyle = "#f8fafc"; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, 58, 0, TAU); c.stroke();
+          c.fillStyle = "#f8fafc"; c.font = "900 26px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💪 TDM", cx, cy - 6); c.font = "800 11px system-ui"; c.fillText("GYM · NO PAIN NO GAIN", cx, cy + 20); c.restore(); }
+        // recepción: piso de mármol
+        const [r0, s0] = P(sub.x0, sub.y0), [r1, s1] = P(sub.x1, sub.y1); c.fillStyle = patronPiso("marmol", c); c.fillRect(r0, s0, r1 - r0, s1 - s0);
+        const [t0, u0] = P(sub.x0 + 0.05, 13.1), [t1, u1] = P(sub.x0 + 0.85, 14.9); rr(c, t0, u0, t1 - t0, u1 - u0, 6, "#7c3aed");          // tapete de bienvenida (junto a la puerta del lobby)
+        c.fillStyle = "#ede9fe"; c.font = "800 9px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.save(); c.translate((t0 + t1) / 2, (u0 + u1) / 2); c.rotate(-Math.PI / 2); c.fillText("BIENVENIDO", 0, 0); c.restore();
+      });
+      // espejos grandes en la pared de arriba
+      agregar(46, 0.1, 2.8, () => { const [a, b] = P(38.4, -0.12), [a2] = P(54.6, 0); const h = 14;
+        c.fillStyle = "#475569"; c.fillRect(a - 3, b - 2, a2 - a + 6, h + 4);
+        const gr = c.createLinearGradient(a, 0, a2, 0); gr.addColorStop(0, "#bfdbfe"); gr.addColorStop(0.5, "#eff6ff"); gr.addColorStop(1, "#bfdbfe"); c.fillStyle = gr; c.fillRect(a, b, a2 - a, h);
+        c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 2; for (let x = a + 40; x < a2; x += 110) { c.beginPath(); c.moveTo(x, b + h - 2); c.lineTo(x + 10, b + 2); c.moveTo(x + 14, b + h - 2); c.lineTo(x + 20, b + 6); c.stroke(); }
+        c.fillStyle = "#334155"; for (let x = a + (a2 - a) / 4; x < a2 - 5; x += (a2 - a) / 4) c.fillRect(x - 1, b, 2, h); });
+      // pósters motivacionales
+      [[59.5, "💯 NO PAIN\nNO GAIN", "#dc2626"], [36.5, "🏋️ LEG DAY\nES DIARIO", "#16a34a"]].forEach(([x, txt, col]) => agregar(x, 0.15, 2.9, () => { const [px, py] = P(x, 0);
+        rr(c, px - 34, py - 6, 68, 34, 3, "#fafafa"); c.fillStyle = col; c.fillRect(px - 30, py - 2, 60, 26); c.fillStyle = "#fff"; c.font = "900 8.5px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+        txt.split("\n").forEach((l, i) => c.fillText(l, px, py + 6 + i * 11)); }));
+      // rack de mancuernas (pared derecha) y kettlebells
+      { const x0 = 61.3, y0 = 1.6, x1 = 62.4, y1 = 7.0; solidos.push([x0, y0, x1, y1]);
+        agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.3, () => { caja(x0, y0, x1 - x0, y1 - y0, 0, 0.9, "#374151");
+          const cols = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7", "#111827"];
+          for (let k = 0; k < 7; k++) { const [px, py] = P((x0 + x1) / 2, y0 + 0.4 + k * 0.72); c.fillStyle = "#9ca3af"; c.fillRect(px - 12, py - 1.5, 24, 3);
+            c.fillStyle = cols[k]; [-12, 12].forEach(dx => { rr(c, px + dx - 4, py - 6, 8, 12, 2, cols[k]); }); } }); }
+      [[57.5, 12.7], [58.6, 12.7], [59.7, 12.7]].forEach(([x, y], k) => { solidos.push([x - 0.3, y - 0.3, x + 0.3, y + 0.3]);
+        agregar(x, y, 0.8, () => { const [px, py] = P(x, y); c.fillStyle = ["#111827", "#7f1d1d", "#1e3a8a"][k]; c.beginPath(); c.arc(px, py + 2, 10, 0, TAU); c.fill();
+          c.strokeStyle = "#9ca3af"; c.lineWidth = 3; c.beginPath(); c.arc(px, py - 8, 6, Math.PI, 0); c.stroke(); c.fillStyle = "#fff"; c.font = "800 7px system-ui"; c.textAlign = "center"; c.fillText(["8kg", "16kg", "24kg"][k], px, py + 4); }); });
+      // costal de box colgando
+      { const x = 55.6, y = 8.6; solidos.push([x - 0.45, y - 0.45, x + 0.45, y + 0.45]);
+        agregar(x, y, 2.6, () => { const [px, py] = P(x, y), sw = Math.sin(performance.now() / 700) * 3;
+          c.fillStyle = "rgba(0,0,0,.22)"; c.beginPath(); c.ellipse(px + 4, py + 6, 18, 8, 0, 0, TAU); c.fill();
+          c.strokeStyle = "#6b7280"; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py - 60); c.lineTo(px + sw, py - 30); c.stroke();
+          rr(c, px - 13 + sw, py - 34, 26, 40, 10, "#991b1b"); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.strokeRect(px - 13 + sw, py - 34, 26, 40);
+          c.fillStyle = "#fef2f2"; c.font = "900 7px system-ui"; c.textAlign = "center"; c.fillText("EVERLAST", px + sw, py - 12); }); }
+      // garrafón de agua y plantitas
+      [[32.7, 1.0]].forEach(([x, y]) => { solidos.push([x - 0.35, y - 0.35, x + 0.35, y + 0.35]); agregar(x, y, 1.6, () => { const [px, py] = P(x, y);
+        rr(c, px - 9, py - 12, 18, 22, 3, "#e5e7eb"); c.fillStyle = "rgba(96,165,250,.75)"; c.beginPath(); c.ellipse(px, py - 22, 9, 11, 0, 0, TAU); c.fill(); c.strokeStyle = "#2563eb"; c.lineWidth = 1.2; c.stroke();
+        c.fillStyle = "#3b82f6"; c.fillRect(px - 5, py - 2, 3, 4); c.fillStyle = "#ef4444"; c.fillRect(px + 2, py - 2, 3, 4); }); });
+      planta(38.5, 21.0, 0.9); planta(52.6, 0.9, 0.8);
+      // ---------- Recepción (el cuarto de la izquierda) ----------
+      { const x0 = sub.x0 + 1.2, x1 = sub.x0 + 3.7, y0 = 12.3, y1 = 12.95; solidos.push([x0, y0, x1, y1]);
+        agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.3, () => { caja(x0, y0, x1 - x0, y1 - y0, 0, 1.1, "#1f2937");
+          const [a, b] = P(x0, y0), [a2, b2] = P(x1, y1);
+          c.fillStyle = "#7c3aed"; c.fillRect(a, b2 - 5, a2 - a, 5);                                                       // franja morada
+          rr(c, a + 12, b + 3, 22, 14, 2, "#0f172a"); c.fillStyle = "#38bdf8"; c.fillRect(a + 14, b + 5, 18, 9);          // compu
+          c.fillStyle = "#facc15"; c.beginPath(); c.arc(a2 - 18, b + 9, 4, Math.PI, 0); c.fill(); c.fillStyle = "#a16207"; c.fillRect(a2 - 22, b + 9, 8, 2);   // campanita
+          c.fillStyle = "#fef3c7"; c.fillRect((a + a2) / 2 - 8, b + 4, 16, 11); c.fillStyle = "#7c3aed"; c.fillRect((a + a2) / 2 - 6, b + 6, 12, 2); }); }
+      agregar(sub.x0 + 2.45, 13.05, 2.9, () => { const [px, py0] = P(sub.x0 + 2.45, 12.95), py = py0 + 18;                 // letrero al frente del mostrador
+        c.font = "900 9px system-ui"; const tw = c.measureText("💪 RECEPCIÓN").width + 16;
+        rr(c, px - tw / 2, py - 18, tw, 16, 5, "#18181b"); c.strokeStyle = "#a855f7"; c.lineWidth = 1.5; c.strokeRect(px - tw / 2 + 1.5, py - 16.5, tw - 3, 13);
+        c.fillStyle = "#f5f3ff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💪 RECEPCIÓN", px, py - 10); });
+      // sillas de espera, mesita con revistas, garrafón y vitrina de trofeos
+      [19.4, 20.25, 21.1].forEach(y => { const x = sub.x0 + 0.35; solidos.push([x - 0.25, y - 0.3, x + 0.3, y + 0.3]); agregar(x, y, 0.9, () => silla(x, y, "W", "#7c3aed")); });
+      { const x = sub.x0 + 1.25, y = 20.25; solidos.push([x - 0.3, y - 0.3, x + 0.3, y + 0.3]); agregar(x, y, 0.7, () => { cil(x, y, 0.32, 0, 0.45, "#a16207"); const [px, py] = P(x, y);
+        c.fillStyle = "#f87171"; c.fillRect(px - 7, py - 5, 9, 7); c.fillStyle = "#60a5fa"; c.fillRect(px - 1, py - 3, 9, 7); }); }
+      { const x0 = sub.x0 + 1.4, x1 = sub.x1 - 1.4, y = sub.y0 + 0.05; solidos.push([x0, y, x1, y + 0.4]);
+        agregar((x0 + x1) / 2, y + 0.2, 1.8, () => { caja(x0, y, x1 - x0, 0.4, 0, 1.7, "#78350f"); const [a, b] = P(x0, y);
+          ["🏆", "🥇", "🏆", "🥈"].forEach((t, k) => { c.font = "13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, a + 12 + k * 22, b + 8); }); }); }
+      planta(sub.x1 - 0.5, sub.y1 - 0.5, 0.9); planta(sub.x1 - 0.5, 15.8, 0.8);
+    }
     // Máquinas con minijuego: E cerca de una para usarla; su nombre lleva ✓ cuando ya la hiciste
     MAQUINAS_GYM.forEach(maq => maq.px.forEach((r, i) => {
       const x0 = gx(r[0]), y0 = gy(r[1]), x1 = gx(r[2]), y1 = gy(r[3]);
@@ -11112,17 +11862,17 @@ function montar(raiz, opciones = {}) {
   function nombreZona(x, y) {
     if (y >= DISCO.y0 - 1) return "Salón de baile";
     if (mundo.gimnasio && y < mundo.limiteLobby && x >= mundo.gimnasio.x0) return "Gimnasio";
-    if (y >= HV_ARENA.y0 - 1) return "Cuarto de admisiones (Hora Vive)";
+    if (y >= HV_ARENA.y0 - 1) return "Cuarto de admisiones (Hora Simen)";
     if (y >= MARIO_ARENA.y0 - 1) return "El salón apestoso";
     if (y >= LIDERES.y0 - 1) return "Sala de los líderes";
     if (y >= BARBERIA.y0 - 1) return "LIONS BARBER SHOP";
     if (y >= PISO3.y0 - 1) return "Tercer piso";
     if (y >= PISO2.y0 - 1) return "Segundo piso";
-    if (y >= SOTANO2.y0 - 1) return "Mensajería Hora Vive";
+    if (y >= SOTANO2.y0 - 1) return "Mensajería Hora Simen";
     if (y >= SOTANO.y0 - 1) return "Sala de estudio";
     if (y >= FY + 34 * K) return "Baños";
-    if (y >= FY && y < FY + 6 * K) return "Estacionamiento";
-    if (y >= FY - 1) return "Primer piso";
+    if (y >= FY - 16 && y < FY + 6 * K) return "Estacionamiento";
+    if (y >= FY - 17) return "Primer piso";
     if (y >= SEP.y) return "Coliseo";
     if (y >= mundo.limiteLobby) return "Patio";
     const q = mundo.cuartos.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 + 0.1);
@@ -11141,7 +11891,7 @@ function montar(raiz, opciones = {}) {
     if (y >= PISO2.y0 - 1) return [PISO2.x0, PISO2.y0, PISO2.x1, PISO2.y1];
     if (y >= SOTANO2.y0 - 1) return [SOTANO2.x0, SOTANO2.y0, SOTANO2.x1, SOTANO2.y1];
     if (y >= SOTANO.y0 - 1) return [SOTANO.x0, SOTANO.y0, SOTANO.x1, SOTANO.y1];
-    if (y >= FY - 1) return [0, FY, PW, FY + PH];
+    if (y >= FY - 17) return [0, FY - 16, PW, FY + PH];   // (el estacionamiento creció 8 m hacia arriba)
     if (mundo.gimnasio && y < mundo.limiteLobby) return [0, 0, mundo.gimnasio.x1, mundo.alturaBase || H];
     return [0, 0, W, mundo.alturaBase || H];
   }
@@ -11221,13 +11971,13 @@ function montar(raiz, opciones = {}) {
     ["Estacionamiento", 15 * K, FY + 3.4 * K],
     ["Baños", 14, FY + 38 * K],
     ["Sala de estudio (sótano)", LLEGADA_SALA.x, LLEGADA_SALA.y],
-    ["Mensajería Hora Vive", LLEGADA_SOTANO.x, LLEGADA_SOTANO.y],
+    ["Mensajería Hora Simen", LLEGADA_SOTANO.x, LLEGADA_SOTANO.y],
     ["Segundo piso", LLEGADA_PISO2_ABAJO.x, LLEGADA_PISO2_ABAJO.y],
     ["Tercer piso", LLEGADA_PISO3.x, LLEGADA_PISO3.y],
     ["LIONS BARBER SHOP", LLEGADA_BARBERIA.x, LLEGADA_BARBERIA.y],
     ["Sala de los líderes", (LIDERES.x0 + LIDERES.x1) / 2, LIDERES.y1 - 2],
     ["El salón apestoso (Luigi)", MARIO_ARENA.x0 + 8, MARIO_ARENA.y1 - 3],
-    ["Cuarto de admisiones (HV)", HV_ARENA.x0 + 8, HV_ARENA.y1 - 3],
+    ["Cuarto de admisiones (HS)", HV_ARENA.x0 + 8, HV_ARENA.y1 - 3],
     ["Salón de baile 🪩", (DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3],
   ];
   const ADMIN_JEFES = [
@@ -11235,7 +11985,7 @@ function montar(raiz, opciones = {}) {
     ["Rexi, el Hombre Lobo", () => { if (!enemigos.some(e => e.esRexi)) iniciarPeleaRexi(); }],
     ["Luigi, el Doctor de la Pestilencia", () => { if (!enemigos.some(e => e.esMario)) arrancarMario(); }],
     ["JP, el Barbero Enfurecido (otra página)", () => entrarBarberiaJP()],
-    ["Líderes de Hora Vive", () => arrancarHV()],
+    ["Líderes de Hora Simen", () => arrancarHV()],
   ];
   const adminEstado = id => Misiones.estado.completadas.includes(id) ? ["✅ completada", "#22c55e"]
     : Misiones.estado.activas[id] ? ["▶ activa", "#38bdf8"]
@@ -11311,6 +12061,22 @@ function montar(raiz, opciones = {}) {
         <div class="ee-fila-botones" style="flex-wrap:wrap">${ADMIN_JEFES.map((j, i) =>
           `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="jefe" data-id="${i}">${esc(j[0])}</button>`).join("")}</div>
         <div class="ee-fila-botones"><button type="button" class="ee-btn ee-btn--sec" data-a="adm" data-cmd="matarJefes">Quitar los jefes del mapa</button></div>`;
+    } else if (adminPestana === "hora") {
+      const hb = (h, m, txt) => `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="hora" data-id="${h}:${m}">${txt}</button>`;
+      const vb = (v, txt) => `<button type="button" class="ee-btn ee-btn--chico${velReloj === v ? "" : " ee-btn--sec"}" data-a="adm" data-cmd="velReloj" data-id="${v}">${txt}</button>`;
+      const eb = (id, txt) => `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="evento" data-id="${id}">${txt}</button>`;
+      cuerpo = `<p class="ee-nota">Hora del juego ahorita: <b>${fmtReloj.format(ahoraFn())}</b> (${esNoche() ? "de noche" : "de día"}).</p>
+        <h3 class="ee-inv-sub">Cambiar la hora</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">${hb(7, 0, "7:00 a. m.")}${hb(8, 0, "8:00 a. m. (eventos)")}${hb(12, 0, "12:00 p. m.")}${hb(18, 0, "6:00 p. m. (atardece)")}${hb(18, 38, "6:38 p. m. (Franky)")}${hb(21, 0, "9:00 p. m. (noche)")}${hb(0, 0, "12:00 a. m.")}${hb(3, 33, "3:33 a. m.")}
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="masHora" data-id="1">+1 hora</button>
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="masHora" data-id="-1">−1 hora</button></div>
+        <h3 class="ee-inv-sub">Velocidad del reloj</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">${vb(0, "⏸ Pausado")}${vb(1, "Tiempo real")}${vb(VEL_RELOJ, "Normal (20 min = 1 día)")}${vb(VEL_RELOJ * 5, "Rápido (×5)")}${vb(VEL_RELOJ * 20, "Muy rápido (×20)")}</div>
+        <h3 class="ee-inv-sub">Eventos</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">${eb("tianguis:explanada", "Tianguis (explanada)")}${eb("tianguis:estacionamiento", "Tianguis (estacionamiento)")}${eb("kermes:explanada", "Kermés (explanada)")}${eb("kermes:estacionamiento", "Kermés (estacionamiento)")}${eb("torneo:explanada", "Torneo de ping pong")}${eb("lavado:estacionamiento", "Lavado (Glazer)")}${eb("rifa:estacionamiento", "Rifa")}${eb("", "Quitar evento forzado")}</div>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="raja">Que llegue RajaMaxX</button>
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="horaPico">Hora pico en los baños</button></div>`;
     } else {
       cuerpo = `<h3 class="ee-inv-sub">Dinero</h3>
         <div class="ee-fila-botones"><button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="dinero" data-id="1000">+$1 000</button>
@@ -11330,7 +12096,7 @@ function montar(raiz, opciones = {}) {
     }
     dlg.innerHTML = `<div class="ee-dlg-caja">
       <div class="ee-dlg-cab"><h2 id="eeAdmTit">🛠 Modo admin</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
-      <div class="ee-fila-botones">${tab("misiones", "Misiones")}${tab("ir", "Ir a")}${tab("jefes", "Jefes")}${tab("cosas", "Cosas")}</div>
+      <div class="ee-fila-botones">${tab("misiones", "Misiones")}${tab("ir", "Ir a")}${tab("jefes", "Jefes")}${tab("hora", "Hora y eventos")}${tab("cosas", "Cosas")}</div>
       ${cuerpo}
       <div class="ee-fila-botones"><button type="button" class="ee-btn ee-btn--sec" data-a="cerrarDlg">Cerrar</button></div>
     </div>`;
@@ -11448,6 +12214,12 @@ function montar(raiz, opciones = {}) {
   function pantallaAMundoDir(sx, sy) {
     return [sx, sy];
   }
+  const DIR8 = ["right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right"];
+  const dir8De = (x, y) => DIR8[((Math.round(Math.atan2(y, x) / (Math.PI / 4)) % 8) + 8) % 8];
+  // cómo se dibuja cada una de las 8 direcciones con el avatar de 4: abajo-diagonal = de tres cuartos; arriba-diagonal = de lado con la cabeza hacia atrás
+  const VISTA8 = { right: { dir: "right" }, left: { dir: "left" }, up: { dir: "up" }, down: { dir: "down" },
+    "down-right": { dir: "down", tq: true }, "down-left": { dir: "down", tq: true, espejo: true },
+    "up-right": { dir: "right", dirCabeza: "up" }, "up-left": { dir: "left", dirCabeza: "up" } };
   function actualizar(dt) {
     revisarPlaticaRata(dt); actualizarCineDavid(dt);
     let sx = 0, sy = 0;
@@ -11482,6 +12254,7 @@ function montar(raiz, opciones = {}) {
         jug.mov = true; jug.paso += real * 5.2;
         const [px, py] = [(P(jug.x, jug.y)[0] - P(ax, ay)[0]), (P(jug.x, jug.y)[1] - P(ax, ay)[1])];
         jug.dir = Math.abs(px) > Math.abs(py) * 1.2 ? (px < 0 ? "left" : "right") : (py < 0 ? "up" : "down");
+        jug.dir8 = dir8De(px, py);                  // el prota se ve en 8 direcciones (los demás, en 4)
       } else if (ruta.length) ruta.shift();
     }
     // Regeneración natural: 3 de vida por segundo × moral (0 % no cura, 100 % normal, 200 % el doble)
@@ -11498,6 +12271,7 @@ function montar(raiz, opciones = {}) {
       const [spx0, spy0] = P(jug.x, jug.y), [spx1, spy1] = P(jug.x + jug.apX, jug.y + jug.apY);
       const spx = spx1 - spx0, spy = spy1 - spy0;
       jug.dir = Math.abs(spx) > Math.abs(spy) * 1.2 ? (spx < 0 ? "left" : "right") : (spy < 0 ? "up" : "down");
+      jug.dir8 = dir8De(spx, spy);
     }
     if (ratonFuego === "f" && performance.now() - ratonT0 > UMBRAL_CLIC_G) ratonFuego = "g";
     if (ratonFuego === "f" && armaActual && !hayDialogo() && !panelId) disparar();
@@ -11606,6 +12380,7 @@ function montar(raiz, opciones = {}) {
 
     // Objetos dinámicos: jugador y personas sentadas
     const dyn = [];
+    HOOKS_DYN.forEach(f => f(dyn));
     const f = hoyISO(), hActual = horaDec();
     espacios.forEach(e => {
       const st = estados[e.id];
@@ -11627,7 +12402,12 @@ function montar(raiz, opciones = {}) {
         fantasmasMapa.forEach(f => { const [fx, fy] = P(f.x, f.y, 0); c.globalAlpha = 0.4 * (1 - (ahoraD - f.t0) / 260); dibujarAvatar(c, avatar, { x: fx, y: fy, dir: f.dir, paso: f.paso, mov: f.mov }); });
         c.restore(); }
       if (ahoraD < jug.dashHasta) { c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(103,232,249,.6)"; c.lineWidth = 2; c.setLineDash([6, 5]); c.lineDashOffset = -ahoraD / 15; c.beginPath(); c.ellipse(px, py - 26, 24, 32, 0, 0, TAU); c.stroke(); c.restore(); }
-      dibujarAvatar(c, avatar, { x: px, y: py, dir: jug.dir, paso: jug.paso, mov: jug.mov, visorEnergia: armaId === "visor" });
+      const dirCab = Math.abs(jug.apX) > Math.abs(jug.apY) * 1.2 ? (jug.apX > 0 ? "right" : "left") : (jug.apY > 0 ? "down" : "up");
+      const vd = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dirCab], cruz = vd[0] * (jug.apY || 0) - vd[1] * (jug.apX || 0);
+      const giroCab = Math.max(-0.45, Math.min(0.45, cruz * 0.7)) * (dirCab === "up" ? -1 : 1);
+      const v8 = VISTA8[jug.dir8 && (jug.dir8.includes("-") || jug.dir8 === jug.dir) ? jug.dir8 : jug.dir] || { dir: jug.dir };
+      dibujarAvatar(c, avatar, { x: px, y: py, dir: v8.dir, tq: v8.tq, espejo: v8.espejo, paso: jug.paso, mov: jug.mov, visorEnergia: armaId === "visor",
+        dirCabeza: v8.dirCabeza || (armaActual && !(v8.tq || v8.espejo) ? dirCab : null), giroCabeza: armaActual ? giroCab * (v8.espejo ? -1 : 1) : 0 });   // la cabeza ve (y se ladea) hacia donde apuntas
       { const q = (ahoraD - tortaT) / 1100; if (q < 1) { const tam = 40 * (q < 0.15 ? q / 0.15 : 1); c.save(); c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; c.font = `${Math.round(tam)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🥪", px, py - 92 - q * 22);
         c.globalCompositeOperation = "lighter"; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + q * 2, r = 18 + q * 60; c.fillStyle = `rgba(74,222,128,${1 - q})`; c.beginPath(); c.arc(px + Math.cos(a) * r, py - 30 + Math.sin(a) * r * 0.6 - q * 26, 3.5, 0, TAU); c.fill(); } c.restore(); } }
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -11782,6 +12562,7 @@ function montar(raiz, opciones = {}) {
     c.restore();
     dibujarNieblaHV();
     dibujarNocheLDP();
+    dibujarDiaNoche();
     dibujarVerdeMario();
     dibujarFuegoHV();
 
@@ -11836,7 +12617,7 @@ function montar(raiz, opciones = {}) {
       jefeRelleno.style.background = ""; jefeRelleno.style.width = (acotar(jpj.hp / jpj.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     const hvL = enemigos.filter(e => e.esLiderHV);
     if (hvL.length) { barraJefe.hidden = false; const hp = hvL.reduce((a, e) => a + Math.max(0, e.hp), 0), mx = hvL.reduce((a, e) => a + e.hpMax, 0), pie = hvL.filter(e => !e.caido).length;
-      const tm = `LOS LÍDERES DE HORA VIVE · ${pie} de ${hvL.length} en pie`; if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(hp / mx, 0, 1) * 100).toFixed(1) + "%"; return; }
+      const tm = `LOS LÍDERES DE HORA SIMEN · ${pie} de ${hvL.length} en pie`; if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(hp / mx, 0, 1) * 100).toFixed(1) + "%"; return; }
     if (mario) { barraJefe.hidden = false; const tm = "LUIGI · El Doctor de la Pestilencia" + (mario.fase === 2 ? " · ¡DESPIERTO!" : "") + ` · ${Math.max(0, Math.ceil(mario.hp))} / ${mario.hpMax}`;
       if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(mario.hp / mario.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     const j = guardian || rexi || (bossCol && bossCol.mecha && enemigos.includes(bossCol) ? bossCol : null);
@@ -11857,7 +12638,7 @@ function montar(raiz, opciones = {}) {
   function refrescarEstados() {
     const d = ahoraFn(); estados = {}; espacios.forEach(e => { estados[e.id] = estadoDe(e.id, d); });
     const r = fmtReloj.format(d), ab = horaDec(d) >= cfg.abre && horaDec(d) < cfg.cierra;
-    const hm = horaLDP();
+    const hm = ldpActiva() && etapaLDP() >= 1 ? horaLDP() : null;
     if (hm) { if (firmaReloj !== "ldp" + hm) { firmaReloj = "ldp" + hm; el.hora.textContent = hm; el.abierto.textContent = "Noche · Los de primero"; el.abierto.dataset.abierto = "0"; } }
     else if (r + ab !== firmaReloj) {
       const fecha = fmtFecha.format(d);
@@ -12036,6 +12817,8 @@ function montar(raiz, opciones = {}) {
     else if (a === "hvPelear") arrancarHV();
     else if (a === "rataEscena1") rataEscena1();
     else if (a === "rataTurno") abrirCreamioSim();
+    else if (a === "rajaResp") window.__rajaResp(+b.dataset.id);
+    else if (a === "hsComprar" || a === "hsRifa" || a === "hsLavar" || a === "hsTorneo") window.__hsAccion(a, b.dataset.id);
     else if (a === "rataPreg") respuestaRata(+b.dataset.id);
     else if (a === "hvSalir") { cerrarDlg(el.dlgPersonaje); empezarTransicion("hvSalir"); }
     else if (a === "marioSeguro") dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
@@ -12100,6 +12883,12 @@ function montar(raiz, opciones = {}) {
       else if (cmd === "jefe") { const j = ADMIN_JEFES[+id]; if (j) { cerrarDlg(el.dlgAdmin); j[1](); return; } }
       else if (cmd === "matarJefes") { for (let i = enemigos.length - 1; i >= 0; i--) if (enemigos[i].esJefe || enemigos[i].esRexi || enemigos[i].esMario || enemigos[i].esJPJefe || enemigos[i].esLiderHV) enemigos.splice(i, 1); avisar("Admin: jefes quitados."); }
       else if (cmd === "dinero") { saldo = Math.max(0, saldo + (+id)); guardarSaldo(); }
+      else if (cmd === "hora") { const [h, m] = id.split(":").map(Number); ponerHoraJuego(h, m); avisar(`Admin: ahora son las ${fmtReloj.format(ahoraFn())}.`); }
+      else if (cmd === "masHora") { const d = ahoraFn(), t = minZona(d) + 60 * (+id); ponerHoraJuego(Math.floor(((t % 1440) + 1440) % 1440 / 60), ((t % 60) + 60) % 60); }
+      else if (cmd === "velReloj") { ponerVelReloj(+id); avisar("Admin: velocidad del reloj cambiada."); }
+      else if (cmd === "evento") { if (id) { const [t, l] = id.split(":"); window.__eventoHS(t, l); avisar(`Admin: evento ${t} en ${l}.`); } else { window.__eventoHS(null); avisar("Admin: sin evento forzado."); } }
+      else if (cmd === "raja") { cerrarDlg(el.dlgAdmin); if (!window.__rajamaxx()) avisar("Admin: aquí no cabe RajaMaxX, muévete a un lugar más abierto."); return; }
+      else if (cmd === "horaPico") { window.__bolaBano(); avisar("Admin: hora pico en los baños (al rato llegan)."); }
       else if (cmd === "objetos") { Object.keys(ITEMS_MISION).forEach(q => { if (!inventario.misiones.includes(q)) inventario.misiones.push(q); }); guardarInventario(); avisar("Admin: todos los objetos."); }
       else if (cmd === "accesorios") { Object.keys(ACCESORIOS_TIENDA).forEach(q => { if (!accesorios.obtenidos.includes(q)) accesorios.obtenidos.push(q); }); guardarAccesorios(); avisar("Admin: todos los accesorios."); }
       else if (cmd === "logros") { Object.keys(LOGROS).forEach(desbloquearLogro); }
