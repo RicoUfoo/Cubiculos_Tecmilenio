@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>🪩 Duelo de Estilo vs Axel</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07040d; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; margin: auto; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  "use strict";
+  /* =====================================================================================
+     DUELO DE ESTILO vs AXEL (post-game)
+     - Por turnos: Axel hace una secuencia de pasos → tú la copias AL RITMO.
+     - Después de copiar: 1 tiempo de REMIX (cualquier flecha) y 1 tiempo de POSE (Espacio).
+     - Una sola barra de estilo (tira y afloja): +100 ganas, −100 pierdes.
+     ===================================================================================== */
+  const CFG = {
+    cancion: "Musica/funky-uncle.mp3", bpm: 142, offset: 0.135,   // ►► la rola (Funky Uncle): 142 BPM, primer beat a los 0.135 s
+    video: "Videos/vato-bailando.mp4",                     // ►► el video de todas las pantallas (sin audio)
+    velFase2: 1.08,
+    // ►► FINAL «PURA PROEZA» (al llenar la barra): suena la otra rola desde el 2:33
+    cancionFinal: "Musica/proeza-naoya.mp3", finalDesde: 153.0, finalMueve: 159.6,
+    finalBeat1: 153.293, finalBpm1: 150,          // tempo de 2:33 a 2:39 (para las luces)
+    finalBeat2: 159.345, finalBpm2: 156,          // desde 2:39 la rola va a 156 BPM: aquí cae la PROEZA
+    proezaTerminaEn: 171.0, tuEmpiezasEn: 172.0,  // ►► Axel termina sus flechas como a los 2:51 · tu primera flecha cae en el 2:52
+    proezaMedios: 0.6, proezaCuartos: 0.06, proezaMin: 0.5, velLinea: 720,   // ►► proezaMin: necesitas 50 % de aciertos en la proeza
+    proezaAxelRapido: 0.55,                       // (ya no se usa: Axel ahora va a ritmo constante)
+    proezaAxelMas: 1.35, velLineaAxel: 1900,      // ►► Axel hace al menos 35 % más flechas que tú, a ritmo constante · velocidad de SU línea
+    finalHasta: 197.0, finalFade: 3.5,            // ►► tu parte dura hasta el 3:17; ahí se desvanece la rola y sale la cinemática de victoria   // qué tanto usa medios tiempos · % que necesitas para ganar · qué tan rápido pasan tus flechas (px/s)                                        // ►► en MODO BAILE la rola se acelera (×1.08)
+    largoIni: 4, largoMax: 8, largoMaxF2: 11,              // ►► pasos por secuencia
+    perfecto: 0.08, bien: 0.16,                            // ►► ventanas de tiempo (segundos)
+    pts: { perfecto: 2.4, bien: 1.4, mal: -3, fallo: -4, remix: 4, remixRepe: 1, posePerf: 4.2, poseBien: 2, poseFallo: -3, fuera: -1, fantasmaOk: 1.5, robo: -3, migaja: 1.8, migajaMal: -1 },
+    boss: { base: 2.2, porRonda: 0.1, f2: 0.8, acierto: 0.93, aciertoF2: 0.95 },
+    f2Facil: 1.45,                                         // ►► en MODO BAILE ganas 45 % más estilo y los fallos quitan menos
+    fase2En: 55, fase2Roba: 20,                            // ►► al llegar a +55, Axel entra en MODO BAILE y te roba 35
+  };
+  // Si vienes del juego: ?volver=<url del mapa> y ?av=<tu personaje>. El resultado se guarda en localStorage para que el mapa lo lea.
+  const QS = new URLSearchParams(location.search), VOLVER = QS.get("volver"), CLAVE_JUEGO = "espacio.dueloBaile.v1";
+  let AV = null; try { AV = JSON.parse(QS.get("av") || "null"); } catch (e) {}
+  function guardarResultado(res) { try { const st = JSON.parse(localStorage.getItem(CLAVE_JUEGO) || "{}") || {}; if (st.resultado !== "ganado") st.resultado = res; st.pendiente = true; localStorage.setItem(CLAVE_JUEGO, JSON.stringify(st)); } catch (e) {} }
+  function volverAlJuego() { if (VOLVER) location.href = VOLVER; }
+  const DIRS = ["←", "↓", "↑", "→"], COL_DIR = ["#c084fc", "#22d3ee", "#4ade80", "#f87171"];
+  const NOMBRE_ATAQUE = {
+    volteo: ["🔄 ¡CAMBIO DE LUGAR!", "A la mitad se voltea: los pasos con 🔄 van AL REVÉS"],
+    migajas: ["🍞 ¡MIGAJAS!", "Flechitas extra entre tus pasos: si les atinas, bonus"],
+    giro: ["🌀 ¡LAS FLECHAS GIRAN!", "Antes de tu turno algunas flechas se voltean a otra dirección: fíjate bien"],
+    ruleta: ["🎯 ¡FLECHA RULETA!", "Gira sin parar: presiona hacia donde apunte cuando llegues a ella"],
+    ritmo: ["⏩ ¡DOBLE TIEMPO!", "Esta ronda trae pasos a medio tiempo"],
+    espejo: ["🪞 ¡ESPEJO!", "Bailas al revés: ← es →  y  ↑ es ↓"],
+    roba: ["🫳 ¡ROBA-PASOS!", "Cada fallo le regala estilo a Axel"],
+    fantasma: ["👻 ¡PASOS FANTASMA!", "Los pasos morados NO se presionan"],
+  };
+
+  const cv = document.getElementById("c"), g = cv.getContext("2d"), VW = 1280, VH = 720;
+  let K = 1;
+  function redim() { const dpr = Math.min(2, devicePixelRatio || 1), e = Math.min(innerWidth / VW, innerHeight / VH); cv.style.width = VW * e + "px"; cv.style.height = VH * e + "px"; cv.width = Math.round(VW * e * dpr); cv.height = Math.round(VH * e * dpr); K = e * dpr; }
+  addEventListener("resize", redim); redim();
+  const azar = (a, b) => a + Math.random() * (b - a), acot = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+
+  /* ---------------- AUDIO ---------------- */
+  let ac = null, master = null, ruidoBuf = null;
+  function audio() {
+    if (ac) { if (ac.state === "suspended") ac.resume(); return ac; }
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = 0.55; master.connect(comp).connect(ac.destination);
+    ruidoBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    decodificar(); return ac;
+  }
+  // la rola: se descarga al abrir la página y se decodifica al primer clic
+  let rolaBytes = null, rola = null, fuente = null, rolaError = false;
+  fetch(CFG.cancion).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { rolaBytes = b; if (ac) decodificar(); }).catch(() => { rolaError = true; });
+  function decodificar() { if (rola || !rolaBytes || !ac) { decodificarFinal(); return; } const b = rolaBytes; rolaBytes = null; ac.decodeAudioData(b).then(x => { rola = x; }).catch(() => { rolaError = true; }); decodificarFinal(); }
+  let rolaFinBytes = null, rolaFin = null;
+  fetch(CFG.cancionFinal).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { rolaFinBytes = b; if (ac) decodificarFinal(); }).catch(() => {});
+  function decodificarFinal() { if (rolaFin || !rolaFinBytes || !ac) return; const b = rolaFinBytes; rolaFinBytes = null; ac.decodeAudioData(b).then(x => { rolaFin = x; }).catch(() => {}); }
+  const PER = 60 / CFG.bpm;
+  // el video de las pantallas
+  const video = document.createElement("video"); video.src = CFG.video; video.muted = true; video.loop = true; video.playsInline = true; video.preload = "auto";
+  video.play().catch(() => {});
+  const env = (gn, t, a, pico, dur) => { gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(pico, t + a); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
+  function ruido(t, dur, tipo, frec, vol, q = 1) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = ruidoBuf; f.type = tipo; f.frequency.value = frec; f.Q.value = q; env(v, t, 0.002, vol, dur); s.connect(f).connect(v).connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); }
+  function tono(t, frec, dur, tipo, vol, filtro = 0) { const o = ac.createOscillator(), v = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(frec, t); env(v, t, 0.005, vol, dur);
+    if (filtro) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filtro; o.connect(f).connect(v); } else o.connect(v); v.connect(master); o.start(t); o.stop(t + dur + 0.05); }
+  const kick = t => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13); env(v, t, 0.002, 0.95, 0.22); o.connect(v).connect(master); o.start(t); o.stop(t + 0.3); };
+  const snare = t => { ruido(t, 0.16, "bandpass", 1900, 0.5, 0.8); tono(t, 190, 0.08, "triangle", 0.25); };
+  const hat = (t, abierto) => ruido(t, abierto ? 0.12 : 0.035, "highpass", 7500, abierto ? 0.16 : 0.12);
+  const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+  const NOTA_DIR = [69, 72, 76, 79];
+  const sonPaso = (t, dir, vol = 0.16) => { tono(t, midi(NOTA_DIR[dir]), 0.16, "square", vol, 2600); tono(t, midi(NOTA_DIR[dir] + 12), 0.08, "triangle", vol * 0.5); };
+  const sonMal = t => { tono(t, 95, 0.22, "sawtooth", 0.25, 700); tono(t, 90, 0.22, "square", 0.15, 500); };
+  const sonClick = (t, fuerte) => tono(t, fuerte ? 1760 : 1320, 0.03, "sine", fuerte ? 0.07 : 0.035);
+  const porras = (t, vol = 0.35) => { ruido(t, 1.1, "bandpass", 1300, vol, 0.6); ruido(t + 0.05, 0.9, "bandpass", 2600, vol * 0.5, 0.8); };
+  const abucheo = t => { const o = ac.createOscillator(), v = ac.createGain(), f = ac.createBiquadFilter(); o.type = "sawtooth"; o.frequency.setValueAtTime(140, t); o.frequency.linearRampToValueAtTime(95, t + 0.9); f.type = "lowpass"; f.frequency.value = 500;
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.22, t + 0.15); v.gain.linearRampToValueAtTime(0.0001, t + 1); o.connect(f).connect(v).connect(master); o.start(t); o.stop(t + 1.1); ruido(t, 0.9, "lowpass", 600, 0.18); };
+  const boom = t => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.4); env(v, t, 0.005, 0.9, 1.6); o.connect(v).connect(master); o.start(t); o.stop(t + 1.7); ruido(t, 1.4, "lowpass", 900, 0.5); };
+
+  /* ---------------- TIEMPO: segmentos de tempo (siempre sobre la rejilla de beats) ---------------- */
+  let tempos = [];
+  const segEnT = t => { let s = tempos[0]; for (const x of tempos) if (x.t <= t + 1e-6) s = x; return s; };
+  const beatEn = t => { const s = segEnT(t); return s.beat0 + (t - s.t) / s.b; };
+  const tDeBeat = B => { let s = tempos[0]; for (const x of tempos) if (x.beat0 <= B + 1e-6) s = x; return s.t + (B - s.beat0) * s.b; };
+  function ponTempo(t, b) { const beat0 = tempos.length ? Math.round(beatEn(t)) : 0; tempos = tempos.filter(x => x.t < t - 1e-6); tempos.push({ t, b, beat0 }); }
+
+  /* ---------------- MÚSICA (procedural) ---------------- */
+  const PROG = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], PROG2 = [[52, 55, 59], [53, 57, 60], [57, 60, 64], [55, 59, 62]];
+  let paso16 = 0, musicaViva = false;
+  function programarMusica() {
+    return;   // (ahora suena la rola de verdad; lo de abajo era la música de prueba)
+    for (;;) {
+      const t = tDeBeat(paso16 / 4); if (t > ac.currentTime + 0.15) break;
+      if (t >= ac.currentTime - 0.02) tocarPaso(paso16, t);
+      paso16++;
+    }
+  }
+  function tocarPaso(s, t) {
+    const enBar = s % 16, bar = Math.floor(s / 16), ch = (fase2 ? PROG2 : PROG)[bar % 4], b = segEnT(t).b;
+    if (s % 4 === 0 || (fase2 && enBar === 10)) kick(t);
+    if (s % 8 === 4) snare(t);
+    if (fase2 && enBar === 15) snare(t);
+    if (s % 2 === 0) hat(t, s % 4 === 2);
+    if (enBar === 0 || enBar === 3 || enBar === 6 || enBar === 8 || enBar === 11 || enBar === 14) tono(t, midi(ch[0] - 24 + (enBar === 14 ? 7 : 0)), b * 0.45, "sawtooth", 0.2, 520);
+    if (s % 2 === 1 || fase2) tono(t, midi(ch[(s >> (fase2 ? 0 : 1)) % 3] + 12), b * 0.2, "triangle", fase2 ? 0.05 : 0.035);
+    if (enBar === 0 && bar % 2 === 0) ch.forEach(n => tono(t, midi(n), b * 1.6, "sawtooth", 0.035, 1400));
+  }
+
+  /* ---------------- ESTADO DEL JUEGO ---------------- */
+  let estado = "menu", practica = false, fase2 = false, ronda = null, nRonda = 0, barra = 0, barraVis = 0, combo = 0, mejorCombo = 0, comboBoss = 0, ultimoRemix = -1;
+  let textos = [], confeti = [], banners = [], flash = 0, temblor = 0, finT = 0, hype = 0;
+  const mult = () => 1 + Math.min(1, Math.floor(combo / 8) * 0.25);   // ►► multiplicador: +0.25 cada 8 de combo, máximo ×2
+  function sumar(v, x = 380, y = 300, txt = null, col = null) {
+    const real = v > 0 ? v * mult() * (fase2 ? CFG.f2Facil : 1) : v * (fase2 ? 0.7 : 1); barra = acot(barra + real, -100, 100);
+    if (txt) textos.push({ txt, x, y, col: col || (v >= 0 ? "#fde047" : "#f87171"), t0: performance.now(), tam: 30 });
+  }
+  function banner(t, dur, txt, sub = "", col = "#fff") { banners.push({ t, dur, txt, sub, col }); }
+
+  // orden de giro (en el sentido del reloj): ↑ → ↓ ←   ·  ángulo de cada dirección para dibujar
+  const GIRA = [2, 3, 1, 0], ANG = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
+  const cuartos = (t, ini, b) => Math.floor((t - ini) / (2 * b) + 0.375);   // ►► gira 90° cada 2 TIEMPOS (el giro cae entre tiempos)
+  const dirRuleta = (p, t, ini, b) => GIRA[(((p.base + cuartos(t, ini, b)) % 4) + 4) % 4];
+  function angRuleta(p, t, ini, b) {                                     // ángulo animado (gira rápido y se queda quieto)
+    const x = (t - ini) / (2 * b) + 0.375, q = Math.floor(x), fr = x - q, e = fr < 0.22 ? 1 - Math.pow(1 - fr / 0.22, 3) : 1;
+    return ANG[GIRA[((p.base % 4) + 4) % 4]] + (q - 1 + e) * Math.PI / 2;
+  }
+  function crearRonda(t0) {
+    nRonda++;
+    if (!fase2 && barra >= CFG.fase2En) entrarFase2(t0);
+    const n = nRonda, f2 = fase2;
+    const L = Math.min(f2 ? CFG.largoMaxF2 : CFG.largoMax, CFG.largoIni + Math.floor((n - 1) * 0.6) + (f2 ? 2 : 0));
+    const ataques = new Set(), pool = ["giro", "giro", "ruleta", "ruleta", "migajas", "ritmo", "roba"].concat(f2 ? ["fantasma", "volteo", "ruleta"] : []);   // (el cambio de lugar solo sale en Modo Baile y casi nunca)
+    const cuantos = n < 3 ? 0 : f2 ? 1 + (Math.random() < 0.5 ? 1 : 0) : (Math.random() < 0.55 ? 1 : 0);
+    while (ataques.size < cuantos) ataques.add(pool[Math.floor(Math.random() * pool.length)]);
+    if (dbgForzar) { ataques.clear(); ataques.add(dbgForzar); }                    // (menú de debug)
+    if (ataques.has("volteo") && ataques.has("espejo")) ataques.delete("volteo");   // las dos juntas = confuso
+    if (ataques.has("ruleta") && ataques.has("espejo")) ataques.delete("espejo");
+    const medio = ataques.has("ritmo") ? 0.7 : n < 3 ? 0 : f2 ? 0.4 : 0.2;
+    const pasos = []; let off = 0;
+    for (let i = 0; i < L; i++) {
+      let d; do d = Math.floor(Math.random() * 4); while (pasos.length >= 2 && d === pasos[pasos.length - 1].dir && d === pasos[pasos.length - 2].dir);
+      pasos.push({ off, dir: d, fake: false });
+      off += (Math.random() < medio && i < L - 1 && i > 0) ? 0.5 : 1;
+    }
+    if (ataques.has("ruleta")) { const k = 1 + (L > 5 ? 1 : 0); for (let j = 0; j < k; j++) { const p = pasos[1 + Math.floor(Math.random() * (L - 1))]; if (!p.fake) { p.ruleta = true; p.base = Math.floor(Math.random() * 4); } } }
+    if (ataques.has("fantasma")) { const k = 1 + Math.floor(Math.random() * 2); for (let j = 0; j < k; j++) pasos[1 + Math.floor(Math.random() * (L - 1))].fake = true; }
+    const b = PER / (f2 ? CFG.velFase2 : 1), bpm = 60 / b;
+    if (Math.abs(segEnT(t0).b - b) > 1e-6) ponTempo(t0, b);
+    const A = Math.floor(pasos[L - 1].off) + 1, CUENTA = 3, pIni = t0 + (A + CUENTA) * b;   // ►► 3 tiempos de "3, 2, 1" antes de tu turno
+    const r = { n, t0, b, bpm, A, ataques, bossFin: t0 + A * b, pIni, remixT: pIni + A * b, poseT: pIni + (A + 1) * b, fin: pIni + (A + 3) * b,
+      bPasos: pasos.map(p => ({ ...p, t: t0 + p.off * b, hecho: false })), pPasos: pasos.map(p => ({ ...p, t: pIni + p.off * b, juicio: null })), remix: null, pose: null,
+      volteoDesde: null, volteados: new Set(), migajas: [] };
+    if (ataques.has("volteo")) { const cand = pasos.map((p, i) => i).filter(i => i > 0 && !pasos[i].fake && !pasos[i].ruleta).sort(() => Math.random() - 0.5);   // ►► solo 1 o 2 flechas sueltas (nunca seguidas)
+      for (const i of cand) { if (r.volteados.size >= (L > 6 ? 2 : 1)) break; if (!r.volteados.has(i - 1) && !r.volteados.has(i + 1)) r.volteados.add(i); }
+      if (r.volteados.size) r.volteoDesde = Math.min(...r.volteados); }
+    // 🎯 ruleta: la flecha gira 90° cada medio tiempo (el giro cae entre tiempos, así en el tiempo exacto está quieta)
+    r.pPasos.forEach(p => { if (p.ruleta) p.dir = dirRuleta(p, p.t, pIni, b); });
+    r.bPasos.forEach(p => { if (p.ruleta) p.dir = dirRuleta(p, p.t, t0, b); });
+    // 🌀 giro: en la cuenta regresiva, 1-2 flechas giran a otra dirección
+    if (ataques.has("giro")) { const cand = r.pPasos.map((p, i) => i).filter(i => i > 0 && !r.pPasos[i].fake && !r.pPasos[i].ruleta).sort(() => Math.random() - 0.5).slice(0, L > 5 ? 2 : 1);
+      cand.forEach((i, k) => { const p = r.pPasos[i], vueltas = 1 + Math.floor(Math.random() * 3); p.dirOrig = p.dir; p.vueltas = vueltas; p.dir = GIRA[(GIRA.indexOf(p.dir) + vueltas) % 4]; p.giroT = r.bossFin + b * (0.2 + k * 0.8);
+        tono(p.giroT, 520 + k * 120, 0.18, "triangle", 0.09); tono(p.giroT + 0.08, 780 + k * 120, 0.18, "triangle", 0.07); });
+      banner(r.bossFin + b * 0.2, b * 1.6, "🌀 ¡GIRARON!", "Fíjate en las flechas antes de empezar", "#67e8f9"); }
+    if (r.volteoDesde !== null) { const tv = t0 + pasos[r.volteoDesde].off * b - b * 0.5; r.volteoT = tv; banner(tv, b * 2, "🔄 ¡SE VOLTEÓ!", "Las flechas con 🔄 van AL REVÉS", "#fb923c"); tono(tv, 330, 0.25, "triangle", 0.1); }
+    if (ataques.has("migajas")) for (let i = 0; i < L - 1 && r.migajas.length < 4; i++) {
+      const gap = pasos[i + 1].off - pasos[i].off; if (gap >= 1 && (Math.random() < 0.6 || r.migajas.length === 0)) { const off = pasos[i].off + gap / 2; r.migajas.push({ i, off, dir: Math.floor(Math.random() * 4), t: pIni + off * b, juicio: null }); } }
+    // sonidos programados: los pasos de Axel y el metrónomo de tu turno
+    r.bPasos.forEach(p => { if (!p.fake) sonPaso(p.t, p.dir, 0.13); else tono(p.t, 300, 0.2, "sine", 0.08); });
+    for (let k = 0; k < A + 2; k++) sonClick(pIni + k * b, k === 0);
+    for (let k = 0; k < CUENTA; k++) tono(pIni - (CUENTA - k) * b, k === CUENTA - 1 ? 1568 : 1175, 0.09, "square", 0.07, 3000);   // bips del 3, 2, 1
+    tono(pIni, 2093, 0.14, "square", 0.08, 4000);
+    // carteles
+    banner(t0, Math.min(1.6, A * b), f2 ? "🕺 AXEL · MODO BAILE" : "🐦 TURNO DE AXEL", `Ronda ${n} · ${Math.round(bpm)} BPM`, "#c4b5fd");
+    let k = 0; ataques.forEach(a => { if (a === "volteo" || a === "giro") return; banner(t0 + 0.25 + k * 0.9, Math.min(2.6, A * b + 2 * b), NOMBRE_ATAQUE[a][0], NOMBRE_ATAQUE[a][1], "#f472b6"); k++; });
+    banner(r.bossFin, CUENTA * b, "¡TU TURNO!", ataques.has("espejo") ? "🪞 ¡AL REVÉS!" : "Cópialo al ritmo", "#4ade80");
+    ronda = r;
+  }
+  /* ---- efectos del MODO BAILE ---- */
+  let ondas = [], rayos = [], zoomGolpe = 0, unidoHasta = 0;
+  function explosionModoBaile() {
+    const ahora = performance.now(); flash = 1.2; temblor = 40; zoomGolpe = 1; hype = 1; unidoHasta = ahora + 6000;
+    for (let i = 0; i < 5; i++) ondas.push({ t0: ahora + i * 140, x: david.x, y: 400, col: i % 2 ? "#facc15" : "#fff7ed", max: 900 + i * 120 });
+    for (let i = 0; i < 14; i++) rayos.push({ t0: ahora + i * 60, x: david.x, y: 330, a: azar(-Math.PI, 0), l: azar(250, 700), vida: 380 });
+    for (let i = 0; i < 160; i++) confeti.push({ x: david.x, y: 330, vx: azar(-16, 16), vy: azar(-20, -4), c: ["#facc15", "#fde047", "#fff", "#f59e0b", "#fb7185"][i % 5], r: azar(0, 6), vr: azar(-0.4, 0.4), v: 0, vida: azar(1.2, 2.4) });
+    if (ac) { const t = ac.currentTime; porras(t, 0.5); porras(t + 0.4, 0.4); ruido(t, 1.8, "highpass", 3000, 0.25); }
+  }
+  function dibujarEfectosModoBaile(now, golpe, beat) {
+    if (fase2 && now >= sinCabezaDesde) {
+      // rayos de sol giratorios detrás de Axel
+      g.save(); g.globalCompositeOperation = "lighter"; g.translate(david.x, 360); g.rotate(now / 2200);
+      for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); const gr = g.createLinearGradient(0, 0, 0, -520); gr.addColorStop(0, `rgba(250,204,21,${0.22 + golpe * 0.15})`); gr.addColorStop(1, "rgba(250,204,21,0)");
+        g.fillStyle = gr; g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.lineTo(60, -520); g.lineTo(-60, -520); g.fill(); }
+      g.restore();
+      // onda en el piso cada tiempo
+      if (Math.floor(beat) !== dibujarEfectosModoBaile.ult) { dibujarEfectosModoBaile.ult = Math.floor(beat); ondas.push({ t0: now, x: david.x, y: 560, col: "#facc15", max: 260, piso: true }); }
+      // chispitas doradas que suben
+      if (Math.random() < 0.8) confeti.push({ x: azar(0, VW), y: VH + 10, vx: azar(-0.5, 0.5), vy: azar(-7, -3), c: `hsl(${azar(38, 55)},100%,${azar(55, 80)}%)`, r: 0, vr: 0, v: 0, vida: 2.2, fuego: true });
+    }
+    // ondas expansivas
+    ondas = ondas.filter(o => now - o.t0 < 900); ondas.forEach(o => { const q = (now - o.t0) / 900; if (q < 0) return; const rr = q * o.max;
+      g.save(); g.globalCompositeOperation = "lighter"; g.strokeStyle = o.col; g.globalAlpha = (1 - q) * (o.piso ? 0.5 : 0.9); g.lineWidth = (o.piso ? 6 : 18) * (1 - q) + 2;
+      g.beginPath(); if (o.piso) g.ellipse(o.x, o.y, rr, rr * 0.25, 0, 0, Math.PI * 2); else g.arc(o.x, o.y, rr, 0, Math.PI * 2); g.stroke(); g.restore(); });
+    // rayos eléctricos
+    rayos = rayos.filter(z => now - z.t0 < z.vida); rayos.forEach(z => { const q = (now - z.t0) / z.vida; if (q < 0) return;
+      g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; let x = z.x, y = z.y; const pts = [[x, y]];
+      for (let k = 1; k <= 9; k++) { x = z.x + Math.cos(z.a) * z.l * k / 9 + azar(-25, 25); y = z.y + Math.sin(z.a) * z.l * k / 9 + azar(-25, 25); pts.push([x, y]); }
+      [[12, "rgba(250,204,21,.35)"], [4, "#fffbeb"]].forEach(([w, c]) => { g.strokeStyle = c; g.globalAlpha = 1 - q; g.lineWidth = w; g.beginPath(); pts.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); });
+      g.restore(); });
+  }
+  function entrarFase2(t) {
+    fase2 = true; barra = Math.max(-60, barra - CFG.fase2Roba);
+    { const retraso = Math.max(0, (t - ac.currentTime) * 1000); sinCabezaDesde = performance.now() + retraso; setTimeout(() => { explosionModoBaile(); cabezaVuela = { x: david.x, y: 560 - 300 * SPR.esc, vx: -260, vy: -820, rot: 0, vr: -9, t: 0 }; chispas(david.x, 300, 40, "#facc15"); posar(david, 2, 900); }, retraso); }
+    if (fuente) fuente.playbackRate.setValueAtTime(CFG.velFase2, t);   // la rola se acelera justo en el beat
+    boom(t); banner(t, 2.4, "🕺 ¡MODO BAILE! 🕺", "Axel se quitó la cabeza de la botarga… y te robó estilo", "#facc15");
+    textos.push({ txt: `-${CFG.fase2Roba} ESTILO`, x: 640, y: 260, col: "#f87171", t0: performance.now() + 300, tam: 44 });
+  }
+
+  /* ---------------- BAILARINES ---------------- */
+  const POSES = {
+    idle: { aL: [-0.3, -0.15], aR: [0.3, 0.15], lL: [-0.12, -0.04], lR: [0.12, 0.04], lean: 0, cr: 0, hd: 0 },
+    0: { aL: [-1.65, -1.6], aR: [0.7, 1.9], lL: [-0.55, -0.25], lR: [0.08, 0.02], lean: -0.22, cr: 0, hd: -0.2 },
+    2: { aL: [-2.75, -3.0], aR: [2.75, 3.0], lL: [-0.15, -0.05], lR: [0.15, 0.05], lean: 0, cr: -16, hd: 0 },
+    1: { aL: [-1.0, -0.2], aR: [1.0, 0.2], lL: [-0.85, 0.3], lR: [0.85, -0.3], lean: 0, cr: 0, hd: 0.1 },
+    pose: { aL: [-2.3, -2.6], aR: [1.4, 0.4], lL: [-0.45, -0.35], lR: [0.12, 0.2], lean: 0.12, cr: 0, hd: 0.2 },
+    dab: { aL: [-2.2, -2.3], aR: [-2.0, -0.9], lL: [-0.35, -0.15], lR: [0.3, 0.15], lean: -0.1, cr: 0, hd: -0.6 },
+    falla: { aL: [-0.15, 0.1], aR: [0.15, -0.1], lL: [-0.1, 0], lR: [0.2, 0.1], lean: 0.35, cr: 0, hd: 0.6 },
+    fake: { aL: [-0.9, -1.3], aR: [0.5, 0.9], lL: [-0.3, -0.1], lR: [0.1, 0], lean: -0.1, cr: 0, hd: -0.1 },
+  };
+  POSES[3] = { aL: POSES[0].aR.map(v => -v), aR: POSES[0].aL.map(v => -v), lL: POSES[0].lR.map(v => -v), lR: POSES[0].lL.map(v => -v), lean: 0.22, cr: 0, hd: 0.2 };
+  const nuevoBailarin = (x, s, look) => ({ x, s, look, p: JSON.parse(JSON.stringify(POSES.idle)), meta: "idle", hasta: 0 });
+  const yo = nuevoBailarin(370, 1.12, { piel: (AV && AV.piel) || "#f1c7a0", pelo: (AV && AV.pelo) || "#4a2c18", camisa: (AV && AV.ropa) || "#22c55e", pantalon: (AV && AV.pantalon) || "#1f2937", zapato: "#f8fafc" });   // (tu personaje del mapa, si vienes de ahí)
+  const david = nuevoBailarin(910, 1.25, { piel: "#d9a77c", pelo: "#111", camisa: "#7c3aed", pantalon: "#0f0f14", zapato: "#facc15", lentes: true, cadena: true });
+  function posar(d, meta, dur) { d.meta = meta; d.hasta = performance.now() + dur; }
+  // 🕺 Bailecito de celebración (estilo "default dance"): brazos que se cruzan de un lado a otro y patadita de lado, rebotando
+  function poseBailecito(now) {
+    const u = (now - (VIC && VIC.baile0 || now)) / 1000 / (60 / BAILE_BPM), lado = Math.floor(u) % 2 ? 1 : -1, f = u % 1, sm = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, f * 1.6));
+    const A = { aL: [-2.5, -3.0], aR: [-0.7, -1.9], lL: [-0.6, 0.15], lR: [0.06, 0.0], lean: -0.14, hd: -0.2 };   // brazo izq. arriba, el der. cruzado; patada izquierda
+    const B = { aL: [0.7, 1.9], aR: [2.5, 3.0], lL: [-0.06, 0.0], lR: [0.6, -0.15], lean: 0.14, hd: 0.2 };
+    const [de, a] = lado < 0 ? [B, A] : [A, B], mz = (x, y) => [lerp(x[0], y[0], sm), lerp(x[1], y[1], sm)];
+    return { aL: mz(de.aL, a.aL), aR: mz(de.aR, a.aR), lL: mz(de.lL, a.lL), lR: mz(de.lR, a.lR), lean: lerp(de.lean, a.lean, sm), hd: lerp(de.hd, a.hd, sm), cr: -14 * Math.abs(Math.sin(Math.PI * u)) };
+  }
+  function animar(d, dt) {
+    if (d.meta === "bailecito" && performance.now() < d.hasta) { const m = poseBailecito(performance.now()), k = 1 - Math.exp(-dt * 26);
+      ["aL", "aR", "lL", "lR"].forEach(q => { d.p[q][0] = lerp(d.p[q][0], m[q][0], k); d.p[q][1] = lerp(d.p[q][1], m[q][1], k); });
+      d.p.lean = lerp(d.p.lean, m.lean, k); d.p.cr = lerp(d.p.cr, m.cr, k); d.p.hd = lerp(d.p.hd, m.hd, k); return; }
+    const m = POSES[performance.now() < d.hasta ? d.meta : "idle"], k = 1 - Math.exp(-dt * 20);
+    ["aL", "aR", "lL", "lR"].forEach(q => { d.p[q][0] = lerp(d.p[q][0], m[q][0], k); d.p[q][1] = lerp(d.p[q][1], m[q][1], k); });
+    d.p.lean = lerp(d.p.lean, m.lean, k); d.p.cr = lerp(d.p.cr, m.cr, k); d.p.hd = lerp(d.p.hd, m.hd, k);
+  }
+  const vec = (a, l) => [Math.sin(a) * l, Math.cos(a) * l];
+  function dibujarBailarin(d, piso, rebote, brillo) {
+    const { s, p, look } = d, L = look, x = d.x;
+    const ext = l => (Math.cos(l[0]) + Math.cos(l[1])) * 34 * s;
+    const hy = piso - Math.max(ext(p.lL), ext(p.lR)) + Math.min(0, p.cr) * s - rebote * s;
+    g.save();
+    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(x, piso + 4, 46 * s, 11 * s, 0, 0, Math.PI * 2); g.fill();
+    if (brillo > 0) { const gr = g.createRadialGradient(x, hy - 30 * s, 10, x, hy - 30 * s, 150 * s); gr.addColorStop(0, `rgba(250,204,21,${0.45 * brillo})`); gr.addColorStop(1, "rgba(250,204,21,0)"); g.fillStyle = gr; g.fillRect(x - 160 * s, hy - 190 * s, 320 * s, 330 * s); }
+    g.lineCap = "round"; g.lineJoin = "round";
+    const linea = (pts, w, col) => { g.beginPath(); pts.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.strokeStyle = "#14090f"; g.lineWidth = (w + 5) * s; g.stroke(); g.strokeStyle = col; g.lineWidth = w * s; g.stroke(); };
+    // piernas
+    [[p.lL, -9], [p.lR, 9]].forEach(([l, ox]) => { const h = [x + ox * s, hy], [kx, ky] = vec(l[0], 34 * s), k = [h[0] + kx, h[1] + ky], [fx, fy] = vec(l[1], 34 * s), f = [k[0] + fx, k[1] + fy];
+      linea([h, k, f], 13, L.pantalon); g.fillStyle = L.zapato; g.strokeStyle = "#14090f"; g.lineWidth = 2.5 * s; g.beginPath(); g.ellipse(f[0] + (ox < 0 ? -4 : 4) * s, f[1] + 2 * s, 10 * s, 6 * s, 0, 0, Math.PI * 2); g.fill(); g.stroke(); });
+    // torso
+    const [tx, ty] = vec(Math.PI - p.lean, 52 * s), cuello = [x + tx, hy + ty];
+    linea([[x, hy], cuello], 27, L.camisa);
+    if (L.cadena) { g.strokeStyle = "#facc15"; g.lineWidth = 3.5 * s; g.beginPath(); g.arc(cuello[0], cuello[1] + 6 * s, 10 * s, 0.2, Math.PI - 0.2); g.stroke(); }
+    // brazos
+    [[p.aL, -1], [p.aR, 1]].forEach(([a, lado]) => { const hom = [cuello[0] + lado * 11 * s * Math.cos(p.lean), cuello[1] + 4 * s], [ex, ey] = vec(a[0], 27 * s), co = [hom[0] + ex, hom[1] + ey], [mx, my] = vec(a[1], 25 * s), ma = [co[0] + mx, co[1] + my];
+      linea([hom, co], 11, L.camisa); linea([co, ma], 9, L.piel); g.fillStyle = L.piel; g.beginPath(); g.arc(ma[0], ma[1], 6 * s, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#14090f"; g.lineWidth = 2 * s; g.stroke(); });
+    // cabeza
+    const [cx2, cy2] = vec(Math.PI - p.lean - p.hd * 0.6, 21 * s), cab = [cuello[0] + cx2, cuello[1] + cy2];
+    g.fillStyle = L.piel; g.beginPath(); g.arc(cab[0], cab[1], 19 * s, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#14090f"; g.lineWidth = 3 * s; g.stroke();
+    g.save(); g.translate(cab[0], cab[1]); g.rotate(p.lean + p.hd * 0.6);
+    g.fillStyle = L.pelo; g.beginPath(); g.arc(0, -3 * s, 19.5 * s, Math.PI * 1.05, Math.PI * 1.95); g.fill(); g.stroke();
+    if (L.lentes) { g.fillStyle = "#050505"; g.fillRect(-15 * s, -4 * s, 13 * s, 8 * s); g.fillRect(2 * s, -4 * s, 13 * s, 8 * s); g.fillRect(-2 * s, -2 * s, 4 * s, 2 * s); g.fillStyle = "rgba(255,255,255,.6)"; g.fillRect(-13 * s, -3 * s, 4 * s, 2 * s); g.fillRect(4 * s, -3 * s, 4 * s, 2 * s); }
+    else { g.fillStyle = "#14090f"; g.beginPath(); g.arc(-6 * s, 0, 2.4 * s, 0, Math.PI * 2); g.arc(6 * s, 0, 2.4 * s, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = "#14090f"; g.lineWidth = 2 * s; g.beginPath(); g.arc(0, 6 * s, 6 * s, 0.25, Math.PI - 0.25); g.stroke();
+    g.restore(); g.restore();
+    return cab;
+  }
+
+  /* ---------------- AXEL (sprites de la botarga de la Paloma 12) ----------------
+     paloma (con cabeza de botarga): 0 ← · 1 ↓ · 2 ↑ · 3 → · 4 pose · 5-8 saludo (idle)
+     humano (sin cabeza, MODO BAILE): 0 ← · 1 ↓ · 2 ↑ · 3 → · 4 pose · 5-12 extras · 13-16 saludo (idle) */
+  const SPR = { paloma: new Image(), humano: new Image(), cabeza: new Image(), cel: 400, base: 392, esc: 0.78 };
+  SPR.paloma.src = "Sprites/axel/axel-paloma.webp"; SPR.humano.src = "Sprites/axel/axel-humano.webp"; SPR.cabeza.src = "Sprites/axel/axel-cabeza.png";
+  let cabezaVuela = null, sinCabezaDesde = Infinity;                                              // la cabeza de la botarga saliendo volando
+  function cuadroAxel(meta, now) {
+    const idle = Math.floor(now / 140) % 8, ciclo = [0, 1, 2, 3, 3, 2, 1, 0][idle];   // saludo de ida y vuelta
+    if (meta === 0 || meta === 1 || meta === 2 || meta === 3) return meta;
+    if (meta === "pose" || meta === "dab") return 4;
+    if (meta === "falla") return fase2 && performance.now() >= sinCabezaDesde ? 9 : 1;
+    if (meta === "fake") return fase2 && performance.now() >= sinCabezaDesde ? 10 : 4;
+    return (fase2 && performance.now() >= sinCabezaDesde ? 13 : 5) + ciclo;
+  }
+  function dibujarAxel(d, piso, rebote, brillo, now) {
+    const img = fase2 && now >= sinCabezaDesde ? SPR.humano : SPR.paloma, s = d.esc || SPR.esc, meta = now < d.hasta ? d.meta : "idle", k = cuadroAxel(meta, now);
+    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(d.x, piso + 4, 70, 14, 0, 0, Math.PI * 2); g.fill();
+    if (brillo > 0) { const gr = g.createRadialGradient(d.x, piso - 150, 10, d.x, piso - 150, 210); gr.addColorStop(0, `rgba(250,204,21,${0.4 * brillo})`); gr.addColorStop(1, "rgba(250,204,21,0)"); g.fillStyle = gr; g.fillRect(d.x - 220, piso - 370, 440, 440); }
+    if (!img.complete || !img.naturalWidth) return;
+    const salto = meta === 2 ? 0 : rebote * 1.2;
+    const r = ronda, tA = ac ? ac.currentTime : 0, volteado = r && r.volteados && [...r.volteados].some(i => Math.abs(tA - r.bPasos[i].t) < r.b * 0.6);
+    g.save(); if (volteado) { g.translate(d.x * 2, 0); g.scale(-1, 1); }
+    g.drawImage(img, k * SPR.cel, 0, SPR.cel, SPR.cel, d.x - SPR.cel / 2 * s, piso - SPR.base * s - salto, SPR.cel * s, SPR.cel * s); g.restore();
+  }
+  function dibujarCabezaVuela(dt, piso) {
+    const c = cabezaVuela; if (!c || !SPR.cabeza.complete) return;
+    c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 900 * dt; c.rot += c.vr * dt;
+    if (c.y > piso + 160) { cabezaVuela = null; return; }
+    const w = 110 * SPR.esc * 1.05, h = 116 * SPR.esc * 1.05;
+    g.save(); g.translate(c.x, c.y); g.rotate(c.rot); g.drawImage(SPR.cabeza, -w / 2, -h / 2, w, h); g.restore();
+  }
+
+  /* ---------------- PÚBLICO ---------------- */
+  const publico = Array.from({ length: 46 }, (_, i) => ({ x: (i % 23) * 58 + 12 + (i > 22 ? 29 : 0), fila: i > 22 ? 1 : 0, col: `hsl(${Math.floor(azar(0, 360))},60%,45%)`, f: Math.random() * 6, h: azar(0.9, 1.15) }));
+
+  /* ---------------- ENTRADA ---------------- */
+  const TECLA_DIR = { ArrowLeft: 0, KeyA: 0, ArrowDown: 1, KeyS: 1, ArrowUp: 2, KeyW: 2, ArrowRight: 3, KeyD: 3 };
+  addEventListener("keydown", e => {
+    if (e.repeat) return;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+    if (estado === "menu") { audio(); if (e.code === "Enter" || e.code === "Space") empezar(); if (e.code === "KeyP") practica = !practica; return; }
+    if (estado === "fin") { if (e.code === "KeyR") empezar(); if (e.code === "Enter" || e.code === "Escape") { if (VOLVER) volverAlJuego(); else if (e.code === "Enter") empezar(); else estado = "menu"; } return; }
+    if (estado === "menu" && e.code === "Escape" && VOLVER) { volverAlJuego(); return; }
+    if (estado === "finale") { const d = TECLA_DIR[e.code]; if (d !== undefined) { posar(yo, d, 200); teclaFinale(d, ac.currentTime); } return; }
+    if (estado !== "jugando" || !ronda) return;
+    const t = ac.currentTime, r = ronda, d = TECLA_DIR[e.code];
+    const enTurno = t >= r.pIni - CFG.bien && t <= r.poseT + CFG.bien;
+    if (d !== undefined) {
+      posar(yo, d, 260);
+      if (!enTurno) return;
+      let mejor = null, md = 1e9;
+      for (const p of r.pPasos) if (!p.juicio) { const x = Math.abs(t - p.t); if (x < md) { md = x; mejor = p; } }
+      for (const m of r.migajas) if (!m.juicio) { const x = Math.abs(t - m.t); if (x < md) { md = x; mejor = m; } }
+      if (mejor && mejor.i !== undefined && md <= CFG.bien) {                 // 🍞 una migaja
+        if (d === mejor.dir) { mejor.juicio = "ok"; combo++; sonPaso(t, d, 0.12); tono(t, midi(NOTA_DIR[d] + 24), 0.1, "sine", 0.08); sumar(CFG.pts.migaja, yo.x, 270, "🍞 ¡migaja!", "#fbbf24"); }
+        else { mejor.juicio = "mal"; combo = 0; tono(t, 140, 0.1, "square", 0.08); sumar(CFG.pts.migajaMal, yo.x, 270, "🍞 se te cayó", "#fca5a5"); }
+        return;
+      }
+      if (mejor && md <= CFG.bien) {
+        if (mejor.fake) { mejor.juicio = "caiste"; combo = 0; sonMal(t); posar(yo, "falla", 400); sumar(CFG.pts.mal, yo.x, 250, "¡CAÍSTE! 👻"); if (r.ataques.has("roba")) robar(); return; }
+        const al_reves = r.ataques.has("espejo") || r.volteados.has(r.pPasos.indexOf(mejor));
+        const esperado = al_reves ? 3 - mejor.dir : mejor.dir, ahoraApunta = mejor.ruleta ? dirRuleta(mejor, t, r.pIni, r.b) : esperado;
+        if (d === esperado || d === ahoraApunta) { const perf = md <= CFG.perfecto; mejor.juicio = perf ? "perfecto" : "bien"; combo++; mejorCombo = Math.max(mejorCombo, combo); sonPaso(t, d, 0.2);
+          sumar(perf ? CFG.pts.perfecto : CFG.pts.bien, yo.x, 250, perf ? "¡PERFECTO!" : "BIEN", perf ? "#fde047" : "#a5f3fc"); hype = Math.min(1, hype + 0.08); }
+        else { mejor.juicio = "mal"; combo = 0; sonMal(t); posar(yo, "falla", 350); sumar(CFG.pts.mal, yo.x, 250, "¡PASO EQUIVOCADO!"); if (r.ataques.has("roba")) robar(); }
+        return;
+      }
+      if (!r.remix && Math.abs(t - r.remixT) <= CFG.bien) {
+        const repe = d === ultimoRemix || d === r.pPasos[r.pPasos.length - 1].dir; r.remix = { dir: d, repe }; ultimoRemix = d; combo++; sonPaso(t, d, 0.25); tono(t, midi(NOTA_DIR[d] + 19), 0.25, "triangle", 0.12);
+        sumar(repe ? CFG.pts.remixRepe : CFG.pts.remix, yo.x, 230, repe ? "remix repetido..." : "¡REMIX! 🔥", repe ? "#cbd5e1" : "#fb923c"); if (!repe) { hype = Math.min(1, hype + 0.15); chispas(yo.x, 330, 14, COL_DIR[d]); }
+        return;
+      }
+      combo = 0; sumar(CFG.pts.fuera, yo.x, 250, "fuera de ritmo", "#fca5a5"); tono(t, 120, 0.08, "square", 0.08);
+    }
+    if (e.code === "Space") {
+      if (!r.pose && Math.abs(t - r.poseT) <= CFG.bien) {
+        const perf = Math.abs(t - r.poseT) <= CFG.perfecto; r.pose = perf ? "perfecto" : "bien"; combo++; posar(yo, "pose", 700);
+        sumar(perf ? CFG.pts.posePerf : CFG.pts.poseBien, yo.x, 210, perf ? "✨ ¡POSE PERFECTA! ✨" : "¡POSE!", "#f9a8d4"); porras(t, perf ? 0.4 : 0.25); flash = perf ? 0.5 : 0.25; hype = Math.min(1, hype + 0.25);
+        tono(t, 1567, 0.6, "triangle", 0.12); ruido(t, 0.9, "highpass", 5000, 0.2); chispas(yo.x, 300, perf ? 40 : 20);
+      } else if (enTurno) { combo = 0; sumar(CFG.pts.fuera, yo.x, 250, "fuera de ritmo", "#fca5a5"); }
+    }
+  });
+  function robar() { barra = acot(barra + CFG.pts.robo, -100, 100); textos.push({ txt: "🫳 ¡TE ROBÓ EL PASO!", x: david.x, y: 230, col: "#c4b5fd", t0: performance.now(), tam: 26 }); }
+  function chispas(x, y, n, col) { for (let i = 0; i < n; i++) confeti.push({ x, y, vx: azar(-6, 6), vy: azar(-11, -3), c: col || `hsl(${azar(0, 360)},95%,65%)`, r: azar(0, 6), vr: azar(-0.3, 0.3), v: 0, vida: azar(0.8, 1.6) }); }
+  cv.addEventListener("pointerdown", () => { audio(); if (estado === "menu") empezar(); else if (estado === "fin") { if (VOLVER) volverAlJuego(); else empezar(); } });
+
+  function empezar() {
+    audio(); if (!rola) return; FIN = null; VIC = null; finProeza = false; burbuja = null; fase2 = false; ondas = []; rayos = []; zoomGolpe = 0; unidoHasta = 0; cabezaVuela = null; sinCabezaDesde = Infinity; nRonda = 0; barra = 0; barraVis = 0; combo = 0; mejorCombo = 0; comboBoss = 0; ultimoRemix = -1; textos = []; confeti = []; banners = []; hype = 0;
+    if (!rola) return;                                       // todavía cargando la rola
+    if (fuente) { try { fuente.stop(); } catch (e) {} }
+    tempos = []; const ts = ac.currentTime + 0.15, b = PER;
+    fuente = ac.createBufferSource(); fuente.buffer = rola; fuente.loop = true;
+    fuente.loopStart = CFG.offset + 8 * PER; fuente.loopEnd = fuente.loopStart + Math.floor((rola.duration - 1 - fuente.loopStart) / PER / 32) * 32 * PER;   // el loop cae justo en los beats
+    const vol = ac.createGain(); vol.gain.value = 0.9; fuente.connect(vol).connect(master); fuente.start(ts);
+    const t0 = ts + CFG.offset; ponTempo(t0, b); paso16 = 0; musicaViva = true; master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0.55, ac.currentTime);
+    ronda = null; estado = "jugando"; inicioT = t0 + 8 * b;
+    ["4", "3", "2", "1"].forEach((x, i) => banner(t0 + (4 + i) * b, b * 0.95, x, i === 0 ? "¡DUELO DE ESTILO!" : "", "#fde047"));
+    video.currentTime = 0; video.play().catch(() => {});
+  }
+  let inicioT = 0;
+  function terminar(gano, deFinal = false) {
+    if (gano && !deFinal && rolaFin && estado === "jugando") { iniciarFinale(); return; }   // ¡todavía no! viene la PROEZA
+    estado = "fin"; finGano = gano; if (VOLVER) guardarResultado(gano ? "ganado" : "perdido"); finT = performance.now(); musicaViva = false; const t = ac.currentTime;
+    master.gain.setValueAtTime(0.55, t); master.gain.linearRampToValueAtTime(0.0001, t + (deFinal && gano ? 9 : 2.5));
+    const f = fuente; setTimeout(() => { try { if (f && fuente === f && estado === "fin") f.stop(); } catch (e) {} }, deFinal && gano ? 9100 : 2550);
+    setTimeout(() => { if (estado !== "jugando") { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0.55, ac.currentTime); if (gano) porras(ac.currentTime, 0.5); else abucheo(ac.currentTime); } }, 2600);
+    if (gano) { chispas(yo.x, 300, 120); posar(yo, "pose", 99999); posar(david, "falla", 99999); } else { posar(david, "dab", 99999); posar(yo, "falla", 99999); }
+  }
+  let finGano = false;
+
+  /* =====================================================================================
+     FINAL «PURA PROEZA»: al llenar la barra, Axel cae derrotado (suena la otra rola desde el 2:33).
+     A los 2:39.6 se levanta, se va al centro de la pista y suelta una BARBARIDAD de flechas, una por una.
+     Las teles van acumulando la tira de flechas… y luego viene la línea enorme: te toca a ti, sin trucos.
+     ===================================================================================== */
+  let FIN = null, finProeza = false, burbuja = null;
+  function decir(txt, dur) { burbuja = { txt, t0: performance.now(), dur }; }
+  function iniciarFinale() {
+    if (!rolaFin) { terminar(true); return; }                  // (si no cargó la rola del final, ganas normal)
+    estado = "finale"; finProeza = false; fase2 = true; NAOYA.pos = []; NAOYA.ultimo = -1; NAOYA.x = null; NAOYA.piso = null; if (sinCabezaDesde === Infinity) sinCabezaDesde = 0;
+    const ahora = ac.currentTime, Ts = ahora + 0.08;
+    if (fuente) { try { fuente.stop(ahora + 0.06); } catch (e) {} }
+    master.gain.cancelScheduledValues(ahora); master.gain.setValueAtTime(0.55, ahora);
+    fuente = ac.createBufferSource(); fuente.buffer = rolaFin; const vol = ac.createGain(); vol.gain.value = 0.95; fuente.connect(vol).connect(master); fuente.start(Ts, CFG.finalDesde);
+    const S = x => Ts + (x - CFG.finalDesde), b1 = 60 / CFG.finalBpm1, b2 = 60 / CFG.finalBpm2;
+    tempos = [{ t: S(CFG.finalBeat1), b: b1, beat0: 0 }, { t: S(CFG.finalBeat2), b: b2, beat0: Math.round((CFG.finalBeat2 - CFG.finalBeat1) / b1) }];
+    // la proeza: primer tiempo después de que llega al centro
+    const k0 = Math.ceil((CFG.finalMueve - CFG.finalBeat2) / b2) + 4, kTu = Math.round((CFG.tuEmpiezasEn - CFG.finalBeat2) / b2), kFin = Math.round((CFG.proezaTerminaEn - CFG.finalBeat2) / b2);
+    const ini = S(CFG.finalBeat2 + k0 * b2), N = Math.max(8, kFin - k0);
+    const genera = (tiempos, fino) => { const ps = []; let off = 0, ant = -1, ant2 = -1;
+      while (off < tiempos - 0.01) { let d; do d = Math.floor(Math.random() * 4); while (d === ant && d === ant2); ps.push({ off, dir: d }); ant2 = ant; ant = d;
+        if (fino) { const r = Math.random(); off += off % 0.5 !== 0 ? 0.25 : r < CFG.proezaAxelRapido ? 0.25 : r < 0.92 ? 0.5 : 1; }   // Axel: cuartos y medios tiempos
+        else { const r = Math.random(); off += off % 0.5 !== 0 ? 0.25 : r < CFG.proezaCuartos ? 0.25 : (r < CFG.proezaMedios && off % 1 === 0) || off % 1 !== 0 ? 0.5 : 1; } }
+      return ps; };
+    const pIni = S(CFG.finalBeat2 + kTu * b2), tusTiempos = Math.max(16, Math.floor((S(CFG.finalHasta) - pIni) / b2) - 2), tuyos = genera(tusTiempos, false);
+    // Axel: flechas a ritmo CONSTANTE y muy rápido, siempre más que las tuyas (cuartos, sextos u octavos de tiempo)
+    const sub = [4, 6, 8, 12].find(k => N * k >= tuyos.length * CFG.proezaAxelMas) || 12, pasos = [];
+    { let ant = -1, ant2 = -1; for (let i = 0; i < N * sub; i++) { let d; do d = Math.floor(Math.random() * 4); while (d === ant && d === ant2); pasos.push({ off: i / sub, dir: d }); ant2 = ant; ant = d; } }
+    FIN = { Ts, S, b: b2, ini, pIni, mueve: S(CFG.finalMueve), llega: ini - b2 * 0.5, finBoss: ini + N * b2, fin: pIni + (tusTiempos + 1) * b2, hasta: S(CFG.finalHasta),
+      bPasos: pasos.map(p => ({ ...p, t: ini + p.off * b2, hecho: false })), pPasos: tuyos.map(p => ({ ...p, t: pIni + p.off * b2, juicio: null })), aciertos: 0, hechos: 0 };
+    FIN.bPasos.forEach((p, i) => { if (i % 2 === 0 || sub <= 4) sonPaso(p.t, p.dir, 0.07); });
+    // ⏸ se detiene el tiempo (solo Axel se mueve)
+    tono(ini - b2 * 0.5, 1200, 0.6, "sine", 0.15); { const o = ac.createOscillator(), v = ac.createGain(), tt = ini - b2 * 0.6; o.type = "sawtooth"; o.frequency.setValueAtTime(900, tt); o.frequency.exponentialRampToValueAtTime(60, tt + 0.9); env(v, tt, 0.01, 0.18, 1.0); o.connect(v).connect(master); o.start(tt); o.stop(tt + 1.1); }
+    ruido(FIN.finBoss, 0.8, "highpass", 2000, 0.25); boom(FIN.finBoss);
+    for (let k = 0; k < 3; k++) tono(pIni - (3 - k) * b2 * 0.999, k === 2 ? 1568 : 1175, 0.09, "square", 0.07, 3000); tono(pIni, 2093, 0.14, "square", 0.08, 4000);
+    // escena: derrotado
+    posar(david, "falla", (FIN.mueve - ahora) * 1000); flash = 0.8; temblor = 18; hype = 1; porras(Ts, 0.5);
+    banner(Ts + 0.1, 2.4, "¡LO TIENES CONTRA LAS CUERDAS!", "", "#4ade80");
+    setTimeout(() => decir("…¿cómo le hiciste?", 2800), 700);
+    setTimeout(() => decir("Nadie… nadie me había llevado tan lejos.", 3200), 3500);
+    setTimeout(() => { decir("Pero esto todavía no se acaba.", 1600); }, (FIN.mueve - ahora) * 1000 - 400);
+    FIN.desde = { dx: david.x, yx: yo.x, ys: yo.s };
+    banner(FIN.mueve + 0.3, Math.max(0.6, FIN.ini - FIN.mueve - 0.35), "🔥 PURA PROEZA 🔥", "Sin trucos. Solo flechas.", "#f97316");
+    banner(FIN.finBoss + b2 * 0.3, 3.5 * b2, "¡AHORA TÚ!", `${tuyos.length} flechas hasta el final. Necesitas el ${Math.round(CFG.proezaMin * 100)} %.`, "#4ade80");
+  }
+  const paradoEn = t => FIN && estado === "finale" && t >= FIN.ini - FIN.b * 0.5 && t < FIN.finBoss + FIN.b * 0.25;
+  function tomaCine(t) {                                  // qué "toma" de la cinemática toca (cambia cada 4 tiempos)
+    const F = FIN; if (!paradoEn(t) || t < F.ini) return null;
+    const q = (t - F.ini) / F.b, n = Math.floor(q / 4), dentro = (q % 4) / 4, resto = (F.finBoss - t) / F.b;
+    if (resto < 1.5) return { tipo: "abierta", z: 1, fx: 640, fy: 360, rot: 0, dentro };
+    const tipos = ["axel", "flecha", "holandesa", "flechaXL", "axelBajo", "flecha"], tipo = tipos[n % tipos.length], push = 1 + dentro * 0.1;
+    if (tipo === "axel") return { tipo, z: 2.5 * push, fx: NAOYA.x ?? david.x, fy: (david.piso || 455) - 120, rot: 0, dentro };
+    if (tipo === "axelBajo") return { tipo, z: 1.9 * push, fx: NAOYA.x ?? david.x, fy: (david.piso || 455) - 60, rot: -0.07, dentro };
+    if (tipo === "holandesa") return { tipo, z: 1.25 * push, fx: 640, fy: 330, rot: 0.09, dentro };
+    return { tipo, z: 1.5 * push, fx: 640, fy: 300, rot: tipo === "flechaXL" ? -0.05 : 0.03, dentro };
+  }
+  let VIC = null;
+  function iniciarVictoria() {
+    estado = "victoria"; VIC = { t0: performance.now() }; hype = 1; flash = 1; temblor = 25; posar(david, "falla", 99999); posar(yo, 2, 900);
+    const t = ac.currentTime; porras(t + 0.2, 0.5); porras(t + 1.5, 0.45); porras(t + 3.2, 0.5); porras(t + 5.5, 0.55); ruido(t, 1.2, "highpass", 4000, 0.2);
+    setTimeout(() => decir("…¿cómo? Nadie… nunca…", 2400), 300);
+    setTimeout(() => { posar(yo, "pose", 99999); flash = 0.8; temblor = 18; chispas(yo.x, 380, 160); ondas.push({ t0: performance.now(), x: yo.x, y: 420, col: "#facc15", max: 1000 }, { t0: performance.now() + 150, x: yo.x, y: 420, col: "#fff", max: 1100 }); }, 2600);
+    setTimeout(() => { decir("Rrrú… Eres el rey de la pista.", 2800); for (let i = 0; i < 6; i++) setTimeout(() => chispas(azar(100, 1180), azar(0, 200), 30), i * 300); }, 5400);
+    setTimeout(() => { if (estado === "victoria") empezarBailecito(); }, 7000);
+  }
+  const BAILE_BPM = 116, BAILE_DUR = 7.5, FADE_SALIDA = 1.8;
+  let salidaT = 0;
+  function empezarBailecito() {
+    VIC.baile0 = performance.now(); posar(yo, "bailecito", 99999); posar(david, "idle", 0);
+    try { if (fuente) fuente.stop(); } catch (e) {}
+    const t0 = ac.currentTime + 0.05, b = 60 / BAILE_BPM;
+    master.gain.cancelScheduledValues(t0); master.gain.setValueAtTime(0.55, t0);
+    const bajo = [40, 40, 47, 45, 43, 43, 45, 47];                                       // una rolita funky para el bailecito
+    for (let i = 0; i < Math.ceil(BAILE_DUR / b) + 4; i++) { const t = t0 + i * b;
+      kick(t); hat(t + b / 2, i % 4 === 3); hat(t + b / 4); if (i % 2) snare(t);
+      tono(t, midi(bajo[i % 8]), b * 0.45, "square", 0.16, 900); if (i % 4 === 0) tono(t, midi(bajo[i % 8] + 24), b * 0.25, "triangle", 0.07); }
+    porras(t0 + 0.3, 0.4); flash = 0.5; chispas(yo.x, (yo.piso || 730) - 200, 80);
+    setTimeout(() => { if (estado === "victoria") salirAlMapa(); }, BAILE_DUR * 1000);
+  }
+  function salirAlMapa() {
+    if (salidaT) return; salidaT = performance.now(); guardarResultado("ganado");
+    const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0.0001, t + FADE_SALIDA);
+    setTimeout(() => { location.href = VOLVER || "mapa.html"; }, FADE_SALIDA * 1000 + 150);
+  }
+  function tomaVictoria(now) {
+    if (estado !== "victoria" || !VIC) return null; const s = (now - VIC.t0) / 1000;
+    if (s < 2.6) return { tipo: "axel", z: 2.4 + s * 0.06, fx: david.x, fy: (david.piso || 455) - 110, rot: -0.04, dentro: s / 2.6 };
+    if (s < 5.4) return { tipo: "yo", z: 1.9 + (s - 2.6) * 0.08, fx: yo.x, fy: (yo.piso || 730) - 260, rot: 0.05, dentro: (s - 2.6) / 2.8 };
+    const q = acot((s - 5.4) / 1.2, 0, 1); return { tipo: "abierta", z: lerp(1.4, 1, q * q * (3 - 2 * q)), fx: 640, fy: lerp(380, 360, q), rot: 0, dentro: q };
+  }
+  function cuadroSprite(img, k, x, piso, esc) { g.drawImage(img, k * SPR.cel, 0, SPR.cel, SPR.cel, x - SPR.cel / 2 * esc, piso - SPR.base * esc, SPR.cel * esc, SPR.cel * esc); }
+  function rayo(x0, y0, x1, y1, col, ancho) {
+    const n = 7, pts = [[x0, y0]]; for (let i = 1; i < n; i++) { const q = i / n; pts.push([lerp(x0, x1, q) + azar(-18, 18), lerp(y0, y1, q) + azar(-18, 18)]); } pts.push([x1, y1]);
+    [[ancho * 3.5, 0.3], [ancho, 1]].forEach(([w, a]) => { g.globalAlpha = a; g.strokeStyle = a < 1 ? col : "#fffbeb"; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); });
+    g.globalAlpha = 1;
+  }
+  // ⚡ En la proeza Axel usa su "técnica de proyección" (tipo Naoya Zen'in): salta de posición a posición rapidísimo,
+  // dejando imágenes residuales celestes y "cuadros" de animación congelados donde estuvo.
+  const NAOYA = { pos: [], ultimo: -1, x: null, xDe: 0, xA: 0, tSalto: 0, pisoDe: 0, pisoA: 0 };
+  function dibujarAxelVeloz(t, now) {
+    const F = FIN; if (!F || !SPR.humano.complete) return;
+    const esc = david.esc || SPR.esc, piso0 = david.piso || 455, img = SPR.humano, xc = david.x;
+    let i = -1; F.bPasos.forEach((p, j) => { if (p.t <= t) i = j; });
+    const kAct = i >= 0 ? F.bPasos[i].dir : cuadroAxel("idle", now);
+    // a dónde "se proyecta": cada 3 flechas salta a otro punto alrededor del centro
+    const PUNTOS = [[0, 0], [-300, 18], [260, -10], [-140, -22], [330, 22], [-360, -6], [150, 26], [-60, 30], [220, -24]];
+    const salto = Math.floor(Math.max(0, i) / 3);
+    if (i >= 0 && salto !== NAOYA.ultimo) {
+      const [dx, dy] = PUNTOS[salto % PUNTOS.length], xN = xc + dx * (esc / 0.5), pN = piso0 + dy * (esc / 0.5);
+      const xV = NAOYA.x == null ? xc : NAOYA.x, pV = NAOYA.piso == null ? piso0 : NAOYA.piso;
+      NAOYA.pos.push({ x: xV, piso: pV, k: kAct, t0: now, xA: xN, pA: pN });                 // la imagen residual que se queda
+      if (NAOYA.pos.length > 14) NAOYA.pos.shift();
+      NAOYA.ultimo = salto; NAOYA.xDe = xV; NAOYA.pisoDe = pV; NAOYA.xA = xN; NAOYA.pisoA = pN; NAOYA.tSalto = now;
+    }
+    const q = acot((now - NAOYA.tSalto) / 55, 0, 1), eq = 1 - Math.pow(1 - q, 3);            // el salto dura ~55 ms
+    NAOYA.x = i >= 0 ? lerp(NAOYA.xDe, NAOYA.xA, eq) : xc; NAOYA.piso = i >= 0 ? lerp(NAOYA.pisoDe, NAOYA.pisoA, eq) : piso0;
+    const CEL = "sepia(1) saturate(7) hue-rotate(155deg) brightness(1.35)", lado = SPR.cel * esc;
+    g.save(); g.globalCompositeOperation = "lighter";
+    NAOYA.pos = NAOYA.pos.filter(a => now - a.t0 < 520);
+    NAOYA.pos.forEach(a => {
+      const v = (now - a.t0) / 520, al = (1 - v) * 0.75;
+      // estela: de donde estaba a donde llegó
+      const gr = g.createLinearGradient(a.x, 0, a.xA, 0); gr.addColorStop(0, `rgba(103,232,249,${0.05 * (1 - v)})`); gr.addColorStop(1, `rgba(165,243,252,${0.55 * (1 - v)})`);
+      g.fillStyle = gr; const yM = (a.piso + a.pA) / 2 - lado * 0.4; g.fillRect(Math.min(a.x, a.xA), yM - lado * 0.28, Math.abs(a.xA - a.x), lado * 0.56);
+      // la imagen residual (celeste) y su "cuadro" de animación
+      g.filter = CEL; g.globalAlpha = al; cuadroSprite(img, a.k, a.x, a.piso, esc);
+      g.globalAlpha = al * 0.4; cuadroSprite(img, a.k, a.x + 8 + v * 30, a.piso, esc); g.filter = "none";
+      const fx = a.x - lado * 0.34, fy = a.piso - lado * 0.92, fw = lado * 0.68, fh = lado * 0.94;
+      g.globalAlpha = (1 - v) * 0.9; g.strokeStyle = "#a5f3fc"; g.lineWidth = 2.5; g.strokeRect(fx, fy, fw, fh);
+      g.lineWidth = 1; g.strokeRect(fx + 5, fy + 5, fw - 10, fh - 10);
+      g.fillStyle = "rgba(165,243,252,.9)"; for (let k = 0; k < 4; k++) { g.fillRect(fx - 7, fy + 10 + k * fh / 4, 4, 9); g.fillRect(fx + fw + 3, fy + 10 + k * fh / 4, 4, 9); }   // perforaciones de película
+    });
+    // el clon que va volando a su nueva posición
+    if (q < 1 && i >= 0) { g.filter = CEL; for (let k = 1; k <= 4; k++) { g.globalAlpha = 0.5 / k; cuadroSprite(img, kAct, lerp(NAOYA.xDe, NAOYA.xA, Math.max(0, eq - k * 0.12)), lerp(NAOYA.pisoDe, NAOYA.pisoA, eq), esc); } g.filter = "none"; }
+    // rayitas celestes de velocidad
+    g.globalAlpha = 1; for (let k = 0; k < 12; k++) { const yy = NAOYA.piso - azar(0, lado * 0.9), xx = NAOYA.x + azar(-200, 200), l = azar(60, 220);
+      g.strokeStyle = k % 3 ? "rgba(103,232,249,.55)" : "rgba(255,255,255,.7)"; g.lineWidth = k % 3 ? 2 : 1.2; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + (NAOYA.xA > NAOYA.xDe ? -l : l), yy); g.stroke(); }
+    g.restore();
+    // Axel de verdad (a color), en su posición actual
+    const xr = david.x, pr = david.piso; david.x = NAOYA.x; david.piso = NAOYA.piso;
+    g.save(); g.globalCompositeOperation = "lighter"; const brillo = g.createRadialGradient(NAOYA.x, NAOYA.piso - lado * 0.45, 10, NAOYA.x, NAOYA.piso - lado * 0.45, lado * 0.7);
+    brillo.addColorStop(0, "rgba(103,232,249,.35)"); brillo.addColorStop(1, "rgba(103,232,249,0)"); g.fillStyle = brillo; g.fillRect(NAOYA.x - lado, NAOYA.piso - lado * 1.2, lado * 2, lado * 1.4); g.restore();
+    dibujarAxel(david, NAOYA.piso, 0, 0.5, now);
+    david.x = xr; david.piso = pr;
+  }
+  function finTween(t) { if (!FIN) return 0; return acot((t - FIN.mueve) / (FIN.llega - FIN.mueve), 0, 1); }
+  function actualizarFinale() {
+    const F = FIN; if (!F) return; const t = ac.currentTime;
+    // Axel: cada flecha de la proeza
+    F.bPasos.forEach(p => { if (p.hecho || t < p.t) return; p.hecho = true; F.hechos++; posar(david, p.dir, 120); if (F.hechos % 16 === 0) { hype = 1; flash = Math.max(flash, 0.1); } });
+    // tus fallos
+    F.pPasos.forEach(p => { if (p.juicio || t <= p.t + CFG.bien) return; p.juicio = "fallo"; combo = 0; posar(yo, "falla", 200); });
+    if (t > Math.max(F.fin, F.hasta) && !F.resuelto) { F.resuelto = true; const pct = F.aciertos / F.pPasos.length; finProeza = true;
+      master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0.0001, t + CFG.finalFade);   // fade out de la rola
+      if (pct >= CFG.proezaMin) iniciarVictoria(); else setTimeout(() => terminar(false, true), 1200); }
+  }
+  function teclaFinale(d, t) {
+    const F = FIN; if (!F || t < F.pIni - CFG.bien) return;
+    let mejor = null, md = 1e9; for (const p of F.pPasos) if (!p.juicio) { const x = Math.abs(t - p.t); if (x < md) { md = x; mejor = p; } }
+    if (!mejor || md > CFG.bien) { combo = 0; return; }
+    if (d === mejor.dir) { const perf = md <= CFG.perfecto; mejor.juicio = perf ? "perfecto" : "bien"; F.aciertos++; combo++; mejorCombo = Math.max(mejorCombo, combo); sonPaso(t, d, 0.18);
+      if (combo % 10 === 0) textos.push({ txt: `¡${combo}!`, x: yo.x, y: 380, col: "#fde047", t0: performance.now(), tam: 40 }); }
+    else { mejor.juicio = "mal"; combo = 0; sonMal(t); }
+  }
+  function dibujarFinale(t, now, beat, golpe, toma) {
+    const F = FIN; if (!F) return;
+    if (paradoEn(t)) {                                     // barras de cine
+      const e = acot((t - (F.ini - F.b * 0.5)) / (F.b * 0.8), 0, 1) * acot((F.finBoss + F.b * 0.25 - t) / (F.b * 0.5), 0, 1), h = 78 * e;
+      g.fillStyle = "#000"; g.fillRect(0, 0, VW, h); g.fillRect(0, VH - h, VW, h);
+      if (t < F.ini) { g.font = "900 40px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = `rgba(255,255,255,${e})`; g.fillText("⏸  EL TIEMPO SE DETIENE", 640, 360); }
+    }
+    // flecha GIGANTE (una por una) durante la proeza de Axel
+    if (t >= F.ini - 0.05 && t < F.finBoss + F.b) {
+      let cur = null; for (const p of F.bPasos) if (p.t <= t) cur = p;
+      if (cur) { const i = F.bPasos.indexOf(cur), sig = F.bPasos[i + 1], vida = (sig ? sig.t : cur.t + F.b) - cur.t, q = acot((t - cur.t) / vida, 0, 1), sc = q < 0.15 ? 0.6 + q / 0.15 * 0.6 : 1.2 - (q - 0.15) * 0.25, al = q > 0.8 ? (1 - q) / 0.2 : 1;
+        const tp = toma ? toma.tipo : "abierta", [ax, ay, tam] = tp === "flechaXL" ? [640, 330, 520] : tp === "flecha" ? [640, 320, 380] : tp === "axel" || tp === "axelBajo" ? [1030, 250, 230] : tp === "holandesa" ? [640, 200, 260] : [640, 185, 200];
+        if (tp === "flecha" || tp === "flechaXL") { g.save(); g.globalCompositeOperation = "lighter"; g.strokeStyle = COL_DIR[cur.dir]; g.globalAlpha = 0.35 * al;   // líneas de velocidad
+          for (let k = 0; k < 40; k++) { const a = (k * 2.39 + Math.floor(t * 20)) % (Math.PI * 2), r0 = 260 + (k * 37 % 120), r1 = r0 + 200 + (k * 53 % 300); g.lineWidth = 2 + (k % 3); g.beginPath(); g.moveTo(ax + Math.cos(a) * r0, ay + Math.sin(a) * r0); g.lineTo(ax + Math.cos(a) * r1, ay + Math.sin(a) * r1); g.stroke(); } g.restore(); }
+        { g.save(); g.globalAlpha = al; g.globalCompositeOperation = "lighter"; const gr = g.createRadialGradient(ax, ay, 10, ax, ay, tam * 0.95); gr.addColorStop(0, COL_DIR[cur.dir] + "aa"); gr.addColorStop(1, COL_DIR[cur.dir] + "00"); g.fillStyle = gr; g.fillRect(ax - tam, ay - tam, tam * 2, tam * 2); g.restore(); }
+        g.save(); g.translate(ax, ay); g.rotate(tp === "holandesa" ? 0.09 : tp === "flechaXL" ? -0.05 : 0); flecha(0, 0, tam * sc, cur.dir, COL_DIR[cur.dir], al, "#0a0510"); g.restore();
+        g.font = "900 26px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 6; g.strokeStyle = "#0a0510"; }
+    }
+    // la línea de AXEL: sus flechas pasan en chorro constante, muchísimo más rápido que las tuyas
+    if (estado === "finale" && t >= F.ini - F.b * 2 && t < F.finBoss + F.b * 1.2) {
+      const y = 600, hit = 170, v = CFG.velLineaAxel, ap = Math.min(acot((t - F.ini + F.b * 2) / F.b, 0, 1), acot((F.finBoss + F.b * 1.2 - t) / (F.b * 0.6), 0, 1));
+      g.save(); g.globalAlpha = ap; rrect(20, y - 46, 1360, 92, 24, "rgba(10,5,16,.82)", "#facc15");   // sigue más allá de la orilla derecha (no se cierra)
+      g.fillStyle = "rgba(250,204,21,.25)"; g.fillRect(hit - 36, y - 42, 72, 84); g.fillStyle = "#fff"; g.fillRect(hit - 2, y - 44, 4, 88);
+      g.font = "900 15px system-ui"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#facc15"; g.fillText("⚡ AXEL", 34, y - 30);
+      F.bPasos.forEach(p => { const x = hit + (p.t - t) * v; if (x > 1300) return;
+        if (x < hit) { const q = (hit - x) / v; if (q > 0.12) return; g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = ap * (1 - q / 0.12);
+          flecha(hit, y, 56 * (1 + q * 5), p.dir, COL_DIR[p.dir], 1, "rgba(0,0,0,0)"); g.restore(); return; }
+        g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = ap * 0.35; g.fillStyle = COL_DIR[p.dir]; g.fillRect(x, y - 3, 60, 6); g.restore();   // estela
+        flecha(x, y, 54, p.dir, COL_DIR[p.dir], 1); });
+      g.textAlign = "right"; g.font = "900 18px system-ui"; g.fillStyle = "#fde047"; g.fillText(`${F.hechos} / ${F.bPasos.length}`, 1244, y - 30);
+      g.restore();
+    }
+    // la LÍNEA ENORME: tus flechas pasan de derecha a izquierda; dales cuando crucen la línea
+    if (estado === "victoria") { const s2 = (now - VIC.t0) / 1000; if (s2 > 2.6 && s2 < 8.6) { const a = Math.min(1, (s2 - 2.6) / 0.4, (8.6 - s2) / 0.4);   // letrero de victoria
+        g.save(); g.globalAlpha = a; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 64px system-ui"; g.lineWidth = 14; g.strokeStyle = "#0a0510"; g.strokeText("👑 ¡LA PISTA ES TUYA! 👑", 640, 110); g.fillStyle = "#fde047"; g.fillText("👑 ¡LA PISTA ES TUYA! 👑", 640, 110);
+        g.font = "800 24px system-ui"; g.lineWidth = 6; const sub = `Proeza: ${F.aciertos}/${F.pPasos.length} (${Math.round(F.aciertos / F.pPasos.length * 100)} %)`; g.strokeText(sub, 640, 162); g.fillStyle = "#fff"; g.fillText(sub, 640, 162); g.restore(); }
+      const hb = 70 * Math.min(1, (now - VIC.t0) / 600); g.fillStyle = "#000"; g.fillRect(0, 0, VW, hb); g.fillRect(0, VH - hb, VW, hb); }
+    if (t >= F.finBoss && estado === "finale") {
+      const y = 175, hit = 170, v = CFG.velLinea, ap = acot((t - F.finBoss) / (F.b * 2), 0, 1);
+      g.save(); g.globalAlpha = ap; rrect(20, y - 52, 1240, 104, 26, "rgba(10,5,16,.8)", "#f97316");
+      g.fillStyle = "rgba(249,115,22,.25)"; g.fillRect(hit - 40, y - 48, 80, 96); g.fillStyle = "#fff"; g.fillRect(hit - 2, y - 50, 4, 100);
+      [0, 1, 2, 3].forEach(d => flecha(hit, y, 70, d, "rgba(255,255,255,.08)", 1, "rgba(255,255,255,.25)"));
+      F.pPasos.forEach(p => { const x = hit + (p.t - t) * v; if (x < -50 || x > 1300) return; if (p.juicio === "perfecto" || p.juicio === "bien") { if (t - p.t > 0.15) return; }
+        const col = p.juicio === "fallo" || p.juicio === "mal" ? "#57534e" : COL_DIR[p.dir], sc = p.juicio === "perfecto" || p.juicio === "bien" ? 1.3 : 1;
+        flecha(x, y, 64 * sc, p.dir, col, p.juicio === "fallo" || p.juicio === "mal" ? 0.5 : 1); });
+      g.restore();
+      // medidor de proeza
+      const pct = F.aciertos / F.pPasos.length, juzg = F.pPasos.filter(p => p.juicio).length;
+      g.font = "900 20px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 6; g.strokeStyle = "#0a0510"; const tx = `PROEZA ${F.aciertos}/${F.pPasos.length}  ·  ${Math.round(pct * 100)} %  (necesitas ${Math.round(CFG.proezaMin * 100)} %)`;
+      g.strokeText(tx, 640, y + 72); g.fillStyle = juzg && F.aciertos / Math.max(1, juzg) >= CFG.proezaMin ? "#4ade80" : "#fca5a5"; g.fillText(tx, 640, y + 72);
+    }
+    if (t >= F.pIni - 3 * F.b && t < F.pIni + F.b * 0.6) { const falta = (F.pIni - t) / F.b, n = Math.ceil(falta), txt = n > 0 ? String(n) : "¡YA!", col = n === 3 ? "#f87171" : n === 2 ? "#fbbf24" : n === 1 ? "#4ade80" : "#fff";
+      g.save(); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 110px system-ui"; g.lineWidth = 14; g.strokeStyle = "#0a0510"; g.strokeText(txt, 1010, 360); g.fillStyle = col; g.fillText(txt, 1010, 360); g.restore(); }
+    // burbuja de diálogo de Axel
+    if (burbuja && now - burbuja.t0 < burbuja.dur) { const q = (now - burbuja.t0) / burbuja.dur, n = Math.min(burbuja.txt.length, Math.floor((now - burbuja.t0) / 35)), txt = burbuja.txt.slice(0, n);
+      const bx = david.x, by = (david.piso || 560) - 330 * (david.esc || SPR.esc) - 30; g.save(); g.globalAlpha = q > 0.9 ? (1 - q) / 0.1 : 1; g.font = "800 22px system-ui"; const w = Math.max(120, g.measureText(burbuja.txt).width + 36);
+      rrect(bx - w / 2, by - 54, w, 54, 16, "#fff", "#0a0510"); g.beginPath(); g.moveTo(bx - 10, by - 1); g.lineTo(bx + 10, by - 1); g.lineTo(bx, by + 16); g.fillStyle = "#fff"; g.fill();
+      g.fillStyle = "#0a0510"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, bx, by - 27); g.restore(); }
+  }
+  // tira de flechitas en las teles (se va llenando mientras Axel hace la proeza)
+  function dibujarTiraTeles(t, golpe) {
+    const F = FIN; if (!F || t < F.ini - 0.1) return;
+    if (estado === "victoria" || (estado === "fin" && finGano)) { g.save(); g.fillStyle = "rgba(5,2,10,.45)"; g.fillRect(0, 40, VW, 400); g.font = "900 72px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "#facc15"; g.shadowBlur = 30; g.fillStyle = "#fef08a"; g.fillText("👑 REY DE LA PISTA 👑", 640, 260); g.restore(); return; }
+    const n = F.bPasos.length, porFila = n > 60 ? 24 : n > 40 ? 18 : 14, tam = n > 60 ? 22 : 30, gap = n > 60 ? 28 : 38, filas = Math.ceil(n / porFila), y0 = 250 - (filas - 1) * gap / 2, hechos = F.bPasos.filter(p => p.hecho).length;
+    g.save(); g.fillStyle = "rgba(5,2,10,.55)"; g.fillRect(0, 40, VW, 400);
+    g.font = "900 28px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "#f97316"; g.shadowBlur = 20; g.fillStyle = "#fed7aa"; g.fillText(`🔥 ${hechos} FLECHAS 🔥`, 640, y0 - 52); g.shadowBlur = 0;
+    for (let i = 0; i < n; i++) { const p = F.bPasos[i], fi = Math.floor(i / porFila), ci = i % porFila, enFila = Math.min(porFila, n - fi * porFila), x = 640 - (enFila - 1) * gap / 2 + ci * gap, y = y0 + fi * gap;
+      if (!p.hecho) { g.fillStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); continue; }
+      const pj = null, col = pj === "fallo" || pj === "mal" ? "#57534e" : pj ? "#4ade80" : COL_DIR[p.dir];
+      flecha(x, y, tam * (t - p.t < 0.12 ? 1.4 : 1) * (t > F.finBoss && t < F.pIni ? 1 + golpe * 0.15 : 1), p.dir, col); }
+    g.restore();
+  }
+
+  /* ---------------- BUCLE ---------------- */
+  let ultimo = performance.now();
+  function actualizar(dt) {
+    if (estado === "finale") { actualizarFinale(); return; }
+    if (estado !== "jugando") return;
+    programarMusica();
+    const t = ac.currentTime;
+    if (!ronda && t >= inicioT - 0.3) crearRonda(inicioT);
+    if (ronda && t >= ronda.fin - 0.3 && !ronda.siguiente) { ronda.siguiente = true; const fin = ronda.fin; setTimeout(() => {}, 0); crearRonda(fin); }
+    const rs = [ronda]; if (ronda && ronda.prev) rs.push(ronda.prev);
+    const r = ronda; if (!r) return;
+    // Axel baila
+    const bmult = (fase2 ? CFG.boss.f2 : 1) * (practica ? 0.55 : 1), acierto = fase2 ? CFG.boss.aciertoF2 : CFG.boss.acierto;
+    r.bPasos.forEach(p => { if (p.hecho || t < p.t) return; p.hecho = true;
+      if (p.fake) { posar(david, "fake", 220); return; }
+      if (Math.random() < acierto) { comboBoss++; posar(david, p.dir, 260); barra = acot(barra - (CFG.boss.base + CFG.boss.porRonda * r.n) * bmult, -100, 100); if (Math.random() < 0.3) textos.push({ txt: ["¡ESO!", "SUAVE", "😎", "¡PRO!", "FLOW"][Math.floor(Math.random() * 5)], x: david.x, y: 230, col: "#c4b5fd", t0: performance.now(), tam: 24 }); }
+      else { comboBoss = 0; posar(david, "falla", 300); barra = acot(barra + 1.5, -100, 100); textos.push({ txt: "¡se tropezó!", x: david.x, y: 230, col: "#86efac", t0: performance.now(), tam: 24 }); } });
+    // tus fallos
+    r.pPasos.forEach(p => { if (p.juicio || t <= p.t + CFG.bien) return;
+      if (p.fake) { p.juicio = "esquivado"; sumar(CFG.pts.fantasmaOk, yo.x, 250, "¡no caíste! 👻", "#c4b5fd"); return; }
+      p.juicio = "fallo"; combo = 0; posar(yo, "falla", 300); sumar(CFG.pts.fallo, yo.x, 250, "FALLO"); hype = Math.max(-1, hype - 0.12); if (r.ataques.has("roba")) robar(); });
+    r.migajas.forEach(m => { if (!m.juicio && t > m.t + CFG.bien) m.juicio = "perdida"; });
+    if (r.migajas.length && !r.panTirado && t >= r.bossFin) { r.panTirado = true; for (let i = 0; i < 26; i++) confeti.push({ x: david.x, y: 360, vx: azar(-9, -2), vy: azar(-9, -2), c: ["#d97706", "#fbbf24", "#b45309"][i % 3], r: azar(0, 6), vr: azar(-0.3, 0.3), v: 0, vida: 1.3 });
+      textos.push({ txt: "🍞🍞🍞", x: david.x - 60, y: 280, col: "#fbbf24", t0: performance.now(), tam: 34 }); }
+    if (!r.remix && t > r.remixT + CFG.bien) r.remix = { nada: true };
+    if (!r.pose && t > r.poseT + CFG.bien) { r.pose = "fallo"; combo = 0; sumar(CFG.pts.poseFallo, yo.x, 210, "sin pose... 😐", "#fca5a5"); abucheo(t); hype = Math.max(-1, hype - 0.25); }
+    if (r.pose && !r.porrasDadas && t > r.poseT + CFG.bien) { r.porrasDadas = true; }
+    hype *= Math.exp(-dt * 0.25);
+    if (barra >= 100) terminar(true); else if (barra <= -100) terminar(false);
+  }
+
+  function dibujar(now, dt) {
+    g.setTransform(K, 0, 0, K, 0, 0);
+    const t = ac ? ac.currentTime : 0, hayTempo = estado !== "menu" && tempos.length, beat = hayTempo ? beatEn(t) : now / 500, bf = ((beat % 1) + 1) % 1, golpe = Math.pow(1 - bf, 3);
+    const sh = temblor; temblor *= Math.exp(-dt * 6); g.translate(azar(-1, 1) * sh, azar(-1, 1) * sh);
+    if (zoomGolpe > 0.01) { const z = 1 + zoomGolpe * 0.09; g.translate(VW / 2, VH / 2); g.scale(z, z); g.translate(-VW / 2, -VH / 2); zoomGolpe *= Math.exp(-dt * 3); }
+    // fondo
+    const fon = g.createLinearGradient(0, 0, 0, VH); fon.addColorStop(0, fase2 ? "#1a0b05" : "#120724"); fon.addColorStop(0.6, fase2 ? "#3b1606" : "#2a0d47"); fon.addColorStop(1, "#05020a"); g.fillStyle = fon; g.fillRect(-20, -20, VW + 40, VH + 40);
+    const parado = paradoEn(t); if (parado && FIN.beatParado === undefined) { FIN.beatParado = beat; try { video.pause(); } catch (e) {} } if (!parado && FIN && FIN.beatParado !== undefined && !FIN.reanudo) { FIN.reanudo = true; video.play().catch(() => {}); flash = 0.7; temblor = 20; }
+    const beatM = parado ? FIN.beatParado : beat, golpeM = parado ? 0 : golpe;
+    const toma = tomaCine(t) || tomaVictoria(now); if (toma) { g.translate(640, 360); g.rotate(toma.rot); g.scale(toma.z, toma.z); g.translate(-toma.fx, -toma.fy); }
+    dibujarPantallas(beatM, golpeM, now);
+    if (estado === "finale" || estado === "victoria" || (estado === "fin" && finProeza)) dibujarTiraTeles(t, golpe);
+    // reflectores
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 4; i++) { const ox = 160 + i * 320, ang = Math.sin(now / 900 + i * 1.7) * 0.5, hue = fase2 ? 40 + i * 10 : (i * 90 + beat * 20) % 360;
+      g.save(); g.translate(ox, -10); g.rotate(ang); const gr = g.createLinearGradient(0, 0, 0, 700); gr.addColorStop(0, `hsla(${hue},100%,70%,${0.22 + golpe * 0.12})`); gr.addColorStop(1, `hsla(${hue},100%,60%,0)`);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(-14, 0); g.lineTo(14, 0); g.lineTo(150, 720); g.lineTo(-150, 720); g.fill(); g.restore(); }
+    g.restore();
+    // bola disco
+    for (const [bx, by, br] of [[96, 96, 30], [1184, 96, 30]]) { g.strokeStyle = "#888"; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, 0); g.lineTo(bx, by - br); g.stroke();
+      g.save(); g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.clip(); g.fillStyle = "#9ca3af"; g.fillRect(bx - br, by - br, br * 2, br * 2);
+      for (let y = -br; y < br; y += 8) for (let x = -br; x < br; x += 8) { const v = 0.5 + 0.5 * Math.sin(x * 0.7 + y * 1.3 + now / 150); g.fillStyle = `rgba(255,255,255,${v * 0.8})`; g.fillRect(bx + x + 1, by + y + 1, 6, 6); }
+      g.restore(); g.strokeStyle = "#14090f"; g.lineWidth = 3; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke(); }
+    // piso redondo que gira junto con la pared (y el público alrededor)
+    const PISO = 560;
+    dibujarPisoRedondo(beatM, golpeM);
+    dibujarPublicoCirculo(beatM, golpeM, now);
+    // ¿de quién es el turno? (reflector en el piso)
+    const r = ronda, turnoYo = r && t >= r.bossFin && t < r.fin, turnoAxel = r && t < r.bossFin;
+    [[yo, turnoYo, "#4ade80"], [david, turnoAxel, fase2 ? "#facc15" : "#a78bfa"]].forEach(([d, on, col]) => { if (!on || estado !== "jugando") return; g.save(); g.globalCompositeOperation = "lighter"; const gr = g.createRadialGradient(d.x, PISO, 10, d.x, PISO, 130); gr.addColorStop(0, col + "88"); gr.addColorStop(1, col + "00"); g.fillStyle = gr; g.beginPath(); g.ellipse(d.x, PISO, 140, 34, 0, 0, Math.PI * 2); g.fill(); g.restore(); });
+    // bailarines
+    animar(yo, dt); animar(david, dt);
+    const reb = estado === "jugando" ? Math.abs(Math.sin(bf * Math.PI)) * 6 : Math.abs(Math.sin(now / 300)) * 4;
+    // en el final: Axel se va al centro (atrás) y tú quedas enfrente
+    const tw = (estado === "finale" || estado === "victoria" || (estado === "fin" && finProeza)) ? finTween(t) : 0, ew = tw < 1 ? tw * tw * (3 - 2 * tw) : 1;
+    if (FIN && tw > 0) { david.x = lerp(FIN.desde.dx, 640, ew); david.piso = lerp(PISO, 455, ew); david.esc = lerp(SPR.esc, 0.5, ew); yo.x = lerp(FIN.desde.yx, 420, ew); yo.piso = lerp(PISO, 730, ew); yo.s = lerp(FIN.desde.ys, 1.8, ew); }
+    else if (estado === "jugando" || estado === "menu") { david.x = 910; david.piso = PISO; david.esc = SPR.esc; yo.x = 370; yo.piso = PISO; yo.s = 1.12; }
+    dibujarEfectosModoBaile(now, golpe, beat);
+    if (estado === "victoria" || (estado === "fin" && finProeza && finGano)) {          // rayos dorados detrás de TI
+      g.save(); g.globalCompositeOperation = "lighter"; g.translate(yo.x, (yo.piso || 730) - 220); g.rotate(now / 1800);
+      for (let i = 0; i < 18; i++) { g.rotate(Math.PI / 9); const gr = g.createLinearGradient(0, 0, 0, -700); gr.addColorStop(0, "rgba(250,204,21,.35)"); gr.addColorStop(1, "rgba(250,204,21,0)"); g.fillStyle = gr; g.beginPath(); g.moveTo(-12, 0); g.lineTo(12, 0); g.lineTo(80, -700); g.lineTo(-80, -700); g.fill(); }
+      g.restore(); if (Math.random() < 0.9) confeti.push({ x: azar(0, VW), y: -10, vx: azar(-1, 1), vy: azar(2, 5), c: ["#facc15", "#fff", "#4ade80", "#f472b6"][Math.floor(Math.random() * 4)], r: 0, vr: azar(-0.2, 0.2), v: 0, vida: 3 }); }
+    dibujarAxel(david, david.piso || PISO, reb, fase2 ? 0.6 + 0.3 * golpe : 0, now);
+    dibujarBailarin(yo, yo.piso || PISO, reb, combo >= 12 ? 0.5 + 0.3 * golpe : 0);
+    dibujarCabezaVuela(dt, PISO);
+    if (fase2 && estado === "jugando" && Math.random() < 0.5) confeti.push({ x: david.x + azar(-40, 40), y: PISO - azar(0, 150), vx: azar(-1, 1), vy: azar(-4, -1), c: `hsl(${azar(30, 55)},100%,60%)`, r: 0, vr: 0, v: 0, vida: 0.7, fuego: true });
+    // nombres
+    g.font = "900 18px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+    [[yo, "TÚ", "#4ade80"], [david, fase2 ? "🕺 AXEL HURTADO NICOLÁS" : "🐦 AXEL HURTADO NICOLÁS", fase2 ? "#facc15" : "#c4b5fd"]].forEach(([d, n, col]) => { g.lineWidth = 5; g.strokeStyle = "#0a0510"; if (tw > 0.5) return; g.strokeText(n, d.x, PISO + 34); g.fillStyle = col; g.fillText(n, d.x, PISO + 34); });
+    // confeti / chispas
+    const dtC = parado ? 0 : dt; confeti = confeti.filter(c => (c.v += dtC) < c.vida); confeti.forEach(c => { if (!parado) { c.x += c.vx; c.y += c.vy; c.vy += c.fuego ? -0.05 : 0.35; c.r += c.vr; } const a = 1 - c.v / c.vida;
+      g.save(); g.globalAlpha = a; if (c.fuego) { g.globalCompositeOperation = "lighter"; g.fillStyle = c.c; g.beginPath(); g.arc(c.x, c.y, 6 * a + 2, 0, Math.PI * 2); g.fill(); } else { g.translate(c.x, c.y); g.rotate(c.r); g.fillStyle = c.c; g.fillRect(-5, -3, 10, 6); } g.restore(); });
+    if (parado) {                                       // el tiempo detenido: todo en gris azulado… menos las flechas
+      g.save(); g.setTransform(K, 0, 0, K, 0, 0); g.globalCompositeOperation = "saturation"; g.fillStyle = "rgba(128,128,128,.85)"; g.fillRect(0, 0, VW, VH);
+      g.globalCompositeOperation = "multiply"; g.fillStyle = "rgba(150,170,220,1)"; g.fillRect(0, 0, VW, VH);
+      const ent = (t - (FIN.ini - FIN.b * 0.5)) / (FIN.b * 0.6); if (ent < 1 && false) { g.globalCompositeOperation = "difference"; g.fillStyle = `rgba(255,255,255,${1 - ent})`; g.fillRect(0, 0, VW, VH); }
+      g.restore();
+      dibujarAxelVeloz(t, now);                           // ⚡ Axel + 2 hologramas, a color sobre el mundo detenido
+      if (ent < 1) { g.save(); g.setTransform(K, 0, 0, K, 0, 0); g.globalCompositeOperation = "difference"; g.fillStyle = `rgba(255,255,255,${1 - ent})`; g.fillRect(0, 0, VW, VH); g.restore(); } }
+    g.setTransform(K, 0, 0, K, 0, 0);
+    if (estado === "finale" || estado === "victoria" || (estado === "fin" && finProeza)) dibujarFinale(t, now, beat, golpe, toma);
+    else if (estado === "jugando" || estado === "fin") { dibujarSecuencia(t, beat); dibujarBarra(now, golpe); }
+    // textos flotantes
+    textos = textos.filter(x => now - x.t0 < 1100); textos.forEach(x => { const q = (now - x.t0) / 1100; if (q < 0) return; const sc = q < 0.12 ? 0.6 + q / 0.12 * 0.5 : 1.1 - Math.min(0.1, (q - 0.12));
+      g.save(); g.globalAlpha = 1 - Math.max(0, q - 0.6) / 0.4; g.translate(x.x, x.y - q * 50); g.scale(sc, sc); g.font = `900 ${x.tam}px system-ui`; g.textAlign = "center"; g.lineWidth = 7; g.strokeStyle = "#0a0510"; g.strokeText(x.txt, 0, 0); g.fillStyle = x.col; g.fillText(x.txt, 0, 0); g.restore(); });
+    // carteles
+    banners = banners.filter(b => t < b.t + b.dur + 0.5);
+    let fila = 0; banners.forEach(b => { if (t < b.t || t > b.t + b.dur) return; const q = (t - b.t) / b.dur, sc = q < 0.15 ? 0.5 + q / 0.15 * 0.5 : 1, a = q > 0.85 ? (1 - q) / 0.15 : 1, y = 300 + fila * 84; fila++;
+      g.save(); g.globalAlpha = a; g.translate(640, y); g.scale(sc, sc); g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "900 46px system-ui"; g.lineWidth = 10; g.strokeStyle = "#0a0510"; g.strokeText(b.txt, 0, 0); g.fillStyle = b.col; g.fillText(b.txt, 0, 0);
+      if (b.sub) { g.font = "800 20px system-ui"; g.lineWidth = 6; g.strokeText(b.sub, 0, 36); g.fillStyle = "#fff"; g.fillText(b.sub, 0, 36); } g.restore(); });
+    // HUD inferior
+    if (estado === "jugando") { g.font = "900 22px system-ui"; g.textAlign = "left"; g.lineWidth = 6; g.strokeStyle = "#0a0510";
+      const ct = `COMBO ${combo}  ×${mult().toFixed(1)}`; g.strokeText(ct, 24, 640); g.fillStyle = combo >= 6 ? "#fde047" : "#e5e7eb"; g.fillText(ct, 24, 640);
+      g.textAlign = "right"; const rt = ronda ? `RONDA ${ronda.n} · ${Math.round(ronda.bpm)} BPM` : ""; g.strokeText(rt, 1256, 640); g.fillStyle = "#e5e7eb"; g.fillText(rt, 1256, 640);
+      if (practica) { g.font = "800 14px system-ui"; g.fillStyle = "#93c5fd"; g.fillText("MODO PRÁCTICA", 1256, 664); } }
+    if (flash > 0) { g.fillStyle = `rgba(255,250,220,${flash * 0.7})`; g.fillRect(0, 0, VW, VH); flash = Math.max(0, flash - dt * 2); }
+    if (estado === "menu") dibujarMenu(now);
+    if (estado === "fin") dibujarFin(now);
+    if (estado === "victoria" && VIC && VIC.baile0) {                                     // cartel mientras bailas
+      const q = Math.min(1, (now - VIC.baile0) / 500), sc = 0.7 + 0.3 * q + Math.sin(now / 130) * 0.02;
+      g.save(); g.globalAlpha = q; g.translate(640, 110); g.scale(sc, sc); g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "900 64px system-ui"; g.lineWidth = 12; g.strokeStyle = "#0a0510"; g.strokeText("¡GANASTE EL DUELO!", 0, 0); g.fillStyle = "#facc15"; g.fillText("¡GANASTE EL DUELO!", 0, 0);
+      g.font = "800 22px system-ui"; g.lineWidth = 6; g.strokeText("«…Rrrú. Eres el rey de la pista.» — Axel", 0, 52); g.fillStyle = "#fff"; g.fillText("«…Rrrú. Eres el rey de la pista.» — Axel", 0, 52);
+      g.restore(); }
+    if (salidaT) { const q = Math.min(1, (now - salidaT) / (FADE_SALIDA * 1000)); g.fillStyle = `rgba(0,0,0,${q})`; g.fillRect(0, 0, VW, VH);
+      if (q > 0.6) { g.globalAlpha = (q - 0.6) / 0.4; g.font = "800 22px system-ui"; g.textAlign = "center"; g.fillStyle = "#e5e7eb"; g.fillText("Regresando al salón de baile…", 640, 360); g.globalAlpha = 1; } }
+  }
+
+  /* ---------------- MURO DE PANTALLAS (todas pasan el video) ---------------- */
+  /* ---------- PISO REDONDO (misma perspectiva que la pared: estamos en medio de un cuarto circular) ---------- */
+  const PISO_H = 0.46;
+  function proyPiso(X, Z) { const z = Z + CIL.D; return z > 0.06 ? [640 + CIL.f * X / z, CIL.cy + CIL.fv * PISO_H / z, z] : null; }
+  function dibujarPisoRedondo(beat, golpe) {
+    const B = Math.floor(beat), ANILLOS = [0, 0.16, 0.3, 0.44, 0.58, 0.72, 0.86, 0.985], SECT = 16, paso = Math.PI * 2 / SECT;
+    { g.beginPath(); let ok = false; for (let a = -Math.PI; a <= Math.PI + 0.01; a += 0.04) { const p = proyPiso(Math.sin(a), Math.cos(a)); if (!p) continue; const y = Math.min(p[1], VH + 400); ok ? g.lineTo(p[0], y) : g.moveTo(p[0], y); ok = true; }
+      g.lineTo(VW + 400, VH + 400); g.lineTo(-400, VH + 400); g.closePath(); g.fillStyle = "#0b0614"; g.fill(); }   // el disco del piso (oscuro)
+    const tiles = [];
+    for (let ai = 0; ai < ANILLOS.length - 1; ai++) for (let sj = 0; sj < SECT; sj++) {
+      const r0 = ANILLOS[ai], r1 = ANILLOS[ai + 1], a0 = sj * paso + giro, a1 = a0 + paso, pts = [];
+      let malo = false, zsum = 0;
+      for (let k = 0; k <= 3; k++) { const a = a0 + (a1 - a0) * k / 3, p = proyPiso(r1 * Math.sin(a), r1 * Math.cos(a)); if (!p) { malo = true; break; } pts.push(p); zsum += p[2]; }
+      if (malo) continue;
+      for (let k = 3; k >= 0; k--) { const a = a0 + (a1 - a0) * k / 3, p = proyPiso(r0 * Math.sin(a), r0 * Math.cos(a)); if (!p) { malo = true; break; } pts.push(p); zsum += p[2]; }
+      if (malo) continue;
+      if (pts.every(p => p[1] > VH + 5) || pts.every(p => p[0] < -5) || pts.every(p => p[0] > VW + 5)) continue;
+      tiles.push({ pts, z: zsum / pts.length, ai, sj });
+    }
+    tiles.sort((p, q) => q.z - p.z);
+    tiles.forEach(T => {
+      const on = (T.ai + T.sj + B) % 3 === 0 || (T.ai === 0 && B % 2 === 0), hue = fase2 ? 35 + (T.sj % 3) * 6 : (T.sj * 22 + T.ai * 50 + B * 20) % 360;
+      g.beginPath(); T.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+      g.fillStyle = on ? `hsl(${hue},85%,${45 + golpe * 18}%)` : (T.ai % 2 ? "#1b1028" : "#160d22"); g.fill();
+      g.strokeStyle = "#07030c"; g.lineWidth = 2.5; g.stroke();
+    });
+    // orilla brillante de la pista
+    g.save(); g.strokeStyle = fase2 ? "rgba(250,204,21,.7)" : "rgba(232,121,249,.6)"; g.lineWidth = 3; g.beginPath(); let empezo = false;
+    for (let a = -Math.PI; a <= Math.PI + 0.01; a += 0.04) { const p = proyPiso(0.985 * Math.sin(a), 0.985 * Math.cos(a)); if (!p || p[1] > VH + 200) { empezo = false; continue; } if (!empezo) { g.moveTo(p[0], p[1]); empezo = true; } else g.lineTo(p[0], p[1]); }
+    g.stroke(); g.restore();
+  }
+  // El público en círculo alrededor de la pista (gira con todo el cuarto)
+  const CIRCULO = []; [[0.86, 50, 0], [0.92, 56, 0.05], [0.98, 62, 0.025]].forEach(([rad, n, off]) => { for (let i = 0; i < n; i++) CIRCULO.push({ rad, a: i / n * Math.PI * 2 + off, col: `hsl(${Math.floor(azar(0, 360))},60%,45%)`, f: Math.random() * 6, h: azar(0.9, 1.15) }); });
+  function dibujarPublicoCirculo(beat, golpe, now) {
+    const vis = [];
+    CIRCULO.forEach(p => { const a = p.a + giro, P = proyPiso(p.rad * Math.sin(a), p.rad * Math.cos(a)); if (!P || P[2] < 0.22 || P[0] < -120 || P[0] > VW + 120) return; vis.push({ p, x: P[0], y: P[1], z: P[2] }); });
+    vis.sort((a, b) => b.z - a.z);
+    // la "masa" de gente: una banda continua detrás de las cabezas para que no queden hoyos
+    { const arriba = [], abajo = [];
+      for (let a = -1.75; a <= 1.75; a += 0.01) { const P = proyPiso(0.9 * Math.sin(a), 0.9 * Math.cos(a)); if (!P || P[2] < 0.22) continue; const k = Math.min(4.6, 2.2 / P[2]);
+        arriba.push([P[0], P[1] - 78 * k - Math.max(0, hype) * 6 * k * Math.abs(Math.sin(beat * Math.PI + a * 3))]); abajo.push([P[0], P[1] + 2]); }
+      if (arriba.length > 1) { g.beginPath(); arriba.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); for (let i = abajo.length - 1; i >= 0; i--) g.lineTo(abajo[i][0], abajo[i][1]); g.closePath();
+        const gr = g.createLinearGradient(0, 300, 0, 600); gr.addColorStop(0, "#0d0718"); gr.addColorStop(1, "#05020a"); g.fillStyle = gr; g.fill(); } }
+    vis.forEach(({ p, x, y, z }) => {
+      const k = Math.min(4.6, 2.2 / z), salto = (Math.max(0, hype) * 14 * Math.abs(Math.sin(beat * Math.PI + p.f)) + golpe * 3) * k, yy = y - salto, hh = 40 * p.h * k;
+      g.fillStyle = z < 0.5 ? "#1c1030" : "#2a1a40"; g.beginPath(); g.ellipse(x, yy - 20 * k, 26 * k, 34 * k, 0, Math.PI, 0); g.fill();
+      g.beginPath(); g.arc(x, yy - 26 * k - hh * 0.55, 14 * k, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = p.col; g.globalAlpha = 0.9; g.lineWidth = 2.5 * k; g.beginPath(); g.arc(x, yy - 26 * k - hh * 0.55, 14 * k, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.globalAlpha = 1;
+      if (hype > 0.5 && (p.f * 10 | 0) % 3 === 0) { g.strokeStyle = "#0a0612"; g.lineWidth = 7 * k; g.lineCap = "round"; g.beginPath(); g.moveTo(x - 16 * k, yy - 40 * k); g.lineTo(x - 24 * k, yy - (70 + salto * 0.3) * k); g.moveTo(x + 16 * k, yy - 40 * k); g.lineTo(x + 24 * k, yy - (70 + salto * 0.3) * k); g.stroke(); }
+      if (hype < -0.4 && (p.f * 10 | 0) % 5 === 0 && Math.sin(now / 200 + p.f) > 0.6) { g.font = `900 ${Math.round(14 * k)}px system-ui`; g.textAlign = "center"; g.fillStyle = "#f87171"; g.fillText("¡UUUU!", x, yy - 26 * k - hh - 10 * k); }
+    });
+  }
+
+  /* ---------- MURO CIRCULAR DE PANTALLAS ----------
+     Estamos adentro de un cuarto redondo: las teles van pegadas a la pared (un cilindro) y la pared gira.
+     A veces el video se "une" y se ve como una sola pantalla gigante a través de todas las teles. */
+  const CIL = { cols: 16, filas: [[-0.40, -0.17], [-0.12, 0.11], [0.16, 0.39]], D: 0.38, f: 620, fv: 500, cy: 250, rebanadas: 5, ancho: 0.82 };
+  let giro = 0, giroVel = 0;
+  function proyectar(a) { const z = Math.cos(a) + CIL.D; return z > 0.1 ? [640 + CIL.f * Math.sin(a) / z, z] : null; }
+  function dibujarPantallas(beat, golpe, now) {
+    const listo = video.readyState >= 2 && video.videoWidth, B = Math.floor(beat), dt = 1 / 60;
+    // giro de la pared: deriva lenta + "vueltas" cada 32 tiempos (y más seguido en Modo Baile)
+    const ciclo = fase2 ? 16 : 32, enCiclo = ((beat % ciclo) + ciclo) % ciclo, vuelta = enCiclo >= ciclo - 2 ? Math.sin((enCiclo - (ciclo - 2)) / 2 * Math.PI) : 0;
+    if (!(FIN && paradoEn(ac ? ac.currentTime : 0))) giro += ((fase2 ? 0.18 : 0.05) + vuelta * (fase2 ? 2.6 : 1.8)) * dt;
+    // ¿video unido? (8 de cada 32 tiempos, con fundido)
+    const u32 = ((beat % 32) + 32) % 32, unido = now < unidoHasta ? 1 : acot(Math.min(u32 - 16, 24 - u32) * 2, 0, 1);
+    // pared del cuarto (fondo oscuro curvo)
+    g.fillStyle = "#07040d"; g.fillRect(0, 0, VW, 470);
+    const paso = Math.PI * 2 / CIL.cols, vw = listo ? video.videoWidth : 16, vh = listo ? video.videoHeight : 9;
+    const teles = [];
+    for (let c = 0; c < CIL.cols; c++) { const ang = (((c * paso + giro) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      if (Math.abs(ang) > 1.75) continue; teles.push({ c, ang, a0: ang - paso * CIL.ancho / 2, a1: ang + paso * CIL.ancho / 2 }); }
+    // columnas de neón entre teles
+    for (let c = 0; c < CIL.cols; c++) { const a = c * paso + paso / 2 + giro, ang = ((a % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI, pr = proyectar(ang); if (!pr) continue;
+      const [x, z] = pr, y0 = CIL.cy + CIL.fv * -0.46 / z, y1 = CIL.cy + CIL.fv * 0.46 / z; g.fillStyle = `hsla(${fase2 ? 45 : (c * 40 + beat * 20) % 360},90%,60%,${0.25 + golpe * 0.3})`; g.fillRect(x - 1.5 / z, y0, 3 / z, y1 - y0); }
+    teles.forEach(T => {
+      const i = T.c, hue = fase2 ? 40 + (i % 3) * 8 : (i * 47 + beat * 25) % 360;
+      const patron = (B % 4 === 0) ? i % 2 === 0 : (B % 4 === 1) ? i % 4 === (B >> 2) % 4 : (B % 4 === 2) ? i % 2 === 1 : true;
+      CIL.filas.forEach(([yt, yb], f) => {
+        for (let k = 0; k < CIL.rebanadas; k++) {
+          const aA = T.a0 + (T.a1 - T.a0) * k / CIL.rebanadas, aB = T.a0 + (T.a1 - T.a0) * (k + 1) / CIL.rebanadas, pA = proyectar(aA), pB = proyectar(aB); if (!pA || !pB) continue;
+          const z = (pA[1] + pB[1]) / 2, xa = pA[0], xb = pB[0] + 0.6, ya = CIL.cy + CIL.fv * yt / z, yb2 = CIL.cy + CIL.fv * yb / z;
+          if (xb < -10 || xa > VW + 10) continue;
+          const marco = 5 / Math.max(0.5, z);
+          if (k === 0) { g.fillStyle = "#1f2937"; const pF = proyectar(T.a1); if (pF) g.fillRect(xa - marco, ya - marco, pF[0] - xa + marco * 2, yb2 - ya + marco * 2); }
+          if (listo) {
+            // fuente: por tele (cada tele su video) o unido (una imagen gigante en toda la pared)
+            const kk = Math.max(1 / vw, 1 / vh), cw = Math.min(vw, vh * 1.6), cx0 = (vw - cw) / 2;
+            const sx1 = cx0 + cw * k / CIL.rebanadas, sw1 = cw / CIL.rebanadas, sy1 = 0, sh1 = vh;
+            const ux = acot(xa / VW, 0, 0.999), uw = Math.max(1 / VW, (xb - xa) / VW), uy = acot((ya - 40) / 430, 0, 0.999), uh = Math.max(0.002, (yb2 - ya) / 430);
+            if (unido < 1) { g.globalAlpha = 1 - unido; g.drawImage(video, sx1, sy1, sw1, sh1, xa, ya, xb - xa, yb2 - ya); }
+            if (unido > 0) { g.globalAlpha = unido; g.drawImage(video, ux * vw, uy * vh, Math.min(uw * vw, vw - ux * vw), Math.min(uh * vh, vh - uy * vh), xa, ya, xb - xa, yb2 - ya); }
+            g.globalAlpha = 1; void kk;
+          } else { g.fillStyle = "#111"; g.fillRect(xa, ya, xb - xa, yb2 - ya); }
+          // tinte de color (menos cuando el video está unido), luz del beat y sombra según la distancia
+          g.globalCompositeOperation = "color"; g.fillStyle = `hsla(${hue},90%,55%,${(patron ? 0.3 : 0.65) * (1 - unido * 0.7)})`; g.fillRect(xa, ya, xb - xa, yb2 - ya);
+          g.globalCompositeOperation = "source-over"; const oscuro = (patron ? 0 : 0.35 * (1 - unido)) + Math.max(0, (z - 0.8) * 0.35); if (oscuro > 0) { g.fillStyle = `rgba(0,0,0,${oscuro})`; g.fillRect(xa, ya, xb - xa, yb2 - ya); }
+          if (patron && golpe > 0.05) { g.globalCompositeOperation = "lighter"; g.fillStyle = `hsla(${hue},100%,60%,${0.18 * golpe})`; g.fillRect(xa, ya, xb - xa, yb2 - ya); g.globalCompositeOperation = "source-over"; }
+        }
+      });
+    });
+    // piso/techo del cuarto redondo: bandas curvas arriba y abajo de las teles
+    g.save(); g.strokeStyle = fase2 ? "rgba(250,204,21,.5)" : "rgba(192,132,252,.45)"; g.lineWidth = 3;
+    [-0.47, 0.46].forEach(yy => { g.beginPath(); for (let a = -1.7; a <= 1.7; a += 0.05) { const pr = proyectar(a); if (!pr) continue; const x = pr[0], y = CIL.cy + CIL.fv * yy / pr[1]; a === -1.7 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); });
+    g.restore();
+    // líneas de tele vieja (una sola pasada para todo el muro)
+    g.fillStyle = "rgba(0,0,0,.12)"; for (let y = 40; y < 470; y += 3) g.fillRect(0, y, VW, 1);
+    // láseres de la disco
+    g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+    for (let i = 0; i < 6; i++) { const lado = i % 2 ? 1 : -1, ox = lado > 0 ? 1290 : -10, a = Math.sin(now / 700 + i) * 0.5 + (lado > 0 ? 2.4 : 0.75), hue = fase2 ? 45 : (i * 60 + beat * 30) % 360;
+      g.strokeStyle = `hsla(${hue},100%,60%,${0.25 + golpe * 0.35})`; g.lineWidth = 3; g.beginPath(); g.moveTo(ox, 40); g.lineTo(ox + Math.cos(a) * 1600, 40 + Math.sin(a) * 1600); g.stroke(); }
+    g.restore();
+  }
+
+  function flecha(x, y, tam, dir, col, alfa = 1, contorno = "#0a0510", ang = null) {
+    g.save(); g.globalAlpha = alfa; g.translate(x, y); g.rotate(ang !== null ? ang : ANG[dir]); const s = tam / 2;
+    g.beginPath(); g.moveTo(0, -s); g.lineTo(s, 0); g.lineTo(s * 0.4, 0); g.lineTo(s * 0.4, s); g.lineTo(-s * 0.4, s); g.lineTo(-s * 0.4, 0); g.lineTo(-s, 0); g.closePath();
+    g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = contorno; g.lineJoin = "round"; g.stroke(); g.restore();
+  }
+  function dibujarSecuencia(t, beat) {
+    const r = ronda; if (!r) return;
+    const pasos = r.pPasos, n = pasos.length, total = r.A + 1, hayMedios = pasos.some(p => p.off % 1 !== 0);
+    const u = Math.min(100, 1000 / (total + 0.8)), esp = hayMedios ? u * 0.72 : Math.min(u, 80), x0 = 640 - total * u / 2, y = 190, turnoYo = t >= r.bossFin;   // u = pixeles por TIEMPO (la línea va siempre a la misma velocidad)
+    rrect(x0 - u * 0.7, y - 50, total * u + u * 1.4, 100, 22, "rgba(10,5,16,.72)", fase2 ? "#facc15" : "#7c3aed");
+    // cursor de tiempo
+    const ini = turnoYo ? r.pIni : r.t0, off = (t - ini) / r.b;
+    let cx = null, esperando = false;
+    if (off >= (turnoYo ? -3.2 : -1.2)) { esperando = off < -1; cx = esperando ? x0 - u * 0.62 : x0 + Math.min(off, total + 0.4) * u; }   // la línea guía: misma velocidad siempre (1 tiempo = u pixeles)
+    pasos.forEach((p, i) => {
+      const x = x0 + p.off * u, bp = r.bPasos[i], visto = bp.hecho || turnoYo; if (!visto) { g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.arc(x, y, esp * 0.3, 0, Math.PI * 2); g.fill(); return; }
+      const tapado = false;
+      if (tapado) { rrect(x - esp * 0.35, y - esp * 0.35, esp * 0.7, esp * 0.7, 10, "#334155", "#0a0510"); g.font = `900 ${esp * 0.45}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#94a3b8"; g.fillText("?", x, y + 2); }
+      else if (p.fake) { flecha(x, y, esp * 0.66, p.dir, "#7e22ce", 0.55); g.strokeStyle = "#f0abfc"; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 12, y - 12); g.lineTo(x + 12, y + 12); g.moveTo(x + 12, y - 12); g.lineTo(x - 12, y + 12); g.stroke(); }
+      else if (p.ruleta) {                                               // 🎯 gira sin parar
+        const ini = turnoYo ? r.pIni : r.t0, a = angRuleta(p, t, ini, r.b), dAhora = dirRuleta(p, t, ini, r.b);
+        g.save(); g.strokeStyle = "#f472b6"; g.lineWidth = 3; g.setLineDash([6, 5]); g.lineDashOffset = -t * 15; g.beginPath(); g.arc(x, y, esp * 0.42, 0, Math.PI * 2); g.stroke(); g.restore();
+        flecha(x, y, esp * 0.62, dAhora, p.juicio ? COL_DIR[p.dir] : COL_DIR[dAhora], 1, "#0a0510", p.juicio ? ANG[p.dir] : a);
+        g.font = `${esp * 0.22}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🎯", x + esp * 0.3, y - esp * 0.32); }
+      else if (p.giroT !== undefined && turnoYo) {                        // 🌀 gira a otra dirección (con animación)
+        const q = acot((t - p.giroT) / (r.b * 1.6), 0, 1), e = q < 1 ? 1 - Math.pow(1 - q, 3) : 1, a = ANG[p.dirOrig] + e * p.vueltas * Math.PI / 2, col = q < 1 ? COL_DIR[p.dirOrig] : COL_DIR[p.dir];
+        if (q > 0 && q < 1) { g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(103,232,249,.35)"; g.beginPath(); g.arc(x, y, esp * 0.5 * (1 + q * 0.3), 0, Math.PI * 2); g.fill(); g.restore(); }
+        flecha(x, y, esp * 0.66 * (1 + Math.sin(q * Math.PI) * 0.25), p.dir, col, 1, "#0a0510", a);
+        if (q >= 1 && t - p.giroT < r.b * 2) { g.font = `${esp * 0.22}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🌀", x + esp * 0.3, y - esp * 0.32); } }
+      else { const dirMostrar = p.giroT !== undefined ? p.dirOrig : p.dir, ilum = !turnoYo && t - bp.t < r.b * 0.5 ? 1.15 : 1; flecha(x, y, esp * 0.66 * ilum, dirMostrar, COL_DIR[dirMostrar]); }
+      if (r.volteados.has(i) && (turnoYo || t >= r.bPasos[i].t - r.b * 0.5)) { g.font = `${esp * 0.26}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🔄", x + esp * 0.3, y - esp * 0.32); }
+      if (p.juicio) { const c = { perfecto: "#fde047", bien: "#67e8f9", mal: "#ef4444", fallo: "#ef4444", caiste: "#ef4444", esquivado: "#a78bfa" }[p.juicio];
+        g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.arc(x, y, esp * 0.44, 0, Math.PI * 2); g.stroke(); }
+    });
+    if (turnoYo) r.migajas.forEach(m => {                                 // 🍞 migajas: flechitas extra entre tus pasos
+      const x = x0 + m.off * u, yy = y + esp * 0.36, col = m.juicio === "ok" ? "#fde047" : m.juicio === "mal" ? "#ef4444" : m.juicio === "perdida" ? "#57534e" : "#fbbf24";
+      g.fillStyle = "rgba(120,53,15,.85)"; g.beginPath(); g.arc(x, yy, esp * 0.2, 0, Math.PI * 2); g.fill(); flecha(x, yy, esp * 0.28, m.dir, col, m.juicio === "perdida" ? 0.4 : 1, "#451a03"); });
+    if (turnoYo) {   // casilla de REMIX y de POSE
+      const xr = x0 + r.A * u, xp = x0 + (r.A + 1) * u, cercaR = Math.abs(t - r.remixT) < r.b * 0.6, cercaP = Math.abs(t - r.poseT) < r.b * 0.6;
+      rrect(xr - esp * 0.36, y - esp * 0.36, esp * 0.72, esp * 0.72, 12, r.remix && r.remix.dir !== undefined ? COL_DIR[r.remix.dir] : cercaR ? "#fb923c" : "#3f1d0b", "#fb923c");
+      g.font = `900 ${esp * 0.24}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.fillText(r.remix && r.remix.dir !== undefined ? DIRS[r.remix.dir] : "REMIX", xr, y + 1);
+      rrect(xp - esp * 0.36, y - esp * 0.36, esp * 0.72, esp * 0.72, 12, r.pose === "perfecto" || r.pose === "bien" ? "#ec4899" : cercaP ? "#f472b6" : "#3b0a24", "#f472b6");
+      g.font = `900 ${esp * 0.34}px system-ui`; g.fillStyle = "#fff"; g.fillText("★", xp, y - 4); g.font = `800 ${esp * 0.15}px system-ui`; g.fillText("ESPACIO", xp, y + 18);
+      if (r.ataques.has("espejo")) { g.font = "900 16px system-ui"; g.fillStyle = "#f9a8d4"; g.fillText("🪞 ESPEJO: presiona la flecha CONTRARIA", 640, y + 86); }
+    }
+    if (cx !== null && t < (turnoYo ? r.poseT + r.b * 0.5 : r.bossFin)) { g.fillStyle = turnoYo ? "#4ade80" : "#c4b5fd"; if (esperando) { g.globalAlpha = 0.75 + 0.25 * Math.pow(1 - (((off % 1) + 1) % 1), 2); g.fillRect(cx - 3, y - 46, 6, 92); } g.beginPath(); g.moveTo(cx - 9, y - 58); g.lineTo(cx + 9, y - 58); g.lineTo(cx, y - 46); g.fill(); g.fillRect(cx - 1.5, y - 46, 3, 92); g.globalAlpha = 1; }
+    // cuenta regresiva 3, 2, 1 antes de tu turno
+    if (t >= r.pIni - 3 * r.b && t < r.pIni + r.b * 0.6) { const falta = (r.pIni - t) / r.b, n = Math.ceil(falta), q = n > 0 ? 1 - (falta - (n - 1)) : (t - r.pIni) / (r.b * 0.6), txt = n > 0 ? String(n) : "¡YA!";
+      const sc = 1.5 - Math.min(1, q * 3) * 0.5, col = n === 3 ? "#f87171" : n === 2 ? "#fbbf24" : n === 1 ? "#4ade80" : "#fff";
+      g.save(); g.globalAlpha = n > 0 ? 1 - Math.max(0, q - 0.75) / 0.25 : 1 - q; g.translate(yo.x, 300); g.scale(sc, sc); g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `900 ${n > 0 ? 96 : 64}px system-ui`; g.lineWidth = 14; g.strokeStyle = "#0a0510"; g.strokeText(txt, 0, 0); g.fillStyle = col; g.fillText(txt, 0, 0); g.restore(); }
+    g.font = "800 15px system-ui"; g.textAlign = "center"; g.fillStyle = turnoYo ? "#86efac" : "#c4b5fd"; g.fillText(turnoYo ? "TU TURNO · cópialo al ritmo" : "Mira lo que hace Axel…", 640, y + 64);
+  }
+  function rrect(x, y, w, h, r, fill, borde) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fillStyle = fill; g.fill(); if (borde) { g.lineWidth = 3; g.strokeStyle = borde; g.stroke(); } }
+  function dibujarBarra(now, golpe) {
+    barraVis = lerp(barraVis, barra, 0.15);
+    const x0 = 240, w = 800, y = 34, h = 34, mid = x0 + w / 2, pos = mid + barraVis / 100 * w / 2;
+    rrect(x0 - 6, y - 6, w + 12, h + 12, 20, "#0a0510", fase2 ? "#facc15" : "#7c3aed");
+    g.save(); g.beginPath(); g.roundRect ? g.roundRect(x0, y, w, h, 16) : g.rect(x0, y, w, h); g.clip();
+    const gv = g.createLinearGradient(x0, 0, pos, 0); gv.addColorStop(0, "#15803d"); gv.addColorStop(1, "#4ade80"); g.fillStyle = gv; g.fillRect(x0, y, pos - x0, h);
+    const gm = g.createLinearGradient(pos, 0, x0 + w, 0); gm.addColorStop(0, fase2 ? "#facc15" : "#a78bfa"); gm.addColorStop(1, fase2 ? "#b45309" : "#5b21b6"); g.fillStyle = gm; g.fillRect(pos, y, x0 + w - pos, h);
+    g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(x0, y, w, h * 0.35);
+    for (let i = 1; i < 10; i++) { g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x0 + i * w / 10 - 1, y, 2, h); }
+    g.restore();
+    g.fillStyle = "#fff"; g.fillRect(mid - 1.5, y - 8, 3, h + 16);
+    const fx = CFG.fase2En; if (!fase2) { const xf = mid + fx / 100 * w / 2; g.fillStyle = "#facc15"; g.fillRect(xf - 1, y, 2, h); g.font = "800 11px system-ui"; g.textAlign = "center"; g.fillText("👑", xf, y + h + 12); }
+    const rad = 22 + golpe * 4; g.beginPath(); g.arc(pos, y + h / 2, rad, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 4; g.strokeStyle = "#0a0510"; g.stroke();
+    g.font = "900 20px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#0a0510"; g.fillText(barraVis >= 0 ? "🕺" : "🐦", pos, y + h / 2 + 1);
+    g.font = "900 22px system-ui"; g.lineWidth = 6; g.strokeStyle = "#0a0510";
+    g.textAlign = "right"; g.strokeText("TÚ", x0 - 18, y + h / 2); g.fillStyle = "#4ade80"; g.fillText("TÚ", x0 - 18, y + h / 2);
+    g.textAlign = "left"; g.strokeText("AXEL", x0 + w + 18, y + h / 2); g.fillStyle = fase2 ? "#facc15" : "#c4b5fd"; g.fillText("AXEL", x0 + w + 18, y + h / 2);
+    g.textAlign = "center"; g.font = "800 13px system-ui"; g.fillStyle = "#e5e7eb"; g.fillText("ESTILO", mid, y + h + 14);
+  }
+  function dibujarMenu(now) {
+    g.fillStyle = "rgba(5,2,10,.78)"; g.fillRect(0, 0, VW, VH);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "900 64px system-ui"; g.lineWidth = 12; g.strokeStyle = "#0a0510"; const tt = "DUELO DE ESTILO"; g.strokeText(tt, 640, 140);
+    const gr = g.createLinearGradient(380, 0, 900, 0); gr.addColorStop(0, "#4ade80"); gr.addColorStop(0.5, "#fde047"); gr.addColorStop(1, "#c084fc"); g.fillStyle = gr; g.fillText(tt, 640, 140);
+    g.font = "900 28px system-ui"; g.fillStyle = "#c4b5fd"; g.fillText("vs 🐦 AXEL HURTADO NICOLÁS · POST-GAME", 640, 192);
+    const lin = ["Axel baila una secuencia → tú la copias AL RITMO con ← ↓ ↑ → (o WASD)",
+      "Después de copiar: 1 tiempo de REMIX (cualquier flecha distinta = más estilo)",
+      "y luego la POSE: ESPACIO justo en el tiempo ★",
+      "Pasos seguidos sin fallar suben el multiplicador (hasta ×2)",
+      "Llena la barra de estilo hasta tu lado para ganar. Si llega al lado de Axel, pierdes.",
+      "Ojo con sus trucos: 🌀 flechas que giran · 🎯 flecha ruleta · 🍞 migajas · ⏩ doble tiempo · 🫳 roba-pasos · 👻 fantasmas",
+      "Al llegar a 👑 Axel se quita la cabeza de la botarga y entra en MODO BAILE..."];
+    g.font = "600 19px system-ui"; g.fillStyle = "#e5e7eb"; lin.forEach((l, i) => g.fillText(l, 640, 262 + i * 34));
+    const p = 0.5 + 0.5 * Math.sin(now / 250); rrect(500, 520, 280, 64, 20, `rgba(34,197,94,${0.75 + p * 0.25})`, "#0a0510");
+    g.font = "900 30px system-ui"; g.fillStyle = "#fff"; g.fillText("¡A BAILAR!", 640, 553);
+    if (!rola) { g.font = "800 16px system-ui"; g.fillStyle = rolaError ? "#f87171" : "#fde047"; g.fillText(rolaError ? "No cargó la rola (abre esto con Live Server y revisa Musica/funky-uncle.mp3)" : ac ? "Cargando la rola…" : "Haz clic para cargar la rola", 640, 500); }
+    g.font = "700 16px system-ui"; g.fillStyle = "#9ca3af"; g.fillText("Enter / clic para empezar · P = modo práctica: " + (practica ? "SÍ" : "NO") + " · usa audífonos 🎧" + (VOLVER ? " · Esc = volver" : ""), 640, 612);
+  }
+  function dibujarFin(now) {
+    const q = Math.min(1, (now - finT) / 800); g.fillStyle = `rgba(5,2,10,${0.6 * q})`; g.fillRect(0, 0, VW, VH);
+    g.save(); g.globalAlpha = q; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "900 72px system-ui"; g.lineWidth = 14; g.strokeStyle = "#0a0510"; const tt = finGano ? (finProeza ? "¡SUPERASTE LA PROEZA!" : "¡GANASTE EL DUELO!") : (finProeza ? "LA PROEZA TE GANÓ" : "AXEL TE HUMILLÓ"); g.strokeText(tt, 640, 250); g.fillStyle = finGano ? "#fde047" : "#f87171"; g.fillText(tt, 640, 250);
+    g.font = "800 24px system-ui"; g.fillStyle = "#fff"; g.fillText(finGano ? (finProeza ? "«…Rrrú. Eres el rey de la pista. Te lo ganaste.» — Axel Hurtado Nicolás" : "«No manches… ni sin la botarga te gané. Tienes estilo.» — Axel Hurtado Nicolás") : (finProeza ? `«Casi, compa. Casi.» — Axel Hurtado Nicolás  (${FIN ? FIN.aciertos + "/" + FIN.pPasos.length : ""})` : "«Ni la paloma más chafa baila tan mal, compa.» — Axel Hurtado Nicolás"), 640, 320);
+    g.font = "700 20px system-ui"; g.fillStyle = "#e5e7eb"; g.fillText(`Rondas: ${nRonda} · Mejor combo: ${mejorCombo}${fase2 ? " · llegaste al MODO BAILE" : ""}`, 640, 370);
+    g.fillStyle = "#9ca3af"; g.fillText(VOLVER ? "R = revancha · Enter = volver al salón de baile" : "Enter / R = otra vez · Esc = menú", 640, 420); g.restore();
+    if (finGano && Math.random() < 0.4) chispas(azar(200, 1080), azar(0, 200), 3);
+  }
+
+  /* ---------------- MENÚ DE DEBUG (F2) ---------------- */
+  let dbgForzar = null, dbgBot = false;
+  const dbg = document.createElement("div"); dbg.id = "dbg"; dbg.style.cssText = "position:fixed;right:10px;top:10px;z-index:9;background:rgba(10,5,16,.92);border:2px solid #f97316;border-radius:12px;padding:10px;color:#fff;font:600 13px system-ui;display:none;width:230px";
+  dbg.innerHTML = `<div style="font-weight:900;margin-bottom:6px">🛠️ DEBUG (F2)</div>
+    <button data-a="empezar">▶️ Empezar / reiniciar</button><button data-a="baile">🕺 Ir a Modo Baile</button><button data-a="ganar">🏆 Ganar (→ proeza)</button>
+    <button data-a="proeza">🔥 Saltar directo a la PROEZA</button><button data-a="perder">💀 Perder</button><button data-a="victoria">🎉 Ver victoria + bailecito</button>
+    <button data-a="mas">➕ +20 estilo</button><button data-a="menos">➖ −20 estilo</button><button data-a="bot">🤖 Auto-jugar: NO</button><button data-a="practica">🧸 Práctica: NO</button>
+    <label style="display:block;margin-top:6px">Forzar truco: <select id="dbgTruco" style="width:100%"><option value="">(al azar)</option>${["giro", "ruleta", "migajas", "ritmo", "roba", "fantasma", "volteo"].map(x => `<option>${x}</option>`).join("")}</select></label>
+    <div id="dbgInfo" style="margin-top:6px;font:500 11px monospace;color:#cbd5e1"></div>`;
+  document.body.appendChild(dbg);
+  dbg.querySelectorAll("button").forEach(b => { b.style.cssText = "display:block;width:100%;margin:3px 0;padding:6px;border:0;border-radius:8px;background:#3b0764;color:#fff;font:700 12px system-ui;cursor:pointer;text-align:left"; });
+  dbg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; audio(); const a = b.dataset.a;
+    if (a === "empezar") empezar();
+    if (a === "baile" && estado === "jugando") barra = Math.max(barra, CFG.fase2En + 1);
+    if (a === "ganar" && estado === "jugando") barra = 100;
+    if (a === "proeza") { if (estado !== "jugando") empezar(); if (estado === "jugando") { fase2 = true; sinCabezaDesde = 0; iniciarFinale(); } }
+    if (a === "perder" && estado === "jugando") barra = -100;
+    if (a === "victoria" && estado !== "victoria") { if (estado === "menu" || estado === "fin") empezar(); iniciarVictoria(); }
+    if (a === "mas") barra = acot(barra + 20, -100, 100); if (a === "menos") barra = acot(barra - 20, -100, 100);
+    if (a === "bot") { dbgBot = !dbgBot; b.textContent = "🤖 Auto-jugar: " + (dbgBot ? "SÍ" : "NO"); }
+    if (a === "practica") { practica = !practica; b.textContent = "🧸 Práctica: " + (practica ? "SÍ" : "NO"); }
+    b.blur(); });
+  dbg.querySelector("#dbgTruco").addEventListener("change", e => { dbgForzar = e.target.value || null; e.target.blur(); });
+  addEventListener("keydown", e => { if (e.code === "F2") { e.preventDefault(); dbg.style.display = dbg.style.display === "none" ? "block" : "none"; } });
+  const BOT_TECLA = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"], botYa = new WeakSet();
+  function botJugar() {
+    if (!dbgBot || !ac) return; const t = ac.currentTime, ev = c => dispatchEvent(new KeyboardEvent("keydown", { code: c }));
+    const lista = estado === "finale" && FIN ? FIN.pPasos.map(p => [p, p.dir]) : estado === "jugando" && ronda ? ronda.pPasos.filter(p => !p.fake).map((p, i) => [p, (ronda.ataques.has("espejo") || ronda.volteados.has(ronda.pPasos.indexOf(p))) ? 3 - p.dir : p.dir]) : [];
+    lista.forEach(([p, d]) => { if (!p.juicio && !botYa.has(p) && Math.abs(t - p.t) < 0.02) { botYa.add(p); ev(BOT_TECLA[d]); } });
+    if (estado === "jugando" && ronda) { const r = ronda; if (!r.remix && !botYa.has(r) && Math.abs(t - r.remixT) < 0.02) { botYa.add(r); ev(BOT_TECLA[Math.floor(Math.random() * 4)]); }
+      if (!r.pose && Math.abs(t - r.poseT) < 0.02) ev("Space"); }
+  }
+  setInterval(botJugar, 4);
+  function cuadro(now) {
+    if (dbg.style.display !== "none") { const el = dbg.querySelector("#dbgInfo"); el.textContent = `estado: ${estado} · ronda ${ronda ? ronda.n : "-"} · barra ${Math.round(barra)}${FIN ? ` · proeza ${FIN.aciertos}/${FIN.pPasos.length}` : ""}`; }
+    const dt = Math.min(0.05, (now - ultimo) / 1000); ultimo = now;
+    actualizar(dt); dibujar(now, dt);
+    requestAnimationFrame(cuadro);
+  }
+  requestAnimationFrame(cuadro);
+})();
+</script>
+</body>
+</html>

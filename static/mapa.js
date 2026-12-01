@@ -50,16 +50,33 @@ const BASE = {
   musicaMecha: "Musica/exo-mechs.mp3",          // Gran Hocico mecánico (segunda fase del coliseo)
   musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Vive
   musicaRexi: "Musica/stains-of-time.mp3",      // pelea contra Rexi en la sala de estudio
-  musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Mario (Stream Meme Messiah)
+  musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Luigi (Stream Meme Messiah)
   musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Vive (misión «El Mata Bebés»; cámbiala por la que quieras)
   urlBarberia: "barberia-jp.html",             // la pelea contra JP vive en otro archivo, junto a la página del juego
+  urlBaile: "duelo-baile.html",                 // post-game: el duelo de estilo contra Axel Hurtado Nicolás (la Paloma 12) (otro archivo, junto a la página del juego)
+  musicaBaile: "Musica/invincible.mp3",          // salón de baile (abajo del gimnasio) · DEAF KEV - Invincible
+  videoBaile: "Videos/vato-bailando.mp4",        // las pantallas del salón de baile
   urlPlano: "plano-espiritual.html",            // misión final: el plano espiritual de David Pro (otro archivo, junto a la página del juego)
   // Videos de la tele gigante de la explanada (primer piso): se repiten en bucle y cambian cada que regresas al piso
-  videosTele: ["Videos/tele-1.mp4", "Videos/tele-2.mp4", "Videos/tele-3.mp4", "Videos/tele-4.mp4", "Videos/tele-5.mp4", "Videos/tele-6.mp4", "Videos/tele-7.mp4"],
+  videosTele: ["Videos/tele-1.mp4", "Videos/tele-2.mp4", "Videos/tele-3.mp4", "Videos/tele-4.mp4", "Videos/tele-5.mp4", "Videos/tele-6.mp4", "Videos/tele-7.mp4", "Videos/tele-8.mp4"],
   musicaPesca: ["Musica/pesca-park-area.mp3", "Musica/pesca-feel-the-heat.mp3"],   // suenan (turnándose) mientras juegas Fishing!
   musicaPianoMedium: "Musica/in-the-pool.mp3",  // piano del balcón · Medium
   musicaPiano: "Musica/eulogy-for-the-ego.mp3",  // piano del balcón · Hard
   musicaPianoInsane: "Musica/freedom-dive.mp3",  // piano del balcón · Insane
+  musicaPianoSoul: "Musica/soul-within-dreamcore.mp3",  // piano del balcón · Soul Within Dreamcore (juego libre)
+  musicaPianoZelda: "Musica/zeldas-lullaby.mp3",  // piano del balcón · Zelda's Lullaby (juego libre)
+  musicaPianoNhelv: "Musica/nhelv.mp3",  // piano del balcón · Nhelv (juego libre)
+  // Texturas del piso: imagen que se repite y cuántas unidades del mundo mide cada repetición (sombra: 0 a 1, la oscurece)
+  texturas: {
+    cuarzo: { url: "Texturas/cuarzo.jpg", mide: 1.5 },   // explanada, balcón, cafetería y baños
+    cuarzoOscuro: { url: "Texturas/cuarzo.jpg", mide: 1.5, sombra: 0.22 },   // Loxo
+    madera: { url: "Texturas/madera.jpg", mide: 3.5 },   // salones
+    asfalto: { url: "Texturas/asfalto.jpg", mide: 5 },   // exterior: estacionamiento y frente de la escuela
+  },
+  // Banca de herrería del estacionamiento (silla de guardado): imagen con fondo transparente y cuántas se ponen en fila
+  bancaVerde: { url: "Texturas/banca-verde.png", piezas: 2 },
+  // Logotipo en el piso del Loxo: centro y ancho en coordenadas del plano del primer piso
+  logoOxxo: { url: "Texturas/oxxo-logo.png", x: 16.45, y: 21.45, ancho: 2.2 },
   claveColiseo: "espacio.coliseo.v1",
   claveDispositivo: "espacio.dispositivo.v1",
   clavePistola: "espacio.pistola.v1",
@@ -143,9 +160,7 @@ const MUNDO_TECMILENIO = {
     { t: "tapete", x: 16.2, y: 12.2, r: 1.9, color: "#cfc3a4", solo2d: false },
     { t: "extintor", x: 31.2, y: 6.6 },
     // Patio nuevo, al cruzar la puerta de la entrada
-    { t: "planta", x: 3.0, y: 24.4, s: 1.2 },
-    { t: "planta", x: 29.0, y: 24.4, s: 1.2 },
-    { t: "planta", x: 16.0, y: 33.0, s: 1.5 },
+    // (el patio ahora tiene pasto, árboles y arbustos: se construyen en construir())
   ],
 };
 
@@ -153,7 +168,7 @@ const MUNDO_TECMILENIO = {
    3. UTILIDADES
    =================================================================================== */
 const S2 = 40, TAU = Math.PI * 2;
-const NOMBRE_HOCICO = "La Aglomeracion De Mayte Y Don Carlos";      // nombre del jefe final del coliseo (cámbialo aquí)
+const NOMBRE_HOCICO = "La Aglomeracion De Mayrrano Y Don Carlos";      // nombre del jefe final del coliseo (cámbialo aquí)
 
 const cacheTono = new Map();
 function tono(hex, f) {
@@ -196,6 +211,96 @@ function patronMadera(g) {                                     // tablones de ma
     x.fillStyle = ESTILO.juntaMadera; x.fillRect(0, f * 16 + 15, 160, 1.5); }
   PATRON_MADERA = g.createPattern(cv, "repeat"); return PATRON_MADERA;
 }
+
+/* ---------- Texturas de piso generadas en código (estilo caricatura; no dependen de imágenes) ---------- */
+const PATRONES_PISO = {};
+function rngTex(sem) { let s = sem >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function varia(h, k) { const [r, g, b] = hexRgb(h); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+// pinta algo que puede cruzar el borde del mosaico en sus 9 copias, para que la textura no tenga costuras
+function envuelto(N, fn) { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) fn(dx, dy); }
+const RECETAS_PISO = {
+  // Mosaico de terrazo: losas de 1 m con tonos apenas distintos, granitos de colores y junta
+  mosaico: (x, N, r, o) => {
+    const t = N / 4;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      x.fillStyle = varia(o.base, 0.975 + r() * 0.04); x.fillRect(i * t, j * t, t, t);
+      x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(i * t + 2, j * t + 2, t - 4, 2);
+    }
+    const motas = o.motas || ["#b9ab98", "#9fa7ad", "#c8b59c", "#d8cdbd"];
+    for (let k = 0; k < N * N / 55; k++) { x.fillStyle = motas[k % motas.length]; x.globalAlpha = 0.35 + r() * 0.4; const s = 0.8 + r() * 1.6; x.fillRect(r() * N, r() * N, s, s); }
+    x.globalAlpha = 1; x.fillStyle = o.junta;
+    for (let i = 0; i < 4; i++) { x.fillRect(i * t, 0, 1.4, N); x.fillRect(0, i * t, N, 1.4); }
+  },
+  // Asfalto: gris con grano, manchas de aceite y grietitas
+  asfalto: (x, N, r) => {
+    x.fillStyle = "#6c7177"; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < 7; k++) { const cx = r() * N, cy = r() * N, R = 18 + r() * 40, osc = r() < 0.5;
+      envuelto(N, (dx, dy) => { const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, R); g.addColorStop(0, osc ? "rgba(40,42,46,.13)" : "rgba(150,155,160,.10)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(cx + dx - R, cy + dy - R, R * 2, R * 2); }); }
+    for (let k = 0; k < N * N / 9; k++) { const v = r(); x.fillStyle = v < 0.45 ? "rgba(40,42,46,.55)" : v < 0.9 ? "rgba(160,165,170,.5)" : "rgba(220,220,215,.6)"; const s = r() < 0.85 ? 1 : 2; x.fillRect(Math.floor(r() * N), Math.floor(r() * N), s, s); }
+    x.strokeStyle = "rgba(35,36,40,.5)"; x.lineWidth = 1.2; x.lineCap = "round";
+    for (let k = 0; k < 3; k++) { let px = r() * N, py = r() * N; const pts = [[px, py]]; for (let s = 0; s < 6; s++) { px += (r() - 0.3) * 22; py += (r() - 0.5) * 22; pts.push([px, py]); }
+      envuelto(N, (dx, dy) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a + dx, b + dy) : x.moveTo(a + dx, b + dy)); x.stroke(); }); }
+  },
+  // Banqueta de concreto: losas grandes con juntas y grano fino
+  concreto: (x, N, r, o) => {
+    x.fillStyle = o.base; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < N * N / 14; k++) { x.fillStyle = r() < 0.5 ? "rgba(0,0,0,.10)" : "rgba(255,255,255,.22)"; x.fillRect(Math.floor(r() * N), Math.floor(r() * N), 1, 1); }
+    const t = N / 2; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.05})`; x.fillRect(i * t, j * t, t, t); }
+    x.fillStyle = o.junta; for (let i = 0; i < 2; i++) { x.fillRect(i * t, 0, 2, N); x.fillRect(0, i * t, N, 2); }
+    x.fillStyle = "rgba(255,255,255,.25)"; for (let i = 0; i < 2; i++) { x.fillRect(i * t + 2, 0, 1, N); x.fillRect(0, i * t + 2, N, 1); }
+  },
+  // Azulejo de baño: cuadritos brillosos con junta blanca
+  azulejo: (x, N, r, o) => {
+    const n = 8, t = N / n;
+    x.fillStyle = o.junta; x.fillRect(0, 0, N, N);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const col = (i + j) % 2 ? o.a : o.b; x.fillStyle = varia(col, 0.97 + r() * 0.05); x.fillRect(i * t + 1, j * t + 1, t - 2, t - 2);
+      x.fillStyle = "rgba(255,255,255,.45)"; x.fillRect(i * t + 2, j * t + 2, t - 6, 1.5); x.fillRect(i * t + 2, j * t + 2, 1.5, t - 6);
+    }
+  },
+  // Pasto: verde con brizna
+  pasto: (x, N, r) => {
+    x.fillStyle = "#5aa64f"; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < 10; k++) { const cx = r() * N, cy = r() * N, R = 14 + r() * 26; envuelto(N, (dx, dy) => { const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, R); g.addColorStop(0, r() < 0.5 ? "rgba(40,110,45,.35)" : "rgba(150,205,95,.3)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(cx + dx - R, cy + dy - R, R * 2, R * 2); }); }
+    x.lineWidth = 1.3; x.lineCap = "round";
+    for (let k = 0; k < N * N / 40; k++) { const px = r() * N, py = r() * N, h = 3 + r() * 4, v = r(); x.strokeStyle = v < 0.5 ? "#3f8a3a" : v < 0.85 ? "#77c060" : "#a6dc7c";
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 3, py - h); x.stroke(); }
+  },
+  // Hule de gimnasio: negro/gris con motitas de colores
+  hule: (x, N, r, o) => {
+    x.fillStyle = o.base; x.fillRect(0, 0, N, N);
+    const cs = ["rgba(255,255,255,.35)", "rgba(96,165,250,.55)", "rgba(250,204,21,.45)", "rgba(0,0,0,.25)"];
+    for (let k = 0; k < N * N / 30; k++) { x.fillStyle = cs[k % 4]; x.fillRect(r() * N, r() * N, 1.5, 1.5); }
+    x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(0, 0, N, 1.5); x.fillRect(0, 0, 1.5, N);
+  },
+};
+// nombre → [receta, tamaño en px del mosaico (40 px = 1 m), opciones]
+const PISOS_PROC = {
+  mosaico: ["mosaico", 160, { base: "#f7f6f2", junta: "rgba(70,60,55,.22)" }],
+  mosaicoCrema: ["mosaico", 160, { base: "#ece4d0", junta: "rgba(90,70,50,.22)" }],
+  marmol: ["mosaico", 120, { base: "#dfe3e4", junta: "rgba(60,70,80,.25)", motas: ["#9aa5ab", "#b8c0c4", "#c9cfd2", "#8d969b"] }],
+  marmolOscuro: ["mosaico", 120, { base: "#a9a6a2", junta: "rgba(40,35,30,.3)" }],
+  asfalto: ["asfalto", 256, {}],
+  concreto: ["concreto", 160, { base: "#cfc9bd", junta: "rgba(90,80,65,.4)" }],
+  concretoGris: ["concreto", 160, { base: "#8f8c86", junta: "rgba(40,38,35,.4)" }],
+  concretoOscuro: ["concreto", 160, { base: "#5c5a57", junta: "rgba(20,18,16,.45)" }],
+  azulejoAzul: ["azulejo", 160, { a: "#cfe6f3", b: "#e9f4fa", junta: "#f8fbfc" }],
+  azulejoGris: ["azulejo", 80, { a: "#cbd5e1", b: "#e2e8f0", junta: "#f8fafc" }],
+  azulejoRosa: ["azulejo", 160, { a: "#f6d4df", b: "#fcebf1", junta: "#fdf7f9" }],
+  pasto: ["pasto", 200, {}],
+  hule: ["hule", 80, { base: "#8b95a1" }],
+};
+function patronPiso(nombre, g = null) {
+  if (PATRONES_PISO[nombre]) return PATRONES_PISO[nombre];
+  const def = PISOS_PROC[nombre]; if (!def) return null;
+  const [receta, N, o] = def, cv = document.createElement("canvas"); cv.width = cv.height = N;
+  const x = cv.getContext("2d"); RECETAS_PISO[receta](x, N, rngTex(nombre.length * 977 + N), o);
+  PATRONES_PISO[nombre] = (g || cv.getContext("2d")).createPattern(cv, "repeat");
+  return PATRONES_PISO[nombre];
+}
+// colores lisos de piso que, con el estilo caricatura, se cambian por textura
+const COLOR_A_PISO = { "#f7f6f2": "mosaico", "#e8e1cf": "mosaicoCrema", "#8f8c86": "concretoGris", "#5c5a57": "concretoOscuro", "#d9dfd8": "hule", "#7d8389": "asfalto" };
 
 /* ===================================================================================
    4. AVATAR (dibujo chibi en pantalla; se usa en el mundo, en sillas y en la vista previa)
@@ -881,7 +986,7 @@ function montar(raiz, opciones = {}) {
   NPC_JP.hit = [NPC_JP.x - 1.2, NPC_JP.y - 1.2, NPC_JP.x + 1.2, NPC_JP.y + 1.2];
   NPC_JP.alHablar = () => abrirJP();
   // Mesita de la tienda "Merma de JP": aparece cuando derrotas al Centinela del patio
-  const TIENDA_MERMA = { id: "tienda-merma", nombre: "Merma de JP", etiquetaAccion: "Ver tienda", x: NPC_JP.x - 2.2, y: NPC_JP.y + 0.8 };
+  const TIENDA_MERMA = { id: "tienda-merma", nombre: "Merma de JP", etiquetaAccion: "Ver tienda", x: NPC_JP.x - 3.0, y: NPC_JP.y + 0.8 };
   TIENDA_MERMA.zona = [TIENDA_MERMA.x - 1.4, TIENDA_MERMA.y - 1.2, TIENDA_MERMA.x + 1.4, TIENDA_MERMA.y + 1.4];
   TIENDA_MERMA.ancla = [TIENDA_MERMA.x, TIENDA_MERMA.y + 1.0];
   TIENDA_MERMA.hit = [TIENDA_MERMA.x - 0.9, TIENDA_MERMA.y - 0.8, TIENDA_MERMA.x + 0.9, TIENDA_MERMA.y + 0.8];
@@ -942,6 +1047,11 @@ function montar(raiz, opciones = {}) {
     cv.className = "ee-retrato";
     cv.style.width = "142px"; cv.style.height = "142px";
     const g = cv.getContext("2d");
+    if (ap.spriteAxel && IMG_AXEL.complete && IMG_AXEL.naturalWidth) {     // Axel: busto de la botarga (cuadro del saludo)
+      const k = 5 + Math.floor(performance.now() / 300) % 4;
+      g.drawImage(IMG_AXEL, k * 400 + 80, 50, 240, 240, 0, 0, cv.width, cv.height);
+      return cv;
+    }
     if (ap.spriteJP && jpListo()) {                        // JP: busto recortado de su dibujo (cabeza y torso)
       const sw = IMG_JP.naturalWidth, sh = sw * 1.3, dw = cv.height * sw / sh;   // cabeza y torso, sin deformar
       g.drawImage(IMG_JP, 0, 0, sw, sh, (cv.width - dw) / 2, 0, dw, cv.height);
@@ -991,7 +1101,7 @@ function montar(raiz, opciones = {}) {
       Misiones.hablo(opciones.npcId);
       const base = opciones;   // copia fija: "Hablar de otra cosa" debe abrir el diálogo normal, no el de la misión
       const m = Misiones.dialogo(opciones.npcId, () => dialogoPersonaje(dlg, { ...base, sinMision: true }));
-      const lm = lineasConMayte(opciones.npcId);                         // con Mayte al lado, todos reaccionan
+      const lm = lineasConMayte(opciones.npcId);                         // con Mayrrano al lado, todos reaccionan
       if (m) opciones = { ...opciones, ...m, paginas: lm && LINEAS_CON_MAYTE[opciones.npcId] && !Misiones.completa("mayte2x1") ? [...lm, ...m.paginas] : m.paginas };
       else if (lm) opciones = { ...opciones, paginas: lm };
     }
@@ -1218,8 +1328,8 @@ function montar(raiz, opciones = {}) {
         opciones: ["Ruido de licuadora", "Lo-fi de calculadora (de Tavo)", "Audio de Hormiga gritando"] },
       { titulo: "Ponle título al video", tipo: "elegir", etiqueta: "T Título", correcta: "POR QUÉ NINTENDO ES OBJETIVAMENTE SUPERIOR",
         opciones: ["Video sin título (1)", "asdfghjk", "POR QUÉ NINTENDO ES OBJETIVAMENTE SUPERIOR"] },
-      { titulo: "Elige la miniatura", tipo: "elegir", etiqueta: "▣ Miniatura", correcta: "Gabo mamadísimo",
-        opciones: ["Pantalla negra", "Gabo mamadísimo", "Foto borrosa del techo"] },
+      { titulo: "Elige la miniatura", tipo: "elegir", etiqueta: "▣ Miniatura", correcta: "Gaby mamadísima",
+        opciones: ["Pantalla negra", "Gaby mamadísima", "Foto borrosa del techo"] },
     ];
     const barajar = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
     let paso = 0, restante = TOTAL, fin = false, ultimo = performance.now(), opcionesPaso = barajar(CLIPS.slice());
@@ -2320,7 +2430,7 @@ function montar(raiz, opciones = {}) {
     vuelta.searchParams.set("jpx", jug.x.toFixed(2)); vuelta.searchParams.set("jpy", jug.y.toFixed(2));   // tu lugar viaja en el enlace de regreso
     destino.searchParams.set("volver", vuelta.href);
     try { destino.searchParams.set("av", JSON.stringify(avatar)); if (armaId) destino.searchParams.set("arma", armaId); } catch (e) {}   // el mismo personaje del mapa (y su arma)
-    try {                                                            // ►► tus ACCESORIOS y la TORTA de Mayte viajan a la pelea (la comida no: en la pelea de JP no cura)
+    try {                                                            // ►► tus ACCESORIOS y la TORTA de Mayrrano viajan a la pelea (la comida no: en la pelea de JP no cura)
       if (accesorios.equipados.length) destino.searchParams.set("acc", accesorios.equipados.join(","));
       if (tieneTorta()) destino.searchParams.set("torta", String(Math.max(0, Math.round(tortaListaEn - performance.now()))));
     } catch (e) {}
@@ -2709,7 +2819,7 @@ function montar(raiz, opciones = {}) {
   function aplicarVolumen() {
     if (sfxGain) sfxGain.gain.value = volumen.sfx;
     if (musicaJefe) musicaJefe.volume = volumen.musica;
-    if (audioUltra) audioUltra.volume = acotar(0.85 * volumen.sfx, 0, 1);
+    if (audioUltra) audioUltra.volume = acotar(0.35 * volumen.sfx, 0, 1);
   }
   /* ---- Baños: cada intento suena a pedo; 10 % de probabilidad de tirar una popocita ---- */
   const CLAVE_POPO = "espacio.popos.v1";
@@ -2761,9 +2871,9 @@ function montar(raiz, opciones = {}) {
       const osc = ctx.createOscillator(); osc.type = "sawtooth";
       osc.frequency.setValueAtTime(1900, ahora);
       osc.frequency.exponentialRampToValueAtTime(220, ahora + 0.18);
-      const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 2600;
+      const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 1400;
       const ganancia = ctx.createGain();
-      ganancia.gain.setValueAtTime(0.3, ahora); ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.2);
+      ganancia.gain.setValueAtTime(0.07, ahora); ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.2);   // (más bajito)
       osc.connect(filtro); filtro.connect(ganancia); ganancia.connect(salidaSfx(ctx));
       osc.start(ahora); osc.stop(ahora + 0.2);
       return;
@@ -2796,9 +2906,9 @@ function montar(raiz, opciones = {}) {
     const lfo = ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.setValueAtTime(14, ahora);
     const lfoGan = ctx.createGain(); lfoGan.gain.setValueAtTime(40, ahora);
     lfo.connect(lfoGan); lfoGan.connect(osc.frequency);
-    const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 2200;
+    const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 1100;
     const ganancia = ctx.createGain();
-    ganancia.gain.setValueAtTime(0, ahora); ganancia.gain.linearRampToValueAtTime(0.22, ahora + 0.06);
+    ganancia.gain.setValueAtTime(0, ahora); ganancia.gain.linearRampToValueAtTime(0.05, ahora + 0.06);   // zumbido del rayo cargado (más bajito)
     osc.connect(filtro); filtro.connect(ganancia); ganancia.connect(salidaSfx(ctx));
     osc.start(ahora); lfo.start(ahora);
     nodoCarga = { osc, lfo, ganancia, ctx };
@@ -2870,10 +2980,10 @@ function montar(raiz, opciones = {}) {
     try {
       if (audioUltra) { audioUltra.pause(); }
       audioUltra = new Audio(AUDIO_RAYO_P);
-      audioUltra.volume = acotar(0.85 * volumen.sfx, 0, 1);
+      audioUltra.volume = acotar(0.35 * volumen.sfx, 0, 1);
       audioUltra.play().catch(() => {});
     } catch (e) { /* si el navegador bloquea el audio, el rayo sigue funcionando igual */ }
-    avisar("¡Rayo de energía al máximo! Pulsa ESPACIO justo cuando las barras toquen la línea.");
+    avisar(`¡Rayo de energía al máximo! Pulsa ${window.mandoTexto?.("A") || "ESPACIO"} justo cuando las barras toquen la línea.`);
     anunciar("Rayo de energía máximo activado. Minijuego de ritmo: pulsa espacio cuando las barras lleguen a la línea.");
   }
   function cancelarRayoUltra(msj) {
@@ -2968,7 +3078,7 @@ function montar(raiz, opciones = {}) {
     g.textAlign = "center";
     if (r.t < RITMO_GRACIA) { g.font = "700 12px system-ui"; g.fillStyle = "#ffd6d2"; g.fillText(`¡Prepárate! ${(RITMO_GRACIA - r.t).toFixed(1)}`, W2 / 2, carril.y0 + 30); }
     if (r.t - r.flash < 0.45) { g.font = "900 20px system-ui"; g.fillStyle = "#ffe08a"; g.fillText(r.texto, W2 / 2, lineaY - 34); }
-    g.font = "700 11px system-ui"; g.fillStyle = "#ffd6d2"; g.fillText("ESPACIO", W2 / 2, H2 - 10);
+    g.font = "700 11px system-ui"; g.fillStyle = "#ffd6d2"; g.fillText(window.mandoTexto?.("A") || "ESPACIO", W2 / 2, H2 - 10);
   }
   function rrPath(g, x, y, w, h, rad) { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); }
   function sonidoTono(freq, dur) {
@@ -3226,7 +3336,7 @@ function montar(raiz, opciones = {}) {
       return;
     }
     if (en.esColiseo) return;
-    if (en.esMario) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; limpiarMario(); avisar("¡Mario cae de rodillas!"); } return; }
+    if (en.esMario) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; limpiarMario(); avisar("¡Luigi cae de rodillas!"); } return; }
     if (en.esJPJefe) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; avisosJP = []; proyJP = []; trastosJP = []; erroresJP = []; segurosJP = []; pantallaAzul = 0;
       avisar("JP cae sentado en una de las sillas."); } return; }
     if (en.esLiderHV) { if (!en.caido) { en.caido = ahora; en.hp = 0; en.radio = 0.001; en.estado = "caido"; avisar(`¡${en.nombreJefe.split(" ·")[0]} cae!`); temblorEvento = Math.max(temblorEvento, 10); } return; }
@@ -3426,8 +3536,29 @@ function montar(raiz, opciones = {}) {
     const pts = []; for (let i = 0; i < 40; i++) pts.push(P(cx + Math.cos(i / 40 * TAU) * r, cy + Math.sin(i / 40 * TAU) * r));
     poli(pts, fill, stroke, lw);
   }
-  function rectPiso(x, y, w, d, fill, stroke, lw = 1.5) { poli([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], fill, stroke, lw); }
+  function rectPiso(x, y, w, d, fill, stroke, lw = 1.5) { if (ESTILO.activo && typeof fill === "string" && COLOR_A_PISO[fill]) fill = patronPiso(COLOR_A_PISO[fill], c) || fill; poli([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], fill, stroke, lw); }
   /* ---------- 5.7 Construcción del mundo ---------- */
+  // Piso con textura (cfg.texturas). Mientras la imagen no cargue (o si falta) se pinta el color de respaldo
+  const texturas = {};
+  function textura(nombre, respaldo) {
+    if (ESTILO.activo) { const proc = { cuarzo: "marmol", cuarzoOscuro: "marmolOscuro", asfalto: "asfalto", concreto: "concreto" }[nombre]; if (proc) return patronPiso(proc, c); if (nombre === "madera") return patronMadera(c); }
+    const def = cfg.texturas && cfg.texturas[nombre];
+    if (!def) return respaldo;
+    let t = texturas[nombre];
+    if (!t) { t = texturas[nombre] = { img: new Image(), patron: null }; t.img.src = new URL(def.url, document.baseURI).href; }
+    if (!t.patron && t.img.complete && t.img.naturalWidth) {
+      let fuente = t.img;
+      if (def.sombra) {
+        fuente = document.createElement("canvas"); fuente.width = t.img.naturalWidth; fuente.height = t.img.naturalHeight;
+        const g = fuente.getContext("2d"); g.drawImage(t.img, 0, 0);
+        g.fillStyle = `rgba(30,28,26,${def.sombra})`; g.fillRect(0, 0, fuente.width, fuente.height);
+      }
+      t.patron = c.createPattern(fuente, "repeat");
+      const k = def.mide * S2 / t.img.naturalWidth;      // anclada al mundo: se mueve junto con el piso
+      t.patron.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+    }
+    return t.patron || respaldo;
+  }
   const solidos = [], estaticos = [], decals = [];
   const dentro = {};                                  // id de cuarto -> jugador dentro
   const agregar = (cx, cy, h, fn, extra = {}) => estaticos.push(Object.assign({ k: cx + cy, h, fn, cy }, extra));
@@ -3461,13 +3592,13 @@ function montar(raiz, opciones = {}) {
     mascara: { nombre: "Máscara de Enderman", desc: "Pulsa R para teletransportarte hacia el mouse (cada 20 s)." },
     mascaraPopo: { nombre: "Máscara de Enderman manchada de popó", desc: "Pulsa R: puedes hacer 2 teletransportes seguidos (cada uno se recarga en 20 s).", donde: "Derrota a JP en la barbería." },
     cuerno: { nombre: "Cuerno de guerra", desc: "Pulsa C para tocarlo: +100 % de Moral por 20 s (hasta 200 %, te curas el doble de rápido). Recarga: 40 s." },
-    ninja: { nombre: "Accesorio Ninja del CAPI", desc: "Cada 20 s te protege de UN ataque: si te pegan no te quita vida y quedas invulnerable 1 s.", donde: "Estaba en el Tesla del CAPI… después de que Mayte lo aplastó." },
+    ninja: { nombre: "Accesorio Ninja del CAPI", desc: "Cada 20 s te protege de UN ataque: si te pegan no te quita vida y quedas invulnerable 1 s.", donde: "Estaba en el Tesla del CAPI… después de que Mayrrano lo aplastó." },
     raqueta: { nombre: "Raqueta de pádel", desc: "Pulsa V para hacer parry a CUALQUIER ataque (no te hace daño). Recarga: 30 s.", donde: "Alguien la dejó en el baño de la derecha (primer piso)." },
     tinte: { nombre: "Tinte de cabello", desc: "Te sube la defensa: recibes 20 % menos daño.", donde: "Te lo da Hormiga al terminar su misión." },
     verity: { nombre: "Accesorio Verity", desc: "Verity te ayuda: a veces dispara balitas a los enemigos (30 de daño cada una).", donde: "Derrota a la Aglomeración en el Coliseo." },
-    sueter: { nombre: "Suéter de Tecmilenio", desc: "Te sube la defensa: recibes 15 % menos daño.", donde: "Se vende en el OXXO." },
+    sueter: { nombre: "Suéter de TETAS DEL MILENIO", desc: "Te sube la defensa: recibes 15 % menos daño.", donde: "Se vende en el Loxo." },
     meados: { nombre: "Pantalones perdidos meados", desc: "Caminas y corres 50 % más rápido.", donde: "Derrota a JP en la barbería." },
-    boletos: { nombre: "Boletos de Victormierdivil", desc: "Caminas y corres 87 % más LENTO. ¿Para qué te los pones?", donde: "Derrota a la Aglomeración de Mayte y Don Carlos." },
+    boletos: { nombre: "Boletos de Victormierdivil", desc: "Caminas y corres 87 % más LENTO. ¿Para qué te los pones?", donde: "Derrota a la Aglomeración de Mayrrano y Don Carlos." },
     correaVerity: { nombre: "Correa de Verity", desc: "Verity hace el TRIPLE de daño… pero tú haces 50 % menos.", donde: "Se vende en la Merma de JP (patio)." },
     guantes: { nombre: "Guantes del Coach", desc: "Haces 15 % MÁS daño… pero recibes 15 % más daño (menos defensa).", donde: "Se vende en la Merma de JP (patio)." },
     papitas: { nombre: "Papitas y juguito", desc: "Te curas solo 30 % más rápido (regeneración).", donde: "Termina la misión de Don Carlos (el Cupón 2x1)." },
@@ -3480,16 +3611,16 @@ function montar(raiz, opciones = {}) {
     "paquete-hv": { nombre: "Paquete confidencial 📦", desc: "«PAQUETE CONFIDENCIAL · No abrir». Destinatario: F. / Hora Vive. Contenido desconocido." },
     "tarjeta-hv": { nombre: "Tarjeta de contacto de Hora Vive", desc: "Una tarjeta negra con dos letras: HV. Atrás, escrito a mano: «De parte de F.». Hora Vive te reconoce como alguien de confianza." },
     "ropa-podrida": { nombre: "Ropa podrida 👕", desc: "Huele peor de lo que parece. Nadie sabe cuánto tiempo lleva sin lavarse. (Objeto común)" },
-    "seguro-carro": { nombre: "Seguro de carro 📄", desc: "Documento del vehículo que Mario perdió en el accidente. Enséñaselo a Mario. (Objeto especial)" },
-    "trozos-carro": { nombre: "Trozos de carro roto 🔩", desc: "Pedazos del antiguo automóvil de Mario. Todavía huelen a gasolina. Podrían servir para fabricar algo. (Material)" },
-    "miados-paciente": { nombre: "Miados de un paciente 🧪", desc: "Una muestra médica que Mario llevaba consigo por alguna razón. No preguntes. (Objeto extraño)" },
-    "libro-cuentas": { nombre: "Cuaderno de Franc 📒", desc: "Nombres de alumnos de primero, cantidades y fechas. Columnas «M.B.» y «HV». Al final: «Erick firma, nadie lee.»" },
-    "tarjeta-hv-adentro": { nombre: "Tarjeta de Hora Vive (de las de adentro)", desc: "Ya eres de los nuestros. Acceso a la sala de los líderes. Último encargo de Franc: vigilar a Erick." },
+    "seguro-carro": { nombre: "Seguro de carro 📄", desc: "Documento del vehículo que Luigi perdió en el accidente. Enséñaselo a Luigi. (Objeto especial)" },
+    "trozos-carro": { nombre: "Trozos de carro roto 🔩", desc: "Pedazos del antiguo automóvil de Luigi. Todavía huelen a gasolina. Podrían servir para fabricar algo. (Material)" },
+    "miados-paciente": { nombre: "Miados de un paciente 🧪", desc: "Una muestra médica que Luigi llevaba consigo por alguna razón. No preguntes. (Objeto extraño)" },
+    "libro-cuentas": { nombre: "Cuaderno de Franky 📒", desc: "Nombres de alumnos de primero, cantidades y fechas. Columnas «M.B.» y «HV». Al final: «Erick firma, nadie lee.»" },
+    "tarjeta-hv-adentro": { nombre: "Tarjeta de Hora Vive (de las de adentro)", desc: "Ya eres de los nuestros. Acceso a la sala de los líderes. Último encargo de Franky: vigilar a Erick." },
     "citatorio-direccion": { nombre: "Citatorio de la dirección", desc: "Investigación abierta por el cuaderno que Erick subió al foro. Primer sospechoso: tú." },
     modem: { nombre: "Modem FiberHome Modelo HG6145F", desc: "Objeto de misión. Llévalo a quien lo necesite." },
     "gameplay-zelda": { nombre: "Gameplay de Zelda", desc: "400 horas de gameplay del Glazer. Para el video de Hormiga." },
     "musica-lofi": { nombre: "Lo-fi de calculadora", desc: "Música de fondo de Tavo. Sin copyright… creo." },
-    "miniatura-gabo": { nombre: "Miniatura: Gabo mamadísimo", desc: "Gabo posando. Para el video de Hormiga." },
+    "miniatura-gabo": { nombre: "Miniatura: Gaby mamadísima", desc: "Gaby posando. Para el video de Hormiga." },
     "switch-chipeada": { nombre: "Nintendo Switch chipeada por JP 🎮", desc: "«No prende, no carga y probablemente ya no tiene garantía.» (Objeto legendario)" },
     "mouse-hercules": { nombre: "Mouse Gamer de Hércules", desc: "Regalo de Hormiga. RGB, 16 000 DPI y huele a Doritos. No digas que la ayudaste." },
     "reliquia-bebida": { nombre: "Bebida sagrada", desc: "«El recipiente que alguna vez sostuvo el líquido de los dioses.» (Es una lata vacía.)" },
@@ -3498,7 +3629,7 @@ function montar(raiz, opciones = {}) {
     "reliquia-guero": { nombre: "Reliquia del Güero", desc: "Un objeto misterioso que los Seguidores Fieles consideran sagrado." },
     "foto-antigua-guero": { nombre: "Fotografía antigua del Güero", desc: "Amarillenta, borrosa y de lado. Para el culto es la prueba definitiva." },
     "historias-culto": { nombre: "Historias del Culto 📱", desc: "Las publicaciones que Marshmello hace para el culto: «Nueva familia encontrada 🙏✨ #ElGüero #Bendecido». Ahora es su encargado de redes." },
-    "torta-aglomeracion": { nombre: "Torta de La Aglomeración", desc: "Pulsa F para comértela: te cura TODA la vida (recarga 1 min). Lo único que quedó de Mayte y Don Carlos: una torta de jamón a medio comer. Sigue caliente. Siempre." },
+    "torta-aglomeracion": { nombre: "Torta de La Aglomeración", desc: "Pulsa F para comértela: te cura TODA la vida (recarga 1 min). Lo único que quedó de Mayrrano y Don Carlos: una torta de jamón a medio comer. Sigue caliente. Siempre." },
     "llave-coliseo": { nombre: "Llave del Coliseo", desc: "Objeto clave. Permite abrir la entrada del Coliseo. Estaba debajo del CAPI." },
     "llave-antigua": { nombre: "Llave antigua del Coliseo", desc: "La dejó el Guardián del Banquete al caer. Nadie sabe qué abre." },
     "plato-banquete": { nombre: "Plato del Banquete Eterno", desc: "Vacío. Siempre vacío. Por más que lo llenes." },
@@ -3517,7 +3648,9 @@ function montar(raiz, opciones = {}) {
     "prueba-chats": { nombre: "Capturas del Discord de Erick", desc: "Prueba: «bro el richie ni se va a dar cuenta, yo le muevo la lana del server»." },
     "prueba-plan": { nombre: "Plan «Operación Cubitos»", desc: "Prueba: el plan de Erick para quedarse con los fondos del servidor." },
     "acceso-minecraft": { nombre: "Acceso al servidor de Minecraft", desc: "Cortesía de Richie. Ya puedes entrar a su server." },
-    "nota-gabo": { nombre: "Nota de Gabo", desc: "Gabo sospecha de lo que preparan en Mensajería Hora Vive. Esto apenas empieza." },
+    "nota-gabo": { nombre: "Nota de Gaby", desc: "Gaby sospecha de lo que preparan en Mensajería Hora Vive. Esto apenas empieza." },
+    "llave-baile": { nombre: "Llave del salón de baile", desc: "Abre la reja de las escaleras del gimnasio. El Coach la tenía guardada desde que Axel, la Paloma 12, los humilló a todos." },
+    "trofeo-estilo": { nombre: "Trofeo de estilo 🪩", desc: "Le ganaste a Axel Hurtado Nicolás, la Paloma 12, en su terreno: la pista de baile." },
     "favor-coach": { nombre: "Favor del Coach", desc: "El Coach te debe una. Guárdalo: algún día te servirá." },
   };
   const fantasmasMapa = []; let ultFantasmaMapa = 0;   // afterimages del dash
@@ -3554,7 +3687,7 @@ function montar(raiz, opciones = {}) {
   function tpRecargar(ahora) { if (tpCargas === null) tpCargas = tpMax(); while (tpCargas < tpMax() && ahora >= tpListoEn) { tpCargas++; if (tpCargas < tpMax()) tpListoEn += TP_COOLDOWN_MS; } tpCargas = Math.min(tpCargas, tpMax()); }
   function tpPuede(ahora) { tpRecargar(ahora); return tpCargas > 0; }
   function tpGastar(ahora) { if (tpCargas >= tpMax()) tpListoEn = ahora + TP_COOLDOWN_MS; tpCargas--; }
-  /* Torta de La Aglomeración (objeto de la misión de Mayte y Don Carlos): T = te cura TODA la vida, recarga 1 minuto (igual que en la pelea de David Pro) */
+  /* Torta de La Aglomeración (objeto de la misión de Mayrrano y Don Carlos): T = te cura TODA la vida, recarga 1 minuto (igual que en la pelea de David Pro) */
   const TORTA = { recarga: 60000 };     // ►► ms de recarga
   let tortaListaEn = Number(leer("espacio.tortaListaEn.v1", 0)) - Date.now() + performance.now();   // (la recarga sigue aunque recargues la página)
   const tieneTorta = () => (inventario.misiones || []).includes("torta-aglomeracion");
@@ -3613,7 +3746,7 @@ function montar(raiz, opciones = {}) {
   function elegirPistaJefe() {
     cargarPistasJefe();
     const mecha = new URL(cfg.musicaMecha, document.baseURI).href;
-    const fuera = [mecha, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane]
+    const fuera = [mecha, cfg.musicaBaile, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane, cfg.musicaPianoSoul, cfg.musicaPianoZelda, cfg.musicaPianoNhelv]
       .concat(cfg.musicaPrimerPiso, cfg.musicaPlantaBaja, cfg.musicaPesca).filter(Boolean).map(u => new URL(u, document.baseURI).href);   // estas no salen como música de jefe
     const lista = (pistasJefe || [new URL("Musica/CoryBoss.mp3", document.baseURI).href]).filter(u => !fuera.includes(u));
     return lista[Math.floor(Math.random() * lista.length)];
@@ -3961,6 +4094,8 @@ function montar(raiz, opciones = {}) {
       else if (transicion.destino === "hvArena") { jug.x = HV_ARENA.x0 + 20; jug.y = HV_ARENA.y1 - 2.6; jug.dir = "up"; if (!estMB.vencidos) setTimeout(escenaEntradaHV, 450); else avisar("Regresaste al Cuarto de admisiones. Tira el suministro."); }
       else if (transicion.destino === "hvSalir") { jug.x = PUERTA_ADM[0]; jug.y = PUERTA_ADM[1] - 1.4; jug.dir = "up"; avisar(estMB.destruido ? "Saliste del Cuarto de admisiones. Atrás de ti, todo arde." : "Saliste al lobby."); }
       else if (transicion.destino === "marioSalon") { jug.x = MARIO_SILLA[0] + 2.2; jug.y = MARIO_SILLA[1] + 1.4; jug.dir = "left"; avisar("Regresaste al Salón 202. Todavía huele…"); }
+      else if (transicion.destino === "salonBaile") { jug.x = (DISCO.x0 + DISCO.x1) / 2; jug.y = DISCO.y1 - 4.6; jug.dir = "up"; avisar("🪩 Bajaste al salón de baile. Se siente el flow."); }
+      else if (transicion.destino === "gymDesdeBaile") { jug.x = BAILE_GYM.x0 - 1.0; jug.y = BAILE_GYM.y0 + 1.6; jug.dir = "left"; avisar("Regresaste al gimnasio."); }
       else if (transicion.destino === "lideres") { jug.x = LIDERES.x0 + 15; jug.y = LIDERES.y0 + 2.8; jug.dir = "down"; avisar("Entraste a la sala de los líderes."); }
       else if (transicion.destino === "mensajeriaFondo") { jug.x = PUERTA_HV[0]; jug.y = FYS2 + 18.2; jug.dir = "up"; avisar("Regresaste a Mensajería Hora Vive."); }
       else if (transicion.destino === "sotano") { jug.x = LLEGADA_SOTANO.x; jug.y = LLEGADA_SOTANO.y; avisar("Bajaste a Mensajería Hora Vive."); }
@@ -4006,12 +4141,14 @@ function montar(raiz, opciones = {}) {
     mensajeria: { url: new URL(cfg.musicaMensajeria, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     rexi: { url: new URL(cfg.musicaRexi, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     mario: { url: new URL(cfg.musicaMario, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
-    hv: { url: new URL(cfg.musicaHoraVive, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 }
+    hv: { url: new URL(cfg.musicaHoraVive, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
+    baile: { url: new URL(cfg.musicaBaile, document.baseURI).href, audio: null, nivel: 0, fallo: false }
   };
   function actualizarMusicaAmbiente(dt) {
+    actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 1 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 1 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando ? 1 : 0;
@@ -4361,7 +4498,8 @@ function montar(raiz, opciones = {}) {
   const BARBERIA = { x0: 0, y0: PISO3.y1 + 20, x1: 24, y1: PISO3.y1 + 31 };
   const LIDERES = { x0: 9, y0: BARBERIA.y1 + 45, x1: 39, y1: BARBERIA.y1 + 59 };
   const MARIO_ARENA = { x0: 0, y0: LIDERES.y1 + 45, x1: 34, y1: LIDERES.y1 + 69 };
-  const HV_ARENA = { x0: 0, y0: MARIO_ARENA.y1 + 45, x1: 40, y1: MARIO_ARENA.y1 + 70 };   // el Cuarto de admisiones por dentro (la base de Hora Vive)   // «El salón apestoso»: la arena del jefe Mario   // Sala de los líderes de Hora Vive: lejos de todo para que no se vea desde ningún piso
+  const HV_ARENA = { x0: 0, y0: MARIO_ARENA.y1 + 45, x1: 40, y1: MARIO_ARENA.y1 + 70 };
+  const DISCO = { x0: 0, y0: HV_ARENA.y1 + 45, x1: 34, y1: HV_ARENA.y1 + 75 };   // 🪩 el salón de baile (abajo del gimnasio; post-game)   // el Cuarto de admisiones por dentro (la base de Hora Vive)   // «El salón apestoso»: la arena del jefe Luigi   // Sala de los líderes de Hora Vive: lejos de todo para que no se vea desde ningún piso
   // Tele de la barbería: el video va metido en el archivo y se repite; el sonido solo se oye cerca de la tele
   const TELE_BARBERIA = { x: 21.6, y: BARBERIA.y0 + 5.6 };
   const videoTele = document.createElement("video");
@@ -4442,11 +4580,11 @@ function montar(raiz, opciones = {}) {
   // El botón de Subir/Bajar sale desde que te acercas a la escalera (no solo cuando estás encima)
   const CERCA_ESCALERA = 1.6;
   INTERACTIVOS_ESCALERA.forEach(it => { const z = it.zona; it.zonaCerca = [z[0] - CERCA_ESCALERA, z[1] - CERCA_ESCALERA, z[2] + CERCA_ESCALERA, z[3] + CERCA_ESCALERA]; });
-  // Vendedores del OXXO y del Creamio. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
+  // Vendedores del Loxo y de El Cremas. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
   // Para cambiar lo que venden, edita la lista `productos` (id único, nombre, precio y energía que recupera).
   const NPC_OXXO = {
-    id: "npc-oxxo", nombre: "Cajera del OXXO", tienda: "OXXO",
-    saludo: ["¡Bienvenido al OXXO! ¿Qué vas a llevar?"],
+    id: "npc-oxxo", nombre: "Cajera del Loxo", tienda: "Loxo",
+    saludo: ["¡Bienvenido al Loxo! ¿Qué vas a llevar?"],
     apariencia: { nombre: "Cajera", piel: PIEL[1], pelo: PELO[0], peinado: "largo", ropa: "#c0392b", pantalon: "#1f2937", accesorio: "ninguno", mochila: false },
     productos: [
       { id: "agua", nombre: "Botella de agua", precio: 12, energia: 10 },
@@ -4454,13 +4592,13 @@ function montar(raiz, opciones = {}) {
       { id: "galletas", nombre: "Paquete de galletas", precio: 20, energia: 20 },
       { id: "cafe", nombre: "Café americano", precio: 25, energia: 25 },
       { id: "torta", nombre: "Torta de jamón", precio: 35, energia: 40 },
-      { id: "sueter", nombre: "Suéter de Tecmilenio", precio: 350, accesorio: true },   // ►► accesorio: +15 % de defensa
+      { id: "sueter", nombre: "Suéter de TETAS DEL MILENIO", precio: 350, accesorio: true },   // ►► accesorio: +15 % de defensa
     ],
   };
   const NPC_CREAMIO = {
-    id: "npc-creamio", nombre: "Empleado del Creamio", tienda: "Creamio",
+    id: "npc-creamio", nombre: "Empleado de El Cremas", tienda: "El Cremas",
     saludo: ["¡Hola! Aquí tenemos las mejores malteadas del campus."],
-    apariencia: { nombre: "Creamio", piel: PIEL[2], pelo: PELO[1], peinado: "corto", ropa: "#e7a6c0", pantalon: "#3b2f4a", accesorio: "gorra", mochila: false },
+    apariencia: { nombre: "El Cremas", piel: PIEL[2], pelo: PELO[1], peinado: "corto", ropa: "#e7a6c0", pantalon: "#3b2f4a", accesorio: "gorra", mochila: false },
     productos: [
       { id: "cono", nombre: "Cono de helado", precio: 25, energia: 20 },
       { id: "malteada-vainilla", nombre: "Malteada de vainilla", precio: 45, energia: 40 },
@@ -4501,9 +4639,9 @@ function montar(raiz, opciones = {}) {
   }
   // NPC de los baños: cambia los textos de `paginas` para cambiar su diálogo (cada texto es una página)
   const NPC_BANOS = npcHablante({
-    id: "npc-banos", nombre: "Gabo",
+    id: "npc-banos", nombre: "Gaby (Trans)",
     x: 14.5 * K, y: FY + 35.3 * K,
-    apariencia: { nombre: "Gabo", ropa: "#2f6fb0", pantalon: "#263238", accesorio: "gorra" },
+    apariencia: { nombre: "Gaby (Trans)", ropa: "#2f6fb0", pantalon: "#263238", accesorio: "gorra" },
     paginas: [
       "¿Tú conoces a la gorda de industrial?",
       "No lo sé, siempre se me hizo raro que viniera aquí si solo es una escuela y no un buffet con promo 2x1.",
@@ -4525,9 +4663,9 @@ function montar(raiz, opciones = {}) {
   });
   // Contacto en la sala de estudio: sabe la contraseña del Glazer
   const NPC_SALA = npcHablante({
-    id: "npc-sala", nombre: "Franc",
+    id: "npc-sala", nombre: "Franky",
     x: 41, y: FYS + 14,
-    apariencia: { nombre: "Franc", piel: PIEL[0], pelo: PELO[2], peinado: "corto", ropa: "#2563eb", pantalon: "#1f2937", accesorio: "audifonos" },
+    apariencia: { nombre: "Franky", piel: PIEL[0], pelo: PELO[2], peinado: "corto", ropa: "#2563eb", pantalon: "#1f2937", accesorio: "audifonos" },
     paginas: ["Shh... aquí se estudia.", "Tengo examen mañana, no me distraigas."],
   });
   // Hormiga: pasillo izquierdo del segundo piso, con su compu en el suelo
@@ -4984,7 +5122,7 @@ function montar(raiz, opciones = {}) {
   const fugitivos = [];
   const FRASES_EVACUACION = ["¡NO MAMES, SE VOLVIÓ LOCO!", "¡EVACÚEN EL SÓTANO!", "¡YO NO ME METÍ A LA ESCUELA PARA ESTO!"];
   let aturdidoHasta = 0, anillosAullido = [];
-  // Durante la pelea con Rexi, Franc también evacúa; después recuerda el incidente
+  // Durante la pelea con Rexi, Franky también evacúa; después recuerda el incidente
   NPC_SALA.visible = () => !salaEvacuada();
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => Misiones.estado.completadas.includes("rexiCorte")
@@ -5035,7 +5173,7 @@ function montar(raiz, opciones = {}) {
        { tipo: "derrotar", cantidad: 3 }                       enemigos normales
        { tipo: "jefe" }                                        derrotar a cualquier jefe
        { tipo: "visitar",  zona: "Segundo piso" }              el nombre de zona que sale arriba a la izquierda
-       { tipo: "comprar",  producto: "agua", cantidad: 1 }     comprar en el OXXO o el Creamio
+       { tipo: "comprar",  producto: "agua", cantidad: 1 }     comprar en el Loxo o El Cremas
        { tipo: "entregar", producto: "agua", cantidad: 1 }     llevarle comida al NPC (se descuenta al entregar)
        { tipo: "entregar", item: "modem" }                     llevarle un objeto de misión (se descuenta al entregar)
        { tipo: "tener", item: "tijeras-barbero" }              tener un objeto (no se descuenta)
@@ -5410,17 +5548,29 @@ function montar(raiz, opciones = {}) {
     anim = requestAnimationFrame(cuadro);
   }
   /* ---------------- PIANO DEL BALCÓN: juego de ritmo de 4 teclas (D F J K) ----------------
-     Tres dificultades, cada una con su canción. Cada beatmap = [segundo, carril 0-3], sacado de los ataques de la
-     canción (repartidos por la altura de la nota, con escaleras D F J K en las corridas rápidas).
-     El Cuerno se gana en CUALQUIER dificultad, terminando la canción con 60 % de precisión o más. */
-  const BEATMAPS_PIANO = {"medium":[[0.148,0,0],[8.031,0,0],[9.749,2,0],[10.608,2,0],[11.467,3,0],[13.174,2,0],[14.033,2,0],[14.892,0,0],[16.61,1,0],[17.47,1,0],[18.317,2,0],[19.176,1,0],[19.757,1,0],[21.742,3,0],[22.903,2,0],[23.751,2,0],[24.32,3,0],[25.179,0,0],[26.328,2,0],[27.187,1,0],[27.756,3,0],[28.604,0,0],[29.184,1,0],[29.753,2,0],[30.612,2,0],[31.181,3,0],[32.029,0,0],[33.19,1,0],[33.747,3,0],[35.465,0,0],[36.614,1,0],[37.183,2,0],[38.043,3,0],[38.611,2,0],[39.192,1,0],[39.761,3,0],[40.899,1,0],[41.467,3,0],[42.327,0,0],[43.186,3,0],[43.755,1,0],[44.324,1,0],[45.183,2,0],[45.752,0,0],[46.901,2,0],[47.47,3,0],[50.883,0,0],[54.32,2,0],[56.026,3,0],[57.745,1,0],[58.325,2,0],[59.463,1,0],[60.322,1,0],[61.181,0,0],[62.04,0,0],[62.609,2,0],[63.468,2,0],[64.327,2,0],[65.465,3,0],[66.324,2,0],[67.172,3,0],[67.752,2,0],[68.89,0,0],[69.749,0,0],[70.608,0,0],[71.468,2,0],[72.315,2,0],[73.174,2,0],[74.033,2,0],[74.893,1,0],[75.752,1,0],[76.611,1,0],[78.318,3,0],[79.177,3,0],[80.036,3,0],[80.883,3,0],[81.742,0,0],[82.602,0,0],[83.461,0,0],[84.32,0,0],[85.179,2,0],[86.038,2,0],[86.886,2,0],[87.745,2,0],[92.029,0,0],[92.609,3,0],[93.469,3,0],[94.037,3,0],[94.897,2,0],[95.465,0,0],[96.325,0,0],[97.184,0,0],[97.753,2,0],[98.322,2,0],[99.181,2,0],[100.04,2,0],[100.609,0,0],[101.468,0,0],[102.327,3,0],[103.186,0,0],[104.045,3,0],[104.904,3,0],[105.752,2,0],[106.611,3,0],[107.47,0,0],[108.329,3,0],[109.177,1,0],[110.036,2,0],[110.895,1,0],[111.754,2,0],[112.602,3,0],[113.473,1,0],[114.32,1,0],[115.179,1,0],[115.76,3,0],[116.329,1,0],[116.897,0,0],[117.757,0,0],[118.604,0,0],[119.185,3,0],[121.182,0,0],[124.606,3,0],[125.466,2,0],[126.325,0,0],[127.184,0,0],[128.043,3,0],[128.902,2,0],[129.75,2,0],[130.609,2,0],[131.468,2,0],[132.327,1,0],[133.175,0,0],[133.755,0,0],[134.893,0,0],[136.611,3,0],[137.47,3,0],[138.329,1,0],[139.189,1,0],[140.036,0,0],[140.895,0,0],[141.754,3,0],[142.614,2,0],[143.473,2,0],[144.332,2,0],[144.761,1,0],[145.179,2,0],[146.039,1,0],[146.898,0,0],[147.467,0,0],[148.326,0,0],[149.475,2,0],[149.905,1,0],[150.323,2,0],[150.764,1,0],[151.182,2,0],[152.041,1,0],[152.9,1,0],[153.748,3,0],[154.328,2,0],[155.466,1,0],[156.325,1,0],[157.184,1,0],[158.043,1,0],[158.891,0,0],[159.75,0,0],[160.609,0,0],[161.468,3,0],[162.327,3,0],[163.175,2,0],[164.034,2,0],[164.893,2,0],[165.752,0,0],[166.321,0,0],[167.471,1,0],[168.33,1,0],[168.899,0,0],[170.048,1,0],[170.895,3,0],[171.755,3,0],[172.602,3,0],[173.183,3,0],[174.042,2,0],[174.901,2,0],[176.039,0,0],[176.898,0,0],[177.745,0,0],[178.605,0,0],[182.889,2,0],[183.748,3,0],[184.607,3,0],[188.032,3,0],[188.891,2,0],[189.75,0,0],[190.609,2,0],[193.175,1,0],[196.6,0,0],[200.037,0,0],[203.461,0,0],[206.886,2,0],[210.311,2,0],[211.182,3,0],[212.03,1,0],[212.61,2,0],[213.748,0,0],[214.607,3,0],[215.466,0,0],[216.035,2,0],[216.616,2,0],[217.173,0,0],[218.322,3,0],[218.891,0,0],[220.041,2,0],[220.609,1,0],[222.316,3,0],[224.034,1,0],[224.893,2,0],[225.462,3,0],[226.322,1,0],[226.902,2,0],[227.459,1,0],[228.04,3,0],[229.178,1,0],[230.327,1,0],[230.896,0,0],[231.755,3,0],[232.603,0,0],[233.752,2,0],[234.321,3,0],[236.039,2,0]],"hard":[[1.436,2,0.0],[1.668,3,0.0],[1.877,2,0.0],[2.307,3,0.0],[2.725,2,0.0],[3.155,3,0.0],[3.596,2,0.0],[4.037,3,0.0],[4.455,0,1.691],[4.884,1,0.0],[4.884,2,0.0],[5.111,3,0.0],[5.326,1,0.0],[5.755,2,0.0],[6.196,1,0.0],[6.638,0,0.0],[6.638,1,0.0],[7.067,2,0.0],[7.067,3,0.0],[7.473,0,0.0],[7.473,1,0.0],[7.88,2,0.0],[7.88,3,0.0],[8.333,0,0.0],[8.333,1,0.0],[8.559,2,0.0],[8.559,3,0.0],[8.774,0,0.0],[8.774,1,0.0],[9.192,2,0.0],[9.192,3,0.0],[9.621,0,0.0],[9.621,1,0.0],[10.039,2,0.0],[10.039,3,0.0],[10.457,0,0.0],[10.457,1,0.0],[10.898,2,0.0],[10.898,3,0.0],[11.316,1,3.003],[11.554,3,0.0],[11.758,0,0.0],[11.996,0,0.0],[12.21,0,0.0],[12.64,0,0.0],[13.081,0,0.0],[13.511,0,0.0],[13.511,2,0.0],[13.952,0,0.0],[14.37,0,0.0],[14.799,2,0.0],[15.229,0,0.0],[15.647,2,0.0],[16.076,0,0.0],[16.506,2,0.0],[16.936,0,0.0],[17.377,2,0.0],[17.806,0,0.0],[18.236,2,0.0],[18.665,0,0.0],[19.095,0,2.226],[19.525,1,0.0],[19.954,2,0.0],[20.384,1,0.0],[20.384,2,0.0],[20.593,2,0.0],[20.767,3,0.0],[20.964,1,0.0],[20.964,3,0.0],[21.179,2,0.0],[21.371,1,0.0],[21.603,0,0.0],[21.789,2,0.0],[22.009,3,0.0],[22.218,0,0.0],[22.427,2,0.0],[22.624,3,0.0],[22.868,1,0.0],[23.031,2,0.0],[23.263,3,0.0],[23.472,2,0.0],[23.681,0,0.0],[23.681,3,0.0],[23.902,1,0.0],[24.099,3,0.0],[24.308,1,0.0],[24.517,3,0.0],[24.703,1,0.0],[24.923,3,0.0],[25.121,1,0.0],[25.33,3,0.0],[25.55,1,0.0],[25.759,3,0.0],[25.968,1,0.0],[26.165,1,0.798],[26.386,0,0.0],[26.583,0,0.0],[26.781,0,0.0],[27.013,3,0.0],[27.234,2,0.0],[27.419,1,0.0],[27.594,3,0.0],[27.82,1,0.0],[28.0,2,0.0],[28.22,2,1.018],[28.418,1,0.0],[28.638,0,0.0],[28.638,1,0.0],[28.824,1,0.0],[29.056,3,0.0],[29.289,1,0.0],[29.509,3,0.0],[29.672,2,0.0],[29.881,1,0.0],[30.09,0,0.0],[30.299,1,0.0],[30.519,2,0.0],[30.717,3,0.0],[30.926,2,0.0],[31.146,1,0.0],[31.332,0,0.0],[31.553,1,0.0],[31.738,2,0.0],[31.959,0,1.007],[32.179,1,0.0],[32.365,1,0.0],[32.795,2,0.0],[33.015,1,0.0],[33.201,0,0.0],[33.201,3,0.0],[33.422,1,0.0],[33.619,3,0.0],[33.851,1,0.0],[34.049,2,0.0],[34.223,1,0.0],[34.443,2,0.0],[34.687,3,0.0],[34.873,2,0.0],[35.082,3,0.0],[35.279,2,0.0],[35.512,3,0.0],[35.697,2,0.0],[35.883,3,0.0],[36.104,2,0.0],[36.301,0,0.0],[36.487,0,0.0],[36.731,0,0.0],[36.916,3,0.0],[37.149,2,0.0],[37.358,3,0.0],[37.555,1,0.0],[37.775,2,0.0],[37.996,1,0.0],[38.147,2,0.0],[38.379,0,0.0],[38.379,3,0.0],[38.588,1,0.0],[38.588,2,0.0],[38.826,0,0.0],[38.826,3,0.0],[39.041,1,0.0],[39.041,2,0.0],[39.227,0,0.0],[39.227,3,0.0],[39.412,1,0.0],[39.412,2,0.0],[39.621,0,0.0],[39.621,3,0.0],[39.842,1,0.0],[39.842,2,0.0],[40.068,0,0.0],[40.068,3,0.0],[40.272,1,0.0],[40.272,2,0.0],[40.486,0,0.0],[40.486,3,0.0],[40.69,0,0.972],[40.875,1,0.0],[41.073,1,0.0],[41.073,2,0.0],[41.317,1,0.0],[41.502,2,0.0],[41.711,3,0.0],[41.897,0,0.0],[42.118,1,0.0],[42.327,2,0.0],[42.547,3,0.0],[42.733,2,0.0],[42.954,1,0.0],[43.163,0,0.0],[43.371,1,0.0],[43.569,2,0.0],[43.784,3,0.0],[43.975,0,0.0],[44.207,1,0.0],[44.416,2,0.0],[44.637,3,0.0],[44.823,0,0.0],[45.078,1,0.0],[45.299,2,0.0],[45.537,0,1.784],[45.763,2,0.0],[46.181,3,0.0],[46.437,2,0.0],[46.669,3,0.0],[47.122,1,0.0],[47.371,2,0.0],[47.609,1,0.0],[48.108,3,0.0],[48.584,0,0.199],[48.584,3,0.331],[49.095,1,0.0],[49.095,2,0.0],[49.583,2,0.0],[50.059,3,0.0],[50.535,0,0.0],[50.535,3,0.0],[51.011,0,0.0],[51.011,1,0.0],[51.266,0,0.0],[51.51,0,0.0],[51.998,3,0.0],[52.474,0,0.0],[52.474,1,0.0],[52.706,2,0.0],[52.985,0,0.0],[53.484,0,0.0],[53.484,3,0.0],[53.937,1,0.0],[54.436,1,0.342],[54.436,2,0.205],[54.958,0,0.0],[54.958,2,0.0],[55.214,0,0.0],[55.457,1,0.0],[55.945,1,0.0],[56.398,2,0.0],[56.897,0,0.0],[56.897,3,0.0],[57.147,2,0.0],[57.385,2,0.0],[57.872,0,0.0],[58.348,1,0.0],[58.348,2,0.0],[58.848,0,0.0],[58.848,3,0.0],[59.039,1,0.0],[59.039,2,0.0],[59.219,0,0.0],[59.219,3,0.0],[59.544,1,0.0],[59.544,2,0.0],[59.951,0,0.0],[59.951,3,0.0],[60.299,1,0.0],[60.299,2,0.0],[60.821,1,0.0],[60.821,2,0.0],[61.071,3,0.0],[61.309,0,0.0],[61.773,0,0.0],[61.773,1,0.0],[62.029,0,0.0],[62.273,1,0.0],[62.737,0,0.0],[62.737,3,0.0],[62.928,1,0.0],[62.928,2,0.0],[63.108,0,0.0],[63.108,3,0.0],[63.445,1,0.0],[63.445,2,0.0],[63.828,0,0.0],[63.828,3,0.0],[64.177,1,0.0],[64.177,2,0.0],[64.676,0,0.0],[64.676,3,0.0],[64.943,0,0.0],[65.187,3,0.0],[65.686,2,0.0],[66.15,2,0.0],[66.638,3,1.924],[66.847,1,0.0],[67.044,2,0.0],[67.439,1,0.0],[67.834,2,0.0],[68.228,1,0.0],[68.612,1,0.0],[68.612,2,0.0],[68.861,3,0.0],[69.088,1,0.0],[69.088,2,0.0],[69.337,2,0.0],[69.552,1,0.0],[69.813,2,0.0],[70.04,1,0.0],[70.289,2,0.0],[70.504,1,0.0],[70.748,2,0.0],[70.968,1,0.0],[71.189,2,0.0],[71.41,1,0.0],[71.839,2,0.0],[72.071,1,0.0],[72.28,0,0.0],[72.518,1,0.0],[72.745,0,0.0],[72.936,1,0.0],[73.116,0,0.0],[73.319,1,0.0],[73.499,0,0.0],[73.72,1,0.0],[73.917,0,0.0],[74.132,0,0.0],[74.335,0,0.0],[74.521,3,0.0],[74.695,2,0.0],[74.91,3,0.0],[75.102,1,0.0],[75.102,2,0.0],[75.316,2,0.0],[75.508,0,0.0],[75.508,3,0.0],[75.717,2,0.0],[75.914,0,0.0],[76.106,0,0.0],[76.274,0,0.0],[76.512,0,0.0],[76.727,1,0.0],[76.994,3,0.0],[77.157,2,0.0],[77.4,1,0.0],[77.691,0,0.0],[77.812,3,0.0],[78.027,2,0.0],[78.225,0,0.0],[78.387,1,0.0],[78.747,2,0.0],[78.91,3,0.0],[79.084,2,0.0],[79.281,1,0.0],[79.432,0,0.0],[79.624,1,0.0],[79.792,2,0.0],[79.984,3,0.0],[80.164,2,0.0],[80.338,1,0.0],[80.489,2,0.0],[80.692,1,0.0],[80.86,1,0.0],[80.86,2,0.0],[81.046,1,0.0],[81.208,0,0.0],[81.208,3,0.0],[81.4,0,0.0],[81.568,0,0.0],[81.568,3,0.0],[81.754,2,0.0],[81.928,3,0.0],[82.137,2,0.0],[82.288,0,0.0],[82.288,3,0.0],[82.48,3,0.0],[82.636,2,0.0],[83.02,1,0.0],[83.182,0,0.0],[83.368,1,0.0],[83.693,2,0.0],[83.89,0,0.0],[84.064,1,0.0],[84.25,2,0.0],[84.424,3,0.0],[84.61,0,0.0],[84.749,1,0.0],[84.941,2,0.0],[85.109,3,0.0],[85.301,0,0.0],[85.458,1,0.0],[85.742,2,0.0],[86.003,3,0.0],[86.166,2,0.0],[86.526,1,0.0],[86.648,0,0.0],[86.851,3,0.0],[87.211,2,0.0],[87.373,1,0.0],[87.571,0,0.0],[87.78,3,0.0],[87.907,2,0.0],[88.082,1,0.0],[88.279,3,0.0],[88.499,2,0.0],[88.836,1,0.0],[89.196,0,0.0],[89.347,3,0.0],[89.533,2,0.0],[89.695,3,0.0],[89.904,2,0.0],[90.113,3,0.0],[90.287,2,0.0],[90.427,3,0.0],[90.607,3,1.372],[90.752,0,0.0],[90.961,2,0.0],[91.123,2,0.0],[91.321,0,0.0],[91.495,1,0.0],[91.669,2,0.0],[91.843,1,0.0],[92.029,2,0.0],[92.226,1,0.0],[92.389,2,0.0],[92.54,1,0.658],[92.725,3,0.0],[92.888,2,0.0],[93.085,0,0.0],[93.248,3,0.0],[93.434,3,0.635],[93.596,0,0.0],[93.794,0,0.0],[93.956,0,0.0],[93.956,2,0.0],[94.119,1,0.0],[94.293,2,0.0],[94.444,0,0.0],[94.444,3,0.0],[94.728,2,0.0],[94.989,0,0.0],[94.989,3,0.0],[95.164,2,0.0],[95.338,1,0.0],[95.338,2,0.0],[95.529,0,0.0],[95.529,3,0.0],[95.698,1,0.0],[95.698,2,0.0],[95.889,0,0.0],[95.889,3,0.0],[96.058,1,0.0],[96.058,2,0.0],[96.243,0,0.0],[96.243,3,0.0],[96.406,1,0.0],[96.406,2,0.0],[96.603,0,0.0],[96.603,3,0.0],[96.777,1,0.0],[96.777,2,0.0],[97.039,0,0.0],[97.039,3,0.0],[97.288,1,0.0],[97.288,2,0.0],[97.538,1,0.89],[97.787,2,0.0],[98.037,0,0.0],[98.275,0,0.0],[98.478,3,0.0],[98.67,2,0.0],[98.867,3,0.0],[99.065,2,0.0],[99.424,3,0.0],[99.622,1,0.0],[99.842,2,0.0],[100.04,3,0.0],[100.237,2,0.0],[100.435,1,0.0],[100.632,2,0.0],[101.003,0,0.0],[101.003,3,0.0],[101.265,2,0.0],[101.503,0,0.0],[101.735,0,0.0],[101.955,0,2.574],[102.199,1,0.0],[102.431,1,0.0],[102.658,2,0.0],[102.884,3,0.0],[103.325,1,0.0],[103.325,2,0.0],[103.54,1,0.0],[103.743,2,0.0],[104.161,3,0.0],[104.579,2,0.0],[104.962,3,0.0],[105.2,0,0.0],[105.415,1,0.0],[105.845,2,0.0],[106.286,3,0.0],[106.704,0,0.0],[106.925,1,0.0],[107.133,2,0.0],[107.563,3,0.0],[107.993,0,0.0],[108.387,1,0.0],[108.625,2,0.0],[108.84,1,0.0],[109.27,3,0.0],[109.699,0,0.0],[110.106,0,0.0],[110.106,3,0.0],[110.338,0,0.0],[110.558,0,0.0],[111.0,0,0.0],[111.452,0,0.0],[111.882,0,0.0],[111.882,3,0.0],[112.103,0,0.0],[112.312,0,0.0],[112.741,2,0.0],[113.159,3,0.0],[113.554,1,0.0],[113.554,2,0.0],[113.78,3,0.0],[113.995,2,0.0],[114.436,3,0.0],[114.877,2,0.0],[115.319,1,0.0],[115.748,3,0.0],[116.178,2,0.0],[116.607,1,0.0],[117.025,0,0.0],[117.246,1,0.0],[117.455,2,0.0],[117.884,3,0.0],[118.302,2,0.0],[118.72,0,0.0],[118.72,3,0.0],[118.947,0,0.0],[119.161,2,0.0],[119.591,3,0.0],[120.032,0,0.0],[120.462,0,0.0],[120.462,3,0.0],[120.688,0,0.0],[120.903,0,0.0],[121.321,0,0.0],[121.739,0,0.0],[122.157,0,0.0],[122.377,2,0.0],[122.586,0,0.0],[123.004,2,0.0],[123.434,0,0.0],[123.84,2,0.0],[124.072,0,0.0],[124.293,2,0.0],[124.734,0,0.0],[125.164,2,0.0],[125.593,0,0.0],[126.023,2,0.0],[126.464,0,0.0],[126.905,2,0.0],[127.323,0,0.0],[127.561,2,0.0],[127.776,0,0.0],[128.206,2,0.0],[128.647,2,0.0],[129.076,1,0.0],[129.506,2,0.0],[129.924,1,0.0],[130.353,2,0.0],[130.76,1,0.0],[130.76,2,0.0],[130.992,2,0.0],[131.213,1,0.0],[131.433,2,0.0],[131.654,3,0.0],[132.095,2,0.0],[132.513,0,0.0],[132.739,1,0.0],[132.954,2,0.0],[133.169,3,0.0],[133.384,2,0.0],[133.813,1,0.0],[134.22,0,0.0],[134.434,1,0.0],[134.638,2,0.0],[135.055,3,0.0],[135.473,2,0.0],[135.88,1,0.0],[136.112,2,0.0],[136.333,3,0.0],[136.762,0,0.0],[137.192,0,0.0],[137.598,0,0.0],[137.598,3,0.0],[137.824,0,0.0],[138.039,1,0.0],[138.469,3,0.0],[138.898,0,0.0],[139.316,0,0.0],[139.316,3,0.0],[139.537,0,0.0],[139.746,0,0.0],[140.175,0,0.0],[140.175,1,0.0],[140.605,2,0.0],[140.605,3,0.0],[141.023,0,0.0],[141.023,1,0.0],[141.244,2,0.0],[141.244,3,0.0],[141.453,0,0.0],[141.453,1,0.0],[141.871,2,0.0],[141.871,3,0.0],[142.288,0,0.0],[142.288,1,0.0],[142.718,1,0.0],[143.159,2,0.0],[143.6,3,0.0],[144.03,2,0.0],[144.448,1,0.0],[144.698,2,0.0],[144.924,1,0.0],[145.365,2,0.0],[145.806,2,0.0],[146.236,0,0.0],[146.236,3,0.0],[146.456,1,0.0],[146.665,2,0.0],[146.874,1,0.0],[147.083,3,0.0],[147.501,0,0.0],[147.908,0,0.0],[147.908,3,0.0],[148.128,0,0.0],[148.337,0,0.0],[148.767,1,0.0],[149.196,2,0.0],[149.614,3,0.0],[149.858,0,0.0],[150.09,1,0.0],[150.532,2,0.0],[150.752,3,0.0],[150.961,0,0.0],[150.961,3,0.0],[151.367,1,0.0],[151.367,2,0.0],[151.588,0,0.0],[151.588,3,0.0],[151.797,1,0.0],[151.797,2,0.0],[152.215,0,0.0],[152.215,3,0.0],[152.645,1,0.0],[152.645,2,0.0],[153.039,0,0.0],[153.039,3,0.0],[153.283,0,0.0],[153.504,1,0.0],[153.933,0,0.0],[154.363,1,0.0],[154.781,0,0.0],[155.001,1,0.0],[155.21,2,0.0],[155.419,1,0.0],[155.628,2,0.0],[156.035,1,0.0],[156.453,1,0.0],[156.453,2,0.0],[156.691,3,0.0],[156.917,1,0.0],[157.143,2,0.0],[157.358,1,0.0],[157.358,2,0.0],[157.596,2,0.0],[157.823,0,0.0],[157.823,3,0.0],[158.252,1,0.0],[158.252,2,0.0],[158.473,0,0.0],[158.473,3,0.0],[158.682,1,0.0],[158.682,2,0.0],[158.868,0,0.0],[158.868,3,0.0],[159.111,1,0.0],[159.111,2,0.0],[159.32,0,0.0],[159.32,3,0.0],[159.529,0,0.0],[159.75,1,0.0],[159.947,2,0.0],[160.185,3,0.0],[160.412,2,0.0],[160.609,1,0.0],[160.841,0,0.0],[161.027,1,0.0],[161.259,2,0.0],[161.457,0,0.0],[161.689,1,0.0],[161.921,2,0.0],[162.13,3,0.0],[162.327,2,0.0],[162.583,1,0.0],[162.768,0,0.0],[162.989,1,0.0],[163.204,2,0.0],[163.395,3,0.0],[163.616,2,0.0],[163.802,1,0.0],[164.022,0,0.0],[164.266,1,0.0],[164.464,2,0.0],[164.696,3,0.0],[164.882,3,1.471],[165.114,0,0.0],[165.346,2,0.0],[165.555,2,0.0],[165.752,2,0.0],[165.996,1,0.0],[166.182,2,0.0],[166.402,0,0.0],[166.6,3,0.821],[166.82,2,0.0],[167.058,2,0.0],[167.262,2,0.0],[167.471,1,0.0],[167.703,2,0.0],[167.888,2,1.285],[168.097,3,0.0],[168.33,0,0.0],[168.539,0,0.0],[168.539,3,0.0],[168.777,0,0.0],[168.991,0,0.0],[169.224,0,0.0],[169.433,0,0.0],[169.618,0,0.0],[169.851,2,0.0],[170.071,3,1.018],[170.257,2,0.0],[170.489,2,0.0],[170.686,2,0.0],[170.919,2,0.0],[171.139,2,0.0],[171.325,0,0.0],[171.557,1,0.0],[171.755,2,0.0],[171.952,3,0.0],[172.202,0,0.0],[172.44,1,0.0],[172.637,2,0.0],[172.858,1,0.0],[173.09,2,0.0],[173.276,1,0.0],[173.502,3,0.0],[173.705,0,0.0],[173.705,3,0.0],[173.926,0,0.0],[174.123,0,0.0],[174.32,0,1.471],[174.564,1,0.0],[174.773,3,0.0],[174.982,2,0.0],[175.191,3,0.0],[175.4,2,0.0],[175.627,3,0.0],[175.841,1,0.0],[176.062,2,0.0],[176.271,0,0.0],[176.271,2,0.0],[176.515,1,0.0],[176.515,3,0.0],[176.7,0,0.0],[176.7,2,0.0],[176.933,1,0.0],[176.933,3,0.0],[177.13,0,0.0],[177.13,2,0.0],[177.356,1,0.0],[177.356,3,0.0],[177.548,0,0.0],[177.548,2,0.0],[177.757,1,0.0],[177.757,3,0.0],[178.024,0,0.0],[178.024,2,0.0],[178.21,1,0.0],[178.21,3,0.0],[178.43,0,0.0],[178.43,2,0.0],[178.628,1,0.0],[178.848,2,0.0],[179.081,1,0.0],[179.301,2,0.0],[179.498,1,0.0],[179.731,0,0.0],[179.928,0,0.0],[180.125,1,0.0],[180.363,3,0.0],[180.555,0,0.0],[180.793,0,0.0],[181.008,1,0.0],[181.205,0,0.0],[181.437,2,0.0],[181.611,0,0.0],[181.611,3,0.0],[181.855,2,0.0],[182.064,3,0.0],[182.285,0,0.0],[182.285,3,0.0],[182.505,0,0.0],[182.714,0,0.0],[182.923,0,0.0],[183.132,1,0.0],[183.341,2,0.0],[183.55,1,0.0],[183.968,1,0.0],[183.968,2,0.0],[184.195,1,0.0],[184.409,2,0.0],[184.839,0,0.0],[185.269,1,0.0],[185.687,0,0.0],[185.913,1,0.0],[186.128,0,0.0],[186.557,1,0.0],[186.987,1,2.324],[187.405,0,0.0],[187.405,3,0.0],[187.631,0,0.0],[187.846,0,0.0],[188.276,0,0.0],[188.717,0,0.0],[189.135,0,0.0],[189.135,2,0.0],[189.361,0,0.0],[189.576,1,0.0],[189.785,2,0.0],[189.994,3,0.0],[190.423,1,0.0],[190.853,3,0.0],[191.283,1,0.0],[191.712,3,0.0],[192.153,1,0.0],[192.583,3,0.0],[193.012,1,0.0],[193.442,3,0.0],[193.86,3,1.622],[194.278,2,0.0],[194.696,1,0.0],[195.114,2,0.0],[195.532,1,0.0],[195.95,2,0.0],[196.379,1,0.0],[196.797,2,0.0],[197.227,3,0.0],[197.656,2,0.0],[198.074,2,2.841],[198.492,3,0.0],[198.922,1,0.0],[199.352,1,0.0],[199.758,1,0.0],[200.153,1,0.0],[200.571,0,0.0],[200.571,1,0.0],[200.774,1,0.0],[200.965,0,0.0],[201.337,0,0.0],[201.563,1,0.0],[201.778,2,0.0],[202.045,3,0.0],[202.208,0,0.0],[202.451,0,0.0],[202.451,3,0.0],[202.742,1,0.0],[202.742,2,0.0],[203.09,0,0.0],[203.09,3,0.0],[203.276,1,0.0],[203.276,2,0.0],[203.45,0,0.0],[203.45,3,0.0],[203.81,1,0.0],[203.81,2,0.0],[203.961,0,0.0],[203.961,3,0.0],[204.146,1,0.0],[204.146,2,0.0],[204.332,0,0.0],[204.332,3,0.0],[204.495,1,0.0],[204.495,2,0.0],[204.681,0,0.0],[204.681,3,0.0],[204.855,1,0.0],[204.855,2,0.0],[205.046,3,0.0],[205.226,2,0.0],[205.551,1,0.0],[205.743,0,0.0],[205.911,1,0.0],[206.097,2,0.0],[206.271,3,0.0],[206.463,2,0.0],[206.619,1,0.0],[206.817,0,0.0],[206.979,1,0.0],[207.177,2,0.0],[207.339,0,0.681],[207.537,1,0.0],[207.699,1,0.0],[207.699,3,0.0],[207.891,1,0.0],[208.071,1,0.0],[208.233,2,0.0],[208.431,0,0.0],[208.431,2,0.0],[208.599,1,0.0],[208.599,3,0.0],[208.756,0,0.0],[208.756,2,0.0],[208.947,1,0.0],[208.947,3,0.0],[209.116,0,0.0],[209.116,2,0.0],[209.301,1,0.0],[209.301,3,0.0],[209.475,0,0.0],[209.475,2,0.0],[209.801,1,0.0],[209.801,3,0.0],[210.004,0,0.0],[210.004,2,0.0],[210.172,1,0.0],[210.172,3,0.0],[210.358,1,0.809],[210.52,0,0.0],[210.52,3,0.0],[210.88,0,0.0],[211.054,0,0.0],[211.054,2,0.0],[211.217,0,0.0],[211.577,0,0.0],[211.577,1,0.0],[211.914,2,0.0],[211.914,3,0.0],[212.262,0,0.0],[212.262,1,0.0],[212.424,2,0.0],[212.424,3,0.0],[212.633,0,0.0],[212.633,1,0.0],[212.842,2,0.0],[212.842,3,0.0],[212.97,0,0.0],[212.97,1,0.0],[213.133,2,0.0],[213.133,3,0.0],[213.342,0,0.0],[213.342,1,0.0],[213.562,2,0.0],[213.562,3,0.0],[213.899,0,0.0],[213.899,1,0.0],[214.247,2,0.0],[214.247,3,0.0],[214.398,3,0.0],[214.758,0,0.563],[215.501,2,0.82]],"insane":[[1.285,0,0.0],[1.285,3,0.424],[1.889,1,0.391],[2.052,0,0.0],[2.133,0,0.0],[2.133,2,0.0],[2.33,3,0.0],[2.539,1,0.0],[2.539,2,0.0],[2.806,0,0.0],[2.946,1,0.0],[3.073,2,0.0],[3.213,3,0.0],[3.34,0,0.0],[3.41,1,0.0],[3.607,2,0.0],[3.747,3,0.0],[3.874,0,0.0],[3.874,1,0.0],[4.014,2,0.0],[4.014,3,0.0],[4.153,0,0.0],[4.153,1,0.0],[4.292,2,0.0],[4.292,3,0.0],[4.432,0,0.0],[4.432,1,0.0],[4.501,2,0.0],[4.501,3,0.0],[4.687,0,0.0],[4.687,1,0.0],[4.966,3,0.0],[5.093,2,0.0],[5.233,1,0.0],[5.372,0,0.0],[5.5,3,0.0],[5.767,1,0.0],[5.767,2,0.0],[5.906,0,0.0],[6.045,1,0.0],[6.045,2,0.0],[6.196,0,0.0],[6.312,0,0.0],[6.312,3,0.0],[6.452,1,0.0],[6.452,2,0.0],[6.591,0,0.0],[6.591,3,0.0],[6.661,1,0.0],[6.846,1,0.0],[6.846,2,0.0],[7.125,1,0.0],[7.125,2,0.0],[7.264,1,0.0],[7.264,2,0.0],[7.392,1,0.0],[7.392,2,0.0],[7.531,0,0.0],[7.531,3,0.0],[7.659,0,0.0],[7.659,3,0.0],[7.74,0,0.0],[7.926,1,0.0],[7.926,2,0.0],[8.066,0,0.0],[8.205,0,0.0],[8.205,2,0.0],[8.344,1,0.0],[8.344,3,0.0],[8.472,0,0.0],[8.472,2,0.0],[8.611,1,0.0],[8.611,3,0.0],[8.751,0,0.0],[8.751,2,0.0],[8.82,1,0.0],[8.82,3,0.0],[9.006,0,0.0],[9.006,2,0.0],[9.157,0,0.0],[9.285,1,0.0],[9.424,2,0.0],[9.552,3,0.0],[9.691,2,0.0],[9.819,1,0.0],[9.97,0,0.0],[10.097,1,0.0],[10.237,2,0.0],[10.364,3,0.0],[10.504,2,0.0],[10.573,0,0.0],[10.643,1,0.0],[10.91,0,0.0],[10.91,1,0.0],[11.038,2,0.0],[11.038,3,0.0],[11.177,0,0.0],[11.177,1,0.0],[11.316,2,0.0],[11.316,3,0.0],[11.444,0,0.0],[11.444,1,0.0],[11.572,0,0.0],[11.572,3,0.0],[11.723,1,0.0],[11.723,2,0.0],[11.85,0,0.0],[11.85,3,0.0],[11.99,1,0.0],[11.99,2,0.0],[12.117,0,0.0],[12.117,3,0.0],[12.257,1,0.0],[12.257,2,0.0],[12.396,0,0.0],[12.396,3,0.0],[12.524,1,0.0],[12.524,2,0.0],[12.651,0,0.0],[12.651,3,0.0],[12.791,1,0.0],[12.791,2,0.0],[12.93,0,0.0],[12.93,3,0.0],[13.069,0,0.0],[13.197,1,0.0],[13.336,2,0.0],[13.476,3,0.0],[13.604,2,0.0],[13.743,1,0.0],[13.871,0,0.0],[14.01,1,0.0],[14.149,3,0.484],[14.277,0,0.0],[14.277,2,0.0],[14.416,1,0.0],[14.416,2,0.0],[14.556,1,0.0],[14.556,2,0.0],[14.683,0,0.0],[14.683,2,0.0],[14.765,0,0.0],[14.765,2,0.0],[14.892,0,0.0],[14.892,3,0.0],[14.962,1,0.0],[14.962,2,0.0],[15.09,0,0.0],[15.229,0,0.0],[15.229,3,0.0],[15.357,1,0.0],[15.357,2,0.0],[15.496,0,0.0],[15.496,3,0.0],[15.635,1,0.0],[15.635,2,0.0],[15.763,0,0.0],[15.763,3,0.0],[15.902,1,0.0],[15.902,2,0.0],[16.03,0,0.0],[16.03,3,0.0],[16.297,0,0.0],[16.297,2,0.0],[16.436,1,0.0],[16.436,3,0.0],[16.576,0,0.0],[16.576,2,0.0],[16.715,1,0.0],[16.715,3,0.0],[16.843,0,0.0],[16.843,2,0.0],[16.982,1,0.0],[16.982,3,0.0],[17.11,1,0.763],[17.261,2,0.0],[17.388,0,0.0],[17.388,3,0.0],[17.516,0,0.0],[17.516,2,0.0],[17.655,0,0.0],[17.655,3,0.0],[17.795,0,0.0],[17.922,0,0.0],[18.062,0,0.0],[18.189,1,0.0],[18.329,2,0.0],[18.456,3,0.0],[18.607,2,0.0],[18.735,1,0.0],[18.874,0,0.0],[19.002,1,0.0],[19.211,3,0.0],[19.281,2,0.0],[19.35,1,0.0],[19.548,0,0.0],[19.676,1,0.0],[19.815,2,0.0],[19.954,3,0.0],[20.093,2,0.0],[20.21,1,0.0],[20.361,0,0.0],[20.488,1,0.0],[20.628,3,0.0],[20.755,2,0.0],[20.895,1,0.0],[21.034,0,0.0],[21.162,3,0.0],[21.301,2,0.0],[21.44,1,0.0],[21.568,0,0.0],[21.707,0,0.0],[21.835,1,0.0],[21.974,2,0.0],[22.114,3,0.0],[22.253,0,0.0],[22.381,1,0.0],[22.52,2,0.0],[22.659,3,0.0],[22.787,0,0.0],[22.915,1,0.0],[23.054,2,0.0],[23.193,3,0.0],[23.333,2,0.0],[23.402,1,0.0],[23.53,0,0.0],[23.6,1,0.0],[23.739,2,0.0],[23.867,3,0.0],[23.994,2,0.0],[24.134,1,0.0],[24.273,3,0.356],[24.412,1,0.0],[24.412,2,0.0],[24.54,0,0.0],[24.54,2,0.0],[24.679,1,0.0],[24.679,2,0.0],[24.935,2,0.0],[25.086,3,0.0],[25.213,2,0.0],[25.353,3,0.0],[25.481,2,0.0],[25.62,3,0.0],[25.748,2,0.0],[25.898,3,0.0],[26.026,2,0.0],[26.165,1,0.0],[26.293,0,0.0],[26.433,1,0.0],[26.56,2,0.0],[26.7,3,0.0],[26.839,2,0.0],[26.978,1,0.0],[27.106,0,0.0],[27.245,0,0.0],[27.245,3,0.0],[27.373,1,0.0],[27.373,2,0.0],[27.512,0,0.0],[27.512,3,0.0],[27.64,1,0.0],[27.64,2,0.0],[27.779,0,0.0],[27.779,3,0.0],[27.919,1,0.0],[27.919,2,0.0],[28.058,0,0.0],[28.058,3,0.0],[28.325,3,0.0],[28.534,2,0.0],[28.662,1,0.0],[28.929,2,0.0],[29.01,3,0.0],[29.138,2,0.0],[29.207,3,0.0],[29.335,2,0.0],[29.405,0,0.0],[29.405,3,0.0],[29.474,1,0.0],[29.474,2,0.0],[29.544,0,0.0],[29.544,3,0.0],[29.672,1,0.0],[29.672,2,0.0],[29.741,0,0.0],[29.741,3,0.0],[29.881,1,0.0],[29.881,2,0.0],[30.148,2,0.0],[30.217,0,0.0],[30.624,3,0.0],[30.693,2,0.0],[30.821,3,0.0],[30.891,1,0.0],[31.03,2,0.0],[31.367,1,0.0],[31.494,3,0.0],[31.564,0,0.0],[31.831,1,0.0],[32.04,2,0.0],[32.179,3,0.0],[32.249,2,0.0],[32.377,3,0.0],[32.574,2,0.0],[32.853,0,0.0],[32.981,0,0.0],[33.248,2,0.0],[33.317,1,0.0],[33.445,3,0.0],[33.654,0,0.0],[33.793,0,0.0],[33.921,0,0.0],[34.13,0,0.0],[34.2,1,0.0],[34.269,2,0.0],[34.397,3,0.0],[34.467,2,0.0],[34.803,0,0.0],[34.873,2,0.0],[35.07,0,0.0],[35.21,2,0.0],[35.349,0,0.0],[35.477,2,0.0],[35.546,0,0.0],[35.674,2,0.0],[35.883,0,0.0],[36.022,3,0.0],[36.092,0,0.0],[36.22,3,0.0],[36.359,0,0.0],[36.429,3,0.0],[36.556,2,0.0],[36.626,3,0.0],[36.696,1,0.0],[36.835,0,0.0],[36.963,2,0.0],[37.032,0,0.0],[37.172,1,0.0],[37.299,2,0.0],[37.439,3,0.0],[37.636,1,0.0],[37.764,3,0.0],[37.95,0,0.0],[38.043,1,0.0],[38.182,0,0.0],[38.321,1,0.0],[38.449,0,0.0],[38.646,0,0.0],[38.855,0,0.0],[38.855,1,0.0],[39.32,2,0.0],[39.668,3,0.0],[39.935,3,0.284],[40.399,0,0.0],[40.539,2,0.0],[40.608,1,0.0],[40.945,2,0.0],[41.015,0,0.0],[41.015,3,0.0],[41.154,0,0.0],[41.351,0,0.0],[41.421,1,0.0],[41.688,2,0.0],[41.955,0,0.0],[41.955,3,0.0],[42.025,1,0.0],[42.094,2,0.0],[42.303,0,0.0],[42.303,3,0.0],[42.431,1,0.0],[42.431,2,0.0],[42.628,0,0.0],[42.628,3,0.0],[42.779,1,0.0],[42.779,2,0.0],[42.907,0,0.0],[42.907,3,0.0],[43.174,0,0.0],[43.174,3,0.0],[43.313,1,0.0],[43.313,2,0.0],[43.453,0,0.0],[43.453,3,0.0],[43.522,1,0.0],[43.522,2,0.0],[43.65,0,0.0],[43.65,3,0.0],[43.72,1,0.0],[43.72,2,0.0],[43.859,0,0.0],[43.859,3,0.0],[43.987,1,0.0],[43.987,2,0.0],[44.254,0,0.0],[44.521,0,0.0],[44.521,3,0.0],[44.788,0,0.0],[44.927,1,0.0],[45.055,0,0.0],[45.206,1,0.0],[45.334,0,0.0],[45.461,1,0.0],[45.601,0,0.0],[45.728,1,0.0],[45.868,0,0.0],[46.007,1,0.0],[46.007,2,0.0],[46.135,1,0.0],[46.274,0,0.0],[46.274,3,0.0],[46.413,0,0.0],[46.413,3,0.0],[46.541,2,0.0],[46.68,3,0.0],[46.808,2,0.0],[46.959,1,0.0],[47.029,2,0.0],[47.098,1,0.0],[47.296,2,0.0],[47.365,1,0.0],[47.505,0,0.0],[47.505,1,0.0],[47.632,2,0.0],[47.632,3,0.0],[47.76,0,0.0],[47.76,1,0.0],[47.899,2,0.0],[47.899,3,0.0],[48.027,0,0.0],[48.027,1,0.0],[48.166,2,0.0],[48.166,3,0.0],[48.294,0,0.0],[48.294,1,0.0],[48.445,2,0.0],[48.445,3,0.0],[48.573,0,0.0],[48.573,1,0.0],[48.712,2,0.0],[48.712,3,0.0],[48.84,0,0.0],[48.84,1,0.0],[48.979,2,0.0],[48.979,3,0.0],[49.118,0,0.0],[49.118,2,0.0],[49.246,1,0.0],[49.246,3,0.0],[49.374,0,0.0],[49.374,2,0.0],[49.513,1,0.0],[49.513,3,0.0],[49.652,0,0.0],[49.652,2,0.0],[49.78,1,0.0],[49.78,3,0.0],[49.92,0,0.0],[49.92,2,0.0],[50.059,1,0.0],[50.059,3,0.0],[50.198,0,0.0],[50.198,2,0.0],[50.326,3,0.763],[50.454,2,0.0],[50.593,2,0.0],[50.732,1,0.0],[50.872,0,0.0],[50.872,2,0.0],[50.999,0,0.0],[50.999,2,0.0],[51.139,0,0.0],[51.266,0,0.0],[51.406,1,0.0],[51.533,2,0.0],[51.673,3,0.0],[51.812,0,0.0],[51.951,1,0.0],[52.079,3,0.484],[52.218,1,0.0],[52.346,2,0.0],[52.485,1,0.0],[52.613,2,0.0],[52.764,1,0.0],[52.892,2,0.0],[53.031,0,0.0],[53.159,0,0.0],[53.159,3,0.0],[53.298,0,0.0],[53.298,2,0.0],[53.437,1,0.0],[53.437,3,0.0],[53.565,0,0.0],[53.565,2,0.0],[53.704,1,0.0],[53.704,3,0.0],[53.832,0,0.0],[53.832,2,0.0],[53.971,3,0.0],[54.111,2,0.0],[54.238,1,0.0],[54.378,0,0.0],[54.517,3,0.0],[54.656,2,0.0],[54.784,1,0.0],[54.912,0,0.0],[55.051,1,0.0],[55.051,2,0.0],[55.179,0,0.0],[55.318,3,0.0],[55.457,0,0.0],[55.597,1,0.0],[55.725,2,0.0],[55.933,1,0.0],[56.003,2,0.0],[56.142,3,0.0],[56.27,0,0.0],[56.398,2,0.0],[56.537,0,0.0],[56.677,3,0.0],[56.816,0,0.0],[56.944,0,0.0],[57.083,2,0.0],[57.211,0,0.0],[57.35,2,0.0],[57.478,0,0.0],[57.617,2,0.0],[57.756,0,0.0],[57.884,2,0.0],[58.012,0,0.0],[58.151,2,0.0],[58.29,0,0.0],[58.43,1,0.89],[58.557,0,0.0],[58.697,2,0.0],[58.836,0,0.0],[58.836,2,0.0],[58.964,3,0.0],[59.103,0,0.0],[59.103,2,0.0],[59.242,3,0.0],[59.37,0,0.0],[59.509,0,0.0],[59.637,0,0.0],[59.776,0,0.0],[59.916,0,0.0],[60.043,0,0.0],[60.043,1,0.0],[60.183,2,0.0],[60.183,3,0.0],[60.31,0,0.0],[60.31,1,0.0],[60.45,2,0.0],[60.45,3,0.0],[60.589,0,0.0],[60.589,1,0.0],[60.717,2,0.0],[60.717,3,0.0],[60.856,0,0.0],[60.856,1,0.0],[60.995,2,0.0],[60.995,3,0.0],[61.135,1,0.0],[61.135,2,0.0],[61.262,0,0.0],[61.262,3,0.0],[61.402,1,0.0],[61.529,3,0.0],[61.669,0,0.0],[61.797,0,0.0],[61.936,0,0.0],[62.075,1,0.0],[62.075,2,0.0],[62.214,0,0.0],[62.342,0,0.0],[62.342,3,0.0],[62.47,1,0.0],[62.621,0,0.0],[62.621,3,0.0],[62.749,1,0.0],[62.749,2,0.0],[62.876,0,0.0],[62.876,3,0.0],[63.016,1,0.0],[63.016,2,0.0],[63.155,0,0.0],[63.155,3,0.0],[63.294,1,0.0],[63.294,2,0.0],[63.422,0,0.89],[63.561,1,0.0],[63.561,2,0.0],[63.689,3,0.0],[63.828,1,0.0],[63.828,2,0.0],[63.968,1,0.0],[63.968,2,0.0],[64.107,3,0.0],[64.235,1,0.0],[64.362,1,0.0],[64.641,0,0.623],[64.78,3,0.0],[64.978,1,0.0],[65.047,3,0.0],[65.187,2,0.0],[65.314,1,0.0],[65.384,3,0.0],[65.581,2,0.0],[65.721,1,0.0],[65.848,0,0.0],[65.988,1,0.0],[66.127,2,0.0],[66.255,3,0.0],[66.394,2,0.0],[66.464,1,0.0],[66.533,3,0.0],[66.661,2,0.0],[66.8,0,0.0],[66.8,3,0.0],[66.928,1,0.0],[67.067,2,0.0],[67.207,0,0.0],[67.346,3,0.0],[67.543,2,0.0],[67.625,2,0.0],[67.741,0,0.0],[67.741,3,0.0],[67.88,2,0.0],[68.019,3,0.0],[68.147,1,0.0],[68.147,2,0.0],[68.286,1,0.0],[68.414,3,0.0],[68.554,1,0.0],[68.693,2,0.0],[68.821,0,0.0],[68.821,2,0.0],[68.96,1,0.0],[68.96,3,0.0],[69.088,0,0.0],[69.088,2,0.0],[69.227,1,0.0],[69.227,3,0.0],[69.366,0,0.0],[69.366,2,0.0],[69.506,1,0.0],[69.506,3,0.0],[69.633,0,0.0],[69.633,2,0.0],[69.773,1,0.0],[69.773,3,0.0],[69.9,0,0.0],[69.9,2,0.0],[70.04,1,0.0],[70.04,3,0.0],[70.179,0,0.0],[70.179,2,0.0],[70.307,1,0.0],[70.307,3,0.0],[70.446,0,0.0],[70.446,2,0.0],[70.585,1,0.0],[70.585,3,0.0],[70.713,0,0.0],[70.713,2,0.0],[70.841,1,0.0],[70.841,3,0.0],[70.98,0,0.0],[70.98,2,0.0],[71.119,1,0.0],[71.119,3,0.0],[71.259,0,0.0],[71.386,1,0.0],[71.526,2,0.0],[71.665,3,0.0],[71.793,2,0.0],[71.932,1,0.0],[72.06,0,0.0],[72.199,1,0.0],[72.327,2,0.0],[72.466,3,0.0],[72.547,0,0.0],[72.547,2,0.0],[72.733,1,0.0],[72.733,3,0.0],[72.872,0,0.0],[72.872,2,0.0],[72.954,1,0.0],[72.954,3,0.0],[73.023,0,0.0],[73.023,2,0.0],[73.151,1,0.0],[73.151,3,0.0],[73.279,0,0.0],[73.279,2,0.0],[73.418,1,0.0],[73.418,3,0.0],[73.546,0,0.0],[73.546,2,0.0],[73.674,1,0.0],[73.674,3,0.0],[73.813,0,0.0],[73.813,2,0.0],[73.952,1,0.0],[73.952,3,0.0],[74.091,0,0.0],[74.219,1,0.0],[74.359,0,0.0],[74.486,1,0.0],[74.637,0,0.0],[74.753,0,0.635],[74.904,1,0.0],[74.904,2,0.0],[75.032,3,0.0],[75.171,1,0.0],[75.171,2,0.0],[75.299,3,0.0],[75.438,1,0.0],[75.438,2,0.0],[75.578,3,0.0],[75.705,0,0.0],[75.845,1,0.0],[75.845,2,0.0],[75.972,0,0.0],[76.112,3,0.0],[76.251,0,0.0],[76.251,1,0.0],[76.379,2,0.0],[76.379,3,0.0],[76.518,0,0.0],[76.518,1,0.0],[76.657,2,0.0],[76.657,3,0.0],[76.785,0,0.0],[76.785,1,0.0],[76.924,2,0.0],[76.924,3,0.0],[77.064,0,0.0],[77.064,1,0.0],[77.203,2,0.0],[77.203,3,0.0],[77.331,0,0.0],[77.331,1,0.0],[77.458,2,0.0],[77.458,3,0.0],[77.598,0,0.0],[77.598,1,0.0],[77.737,3,0.751],[77.865,1,0.0],[78.004,2,0.0],[78.132,0,0.0],[78.283,2,0.0],[78.352,1,0.0],[78.422,2,0.0],[78.538,2,0.0],[78.677,0,0.0],[78.677,3,0.0],[78.817,0,0.0],[78.944,1,0.0],[79.084,3,0.0],[79.223,1,0.0],[79.351,3,0.0],[79.49,1,0.0],[79.629,3,0.0],[79.757,1,0.0],[79.896,3,0.0],[80.024,1,0.0],[80.105,3,0.0],[80.291,0,0.0],[80.431,1,0.0],[80.57,2,0.0],[80.698,3,0.0],[80.837,2,0.0],[80.965,1,0.0],[81.104,3,0.496],[81.243,0,0.0],[81.383,0,0.0],[81.51,0,0.0],[81.65,0,0.0],[82.056,2,0.25],[82.474,1,0.482],[83.136,2,0.0],[83.414,3,0.0],[83.554,1,0.0],[83.681,2,0.0],[83.821,3,0.0],[84.088,0,0.0],[84.355,2,0.0],[84.633,3,0.0],[84.749,0,0.0],[85.028,0,0.0],[85.156,0,0.0],[85.295,0,0.0],[85.446,0,0.0],[85.562,0,0.0],[85.701,1,0.0],[85.829,2,0.0],[86.108,1,0.496],[86.247,0,0.0],[86.375,3,0.0],[86.526,0,0.0],[86.653,2,0.0],[86.793,0,0.612],[86.909,3,0.0],[87.071,2,0.0],[87.188,1,0.0],[87.327,1,0.0],[87.455,1,0.0],[87.455,2,0.0],[87.594,1,0.0],[87.722,3,0.0],[87.861,3,0.623],[88.0,2,0.0],[88.128,2,0.0],[88.267,1,0.0],[88.395,2,0.0],[88.534,2,0.0],[88.674,3,0.0],[88.813,1,0.0],[88.952,2,0.0],[89.08,0,0.0],[89.08,3,0.0],[89.219,0,0.0],[89.219,1,0.0],[89.347,2,0.0],[89.347,3,0.0],[89.475,0,0.0],[89.475,1,0.0],[89.614,2,0.0],[89.614,3,0.0],[89.753,0,0.0],[89.753,1,0.0],[90.032,1,0.0],[90.16,3,0.0],[90.438,0,0.0],[90.554,1,0.0],[90.624,2,0.0],[90.694,3,0.0],[91.1,2,0.0],[91.367,0,0.0],[91.634,0,0.0],[91.773,1,0.0],[91.913,2,0.0],[92.168,1,0.0],[92.447,0,0.0],[92.586,1,0.0],[92.714,2,0.0],[92.853,3,0.0],[92.993,2,0.0],[93.26,0,0.0],[93.41,1,0.0],[93.527,2,0.0],[93.678,3,0.0],[93.794,2,0.0],[93.933,3,0.0],[94.072,1,0.0],[94.072,2,0.0],[94.212,0,0.0],[94.339,1,0.0],[94.339,2,0.0],[94.606,1,0.0],[94.606,2,0.0],[94.873,0,0.0],[94.873,3,0.0],[95.013,2,0.0],[95.152,0,0.0],[95.419,0,0.0],[95.57,1,0.0],[95.686,2,0.0],[95.825,3,0.0],[95.953,0,0.0],[96.092,1,0.0],[96.232,3,0.0],[96.499,1,0.0],[96.499,2,0.0],[96.638,0,0.0],[96.638,1,0.0],[96.766,0,0.0],[97.033,1,0.0],[97.172,3,0.0],[97.311,1,0.0],[97.439,3,0.0],[97.578,1,0.0],[97.706,3,0.0],[97.857,1,0.0],[97.985,3,0.0],[98.136,1,0.0],[98.403,0,0.612],[98.519,3,0.0],[98.658,1,0.0],[98.798,3,0.0],[98.925,1,0.0],[99.065,3,0.0],[99.204,0,0.0],[99.332,2,0.0],[99.471,0,0.0],[99.599,0,0.0],[99.599,1,0.0],[99.738,2,0.0],[99.738,3,0.0],[99.866,0,0.0],[99.866,1,0.0],[100.005,2,0.0],[100.005,3,0.0],[100.144,0,0.0],[100.144,1,0.0],[100.284,2,0.0],[100.284,3,0.0],[100.411,0,0.0],[100.411,1,0.0],[100.551,2,0.0],[100.551,3,0.0],[100.678,0,0.0],[100.678,1,0.0],[100.818,2,0.0],[100.818,3,0.0],[100.957,0,0.0],[100.957,1,0.0],[101.085,2,0.623],[101.224,1,0.0],[101.224,3,0.0],[101.363,1,0.0],[101.491,0,0.0],[101.491,1,0.0],[101.63,3,0.0],[101.758,0,0.0],[101.897,0,0.763],[102.037,1,0.0],[102.176,2,0.0],[102.304,1,0.0],[102.431,2,0.0],[102.571,3,0.0],[102.71,2,0.0],[102.78,3,0.0],[102.989,2,0.0],[103.116,0,0.0],[103.314,3,0.0],[103.383,1,0.0],[103.383,2,0.0],[103.523,3,0.0],[103.65,0,0.496],[103.79,2,0.0],[103.929,3,0.0],[104.068,1,0.0],[104.196,2,0.0],[104.335,0,0.0],[104.463,1,0.0],[104.603,2,0.0],[104.742,3,0.0],[104.87,2,0.0],[105.009,1,0.0],[105.137,0,0.0],[105.206,3,0.0],[105.276,2,0.0],[105.404,1,0.0],[105.543,0,0.0],[105.682,1,0.0],[105.81,1,0.0],[105.949,2,0.0],[106.089,3,0.0],[106.228,1,0.0],[106.356,2,0.0],[106.495,1,0.0],[106.565,3,0.0],[106.692,1,0.0],[106.762,0,0.0],[106.832,3,0.0],[106.901,2,0.424],[107.505,3,0.0],[107.702,1,0.0],[107.702,2,0.0],[107.969,0,0.565],[108.109,1,0.0],[108.236,1,0.0],[108.387,1,0.0],[108.585,2,0.0],[108.666,1,0.0],[108.782,3,0.0],[108.921,3,0.484],[109.061,0,0.0],[109.188,0,0.0],[109.188,2,0.0],[109.328,2,0.0],[109.455,0,0.0],[109.595,3,0.0],[109.664,1,0.0],[109.734,0,0.0],[109.862,3,0.0],[110.001,0,0.0],[110.001,3,0.0],[110.14,1,0.0],[110.28,3,0.414],[110.407,2,0.0],[110.535,2,0.0],[110.675,1,0.0],[110.744,2,0.0],[110.814,0,0.623],[110.942,1,0.0],[111.081,2,0.0],[111.22,3,0.0],[111.348,1,0.0],[111.348,2,0.0],[111.487,1,0.0],[111.487,3,0.0],[111.615,2,0.0],[111.754,0,0.0],[111.882,3,0.0],[112.021,0,0.0],[112.161,2,0.0],[112.288,0,0.0],[112.288,1,0.0],[112.428,2,0.0],[112.428,3,0.0],[112.567,0,0.0],[112.567,1,0.0],[112.695,2,0.0],[112.695,3,0.0],[112.834,0,0.0],[112.834,1,0.0],[112.973,2,0.0],[112.973,3,0.0],[113.101,0,0.0],[113.101,1,0.0],[113.24,2,0.0],[113.24,3,0.0],[113.38,0,0.0],[113.38,1,0.0],[113.507,2,0.0],[113.507,3,0.0],[113.647,0,0.0],[113.647,1,0.0],[113.786,0,0.623],[113.914,3,0.0],[114.041,1,0.0],[114.181,1,0.0],[114.181,3,0.0],[114.32,1,0.0],[114.459,1,0.0],[114.459,2,0.0],[114.587,0,0.0],[114.726,0,0.0],[114.726,3,0.0],[114.854,0,0.0],[114.993,1,0.0],[115.133,0,0.0],[115.26,1,0.0],[115.4,2,0.0],[115.527,3,0.0],[115.667,2,0.0],[115.806,1,0.0],[115.934,0,0.0],[116.073,3,0.0],[116.154,2,0.0],[116.34,1,0.0],[116.48,0,0.0],[116.619,1,0.0],[116.747,2,0.0],[116.874,3,0.0],[117.014,2,0.0],[117.153,1,0.0],[117.292,0,0.0],[117.42,1,0.0],[117.559,1,0.0],[117.699,3,0.0],[117.838,1,0.0],[117.966,3,0.0],[118.105,1,0.0],[118.233,3,0.0],[118.372,1,0.0],[118.5,3,0.0],[118.639,1,0.0],[118.778,3,0.0],[118.906,0,0.496],[119.045,3,0.0],[119.173,1,0.0],[119.312,2,0.0],[119.452,1,0.0],[119.452,3,0.0],[119.579,2,0.0],[119.719,0,0.0],[119.719,3,0.0],[119.858,0,0.0],[119.986,0,0.0],[120.125,0,0.0],[120.125,3,0.0],[120.264,0,0.0],[120.264,3,0.0],[120.392,0,0.0],[120.52,2,0.0],[120.659,0,0.0],[120.798,2,0.0],[120.938,0,0.0],[121.077,2,0.0],[121.205,0,0.0],[121.344,2,0.0],[121.472,0,0.0],[121.541,2,0.0],[121.623,3,0.0],[121.739,0,0.0],[121.878,0,0.0],[121.878,3,0.0],[122.029,0,0.0],[122.145,1,0.0],[122.145,2,0.0],[122.285,0,0.0],[122.285,3,0.0],[122.424,0,0.0],[122.552,0,0.0],[122.691,0,0.0],[122.691,3,0.0],[122.819,0,0.0],[122.958,1,0.0],[123.097,0,0.751],[123.225,2,0.0],[123.364,3,0.0],[123.492,1,0.0],[123.643,3,0.0],[123.771,1,0.0],[123.771,3,0.0],[123.898,2,0.0],[124.038,3,0.0],[124.177,2,0.0],[124.305,1,0.0],[124.444,0,0.0],[124.583,3,0.0],[124.711,0,0.0],[124.711,1,0.0],[124.85,2,0.0],[124.85,3,0.0],[124.99,0,0.0],[124.99,1,0.0],[125.129,2,0.0],[125.129,3,0.0],[125.257,0,0.0],[125.257,1,0.0],[125.396,2,0.0],[125.396,3,0.0],[125.524,0,0.0],[125.524,1,0.0],[125.663,2,0.0],[125.663,3,0.0],[125.86,0,0.0],[125.86,1,0.0],[126.058,2,0.0],[126.058,3,0.0],[126.197,0,0.0],[126.197,1,0.0],[126.336,2,0.484],[126.464,0,0.0],[126.545,0,0.0],[126.743,0,0.0],[126.743,3,0.0],[126.87,3,0.0],[126.952,0,0.0],[127.137,1,0.0],[127.277,0,0.0],[127.416,1,0.0],[127.555,0,0.0],[127.625,1,0.0],[127.822,0,0.0],[127.962,1,0.0],[128.089,0,0.0],[128.089,1,0.0],[128.217,2,0.0],[128.217,3,0.0],[128.357,0,0.0],[128.357,1,0.0],[128.496,2,0.0],[128.496,3,0.0],[128.624,0,0.0],[128.624,1,0.0],[128.705,2,0.0],[128.705,3,0.0],[128.891,0,0.0],[128.891,1,0.0],[129.03,2,0.0],[129.03,3,0.0],[129.169,0,0.0],[129.169,1,0.0],[129.297,2,0.0],[129.297,3,0.0],[129.436,0,0.0],[129.436,1,0.0],[129.576,1,0.0],[129.715,0,0.0],[129.843,3,0.0],[129.982,0,0.0],[130.11,2,0.0],[130.249,0,0.0],[130.249,3,0.0],[130.388,1,0.0],[130.388,2,0.0],[130.516,3,0.0],[130.655,0,0.0],[130.655,1,0.0],[130.783,2,0.0],[130.783,3,0.0],[130.922,0,0.0],[130.922,1,0.0],[131.062,2,0.0],[131.062,3,0.0],[131.189,0,0.0],[131.189,1,0.0],[131.329,2,0.0],[131.329,3,0.0],[131.468,0,0.0],[131.468,1,0.0],[131.596,2,0.0],[131.596,3,0.0],[131.735,0,0.0],[131.735,1,0.0],[131.874,2,0.0],[131.874,3,0.0],[132.002,0,0.0],[132.002,3,0.0],[132.141,0,0.0],[132.281,1,0.0],[132.408,0,0.0],[132.408,3,0.0],[132.536,2,0.0],[132.675,1,0.0],[132.815,3,0.635],[132.954,2,0.0],[133.093,0,0.0],[133.221,0,0.0],[133.221,2,0.0],[133.349,2,0.0],[133.43,1,0.0],[133.5,2,0.0],[133.767,0,0.0],[133.767,2,0.0],[133.894,1,0.0],[133.894,3,0.0],[134.034,0,0.0],[134.034,2,0.0],[134.162,1,0.0],[134.162,3,0.0],[134.301,0,0.0],[134.301,2,0.0],[134.44,1,0.0],[134.44,3,0.0],[134.568,0,0.0],[134.568,2,0.0],[134.696,1,0.0],[134.696,3,0.0],[134.835,0,0.0],[134.835,1,0.0],[134.974,2,0.0],[134.974,3,0.0],[135.079,0,0.0],[135.079,1,0.0],[135.241,2,0.0],[135.241,3,0.0],[135.381,0,0.0],[135.381,1,0.0],[135.52,2,0.0],[135.52,3,0.0],[135.648,0,0.0],[135.648,1,0.0],[135.787,0,0.0],[135.787,2,0.0],[135.915,1,0.0],[135.915,3,0.0],[136.054,0,0.0],[136.054,2,0.0],[136.182,1,0.0],[136.182,3,0.0],[136.321,0,0.0],[136.321,2,0.0],[136.46,1,0.0],[136.46,3,0.0],[136.6,0,0.0],[136.6,2,0.0],[136.727,1,0.484],[136.867,3,0.0],[136.994,0,0.0],[137.134,0,0.0],[137.261,0,0.0],[137.401,0,0.0],[137.401,3,0.0],[137.54,0,0.0],[137.54,3,0.0],[137.679,2,0.0],[137.807,3,0.0],[137.946,0,0.0],[137.946,3,0.0],[138.086,2,0.0],[138.213,1,0.0],[138.353,2,0.0],[138.48,3,0.0],[138.62,2,0.0],[138.759,3,0.0],[138.898,2,0.0],[139.026,0,0.0],[139.026,3,0.0],[139.154,1,0.0],[139.305,0,0.0],[139.421,2,0.0],[139.56,0,0.0],[139.699,1,0.0],[139.827,2,0.0],[139.966,3,0.0],[140.106,2,0.0],[140.245,1,0.0],[140.373,1,0.0],[140.512,3,0.0],[140.64,1,0.0],[140.779,3,0.0],[141.046,0,0.763],[141.186,1,0.0],[141.186,2,0.0],[141.313,2,0.0],[141.453,1,0.0],[141.58,2,0.0],[141.731,1,0.0],[141.859,2,0.0],[141.998,0,0.0],[141.998,2,0.0],[142.126,1,0.0],[142.126,3,0.0],[142.265,0,0.0],[142.265,2,0.0],[142.405,1,0.0],[142.405,3,0.0],[142.532,0,0.0],[142.532,2,0.0],[142.672,1,0.0],[142.672,3,0.0],[142.799,0,0.0],[142.799,2,0.0],[142.939,1,0.0],[142.939,3,0.0],[143.066,0,0.0],[143.066,2,0.0],[143.206,1,0.0],[143.206,3,0.0],[143.345,0,0.0],[143.345,3,0.0],[143.484,1,0.0],[143.484,2,0.0],[143.612,0,0.0],[143.612,3,0.0],[143.751,1,0.0],[143.751,2,0.0],[143.879,0,0.0],[143.879,3,0.0],[144.018,1,0.0],[144.018,2,0.0],[144.146,0,0.0],[144.146,3,0.0],[144.285,1,0.0],[144.285,2,0.0],[144.436,0,0.0],[144.564,1,0.0],[144.692,2,0.0],[144.831,3,0.0],[144.97,2,0.0],[145.098,1,0.0],[145.237,0,0.0],[145.377,1,0.0],[145.504,2,0.0],[145.644,3,0.0],[145.771,0,0.0],[145.911,3,0.0],[146.039,0,0.0],[146.189,3,0.0],[146.317,0,0.0],[146.456,3,0.0],[146.561,0,0.0],[146.654,3,0.0],[146.724,0,0.0],[146.851,0,0.0],[147.118,2,0.0],[147.536,0,0.0],[147.664,2,0.0],[147.792,0,0.0],[147.943,2,0.0],[148.07,0,0.0],[148.198,2,0.0],[148.337,0,0.0],[148.477,1,0.0],[148.604,2,0.0],[148.744,3,0.0],[148.871,0,0.0],[149.011,1,0.0],[149.15,2,0.0],[149.278,3,0.0],[149.417,0,0.0],[149.556,1,0.0],[149.684,2,0.0],[149.823,0,0.0],[149.823,3,0.0],[149.951,1,0.0],[150.23,1,0.0],[150.357,2,0.0],[150.497,1,0.0],[150.636,2,0.0],[150.764,1,0.0],[150.845,2,0.0],[150.973,3,0.0],[151.042,2,0.0],[151.182,1,0.0],[151.309,0,0.0],[151.437,1,0.0],[151.576,2,0.0],[151.716,3,0.0],[151.844,2,0.0],[151.983,2,0.0],[152.122,1,0.0],[152.389,3,0.0],[152.528,2,0.0],[152.656,1,0.0],[152.796,0,0.0],[152.923,3,0.0],[153.063,2,0.0],[153.19,1,0.0],[153.469,0,0.0],[153.469,2,0.0],[153.597,1,0.0],[153.597,3,0.0],[153.736,0,0.0],[153.736,2,0.0],[153.875,1,0.0],[153.875,3,0.0],[154.003,0,0.0],[154.003,2,0.0],[154.142,1,0.0],[154.142,3,0.0],[154.282,0,0.0],[154.282,2,0.0],[154.421,1,0.0],[154.421,3,0.0],[154.549,0,0.0],[154.688,2,0.0],[154.816,0,0.0],[154.955,2,0.0],[155.083,0,0.0],[155.292,2,0.0],[155.361,1,0.0],[155.628,2,0.0],[155.768,0,0.0],[155.768,3,0.0],[155.895,1,0.0],[156.174,3,0.89],[156.302,0,0.0],[156.302,2,0.0],[156.441,1,0.0],[156.58,2,0.0],[156.708,1,0.0],[156.847,1,0.0],[156.847,2,0.0],[156.987,1,0.0],[157.114,2,0.0],[157.254,1,0.0],[157.381,0,0.0],[157.381,3,0.0],[157.521,1,0.0],[157.66,3,0.0],[157.788,2,0.0],[157.927,1,0.0],[158.055,0,0.0],[158.194,1,0.0],[158.333,2,0.0],[158.461,3,0.0],[158.601,2,0.0],[158.74,1,0.0],[158.868,0,0.0],[159.007,0,0.0],[159.007,3,0.0],[159.135,1,0.0],[159.402,2,0.0],[159.611,1,0.0],[159.68,2,0.0],[159.947,0,0.0],[160.087,1,0.0],[160.226,2,0.0],[160.354,3,0.0],[160.493,0,0.0],[160.621,1,0.0],[160.76,2,0.0],[161.027,1,0.0],[161.166,3,0.0],[161.294,1,0.0],[161.561,1,0.496],[161.7,3,0.0],[161.84,0,0.0],[161.979,2,0.0],[162.107,3,0.0],[162.246,2,0.0],[162.385,3,0.0],[162.652,3,0.0],[162.78,2,0.0],[162.919,1,0.0],[163.059,0,0.0],[163.186,3,0.0],[163.326,2,0.0],[163.453,1,0.0],[163.593,0,0.0],[163.732,3,0.0],[163.871,2,0.0],[163.999,1,0.0],[164.138,0,0.0],[164.405,2,0.0],[164.545,0,0.0],[164.754,3,0.414],[164.823,1,0.0],[164.94,2,0.0],[165.09,1,0.0],[165.218,2,0.0],[165.288,0,0.0],[165.358,1,0.0],[165.474,0,0.0],[165.474,1,0.0],[165.625,2,0.0],[165.625,3,0.0],[165.764,0,0.0],[165.764,1,0.0],[165.892,2,0.0],[165.892,3,0.0],[166.019,0,0.0],[166.019,1,0.0],[166.159,2,0.0],[166.159,3,0.0],[166.298,1,0.0],[166.437,2,0.0],[166.565,1,0.0],[166.693,2,0.0],[166.844,1,0.0],[166.971,2,0.0],[167.099,1,0.0],[167.238,2,0.0],[167.378,1,0.0],[167.505,2,0.0],[167.645,1,0.0],[167.784,2,0.0],[167.912,0,0.0],[168.051,2,0.0],[168.179,0,0.0],[168.318,2,0.0],[168.457,0,0.0],[168.597,0,0.0],[168.724,1,0.0],[168.864,2,0.0],[168.991,3,0.0],[169.131,0,0.0],[169.258,1,0.496],[169.398,2,0.0],[169.537,3,0.0],[169.676,0,0.0],[169.676,2,0.0],[169.804,0,0.0],[169.804,3,0.0],[169.943,1,0.0],[170.071,3,0.0],[170.21,1,0.0],[170.21,2,0.0],[170.338,0,0.0],[170.478,2,0.0],[170.617,0,0.0],[170.756,2,0.0],[170.884,0,0.0],[171.023,0,0.0],[171.163,3,0.0],[171.29,0,0.0],[171.418,3,0.0],[171.557,0,0.0],[171.697,3,0.0],[171.836,0,0.0],[171.964,3,0.0],[172.103,0,0.0],[172.173,3,0.0],[172.242,2,0.0],[172.37,3,0.0],[172.579,0,1.088],[172.776,2,0.0],[172.916,1,0.0],[173.043,1,0.0],[173.043,2,0.0],[173.183,1,0.0],[173.322,3,0.0],[173.45,1,0.0],[173.577,2,0.0],[173.717,1,0.0],[173.856,3,0.0],[173.995,2,0.0],[174.123,1,0.0],[174.262,0,0.0],[174.402,1,0.0],[174.529,2,0.0],[174.657,3,0.0],[174.796,2,0.0],[174.936,1,0.0],[175.075,0,0.0],[175.203,1,0.0],[175.342,0,0.0],[175.481,1,0.0],[175.621,2,0.0],[175.737,3,0.0],[175.888,0,0.0],[176.015,1,0.0],[176.155,2,0.0],[176.283,3,0.0],[176.422,0,0.0],[176.55,1,0.0],[176.689,2,0.0],[176.817,0,0.0],[176.956,1,0.0],[177.095,0,0.0],[177.235,1,0.0],[177.362,0,0.0],[177.502,1,0.0],[177.641,0,0.0],[177.78,1,0.0],[177.908,0,0.0],[177.908,2,0.0],[178.036,1,0.0],[178.036,3,0.0],[178.175,0,0.0],[178.175,2,0.0],[178.314,1,0.0],[178.314,3,0.0],[178.442,0,0.0],[178.442,2,0.0],[178.581,1,0.0],[178.581,3,0.0],[178.721,0,0.0],[178.721,2,0.0],[178.86,0,0.751],[178.976,1,0.0],[179.115,3,0.0],[179.255,2,0.0],[179.394,1,0.0],[179.394,3,0.0],[179.522,2,0.0],[179.661,1,0.0],[179.661,2,0.0],[179.789,3,0.902],[179.928,0,0.0],[179.928,2,0.0],[180.067,0,0.0],[180.067,2,0.0],[180.195,1,0.0],[180.334,2,0.0],[180.474,2,0.0],[180.613,2,0.0],[180.741,0,0.0],[180.868,0,0.0],[180.95,1,0.0],[181.217,2,0.0],[181.286,1,0.0],[181.414,2,0.0],[181.681,3,1.169],[181.832,2,0.0],[181.96,2,0.0],[182.087,0,0.0],[182.215,2,0.0],[182.366,0,0.0],[182.494,2,0.0],[182.633,0,0.0],[182.761,0,0.0],[182.761,2,0.0],[182.9,0,0.0],[183.04,3,0.0],[183.109,1,0.0],[183.179,0,0.0],[183.295,1,0.0],[183.446,0,0.0],[183.574,1,0.0],[183.713,0,0.0],[183.841,1,0.0],[183.98,0,0.0],[184.119,1,0.0],[184.247,0,0.0],[184.386,1,0.0],[184.526,2,0.0],[184.653,3,0.0],[184.793,0,0.0],[184.92,1,0.0],[185.071,0,0.0],[185.199,3,0.0],[185.269,2,0.0],[185.338,0,0.0],[185.466,0,0.0],[185.466,3,0.0],[185.594,2,0.0],[185.733,0,0.0],[185.733,2,0.0],[185.814,1,0.0],[185.814,3,0.0],[185.884,0,0.0],[185.884,2,0.0],[186.0,1,0.0],[186.0,3,0.0],[186.151,0,0.0],[186.151,2,0.0],[186.279,1,0.0],[186.279,3,0.0],[186.418,0,0.0],[186.418,2,0.0],[186.546,1,0.0],[186.546,3,0.0],[186.685,0,0.0],[186.685,2,0.0],[186.813,0,0.0],[186.813,1,0.0],[186.952,2,0.0],[186.952,3,0.0],[187.08,0,0.0],[187.08,1,0.0],[187.219,2,0.0],[187.219,3,0.0],[187.358,0,0.0],[187.358,1,0.0],[187.498,2,0.0],[187.498,3,0.0],[187.625,0,0.0],[187.625,1,0.0],[187.765,2,0.0],[187.765,3,0.0],[187.892,0,0.0],[187.892,1,0.0],[188.032,2,0.0],[188.032,3,0.0],[188.16,0,0.0],[188.16,1,0.0],[188.299,2,0.0],[188.299,3,0.0],[188.438,0,0.0],[188.438,1,0.0],[188.577,2,0.0],[188.577,3,0.0],[188.705,0,0.0],[188.705,1,0.0],[188.845,2,0.0],[188.845,3,0.0],[188.984,0,0.0],[188.984,1,0.0],[189.112,2,0.0],[189.112,3,0.0],[189.251,0,0.0],[189.251,1,0.0],[189.39,2,0.0],[189.39,3,0.0],[189.46,0,0.0],[189.657,2,0.0],[189.855,0,0.0],[189.924,2,0.0],[190.052,0,0.0],[190.191,2,0.0],[190.319,0,0.0],[190.458,2,0.0],[190.598,0,0.0],[190.737,2,0.0],[190.865,0,0.0],[191.004,2,0.0],[191.132,0,0.0],[191.132,3,0.0],[191.271,1,0.0],[191.271,2,0.0],[191.399,0,0.0],[191.399,3,0.0],[191.538,1,0.0],[191.538,2,0.0],[191.677,0,0.0],[191.677,3,0.0],[191.805,1,0.0],[191.805,2,0.0],[191.944,0,0.0],[191.944,3,0.0],[192.072,1,0.0],[192.072,2,0.0],[192.211,0,0.0],[192.211,3,0.0],[192.351,1,0.0],[192.351,2,0.0],[192.478,0,0.0],[192.478,3,0.0],[192.618,1,0.0],[192.618,2,0.0],[192.757,0,0.0],[192.896,1,0.0],[193.024,2,0.0],[193.152,3,0.0],[193.291,0,0.0],[193.43,1,0.0],[193.558,2,0.0],[193.697,1,0.0],[193.837,2,0.0],[193.965,1,0.0],[194.104,2,0.0],[194.243,1,0.0],[194.371,2,0.0],[194.522,0,0.0],[194.522,1,0.0],[194.638,2,0.0],[194.638,3,0.0],[194.777,0,0.0],[194.777,1,0.0],[194.917,2,0.0],[194.917,3,0.0],[195.056,0,0.0],[195.056,1,0.0],[195.184,2,0.0],[195.184,3,0.0],[195.323,0,0.0],[195.323,1,0.0],[195.451,2,0.0],[195.451,3,0.0],[195.59,0,0.0],[195.59,1,0.0],[195.869,0,0.0],[195.996,3,0.0],[196.136,0,0.0],[196.263,3,0.0],[196.403,0,0.0],[196.542,3,0.0],[196.681,0,0.0],[196.937,0,0.0],[196.937,1,0.0],[197.076,2,0.0],[197.076,3,0.0],[197.215,0,0.0],[197.215,1,0.0],[197.355,2,0.0],[197.355,3,0.0],[197.482,0,0.0],[197.482,1,0.0],[197.622,2,0.0],[197.622,3,0.0],[197.749,0,0.0],[197.889,1,0.0],[198.016,2,0.0],[198.156,3,0.0],[198.283,2,0.0],[198.492,0,0.0],[198.562,1,0.0],[198.69,2,0.0],[198.829,3,0.0],[198.968,2,0.0],[199.096,1,0.0],[199.235,0,0.0],[199.375,1,0.0],[199.572,2,0.0],[199.642,0,0.0],[199.642,1,0.0],[199.781,1,0.0],[199.781,3,0.0],[199.909,0,0.0],[199.909,2,0.0],[200.048,1,0.0],[200.048,3,0.0],[200.118,0,0.0],[200.118,2,0.0],[200.187,1,0.0],[200.187,3,0.0],[200.315,0,0.0],[200.315,2,0.0],[200.454,1,0.0],[200.454,3,0.0],[200.594,0,0.0],[200.594,2,0.0],[200.663,1,0.0],[200.663,3,0.0],[200.733,2,0.0],[200.861,0,0.0],[201.0,0,0.0],[201.267,3,0.0],[201.465,2,0.0],[201.674,3,0.0],[201.801,2,0.0],[201.941,1,0.0],[202.068,0,0.0],[202.138,3,0.0],[202.335,2,0.0],[202.475,1,0.0],[202.544,0,0.0],[202.626,3,0.0],[202.753,2,0.0],[202.881,1,0.0],[203.02,0,0.554],[203.16,3,0.0],[203.229,1,0.0],[203.427,1,0.0],[203.427,2,0.0],[203.554,3,0.0],[203.624,2,0.0],[203.763,0,0.0],[203.833,1,0.0],[203.961,0,0.0],[204.1,1,0.0],[204.228,0,0.0],[204.309,1,0.0],[204.495,0,0.0],[204.495,2,0.0],[204.634,1,0.0],[204.634,3,0.0],[204.773,0,0.0],[204.773,2,0.0],[204.913,1,0.0],[204.913,3,0.0],[205.04,0,0.0],[205.04,2,0.0],[205.18,1,0.0],[205.18,3,0.0],[205.307,0,0.0],[205.307,2,0.0],[205.389,1,0.0],[205.389,3,0.0],[205.574,0,0.0],[205.574,2,0.0],[205.714,1,0.0],[205.714,3,0.0],[205.853,0,0.0],[205.853,2,0.0],[205.992,0,0.0],[206.12,1,0.0],[206.259,2,0.0],[206.387,3,0.0],[206.526,0,0.0],[206.654,1,0.0],[206.794,2,0.0],[206.933,3,0.0],[207.061,0,0.0],[207.2,1,0.0],[207.339,2,0.0],[207.467,0,0.0],[207.467,3,0.0],[207.606,1,0.0],[207.606,2,0.0],[207.734,0,0.0],[207.734,3,0.0],[207.873,1,0.0],[207.873,2,0.0],[208.013,0,0.0],[208.013,3,0.0],[208.14,1,0.0],[208.14,2,0.0],[208.28,0,0.0],[208.28,3,0.0],[208.407,1,0.0],[208.407,2,0.0],[208.547,0,0.0],[208.547,3,0.0],[208.628,1,0.0],[208.628,2,0.0],[208.814,0,0.0],[208.814,3,0.0],[208.953,1,0.0],[208.953,2,0.0],[209.034,0,0.0],[209.034,3,0.0],[209.243,3,0.739],[209.359,0,0.0],[209.359,2,0.0],[209.499,1,0.0],[209.638,2,0.0],[209.766,2,0.0],[209.905,2,0.0],[210.033,0,0.0],[210.172,3,1.03],[210.311,1,0.0],[210.439,2,0.0],[210.567,2,0.0],[210.671,2,0.0],[210.845,2,0.0],[210.985,0,0.0],[210.985,2,0.0],[211.124,0,0.0],[211.252,0,0.0],[211.519,1,0.0],[211.658,1,0.0],[211.658,2,0.0],[211.797,0,0.0],[212.064,3,0.751],[212.204,2,0.0],[212.331,0,0.0],[212.331,2,0.0],[212.471,2,0.0],[212.599,2,0.0],[212.738,2,0.0],[212.866,2,0.0],[213.005,0,0.0],[213.005,1,0.0],[213.144,2,0.0],[213.144,3,0.0],[213.272,0,0.0],[213.272,1,0.0],[213.411,2,0.0],[213.411,3,0.0],[213.539,0,0.0],[213.539,1,0.0],[213.678,2,0.0],[213.678,3,0.0],[213.818,0,0.0],[214.224,1,0.0],[214.433,3,0.0],[214.63,2,0.0],[214.758,1,0.0],[214.897,0,0.0],[215.025,1,0.0],[215.164,2,0.0],[215.304,3,0.0],[215.431,2,0.0],[215.582,1,0.0],[215.838,1,0.0],[215.977,2,0.0],[216.116,0,0.0],[216.256,3,0.0],[216.383,2,0.0],[216.523,1,0.0],[216.592,2,0.0],[216.79,3,0.0],[216.929,0,0.0],[217.057,2,0.0],[217.196,3,0.0],[217.324,2,0.0],[217.463,1,0.0],[217.591,0,0.0],[217.73,1,0.0],[217.869,0,0.0],[217.869,3,0.0],[217.997,1,0.0],[217.997,2,0.0],[218.136,0,0.0],[218.136,3,0.0],[218.276,1,0.0],[218.276,2,0.0],[218.404,0,0.0],[218.404,3,0.0],[218.543,1,0.0],[218.543,2,0.0],[218.682,0,0.0],[218.682,3,0.0],[218.81,1,0.0],[218.81,2,0.0],[218.938,0,0.0],[218.938,3,0.0],[219.077,0,1.03],[219.216,3,0.0],[219.356,1,0.0],[219.483,1,0.0],[219.483,3,0.0],[219.623,1,0.0],[219.82,2,0.0],[219.901,1,0.0],[220.017,3,0.0],[220.157,1,0.0],[220.296,2,0.0],[220.424,0,0.763],[220.563,3,0.0],[220.702,1,0.0],[220.9,2,0.0],[220.981,1,0.0],[221.097,1,0.0],[221.236,1,0.0],[221.376,0,0.0],[221.503,3,0.0],[221.643,2,0.0],[221.77,3,0.0],[221.921,2,0.0],[222.049,1,0.0],[222.049,2,0.0],[222.188,0,0.0],[222.316,3,0.0],[222.455,0,0.0],[222.583,1,0.0],[222.722,2,0.0],[222.862,0,0.0],[222.862,3,0.0],[222.989,0,0.0],[222.989,1,0.0],[223.129,2,0.0],[223.129,3,0.0],[223.256,0,0.0],[223.256,1,0.0],[223.396,2,0.0],[223.396,3,0.0],[223.535,0,0.0],[223.535,1,0.0],[223.663,2,0.0],[223.663,3,0.0],[223.802,0,0.0],[223.802,1,0.0],[223.93,2,0.0],[223.93,3,0.0],[224.069,0,0.0],[224.069,1,0.0],[224.208,2,0.0],[224.208,3,0.0],[224.348,0,0.0],[224.348,1,0.0],[224.487,1,0.0],[224.626,3,0.0],[224.754,1,0.0],[224.882,3,0.0],[225.021,1,0.0],[225.161,3,0.0],[225.288,1,0.0],[225.416,3,0.0],[225.555,3,0.705],[225.695,2,0.0],[225.822,0,0.0],[225.962,1,0.0],[226.101,2,0.0],[226.229,2,0.0],[226.31,0,0.0],[226.38,1,0.0],[226.519,0,0.0],[226.635,1,0.0],[226.774,2,0.0],[226.914,3,0.0],[227.041,0,0.0],[227.181,0,0.0],[227.181,2,0.0],[227.32,1,0.0],[227.32,3,0.0],[227.448,0,0.0],[227.448,2,0.0],[227.575,1,0.0],[227.575,3,0.0],[227.715,0,0.0],[227.715,2,0.0],[227.854,1,0.0],[227.854,3,0.0],[227.959,3,0.519],[228.121,0,0.0],[228.121,2,0.0],[228.26,0,0.0],[228.26,2,0.0],[228.4,2,0.0],[228.527,1,0.0],[228.667,0,0.0],[228.794,1,0.0],[228.934,2,0.0],[229.073,3,0.0],[229.212,2,0.0],[229.34,1,0.0],[229.468,0,0.0],[229.607,1,0.0],[229.746,0,0.0],[229.746,3,0.0],[229.874,1,0.0],[229.874,2,0.0],[230.013,0,0.0],[230.013,3,0.0],[230.141,1,0.0],[230.141,2,0.0],[230.281,0,0.0],[230.281,3,0.0],[230.42,1,0.0],[230.42,2,0.0],[230.559,0,0.0],[230.559,3,0.0],[230.687,1,0.0],[230.687,2,0.0],[230.826,0,0.0],[230.826,3,0.0],[230.954,1,0.0],[230.954,2,0.0],[231.093,0,0.0],[231.233,1,0.0],[231.36,2,0.0],[231.5,3,0.0],[231.627,0,0.0],[231.778,1,0.0],[231.906,2,0.0],[232.034,3,0.0],[232.185,0,0.0],[232.301,1,0.0],[232.44,2,0.0],[232.579,0,0.0],[232.579,1,0.0],[232.719,2,0.0],[232.719,3,0.0],[232.846,0,0.0],[232.846,1,0.0],[232.986,2,0.0],[232.986,3,0.0],[233.113,0,0.0],[233.113,1,0.0],[233.253,2,0.0],[233.253,3,0.0],[233.392,0,0.0],[233.392,1,0.0],[233.531,2,0.0],[233.531,3,0.0],[233.659,0,0.0],[233.659,1,0.0],[233.926,2,0.0],[234.065,0,0.0],[234.065,3,0.0],[234.193,2,0.0],[234.332,0,0.0],[234.472,3,0.0],[234.611,1,0.0],[234.611,2,0.0],[234.739,3,0.0],[234.878,2,0.0],[235.017,3,0.0],[235.145,2,0.0],[235.354,0,0.414],[235.435,1,0.0],[235.551,2,0.0],[235.691,1,0.0],[235.818,2,0.0],[236.027,3,0.693],[236.225,1,0.0],[236.225,2,0.0],[236.353,2,0.0],[236.492,1,0.0],[236.631,2,0.0],[236.77,0,0.0],[236.898,3,0.0],[237.038,1,0.0],[237.107,2,0.0],[237.293,1,0.0],[237.444,0,0.0],[237.444,3,0.0],[237.572,0,0.0],[237.711,0,0.0],[237.711,1,0.0],[237.85,2,0.0],[237.85,3,0.0],[237.978,0,0.0],[237.978,1,0.0],[238.117,2,0.0],[238.117,3,0.0],[238.257,0,0.0],[238.257,1,0.0],[238.384,2,0.0],[238.384,3,0.0],[238.524,0,0.0],[238.524,1,0.0],[238.651,0,0.0],[238.779,1,0.0],[238.93,0,0.0],[239.058,1,0.0],[239.197,0,0.0],[239.325,1,0.0],[239.464,0,0.0],[239.603,3,0.623],[239.743,0,0.0],[239.87,2,0.0],[240.01,2,0.0],[240.137,1,0.0],[240.277,2,0.0],[240.404,3,0.496],[240.544,0,0.0],[240.544,2,0.0],[240.671,1,0.0],[240.811,0,0.0],[240.95,0,0.0],[240.95,2,0.0],[241.078,0,0.0],[241.078,2,0.0],[241.217,1,0.0],[241.217,3,0.0],[241.356,0,0.0],[241.356,2,0.0],[241.484,1,0.0],[241.484,3,0.0],[241.623,0,0.0],[241.623,2,0.0],[241.763,1,0.0],[241.763,3,0.0],[241.902,0,0.0],[241.902,2,0.0],[242.03,1,0.0],[242.03,3,0.0],[242.169,0,0.0],[242.169,2,0.0],[242.297,1,0.0],[242.297,3,0.0],[242.436,0,0.0],[242.436,2,0.0],[242.575,1,0.0],[242.703,3,0.0],[242.843,1,0.0],[242.982,3,0.0],[243.11,1,0.0],[243.249,3,0.0],[243.377,1,0.0],[243.586,0,0.0],[243.655,1,0.0],[243.795,2,0.0],[243.922,3,0.0],[244.05,2,0.0],[244.189,1,0.0],[244.317,0,0.0],[244.456,1,0.0],[244.596,0,0.0],[244.596,2,0.0],[244.735,1,0.0],[244.735,3,0.0],[244.863,0,0.0],[244.863,2,0.0],[245.002,1,0.0],[245.002,3,0.0],[245.13,0,0.0],[245.13,2,0.0],[245.269,1,0.0],[245.269,3,0.0],[245.408,0,0.0],[245.408,2,0.0],[245.536,1,0.0],[245.536,3,0.0],[245.675,0,0.0],[245.675,2,0.0],[245.803,1,0.0],[245.803,3,0.0],[245.942,1,0.0],[246.082,3,0.0],[246.209,1,0.0],[246.349,3,0.0],[246.488,1,0.0],[246.616,3,0.0],[246.755,1,0.0],[246.894,3,0.0],[247.022,1,0.0],[247.161,0,0.0],[247.289,1,0.0],[247.428,2,0.0],[247.556,3,0.0],[247.695,2,0.0],[247.835,1,0.0],[247.963,0,0.0],[247.963,2,0.0],[248.102,1,0.0],[248.102,3,0.0],[248.241,0,0.0],[248.241,2,0.0],[248.38,1,0.0],[248.38,3,0.0],[248.508,0,0.0],[248.508,2,0.0],[248.647,1,0.0],[248.647,3,0.0],[248.775,0,0.0],[248.775,2,0.0],[248.915,1,0.0],[248.915,3,0.0],[248.996,0,0.0],[248.996,2,0.0],[249.182,1,0.0],[249.182,3,0.0],[249.309,0,0.0],[249.309,2,0.0],[249.46,0,0.0],[249.588,0,0.0],[249.588,3,0.0],[249.716,1,0.0],[249.855,0,0.0],[249.994,2,0.0],[250.134,0,0.0],[250.134,3,0.0],[250.261,1,0.0],[250.401,2,0.0],[250.54,0,0.0],[250.54,1,0.0],[250.668,2,0.0],[250.668,3,0.0],[250.807,0,0.0],[250.807,1,0.0],[250.935,2,0.0],[250.935,3,0.0],[251.086,0,0.0],[251.086,1,0.0],[251.213,2,0.0],[251.213,3,0.0],[251.341,0,0.0],[251.341,1,0.0],[251.469,2,0.0],[251.469,3,0.0],[251.62,0,0.0],[251.62,1,0.0],[251.747,0,0.0],[251.747,3,0.0],[251.887,3,0.0],[252.014,2,0.0],[252.154,3,0.0],[252.281,0,0.0],[252.421,1,0.0],[252.56,0,0.0],[252.699,2,0.0],[252.839,1,0.0],[252.966,0,0.0],[253.106,0,0.0],[253.106,3,0.0],[253.245,1,0.0],[253.245,2,0.0],[253.373,0,0.0],[253.373,3,0.0],[253.512,1,0.0],[253.512,2,0.0],[253.651,0,0.0],[253.651,3,0.0],[253.779,1,0.0],[253.779,2,0.0],[253.907,0,0.0],[253.907,3,0.0],[254.046,1,0.0],[254.046,2,0.0],[254.185,0,0.0],[254.185,3,0.0],[254.313,1,0.0],[254.313,2,0.0],[254.452,0,0.0],[254.452,3,0.0],[254.592,1,0.0],[254.592,2,0.0],[254.72,2,0.0],[254.859,0,0.0],[254.859,3,0.0],[254.998,2,0.0],[255.126,3,0.0],[255.265,2,0.0],[255.393,3,0.0],[255.532,2,0.0],[255.66,3,0.0],[255.811,1,0.0],[255.939,3,0.0],[256.066,1,0.0],[256.206,3,0.0],[256.345,1,0.0],[256.484,3,0.0],[256.6,1,0.0],[256.751,3,0.0],[256.879,1,0.0],[257.018,3,0.0],[258.11,2,1.643],[259.932,3,0.0],[260.873,3,0.82]]};   // [segundo, carril, duración de la nota larga (0 = normal)]
-  // Dificultades: canción, velocidad de caída (s que tarda una nota en bajar) y nombre
+     Dos modos. Reto: una rola fija por dificultad y es el que da el Cuerno. Juego libre: se escoge cualquier rola y
+     una de sus dificultades, sin premio. Las rolas nuevas van en juego libre. Cada beatmap = [segundo, carril 0-3, duración
+     si es larga], sacado de los ataques de la canción (repartidos por la altura de la nota, con escaleras D F J K en
+     las corridas rápidas).
+     El Cuerno se gana en CUALQUIER dificultad del Reto, terminando la canción con 60 % de precisión o más. */
+  const BEATMAPS_PIANO = {"medium":[[0.148,0,0],[8.031,0,0],[9.749,2,0],[10.608,2,0],[11.467,3,0],[13.174,2,0],[14.033,2,0],[14.892,0,0],[16.61,1,0],[17.47,1,0],[18.317,2,0],[19.176,1,0],[19.757,1,0],[21.742,3,0],[22.903,2,0],[23.751,2,0],[24.32,3,0],[25.179,0,0],[26.328,2,0],[27.187,1,0],[27.756,3,0],[28.604,0,0],[29.184,1,0],[29.753,2,0],[30.612,2,0],[31.181,3,0],[32.029,0,0],[33.19,1,0],[33.747,3,0],[35.465,0,0],[36.614,1,0],[37.183,2,0],[38.043,3,0],[38.611,2,0],[39.192,1,0],[39.761,3,0],[40.899,1,0],[41.467,3,0],[42.327,0,0],[43.186,3,0],[43.755,1,0],[44.324,1,0],[45.183,2,0],[45.752,0,0],[46.901,2,0],[47.47,3,0],[50.883,0,0],[54.32,2,0],[56.026,3,0],[57.745,1,0],[58.325,2,0],[59.463,1,0],[60.322,1,0],[61.181,0,0],[62.04,0,0],[62.609,2,0],[63.468,2,0],[64.327,2,0],[65.465,3,0],[66.324,2,0],[67.172,3,0],[67.752,2,0],[68.89,0,0],[69.749,0,0],[70.608,0,0],[71.468,2,0],[72.315,2,0],[73.174,2,0],[74.033,2,0],[74.893,1,0],[75.752,1,0],[76.611,1,0],[78.318,3,0],[79.177,3,0],[80.036,3,0],[80.883,3,0],[81.742,0,0],[82.602,0,0],[83.461,0,0],[84.32,0,0],[85.179,2,0],[86.038,2,0],[86.886,2,0],[87.745,2,0],[92.029,0,0],[92.609,3,0],[93.469,3,0],[94.037,3,0],[94.897,2,0],[95.465,0,0],[96.325,0,0],[97.184,0,0],[97.753,2,0],[98.322,2,0],[99.181,2,0],[100.04,2,0],[100.609,0,0],[101.468,0,0],[102.327,3,0],[103.186,0,0],[104.045,3,0],[104.904,3,0],[105.752,2,0],[106.611,3,0],[107.47,0,0],[108.329,3,0],[109.177,1,0],[110.036,2,0],[110.895,1,0],[111.754,2,0],[112.602,3,0],[113.473,1,0],[114.32,1,0],[115.179,1,0],[115.76,3,0],[116.329,1,0],[116.897,0,0],[117.757,0,0],[118.604,0,0],[119.185,3,0],[121.182,0,0],[124.606,3,0],[125.466,2,0],[126.325,0,0],[127.184,0,0],[128.043,3,0],[128.902,2,0],[129.75,2,0],[130.609,2,0],[131.468,2,0],[132.327,1,0],[133.175,0,0],[133.755,0,0],[134.893,0,0],[136.611,3,0],[137.47,3,0],[138.329,1,0],[139.189,1,0],[140.036,0,0],[140.895,0,0],[141.754,3,0],[142.614,2,0],[143.473,2,0],[144.332,2,0],[144.761,1,0],[145.179,2,0],[146.039,1,0],[146.898,0,0],[147.467,0,0],[148.326,0,0],[149.475,2,0],[149.905,1,0],[150.323,2,0],[150.764,1,0],[151.182,2,0],[152.041,1,0],[152.9,1,0],[153.748,3,0],[154.328,2,0],[155.466,1,0],[156.325,1,0],[157.184,1,0],[158.043,1,0],[158.891,0,0],[159.75,0,0],[160.609,0,0],[161.468,3,0],[162.327,3,0],[163.175,2,0],[164.034,2,0],[164.893,2,0],[165.752,0,0],[166.321,0,0],[167.471,1,0],[168.33,1,0],[168.899,0,0],[170.048,1,0],[170.895,3,0],[171.755,3,0],[172.602,3,0],[173.183,3,0],[174.042,2,0],[174.901,2,0],[176.039,0,0],[176.898,0,0],[177.745,0,0],[178.605,0,0],[182.889,2,0],[183.748,3,0],[184.607,3,0],[188.032,3,0],[188.891,2,0],[189.75,0,0],[190.609,2,0],[193.175,1,0],[196.6,0,0],[200.037,0,0],[203.461,0,0],[206.886,2,0],[210.311,2,0],[211.182,3,0],[212.03,1,0],[212.61,2,0],[213.748,0,0],[214.607,3,0],[215.466,0,0],[216.035,2,0],[216.616,2,0],[217.173,0,0],[218.322,3,0],[218.891,0,0],[220.041,2,0],[220.609,1,0],[222.316,3,0],[224.034,1,0],[224.893,2,0],[225.462,3,0],[226.322,1,0],[226.902,2,0],[227.459,1,0],[228.04,3,0],[229.178,1,0],[230.327,1,0],[230.896,0,0],[231.755,3,0],[232.603,0,0],[233.752,2,0],[234.321,3,0],[236.039,2,0]],"hard":[[1.436,2,0.0],[1.668,3,0.0],[1.877,2,0.0],[2.307,3,0.0],[2.725,2,0.0],[3.155,3,0.0],[3.596,2,0.0],[4.037,3,0.0],[4.455,0,1.691],[4.884,1,0.0],[4.884,2,0.0],[5.111,3,0.0],[5.326,1,0.0],[5.755,2,0.0],[6.196,1,0.0],[6.638,0,0.0],[6.638,1,0.0],[7.067,2,0.0],[7.067,3,0.0],[7.473,0,0.0],[7.473,1,0.0],[7.88,2,0.0],[7.88,3,0.0],[8.333,0,0.0],[8.333,1,0.0],[8.559,2,0.0],[8.559,3,0.0],[8.774,0,0.0],[8.774,1,0.0],[9.192,2,0.0],[9.192,3,0.0],[9.621,0,0.0],[9.621,1,0.0],[10.039,2,0.0],[10.039,3,0.0],[10.457,0,0.0],[10.457,1,0.0],[10.898,2,0.0],[10.898,3,0.0],[11.316,1,3.003],[11.554,3,0.0],[11.758,0,0.0],[11.996,0,0.0],[12.21,0,0.0],[12.64,0,0.0],[13.081,0,0.0],[13.511,0,0.0],[13.511,2,0.0],[13.952,0,0.0],[14.37,0,0.0],[14.799,2,0.0],[15.229,0,0.0],[15.647,2,0.0],[16.076,0,0.0],[16.506,2,0.0],[16.936,0,0.0],[17.377,2,0.0],[17.806,0,0.0],[18.236,2,0.0],[18.665,0,0.0],[19.095,0,2.226],[19.525,1,0.0],[19.954,2,0.0],[20.384,1,0.0],[20.384,2,0.0],[20.593,2,0.0],[20.767,3,0.0],[20.964,1,0.0],[20.964,3,0.0],[21.179,2,0.0],[21.371,1,0.0],[21.603,0,0.0],[21.789,2,0.0],[22.009,3,0.0],[22.218,0,0.0],[22.427,2,0.0],[22.624,3,0.0],[22.868,1,0.0],[23.031,2,0.0],[23.263,3,0.0],[23.472,2,0.0],[23.681,0,0.0],[23.681,3,0.0],[23.902,1,0.0],[24.099,3,0.0],[24.308,1,0.0],[24.517,3,0.0],[24.703,1,0.0],[24.923,3,0.0],[25.121,1,0.0],[25.33,3,0.0],[25.55,1,0.0],[25.759,3,0.0],[25.968,1,0.0],[26.165,1,0.798],[26.386,0,0.0],[26.583,0,0.0],[26.781,0,0.0],[27.013,3,0.0],[27.234,2,0.0],[27.419,1,0.0],[27.594,3,0.0],[27.82,1,0.0],[28.0,2,0.0],[28.22,2,1.018],[28.418,1,0.0],[28.638,0,0.0],[28.638,1,0.0],[28.824,1,0.0],[29.056,3,0.0],[29.289,1,0.0],[29.509,3,0.0],[29.672,2,0.0],[29.881,1,0.0],[30.09,0,0.0],[30.299,1,0.0],[30.519,2,0.0],[30.717,3,0.0],[30.926,2,0.0],[31.146,1,0.0],[31.332,0,0.0],[31.553,1,0.0],[31.738,2,0.0],[31.959,0,1.007],[32.179,1,0.0],[32.365,1,0.0],[32.795,2,0.0],[33.015,1,0.0],[33.201,0,0.0],[33.201,3,0.0],[33.422,1,0.0],[33.619,3,0.0],[33.851,1,0.0],[34.049,2,0.0],[34.223,1,0.0],[34.443,2,0.0],[34.687,3,0.0],[34.873,2,0.0],[35.082,3,0.0],[35.279,2,0.0],[35.512,3,0.0],[35.697,2,0.0],[35.883,3,0.0],[36.104,2,0.0],[36.301,0,0.0],[36.487,0,0.0],[36.731,0,0.0],[36.916,3,0.0],[37.149,2,0.0],[37.358,3,0.0],[37.555,1,0.0],[37.775,2,0.0],[37.996,1,0.0],[38.147,2,0.0],[38.379,0,0.0],[38.379,3,0.0],[38.588,1,0.0],[38.588,2,0.0],[38.826,0,0.0],[38.826,3,0.0],[39.041,1,0.0],[39.041,2,0.0],[39.227,0,0.0],[39.227,3,0.0],[39.412,1,0.0],[39.412,2,0.0],[39.621,0,0.0],[39.621,3,0.0],[39.842,1,0.0],[39.842,2,0.0],[40.068,0,0.0],[40.068,3,0.0],[40.272,1,0.0],[40.272,2,0.0],[40.486,0,0.0],[40.486,3,0.0],[40.69,0,0.972],[40.875,1,0.0],[41.073,1,0.0],[41.073,2,0.0],[41.317,1,0.0],[41.502,2,0.0],[41.711,3,0.0],[41.897,0,0.0],[42.118,1,0.0],[42.327,2,0.0],[42.547,3,0.0],[42.733,2,0.0],[42.954,1,0.0],[43.163,0,0.0],[43.371,1,0.0],[43.569,2,0.0],[43.784,3,0.0],[43.975,0,0.0],[44.207,1,0.0],[44.416,2,0.0],[44.637,3,0.0],[44.823,0,0.0],[45.078,1,0.0],[45.299,2,0.0],[45.537,0,1.784],[45.763,2,0.0],[46.181,3,0.0],[46.437,2,0.0],[46.669,3,0.0],[47.122,1,0.0],[47.371,2,0.0],[47.609,1,0.0],[48.108,3,0.0],[48.584,0,0.199],[48.584,3,0.331],[49.095,1,0.0],[49.095,2,0.0],[49.583,2,0.0],[50.059,3,0.0],[50.535,0,0.0],[50.535,3,0.0],[51.011,0,0.0],[51.011,1,0.0],[51.266,0,0.0],[51.51,0,0.0],[51.998,3,0.0],[52.474,0,0.0],[52.474,1,0.0],[52.706,2,0.0],[52.985,0,0.0],[53.484,0,0.0],[53.484,3,0.0],[53.937,1,0.0],[54.436,1,0.342],[54.436,2,0.205],[54.958,0,0.0],[54.958,2,0.0],[55.214,0,0.0],[55.457,1,0.0],[55.945,1,0.0],[56.398,2,0.0],[56.897,0,0.0],[56.897,3,0.0],[57.147,2,0.0],[57.385,2,0.0],[57.872,0,0.0],[58.348,1,0.0],[58.348,2,0.0],[58.848,0,0.0],[58.848,3,0.0],[59.039,1,0.0],[59.039,2,0.0],[59.219,0,0.0],[59.219,3,0.0],[59.544,1,0.0],[59.544,2,0.0],[59.951,0,0.0],[59.951,3,0.0],[60.299,1,0.0],[60.299,2,0.0],[60.821,1,0.0],[60.821,2,0.0],[61.071,3,0.0],[61.309,0,0.0],[61.773,0,0.0],[61.773,1,0.0],[62.029,0,0.0],[62.273,1,0.0],[62.737,0,0.0],[62.737,3,0.0],[62.928,1,0.0],[62.928,2,0.0],[63.108,0,0.0],[63.108,3,0.0],[63.445,1,0.0],[63.445,2,0.0],[63.828,0,0.0],[63.828,3,0.0],[64.177,1,0.0],[64.177,2,0.0],[64.676,0,0.0],[64.676,3,0.0],[64.943,0,0.0],[65.187,3,0.0],[65.686,2,0.0],[66.15,2,0.0],[66.638,3,1.924],[66.847,1,0.0],[67.044,2,0.0],[67.439,1,0.0],[67.834,2,0.0],[68.228,1,0.0],[68.612,1,0.0],[68.612,2,0.0],[68.861,3,0.0],[69.088,1,0.0],[69.088,2,0.0],[69.337,2,0.0],[69.552,1,0.0],[69.813,2,0.0],[70.04,1,0.0],[70.289,2,0.0],[70.504,1,0.0],[70.748,2,0.0],[70.968,1,0.0],[71.189,2,0.0],[71.41,1,0.0],[71.839,2,0.0],[72.071,1,0.0],[72.28,0,0.0],[72.518,1,0.0],[72.745,0,0.0],[72.936,1,0.0],[73.116,0,0.0],[73.319,1,0.0],[73.499,0,0.0],[73.72,1,0.0],[73.917,0,0.0],[74.132,0,0.0],[74.335,0,0.0],[74.521,3,0.0],[74.695,2,0.0],[74.91,3,0.0],[75.102,1,0.0],[75.102,2,0.0],[75.316,2,0.0],[75.508,0,0.0],[75.508,3,0.0],[75.717,2,0.0],[75.914,0,0.0],[76.106,0,0.0],[76.274,0,0.0],[76.512,0,0.0],[76.727,1,0.0],[76.994,3,0.0],[77.157,2,0.0],[77.4,1,0.0],[77.691,0,0.0],[77.812,3,0.0],[78.027,2,0.0],[78.225,0,0.0],[78.387,1,0.0],[78.747,2,0.0],[78.91,3,0.0],[79.084,2,0.0],[79.281,1,0.0],[79.432,0,0.0],[79.624,1,0.0],[79.792,2,0.0],[79.984,3,0.0],[80.164,2,0.0],[80.338,1,0.0],[80.489,2,0.0],[80.692,1,0.0],[80.86,1,0.0],[80.86,2,0.0],[81.046,1,0.0],[81.208,0,0.0],[81.208,3,0.0],[81.4,0,0.0],[81.568,0,0.0],[81.568,3,0.0],[81.754,2,0.0],[81.928,3,0.0],[82.137,2,0.0],[82.288,0,0.0],[82.288,3,0.0],[82.48,3,0.0],[82.636,2,0.0],[83.02,1,0.0],[83.182,0,0.0],[83.368,1,0.0],[83.693,2,0.0],[83.89,0,0.0],[84.064,1,0.0],[84.25,2,0.0],[84.424,3,0.0],[84.61,0,0.0],[84.749,1,0.0],[84.941,2,0.0],[85.109,3,0.0],[85.301,0,0.0],[85.458,1,0.0],[85.742,2,0.0],[86.003,3,0.0],[86.166,2,0.0],[86.526,1,0.0],[86.648,0,0.0],[86.851,3,0.0],[87.211,2,0.0],[87.373,1,0.0],[87.571,0,0.0],[87.78,3,0.0],[87.907,2,0.0],[88.082,1,0.0],[88.279,3,0.0],[88.499,2,0.0],[88.836,1,0.0],[89.196,0,0.0],[89.347,3,0.0],[89.533,2,0.0],[89.695,3,0.0],[89.904,2,0.0],[90.113,3,0.0],[90.287,2,0.0],[90.427,3,0.0],[90.607,3,1.372],[90.752,0,0.0],[90.961,2,0.0],[91.123,2,0.0],[91.321,0,0.0],[91.495,1,0.0],[91.669,2,0.0],[91.843,1,0.0],[92.029,2,0.0],[92.226,1,0.0],[92.389,2,0.0],[92.54,1,0.658],[92.725,3,0.0],[92.888,2,0.0],[93.085,0,0.0],[93.248,3,0.0],[93.434,3,0.635],[93.596,0,0.0],[93.794,0,0.0],[93.956,0,0.0],[93.956,2,0.0],[94.119,1,0.0],[94.293,2,0.0],[94.444,0,0.0],[94.444,3,0.0],[94.728,2,0.0],[94.989,0,0.0],[94.989,3,0.0],[95.164,2,0.0],[95.338,1,0.0],[95.338,2,0.0],[95.529,0,0.0],[95.529,3,0.0],[95.698,1,0.0],[95.698,2,0.0],[95.889,0,0.0],[95.889,3,0.0],[96.058,1,0.0],[96.058,2,0.0],[96.243,0,0.0],[96.243,3,0.0],[96.406,1,0.0],[96.406,2,0.0],[96.603,0,0.0],[96.603,3,0.0],[96.777,1,0.0],[96.777,2,0.0],[97.039,0,0.0],[97.039,3,0.0],[97.288,1,0.0],[97.288,2,0.0],[97.538,1,0.89],[97.787,2,0.0],[98.037,0,0.0],[98.275,0,0.0],[98.478,3,0.0],[98.67,2,0.0],[98.867,3,0.0],[99.065,2,0.0],[99.424,3,0.0],[99.622,1,0.0],[99.842,2,0.0],[100.04,3,0.0],[100.237,2,0.0],[100.435,1,0.0],[100.632,2,0.0],[101.003,0,0.0],[101.003,3,0.0],[101.265,2,0.0],[101.503,0,0.0],[101.735,0,0.0],[101.955,0,2.574],[102.199,1,0.0],[102.431,1,0.0],[102.658,2,0.0],[102.884,3,0.0],[103.325,1,0.0],[103.325,2,0.0],[103.54,1,0.0],[103.743,2,0.0],[104.161,3,0.0],[104.579,2,0.0],[104.962,3,0.0],[105.2,0,0.0],[105.415,1,0.0],[105.845,2,0.0],[106.286,3,0.0],[106.704,0,0.0],[106.925,1,0.0],[107.133,2,0.0],[107.563,3,0.0],[107.993,0,0.0],[108.387,1,0.0],[108.625,2,0.0],[108.84,1,0.0],[109.27,3,0.0],[109.699,0,0.0],[110.106,0,0.0],[110.106,3,0.0],[110.338,0,0.0],[110.558,0,0.0],[111.0,0,0.0],[111.452,0,0.0],[111.882,0,0.0],[111.882,3,0.0],[112.103,0,0.0],[112.312,0,0.0],[112.741,2,0.0],[113.159,3,0.0],[113.554,1,0.0],[113.554,2,0.0],[113.78,3,0.0],[113.995,2,0.0],[114.436,3,0.0],[114.877,2,0.0],[115.319,1,0.0],[115.748,3,0.0],[116.178,2,0.0],[116.607,1,0.0],[117.025,0,0.0],[117.246,1,0.0],[117.455,2,0.0],[117.884,3,0.0],[118.302,2,0.0],[118.72,0,0.0],[118.72,3,0.0],[118.947,0,0.0],[119.161,2,0.0],[119.591,3,0.0],[120.032,0,0.0],[120.462,0,0.0],[120.462,3,0.0],[120.688,0,0.0],[120.903,0,0.0],[121.321,0,0.0],[121.739,0,0.0],[122.157,0,0.0],[122.377,2,0.0],[122.586,0,0.0],[123.004,2,0.0],[123.434,0,0.0],[123.84,2,0.0],[124.072,0,0.0],[124.293,2,0.0],[124.734,0,0.0],[125.164,2,0.0],[125.593,0,0.0],[126.023,2,0.0],[126.464,0,0.0],[126.905,2,0.0],[127.323,0,0.0],[127.561,2,0.0],[127.776,0,0.0],[128.206,2,0.0],[128.647,2,0.0],[129.076,1,0.0],[129.506,2,0.0],[129.924,1,0.0],[130.353,2,0.0],[130.76,1,0.0],[130.76,2,0.0],[130.992,2,0.0],[131.213,1,0.0],[131.433,2,0.0],[131.654,3,0.0],[132.095,2,0.0],[132.513,0,0.0],[132.739,1,0.0],[132.954,2,0.0],[133.169,3,0.0],[133.384,2,0.0],[133.813,1,0.0],[134.22,0,0.0],[134.434,1,0.0],[134.638,2,0.0],[135.055,3,0.0],[135.473,2,0.0],[135.88,1,0.0],[136.112,2,0.0],[136.333,3,0.0],[136.762,0,0.0],[137.192,0,0.0],[137.598,0,0.0],[137.598,3,0.0],[137.824,0,0.0],[138.039,1,0.0],[138.469,3,0.0],[138.898,0,0.0],[139.316,0,0.0],[139.316,3,0.0],[139.537,0,0.0],[139.746,0,0.0],[140.175,0,0.0],[140.175,1,0.0],[140.605,2,0.0],[140.605,3,0.0],[141.023,0,0.0],[141.023,1,0.0],[141.244,2,0.0],[141.244,3,0.0],[141.453,0,0.0],[141.453,1,0.0],[141.871,2,0.0],[141.871,3,0.0],[142.288,0,0.0],[142.288,1,0.0],[142.718,1,0.0],[143.159,2,0.0],[143.6,3,0.0],[144.03,2,0.0],[144.448,1,0.0],[144.698,2,0.0],[144.924,1,0.0],[145.365,2,0.0],[145.806,2,0.0],[146.236,0,0.0],[146.236,3,0.0],[146.456,1,0.0],[146.665,2,0.0],[146.874,1,0.0],[147.083,3,0.0],[147.501,0,0.0],[147.908,0,0.0],[147.908,3,0.0],[148.128,0,0.0],[148.337,0,0.0],[148.767,1,0.0],[149.196,2,0.0],[149.614,3,0.0],[149.858,0,0.0],[150.09,1,0.0],[150.532,2,0.0],[150.752,3,0.0],[150.961,0,0.0],[150.961,3,0.0],[151.367,1,0.0],[151.367,2,0.0],[151.588,0,0.0],[151.588,3,0.0],[151.797,1,0.0],[151.797,2,0.0],[152.215,0,0.0],[152.215,3,0.0],[152.645,1,0.0],[152.645,2,0.0],[153.039,0,0.0],[153.039,3,0.0],[153.283,0,0.0],[153.504,1,0.0],[153.933,0,0.0],[154.363,1,0.0],[154.781,0,0.0],[155.001,1,0.0],[155.21,2,0.0],[155.419,1,0.0],[155.628,2,0.0],[156.035,1,0.0],[156.453,1,0.0],[156.453,2,0.0],[156.691,3,0.0],[156.917,1,0.0],[157.143,2,0.0],[157.358,1,0.0],[157.358,2,0.0],[157.596,2,0.0],[157.823,0,0.0],[157.823,3,0.0],[158.252,1,0.0],[158.252,2,0.0],[158.473,0,0.0],[158.473,3,0.0],[158.682,1,0.0],[158.682,2,0.0],[158.868,0,0.0],[158.868,3,0.0],[159.111,1,0.0],[159.111,2,0.0],[159.32,0,0.0],[159.32,3,0.0],[159.529,0,0.0],[159.75,1,0.0],[159.947,2,0.0],[160.185,3,0.0],[160.412,2,0.0],[160.609,1,0.0],[160.841,0,0.0],[161.027,1,0.0],[161.259,2,0.0],[161.457,0,0.0],[161.689,1,0.0],[161.921,2,0.0],[162.13,3,0.0],[162.327,2,0.0],[162.583,1,0.0],[162.768,0,0.0],[162.989,1,0.0],[163.204,2,0.0],[163.395,3,0.0],[163.616,2,0.0],[163.802,1,0.0],[164.022,0,0.0],[164.266,1,0.0],[164.464,2,0.0],[164.696,3,0.0],[164.882,3,1.471],[165.114,0,0.0],[165.346,2,0.0],[165.555,2,0.0],[165.752,2,0.0],[165.996,1,0.0],[166.182,2,0.0],[166.402,0,0.0],[166.6,3,0.821],[166.82,2,0.0],[167.058,2,0.0],[167.262,2,0.0],[167.471,1,0.0],[167.703,2,0.0],[167.888,2,1.285],[168.097,3,0.0],[168.33,0,0.0],[168.539,0,0.0],[168.539,3,0.0],[168.777,0,0.0],[168.991,0,0.0],[169.224,0,0.0],[169.433,0,0.0],[169.618,0,0.0],[169.851,2,0.0],[170.071,3,1.018],[170.257,2,0.0],[170.489,2,0.0],[170.686,2,0.0],[170.919,2,0.0],[171.139,2,0.0],[171.325,0,0.0],[171.557,1,0.0],[171.755,2,0.0],[171.952,3,0.0],[172.202,0,0.0],[172.44,1,0.0],[172.637,2,0.0],[172.858,1,0.0],[173.09,2,0.0],[173.276,1,0.0],[173.502,3,0.0],[173.705,0,0.0],[173.705,3,0.0],[173.926,0,0.0],[174.123,0,0.0],[174.32,0,1.471],[174.564,1,0.0],[174.773,3,0.0],[174.982,2,0.0],[175.191,3,0.0],[175.4,2,0.0],[175.627,3,0.0],[175.841,1,0.0],[176.062,2,0.0],[176.271,0,0.0],[176.271,2,0.0],[176.515,1,0.0],[176.515,3,0.0],[176.7,0,0.0],[176.7,2,0.0],[176.933,1,0.0],[176.933,3,0.0],[177.13,0,0.0],[177.13,2,0.0],[177.356,1,0.0],[177.356,3,0.0],[177.548,0,0.0],[177.548,2,0.0],[177.757,1,0.0],[177.757,3,0.0],[178.024,0,0.0],[178.024,2,0.0],[178.21,1,0.0],[178.21,3,0.0],[178.43,0,0.0],[178.43,2,0.0],[178.628,1,0.0],[178.848,2,0.0],[179.081,1,0.0],[179.301,2,0.0],[179.498,1,0.0],[179.731,0,0.0],[179.928,0,0.0],[180.125,1,0.0],[180.363,3,0.0],[180.555,0,0.0],[180.793,0,0.0],[181.008,1,0.0],[181.205,0,0.0],[181.437,2,0.0],[181.611,0,0.0],[181.611,3,0.0],[181.855,2,0.0],[182.064,3,0.0],[182.285,0,0.0],[182.285,3,0.0],[182.505,0,0.0],[182.714,0,0.0],[182.923,0,0.0],[183.132,1,0.0],[183.341,2,0.0],[183.55,1,0.0],[183.968,1,0.0],[183.968,2,0.0],[184.195,1,0.0],[184.409,2,0.0],[184.839,0,0.0],[185.269,1,0.0],[185.687,0,0.0],[185.913,1,0.0],[186.128,0,0.0],[186.557,1,0.0],[186.987,1,2.324],[187.405,0,0.0],[187.405,3,0.0],[187.631,0,0.0],[187.846,0,0.0],[188.276,0,0.0],[188.717,0,0.0],[189.135,0,0.0],[189.135,2,0.0],[189.361,0,0.0],[189.576,1,0.0],[189.785,2,0.0],[189.994,3,0.0],[190.423,1,0.0],[190.853,3,0.0],[191.283,1,0.0],[191.712,3,0.0],[192.153,1,0.0],[192.583,3,0.0],[193.012,1,0.0],[193.442,3,0.0],[193.86,3,1.622],[194.278,2,0.0],[194.696,1,0.0],[195.114,2,0.0],[195.532,1,0.0],[195.95,2,0.0],[196.379,1,0.0],[196.797,2,0.0],[197.227,3,0.0],[197.656,2,0.0],[198.074,2,2.841],[198.492,3,0.0],[198.922,1,0.0],[199.352,1,0.0],[199.758,1,0.0],[200.153,1,0.0],[200.571,0,0.0],[200.571,1,0.0],[200.774,1,0.0],[200.965,0,0.0],[201.337,0,0.0],[201.563,1,0.0],[201.778,2,0.0],[202.045,3,0.0],[202.208,0,0.0],[202.451,0,0.0],[202.451,3,0.0],[202.742,1,0.0],[202.742,2,0.0],[203.09,0,0.0],[203.09,3,0.0],[203.276,1,0.0],[203.276,2,0.0],[203.45,0,0.0],[203.45,3,0.0],[203.81,1,0.0],[203.81,2,0.0],[203.961,0,0.0],[203.961,3,0.0],[204.146,1,0.0],[204.146,2,0.0],[204.332,0,0.0],[204.332,3,0.0],[204.495,1,0.0],[204.495,2,0.0],[204.681,0,0.0],[204.681,3,0.0],[204.855,1,0.0],[204.855,2,0.0],[205.046,3,0.0],[205.226,2,0.0],[205.551,1,0.0],[205.743,0,0.0],[205.911,1,0.0],[206.097,2,0.0],[206.271,3,0.0],[206.463,2,0.0],[206.619,1,0.0],[206.817,0,0.0],[206.979,1,0.0],[207.177,2,0.0],[207.339,0,0.681],[207.537,1,0.0],[207.699,1,0.0],[207.699,3,0.0],[207.891,1,0.0],[208.071,1,0.0],[208.233,2,0.0],[208.431,0,0.0],[208.431,2,0.0],[208.599,1,0.0],[208.599,3,0.0],[208.756,0,0.0],[208.756,2,0.0],[208.947,1,0.0],[208.947,3,0.0],[209.116,0,0.0],[209.116,2,0.0],[209.301,1,0.0],[209.301,3,0.0],[209.475,0,0.0],[209.475,2,0.0],[209.801,1,0.0],[209.801,3,0.0],[210.004,0,0.0],[210.004,2,0.0],[210.172,1,0.0],[210.172,3,0.0],[210.358,1,0.809],[210.52,0,0.0],[210.52,3,0.0],[210.88,0,0.0],[211.054,0,0.0],[211.054,2,0.0],[211.217,0,0.0],[211.577,0,0.0],[211.577,1,0.0],[211.914,2,0.0],[211.914,3,0.0],[212.262,0,0.0],[212.262,1,0.0],[212.424,2,0.0],[212.424,3,0.0],[212.633,0,0.0],[212.633,1,0.0],[212.842,2,0.0],[212.842,3,0.0],[212.97,0,0.0],[212.97,1,0.0],[213.133,2,0.0],[213.133,3,0.0],[213.342,0,0.0],[213.342,1,0.0],[213.562,2,0.0],[213.562,3,0.0],[213.899,0,0.0],[213.899,1,0.0],[214.247,2,0.0],[214.247,3,0.0],[214.398,3,0.0],[214.758,0,0.563],[215.501,2,0.82]],"insane":[[1.285,0,0.0],[1.285,3,0.424],[1.889,1,0.391],[2.052,0,0.0],[2.133,0,0.0],[2.133,2,0.0],[2.33,3,0.0],[2.539,1,0.0],[2.539,2,0.0],[2.806,0,0.0],[2.946,1,0.0],[3.073,2,0.0],[3.213,3,0.0],[3.34,0,0.0],[3.41,1,0.0],[3.607,2,0.0],[3.747,3,0.0],[3.874,0,0.0],[3.874,1,0.0],[4.014,2,0.0],[4.014,3,0.0],[4.153,0,0.0],[4.153,1,0.0],[4.292,2,0.0],[4.292,3,0.0],[4.432,0,0.0],[4.432,1,0.0],[4.501,2,0.0],[4.501,3,0.0],[4.687,0,0.0],[4.687,1,0.0],[4.966,3,0.0],[5.093,2,0.0],[5.233,1,0.0],[5.372,0,0.0],[5.5,3,0.0],[5.767,1,0.0],[5.767,2,0.0],[5.906,0,0.0],[6.045,1,0.0],[6.045,2,0.0],[6.196,0,0.0],[6.312,0,0.0],[6.312,3,0.0],[6.452,1,0.0],[6.452,2,0.0],[6.591,0,0.0],[6.591,3,0.0],[6.661,1,0.0],[6.846,1,0.0],[6.846,2,0.0],[7.125,1,0.0],[7.125,2,0.0],[7.264,1,0.0],[7.264,2,0.0],[7.392,1,0.0],[7.392,2,0.0],[7.531,0,0.0],[7.531,3,0.0],[7.659,0,0.0],[7.659,3,0.0],[7.74,0,0.0],[7.926,1,0.0],[7.926,2,0.0],[8.066,0,0.0],[8.205,0,0.0],[8.205,2,0.0],[8.344,1,0.0],[8.344,3,0.0],[8.472,0,0.0],[8.472,2,0.0],[8.611,1,0.0],[8.611,3,0.0],[8.751,0,0.0],[8.751,2,0.0],[8.82,1,0.0],[8.82,3,0.0],[9.006,0,0.0],[9.006,2,0.0],[9.157,0,0.0],[9.285,1,0.0],[9.424,2,0.0],[9.552,3,0.0],[9.691,2,0.0],[9.819,1,0.0],[9.97,0,0.0],[10.097,1,0.0],[10.237,2,0.0],[10.364,3,0.0],[10.504,2,0.0],[10.573,0,0.0],[10.643,1,0.0],[10.91,0,0.0],[10.91,1,0.0],[11.038,2,0.0],[11.038,3,0.0],[11.177,0,0.0],[11.177,1,0.0],[11.316,2,0.0],[11.316,3,0.0],[11.444,0,0.0],[11.444,1,0.0],[11.572,0,0.0],[11.572,3,0.0],[11.723,1,0.0],[11.723,2,0.0],[11.85,0,0.0],[11.85,3,0.0],[11.99,1,0.0],[11.99,2,0.0],[12.117,0,0.0],[12.117,3,0.0],[12.257,1,0.0],[12.257,2,0.0],[12.396,0,0.0],[12.396,3,0.0],[12.524,1,0.0],[12.524,2,0.0],[12.651,0,0.0],[12.651,3,0.0],[12.791,1,0.0],[12.791,2,0.0],[12.93,0,0.0],[12.93,3,0.0],[13.069,0,0.0],[13.197,1,0.0],[13.336,2,0.0],[13.476,3,0.0],[13.604,2,0.0],[13.743,1,0.0],[13.871,0,0.0],[14.01,1,0.0],[14.149,3,0.484],[14.277,0,0.0],[14.277,2,0.0],[14.416,1,0.0],[14.416,2,0.0],[14.556,1,0.0],[14.556,2,0.0],[14.683,0,0.0],[14.683,2,0.0],[14.765,0,0.0],[14.765,2,0.0],[14.892,0,0.0],[14.892,3,0.0],[14.962,1,0.0],[14.962,2,0.0],[15.09,0,0.0],[15.229,0,0.0],[15.229,3,0.0],[15.357,1,0.0],[15.357,2,0.0],[15.496,0,0.0],[15.496,3,0.0],[15.635,1,0.0],[15.635,2,0.0],[15.763,0,0.0],[15.763,3,0.0],[15.902,1,0.0],[15.902,2,0.0],[16.03,0,0.0],[16.03,3,0.0],[16.297,0,0.0],[16.297,2,0.0],[16.436,1,0.0],[16.436,3,0.0],[16.576,0,0.0],[16.576,2,0.0],[16.715,1,0.0],[16.715,3,0.0],[16.843,0,0.0],[16.843,2,0.0],[16.982,1,0.0],[16.982,3,0.0],[17.11,1,0.763],[17.261,2,0.0],[17.388,0,0.0],[17.388,3,0.0],[17.516,0,0.0],[17.516,2,0.0],[17.655,0,0.0],[17.655,3,0.0],[17.795,0,0.0],[17.922,0,0.0],[18.062,0,0.0],[18.189,1,0.0],[18.329,2,0.0],[18.456,3,0.0],[18.607,2,0.0],[18.735,1,0.0],[18.874,0,0.0],[19.002,1,0.0],[19.211,3,0.0],[19.281,2,0.0],[19.35,1,0.0],[19.548,0,0.0],[19.676,1,0.0],[19.815,2,0.0],[19.954,3,0.0],[20.093,2,0.0],[20.21,1,0.0],[20.361,0,0.0],[20.488,1,0.0],[20.628,3,0.0],[20.755,2,0.0],[20.895,1,0.0],[21.034,0,0.0],[21.162,3,0.0],[21.301,2,0.0],[21.44,1,0.0],[21.568,0,0.0],[21.707,0,0.0],[21.835,1,0.0],[21.974,2,0.0],[22.114,3,0.0],[22.253,0,0.0],[22.381,1,0.0],[22.52,2,0.0],[22.659,3,0.0],[22.787,0,0.0],[22.915,1,0.0],[23.054,2,0.0],[23.193,3,0.0],[23.333,2,0.0],[23.402,1,0.0],[23.53,0,0.0],[23.6,1,0.0],[23.739,2,0.0],[23.867,3,0.0],[23.994,2,0.0],[24.134,1,0.0],[24.273,3,0.356],[24.412,1,0.0],[24.412,2,0.0],[24.54,0,0.0],[24.54,2,0.0],[24.679,1,0.0],[24.679,2,0.0],[24.935,2,0.0],[25.086,3,0.0],[25.213,2,0.0],[25.353,3,0.0],[25.481,2,0.0],[25.62,3,0.0],[25.748,2,0.0],[25.898,3,0.0],[26.026,2,0.0],[26.165,1,0.0],[26.293,0,0.0],[26.433,1,0.0],[26.56,2,0.0],[26.7,3,0.0],[26.839,2,0.0],[26.978,1,0.0],[27.106,0,0.0],[27.245,0,0.0],[27.245,3,0.0],[27.373,1,0.0],[27.373,2,0.0],[27.512,0,0.0],[27.512,3,0.0],[27.64,1,0.0],[27.64,2,0.0],[27.779,0,0.0],[27.779,3,0.0],[27.919,1,0.0],[27.919,2,0.0],[28.058,0,0.0],[28.058,3,0.0],[28.325,3,0.0],[28.534,2,0.0],[28.662,1,0.0],[28.929,2,0.0],[29.01,3,0.0],[29.138,2,0.0],[29.207,3,0.0],[29.335,2,0.0],[29.405,0,0.0],[29.405,3,0.0],[29.474,1,0.0],[29.474,2,0.0],[29.544,0,0.0],[29.544,3,0.0],[29.672,1,0.0],[29.672,2,0.0],[29.741,0,0.0],[29.741,3,0.0],[29.881,1,0.0],[29.881,2,0.0],[30.148,2,0.0],[30.217,0,0.0],[30.624,3,0.0],[30.693,2,0.0],[30.821,3,0.0],[30.891,1,0.0],[31.03,2,0.0],[31.367,1,0.0],[31.494,3,0.0],[31.564,0,0.0],[31.831,1,0.0],[32.04,2,0.0],[32.179,3,0.0],[32.249,2,0.0],[32.377,3,0.0],[32.574,2,0.0],[32.853,0,0.0],[32.981,0,0.0],[33.248,2,0.0],[33.317,1,0.0],[33.445,3,0.0],[33.654,0,0.0],[33.793,0,0.0],[33.921,0,0.0],[34.13,0,0.0],[34.2,1,0.0],[34.269,2,0.0],[34.397,3,0.0],[34.467,2,0.0],[34.803,0,0.0],[34.873,2,0.0],[35.07,0,0.0],[35.21,2,0.0],[35.349,0,0.0],[35.477,2,0.0],[35.546,0,0.0],[35.674,2,0.0],[35.883,0,0.0],[36.022,3,0.0],[36.092,0,0.0],[36.22,3,0.0],[36.359,0,0.0],[36.429,3,0.0],[36.556,2,0.0],[36.626,3,0.0],[36.696,1,0.0],[36.835,0,0.0],[36.963,2,0.0],[37.032,0,0.0],[37.172,1,0.0],[37.299,2,0.0],[37.439,3,0.0],[37.636,1,0.0],[37.764,3,0.0],[37.95,0,0.0],[38.043,1,0.0],[38.182,0,0.0],[38.321,1,0.0],[38.449,0,0.0],[38.646,0,0.0],[38.855,0,0.0],[38.855,1,0.0],[39.32,2,0.0],[39.668,3,0.0],[39.935,3,0.284],[40.399,0,0.0],[40.539,2,0.0],[40.608,1,0.0],[40.945,2,0.0],[41.015,0,0.0],[41.015,3,0.0],[41.154,0,0.0],[41.351,0,0.0],[41.421,1,0.0],[41.688,2,0.0],[41.955,0,0.0],[41.955,3,0.0],[42.025,1,0.0],[42.094,2,0.0],[42.303,0,0.0],[42.303,3,0.0],[42.431,1,0.0],[42.431,2,0.0],[42.628,0,0.0],[42.628,3,0.0],[42.779,1,0.0],[42.779,2,0.0],[42.907,0,0.0],[42.907,3,0.0],[43.174,0,0.0],[43.174,3,0.0],[43.313,1,0.0],[43.313,2,0.0],[43.453,0,0.0],[43.453,3,0.0],[43.522,1,0.0],[43.522,2,0.0],[43.65,0,0.0],[43.65,3,0.0],[43.72,1,0.0],[43.72,2,0.0],[43.859,0,0.0],[43.859,3,0.0],[43.987,1,0.0],[43.987,2,0.0],[44.254,0,0.0],[44.521,0,0.0],[44.521,3,0.0],[44.788,0,0.0],[44.927,1,0.0],[45.055,0,0.0],[45.206,1,0.0],[45.334,0,0.0],[45.461,1,0.0],[45.601,0,0.0],[45.728,1,0.0],[45.868,0,0.0],[46.007,1,0.0],[46.007,2,0.0],[46.135,1,0.0],[46.274,0,0.0],[46.274,3,0.0],[46.413,0,0.0],[46.413,3,0.0],[46.541,2,0.0],[46.68,3,0.0],[46.808,2,0.0],[46.959,1,0.0],[47.029,2,0.0],[47.098,1,0.0],[47.296,2,0.0],[47.365,1,0.0],[47.505,0,0.0],[47.505,1,0.0],[47.632,2,0.0],[47.632,3,0.0],[47.76,0,0.0],[47.76,1,0.0],[47.899,2,0.0],[47.899,3,0.0],[48.027,0,0.0],[48.027,1,0.0],[48.166,2,0.0],[48.166,3,0.0],[48.294,0,0.0],[48.294,1,0.0],[48.445,2,0.0],[48.445,3,0.0],[48.573,0,0.0],[48.573,1,0.0],[48.712,2,0.0],[48.712,3,0.0],[48.84,0,0.0],[48.84,1,0.0],[48.979,2,0.0],[48.979,3,0.0],[49.118,0,0.0],[49.118,2,0.0],[49.246,1,0.0],[49.246,3,0.0],[49.374,0,0.0],[49.374,2,0.0],[49.513,1,0.0],[49.513,3,0.0],[49.652,0,0.0],[49.652,2,0.0],[49.78,1,0.0],[49.78,3,0.0],[49.92,0,0.0],[49.92,2,0.0],[50.059,1,0.0],[50.059,3,0.0],[50.198,0,0.0],[50.198,2,0.0],[50.326,3,0.763],[50.454,2,0.0],[50.593,2,0.0],[50.732,1,0.0],[50.872,0,0.0],[50.872,2,0.0],[50.999,0,0.0],[50.999,2,0.0],[51.139,0,0.0],[51.266,0,0.0],[51.406,1,0.0],[51.533,2,0.0],[51.673,3,0.0],[51.812,0,0.0],[51.951,1,0.0],[52.079,3,0.484],[52.218,1,0.0],[52.346,2,0.0],[52.485,1,0.0],[52.613,2,0.0],[52.764,1,0.0],[52.892,2,0.0],[53.031,0,0.0],[53.159,0,0.0],[53.159,3,0.0],[53.298,0,0.0],[53.298,2,0.0],[53.437,1,0.0],[53.437,3,0.0],[53.565,0,0.0],[53.565,2,0.0],[53.704,1,0.0],[53.704,3,0.0],[53.832,0,0.0],[53.832,2,0.0],[53.971,3,0.0],[54.111,2,0.0],[54.238,1,0.0],[54.378,0,0.0],[54.517,3,0.0],[54.656,2,0.0],[54.784,1,0.0],[54.912,0,0.0],[55.051,1,0.0],[55.051,2,0.0],[55.179,0,0.0],[55.318,3,0.0],[55.457,0,0.0],[55.597,1,0.0],[55.725,2,0.0],[55.933,1,0.0],[56.003,2,0.0],[56.142,3,0.0],[56.27,0,0.0],[56.398,2,0.0],[56.537,0,0.0],[56.677,3,0.0],[56.816,0,0.0],[56.944,0,0.0],[57.083,2,0.0],[57.211,0,0.0],[57.35,2,0.0],[57.478,0,0.0],[57.617,2,0.0],[57.756,0,0.0],[57.884,2,0.0],[58.012,0,0.0],[58.151,2,0.0],[58.29,0,0.0],[58.43,1,0.89],[58.557,0,0.0],[58.697,2,0.0],[58.836,0,0.0],[58.836,2,0.0],[58.964,3,0.0],[59.103,0,0.0],[59.103,2,0.0],[59.242,3,0.0],[59.37,0,0.0],[59.509,0,0.0],[59.637,0,0.0],[59.776,0,0.0],[59.916,0,0.0],[60.043,0,0.0],[60.043,1,0.0],[60.183,2,0.0],[60.183,3,0.0],[60.31,0,0.0],[60.31,1,0.0],[60.45,2,0.0],[60.45,3,0.0],[60.589,0,0.0],[60.589,1,0.0],[60.717,2,0.0],[60.717,3,0.0],[60.856,0,0.0],[60.856,1,0.0],[60.995,2,0.0],[60.995,3,0.0],[61.135,1,0.0],[61.135,2,0.0],[61.262,0,0.0],[61.262,3,0.0],[61.402,1,0.0],[61.529,3,0.0],[61.669,0,0.0],[61.797,0,0.0],[61.936,0,0.0],[62.075,1,0.0],[62.075,2,0.0],[62.214,0,0.0],[62.342,0,0.0],[62.342,3,0.0],[62.47,1,0.0],[62.621,0,0.0],[62.621,3,0.0],[62.749,1,0.0],[62.749,2,0.0],[62.876,0,0.0],[62.876,3,0.0],[63.016,1,0.0],[63.016,2,0.0],[63.155,0,0.0],[63.155,3,0.0],[63.294,1,0.0],[63.294,2,0.0],[63.422,0,0.89],[63.561,1,0.0],[63.561,2,0.0],[63.689,3,0.0],[63.828,1,0.0],[63.828,2,0.0],[63.968,1,0.0],[63.968,2,0.0],[64.107,3,0.0],[64.235,1,0.0],[64.362,1,0.0],[64.641,0,0.623],[64.78,3,0.0],[64.978,1,0.0],[65.047,3,0.0],[65.187,2,0.0],[65.314,1,0.0],[65.384,3,0.0],[65.581,2,0.0],[65.721,1,0.0],[65.848,0,0.0],[65.988,1,0.0],[66.127,2,0.0],[66.255,3,0.0],[66.394,2,0.0],[66.464,1,0.0],[66.533,3,0.0],[66.661,2,0.0],[66.8,0,0.0],[66.8,3,0.0],[66.928,1,0.0],[67.067,2,0.0],[67.207,0,0.0],[67.346,3,0.0],[67.543,2,0.0],[67.625,2,0.0],[67.741,0,0.0],[67.741,3,0.0],[67.88,2,0.0],[68.019,3,0.0],[68.147,1,0.0],[68.147,2,0.0],[68.286,1,0.0],[68.414,3,0.0],[68.554,1,0.0],[68.693,2,0.0],[68.821,0,0.0],[68.821,2,0.0],[68.96,1,0.0],[68.96,3,0.0],[69.088,0,0.0],[69.088,2,0.0],[69.227,1,0.0],[69.227,3,0.0],[69.366,0,0.0],[69.366,2,0.0],[69.506,1,0.0],[69.506,3,0.0],[69.633,0,0.0],[69.633,2,0.0],[69.773,1,0.0],[69.773,3,0.0],[69.9,0,0.0],[69.9,2,0.0],[70.04,1,0.0],[70.04,3,0.0],[70.179,0,0.0],[70.179,2,0.0],[70.307,1,0.0],[70.307,3,0.0],[70.446,0,0.0],[70.446,2,0.0],[70.585,1,0.0],[70.585,3,0.0],[70.713,0,0.0],[70.713,2,0.0],[70.841,1,0.0],[70.841,3,0.0],[70.98,0,0.0],[70.98,2,0.0],[71.119,1,0.0],[71.119,3,0.0],[71.259,0,0.0],[71.386,1,0.0],[71.526,2,0.0],[71.665,3,0.0],[71.793,2,0.0],[71.932,1,0.0],[72.06,0,0.0],[72.199,1,0.0],[72.327,2,0.0],[72.466,3,0.0],[72.547,0,0.0],[72.547,2,0.0],[72.733,1,0.0],[72.733,3,0.0],[72.872,0,0.0],[72.872,2,0.0],[72.954,1,0.0],[72.954,3,0.0],[73.023,0,0.0],[73.023,2,0.0],[73.151,1,0.0],[73.151,3,0.0],[73.279,0,0.0],[73.279,2,0.0],[73.418,1,0.0],[73.418,3,0.0],[73.546,0,0.0],[73.546,2,0.0],[73.674,1,0.0],[73.674,3,0.0],[73.813,0,0.0],[73.813,2,0.0],[73.952,1,0.0],[73.952,3,0.0],[74.091,0,0.0],[74.219,1,0.0],[74.359,0,0.0],[74.486,1,0.0],[74.637,0,0.0],[74.753,0,0.635],[74.904,1,0.0],[74.904,2,0.0],[75.032,3,0.0],[75.171,1,0.0],[75.171,2,0.0],[75.299,3,0.0],[75.438,1,0.0],[75.438,2,0.0],[75.578,3,0.0],[75.705,0,0.0],[75.845,1,0.0],[75.845,2,0.0],[75.972,0,0.0],[76.112,3,0.0],[76.251,0,0.0],[76.251,1,0.0],[76.379,2,0.0],[76.379,3,0.0],[76.518,0,0.0],[76.518,1,0.0],[76.657,2,0.0],[76.657,3,0.0],[76.785,0,0.0],[76.785,1,0.0],[76.924,2,0.0],[76.924,3,0.0],[77.064,0,0.0],[77.064,1,0.0],[77.203,2,0.0],[77.203,3,0.0],[77.331,0,0.0],[77.331,1,0.0],[77.458,2,0.0],[77.458,3,0.0],[77.598,0,0.0],[77.598,1,0.0],[77.737,3,0.751],[77.865,1,0.0],[78.004,2,0.0],[78.132,0,0.0],[78.283,2,0.0],[78.352,1,0.0],[78.422,2,0.0],[78.538,2,0.0],[78.677,0,0.0],[78.677,3,0.0],[78.817,0,0.0],[78.944,1,0.0],[79.084,3,0.0],[79.223,1,0.0],[79.351,3,0.0],[79.49,1,0.0],[79.629,3,0.0],[79.757,1,0.0],[79.896,3,0.0],[80.024,1,0.0],[80.105,3,0.0],[80.291,0,0.0],[80.431,1,0.0],[80.57,2,0.0],[80.698,3,0.0],[80.837,2,0.0],[80.965,1,0.0],[81.104,3,0.496],[81.243,0,0.0],[81.383,0,0.0],[81.51,0,0.0],[81.65,0,0.0],[82.056,2,0.25],[82.474,1,0.482],[83.136,2,0.0],[83.414,3,0.0],[83.554,1,0.0],[83.681,2,0.0],[83.821,3,0.0],[84.088,0,0.0],[84.355,2,0.0],[84.633,3,0.0],[84.749,0,0.0],[85.028,0,0.0],[85.156,0,0.0],[85.295,0,0.0],[85.446,0,0.0],[85.562,0,0.0],[85.701,1,0.0],[85.829,2,0.0],[86.108,1,0.496],[86.247,0,0.0],[86.375,3,0.0],[86.526,0,0.0],[86.653,2,0.0],[86.793,0,0.612],[86.909,3,0.0],[87.071,2,0.0],[87.188,1,0.0],[87.327,1,0.0],[87.455,1,0.0],[87.455,2,0.0],[87.594,1,0.0],[87.722,3,0.0],[87.861,3,0.623],[88.0,2,0.0],[88.128,2,0.0],[88.267,1,0.0],[88.395,2,0.0],[88.534,2,0.0],[88.674,3,0.0],[88.813,1,0.0],[88.952,2,0.0],[89.08,0,0.0],[89.08,3,0.0],[89.219,0,0.0],[89.219,1,0.0],[89.347,2,0.0],[89.347,3,0.0],[89.475,0,0.0],[89.475,1,0.0],[89.614,2,0.0],[89.614,3,0.0],[89.753,0,0.0],[89.753,1,0.0],[90.032,1,0.0],[90.16,3,0.0],[90.438,0,0.0],[90.554,1,0.0],[90.624,2,0.0],[90.694,3,0.0],[91.1,2,0.0],[91.367,0,0.0],[91.634,0,0.0],[91.773,1,0.0],[91.913,2,0.0],[92.168,1,0.0],[92.447,0,0.0],[92.586,1,0.0],[92.714,2,0.0],[92.853,3,0.0],[92.993,2,0.0],[93.26,0,0.0],[93.41,1,0.0],[93.527,2,0.0],[93.678,3,0.0],[93.794,2,0.0],[93.933,3,0.0],[94.072,1,0.0],[94.072,2,0.0],[94.212,0,0.0],[94.339,1,0.0],[94.339,2,0.0],[94.606,1,0.0],[94.606,2,0.0],[94.873,0,0.0],[94.873,3,0.0],[95.013,2,0.0],[95.152,0,0.0],[95.419,0,0.0],[95.57,1,0.0],[95.686,2,0.0],[95.825,3,0.0],[95.953,0,0.0],[96.092,1,0.0],[96.232,3,0.0],[96.499,1,0.0],[96.499,2,0.0],[96.638,0,0.0],[96.638,1,0.0],[96.766,0,0.0],[97.033,1,0.0],[97.172,3,0.0],[97.311,1,0.0],[97.439,3,0.0],[97.578,1,0.0],[97.706,3,0.0],[97.857,1,0.0],[97.985,3,0.0],[98.136,1,0.0],[98.403,0,0.612],[98.519,3,0.0],[98.658,1,0.0],[98.798,3,0.0],[98.925,1,0.0],[99.065,3,0.0],[99.204,0,0.0],[99.332,2,0.0],[99.471,0,0.0],[99.599,0,0.0],[99.599,1,0.0],[99.738,2,0.0],[99.738,3,0.0],[99.866,0,0.0],[99.866,1,0.0],[100.005,2,0.0],[100.005,3,0.0],[100.144,0,0.0],[100.144,1,0.0],[100.284,2,0.0],[100.284,3,0.0],[100.411,0,0.0],[100.411,1,0.0],[100.551,2,0.0],[100.551,3,0.0],[100.678,0,0.0],[100.678,1,0.0],[100.818,2,0.0],[100.818,3,0.0],[100.957,0,0.0],[100.957,1,0.0],[101.085,2,0.623],[101.224,1,0.0],[101.224,3,0.0],[101.363,1,0.0],[101.491,0,0.0],[101.491,1,0.0],[101.63,3,0.0],[101.758,0,0.0],[101.897,0,0.763],[102.037,1,0.0],[102.176,2,0.0],[102.304,1,0.0],[102.431,2,0.0],[102.571,3,0.0],[102.71,2,0.0],[102.78,3,0.0],[102.989,2,0.0],[103.116,0,0.0],[103.314,3,0.0],[103.383,1,0.0],[103.383,2,0.0],[103.523,3,0.0],[103.65,0,0.496],[103.79,2,0.0],[103.929,3,0.0],[104.068,1,0.0],[104.196,2,0.0],[104.335,0,0.0],[104.463,1,0.0],[104.603,2,0.0],[104.742,3,0.0],[104.87,2,0.0],[105.009,1,0.0],[105.137,0,0.0],[105.206,3,0.0],[105.276,2,0.0],[105.404,1,0.0],[105.543,0,0.0],[105.682,1,0.0],[105.81,1,0.0],[105.949,2,0.0],[106.089,3,0.0],[106.228,1,0.0],[106.356,2,0.0],[106.495,1,0.0],[106.565,3,0.0],[106.692,1,0.0],[106.762,0,0.0],[106.832,3,0.0],[106.901,2,0.424],[107.505,3,0.0],[107.702,1,0.0],[107.702,2,0.0],[107.969,0,0.565],[108.109,1,0.0],[108.236,1,0.0],[108.387,1,0.0],[108.585,2,0.0],[108.666,1,0.0],[108.782,3,0.0],[108.921,3,0.484],[109.061,0,0.0],[109.188,0,0.0],[109.188,2,0.0],[109.328,2,0.0],[109.455,0,0.0],[109.595,3,0.0],[109.664,1,0.0],[109.734,0,0.0],[109.862,3,0.0],[110.001,0,0.0],[110.001,3,0.0],[110.14,1,0.0],[110.28,3,0.414],[110.407,2,0.0],[110.535,2,0.0],[110.675,1,0.0],[110.744,2,0.0],[110.814,0,0.623],[110.942,1,0.0],[111.081,2,0.0],[111.22,3,0.0],[111.348,1,0.0],[111.348,2,0.0],[111.487,1,0.0],[111.487,3,0.0],[111.615,2,0.0],[111.754,0,0.0],[111.882,3,0.0],[112.021,0,0.0],[112.161,2,0.0],[112.288,0,0.0],[112.288,1,0.0],[112.428,2,0.0],[112.428,3,0.0],[112.567,0,0.0],[112.567,1,0.0],[112.695,2,0.0],[112.695,3,0.0],[112.834,0,0.0],[112.834,1,0.0],[112.973,2,0.0],[112.973,3,0.0],[113.101,0,0.0],[113.101,1,0.0],[113.24,2,0.0],[113.24,3,0.0],[113.38,0,0.0],[113.38,1,0.0],[113.507,2,0.0],[113.507,3,0.0],[113.647,0,0.0],[113.647,1,0.0],[113.786,0,0.623],[113.914,3,0.0],[114.041,1,0.0],[114.181,1,0.0],[114.181,3,0.0],[114.32,1,0.0],[114.459,1,0.0],[114.459,2,0.0],[114.587,0,0.0],[114.726,0,0.0],[114.726,3,0.0],[114.854,0,0.0],[114.993,1,0.0],[115.133,0,0.0],[115.26,1,0.0],[115.4,2,0.0],[115.527,3,0.0],[115.667,2,0.0],[115.806,1,0.0],[115.934,0,0.0],[116.073,3,0.0],[116.154,2,0.0],[116.34,1,0.0],[116.48,0,0.0],[116.619,1,0.0],[116.747,2,0.0],[116.874,3,0.0],[117.014,2,0.0],[117.153,1,0.0],[117.292,0,0.0],[117.42,1,0.0],[117.559,1,0.0],[117.699,3,0.0],[117.838,1,0.0],[117.966,3,0.0],[118.105,1,0.0],[118.233,3,0.0],[118.372,1,0.0],[118.5,3,0.0],[118.639,1,0.0],[118.778,3,0.0],[118.906,0,0.496],[119.045,3,0.0],[119.173,1,0.0],[119.312,2,0.0],[119.452,1,0.0],[119.452,3,0.0],[119.579,2,0.0],[119.719,0,0.0],[119.719,3,0.0],[119.858,0,0.0],[119.986,0,0.0],[120.125,0,0.0],[120.125,3,0.0],[120.264,0,0.0],[120.264,3,0.0],[120.392,0,0.0],[120.52,2,0.0],[120.659,0,0.0],[120.798,2,0.0],[120.938,0,0.0],[121.077,2,0.0],[121.205,0,0.0],[121.344,2,0.0],[121.472,0,0.0],[121.541,2,0.0],[121.623,3,0.0],[121.739,0,0.0],[121.878,0,0.0],[121.878,3,0.0],[122.029,0,0.0],[122.145,1,0.0],[122.145,2,0.0],[122.285,0,0.0],[122.285,3,0.0],[122.424,0,0.0],[122.552,0,0.0],[122.691,0,0.0],[122.691,3,0.0],[122.819,0,0.0],[122.958,1,0.0],[123.097,0,0.751],[123.225,2,0.0],[123.364,3,0.0],[123.492,1,0.0],[123.643,3,0.0],[123.771,1,0.0],[123.771,3,0.0],[123.898,2,0.0],[124.038,3,0.0],[124.177,2,0.0],[124.305,1,0.0],[124.444,0,0.0],[124.583,3,0.0],[124.711,0,0.0],[124.711,1,0.0],[124.85,2,0.0],[124.85,3,0.0],[124.99,0,0.0],[124.99,1,0.0],[125.129,2,0.0],[125.129,3,0.0],[125.257,0,0.0],[125.257,1,0.0],[125.396,2,0.0],[125.396,3,0.0],[125.524,0,0.0],[125.524,1,0.0],[125.663,2,0.0],[125.663,3,0.0],[125.86,0,0.0],[125.86,1,0.0],[126.058,2,0.0],[126.058,3,0.0],[126.197,0,0.0],[126.197,1,0.0],[126.336,2,0.484],[126.464,0,0.0],[126.545,0,0.0],[126.743,0,0.0],[126.743,3,0.0],[126.87,3,0.0],[126.952,0,0.0],[127.137,1,0.0],[127.277,0,0.0],[127.416,1,0.0],[127.555,0,0.0],[127.625,1,0.0],[127.822,0,0.0],[127.962,1,0.0],[128.089,0,0.0],[128.089,1,0.0],[128.217,2,0.0],[128.217,3,0.0],[128.357,0,0.0],[128.357,1,0.0],[128.496,2,0.0],[128.496,3,0.0],[128.624,0,0.0],[128.624,1,0.0],[128.705,2,0.0],[128.705,3,0.0],[128.891,0,0.0],[128.891,1,0.0],[129.03,2,0.0],[129.03,3,0.0],[129.169,0,0.0],[129.169,1,0.0],[129.297,2,0.0],[129.297,3,0.0],[129.436,0,0.0],[129.436,1,0.0],[129.576,1,0.0],[129.715,0,0.0],[129.843,3,0.0],[129.982,0,0.0],[130.11,2,0.0],[130.249,0,0.0],[130.249,3,0.0],[130.388,1,0.0],[130.388,2,0.0],[130.516,3,0.0],[130.655,0,0.0],[130.655,1,0.0],[130.783,2,0.0],[130.783,3,0.0],[130.922,0,0.0],[130.922,1,0.0],[131.062,2,0.0],[131.062,3,0.0],[131.189,0,0.0],[131.189,1,0.0],[131.329,2,0.0],[131.329,3,0.0],[131.468,0,0.0],[131.468,1,0.0],[131.596,2,0.0],[131.596,3,0.0],[131.735,0,0.0],[131.735,1,0.0],[131.874,2,0.0],[131.874,3,0.0],[132.002,0,0.0],[132.002,3,0.0],[132.141,0,0.0],[132.281,1,0.0],[132.408,0,0.0],[132.408,3,0.0],[132.536,2,0.0],[132.675,1,0.0],[132.815,3,0.635],[132.954,2,0.0],[133.093,0,0.0],[133.221,0,0.0],[133.221,2,0.0],[133.349,2,0.0],[133.43,1,0.0],[133.5,2,0.0],[133.767,0,0.0],[133.767,2,0.0],[133.894,1,0.0],[133.894,3,0.0],[134.034,0,0.0],[134.034,2,0.0],[134.162,1,0.0],[134.162,3,0.0],[134.301,0,0.0],[134.301,2,0.0],[134.44,1,0.0],[134.44,3,0.0],[134.568,0,0.0],[134.568,2,0.0],[134.696,1,0.0],[134.696,3,0.0],[134.835,0,0.0],[134.835,1,0.0],[134.974,2,0.0],[134.974,3,0.0],[135.079,0,0.0],[135.079,1,0.0],[135.241,2,0.0],[135.241,3,0.0],[135.381,0,0.0],[135.381,1,0.0],[135.52,2,0.0],[135.52,3,0.0],[135.648,0,0.0],[135.648,1,0.0],[135.787,0,0.0],[135.787,2,0.0],[135.915,1,0.0],[135.915,3,0.0],[136.054,0,0.0],[136.054,2,0.0],[136.182,1,0.0],[136.182,3,0.0],[136.321,0,0.0],[136.321,2,0.0],[136.46,1,0.0],[136.46,3,0.0],[136.6,0,0.0],[136.6,2,0.0],[136.727,1,0.484],[136.867,3,0.0],[136.994,0,0.0],[137.134,0,0.0],[137.261,0,0.0],[137.401,0,0.0],[137.401,3,0.0],[137.54,0,0.0],[137.54,3,0.0],[137.679,2,0.0],[137.807,3,0.0],[137.946,0,0.0],[137.946,3,0.0],[138.086,2,0.0],[138.213,1,0.0],[138.353,2,0.0],[138.48,3,0.0],[138.62,2,0.0],[138.759,3,0.0],[138.898,2,0.0],[139.026,0,0.0],[139.026,3,0.0],[139.154,1,0.0],[139.305,0,0.0],[139.421,2,0.0],[139.56,0,0.0],[139.699,1,0.0],[139.827,2,0.0],[139.966,3,0.0],[140.106,2,0.0],[140.245,1,0.0],[140.373,1,0.0],[140.512,3,0.0],[140.64,1,0.0],[140.779,3,0.0],[141.046,0,0.763],[141.186,1,0.0],[141.186,2,0.0],[141.313,2,0.0],[141.453,1,0.0],[141.58,2,0.0],[141.731,1,0.0],[141.859,2,0.0],[141.998,0,0.0],[141.998,2,0.0],[142.126,1,0.0],[142.126,3,0.0],[142.265,0,0.0],[142.265,2,0.0],[142.405,1,0.0],[142.405,3,0.0],[142.532,0,0.0],[142.532,2,0.0],[142.672,1,0.0],[142.672,3,0.0],[142.799,0,0.0],[142.799,2,0.0],[142.939,1,0.0],[142.939,3,0.0],[143.066,0,0.0],[143.066,2,0.0],[143.206,1,0.0],[143.206,3,0.0],[143.345,0,0.0],[143.345,3,0.0],[143.484,1,0.0],[143.484,2,0.0],[143.612,0,0.0],[143.612,3,0.0],[143.751,1,0.0],[143.751,2,0.0],[143.879,0,0.0],[143.879,3,0.0],[144.018,1,0.0],[144.018,2,0.0],[144.146,0,0.0],[144.146,3,0.0],[144.285,1,0.0],[144.285,2,0.0],[144.436,0,0.0],[144.564,1,0.0],[144.692,2,0.0],[144.831,3,0.0],[144.97,2,0.0],[145.098,1,0.0],[145.237,0,0.0],[145.377,1,0.0],[145.504,2,0.0],[145.644,3,0.0],[145.771,0,0.0],[145.911,3,0.0],[146.039,0,0.0],[146.189,3,0.0],[146.317,0,0.0],[146.456,3,0.0],[146.561,0,0.0],[146.654,3,0.0],[146.724,0,0.0],[146.851,0,0.0],[147.118,2,0.0],[147.536,0,0.0],[147.664,2,0.0],[147.792,0,0.0],[147.943,2,0.0],[148.07,0,0.0],[148.198,2,0.0],[148.337,0,0.0],[148.477,1,0.0],[148.604,2,0.0],[148.744,3,0.0],[148.871,0,0.0],[149.011,1,0.0],[149.15,2,0.0],[149.278,3,0.0],[149.417,0,0.0],[149.556,1,0.0],[149.684,2,0.0],[149.823,0,0.0],[149.823,3,0.0],[149.951,1,0.0],[150.23,1,0.0],[150.357,2,0.0],[150.497,1,0.0],[150.636,2,0.0],[150.764,1,0.0],[150.845,2,0.0],[150.973,3,0.0],[151.042,2,0.0],[151.182,1,0.0],[151.309,0,0.0],[151.437,1,0.0],[151.576,2,0.0],[151.716,3,0.0],[151.844,2,0.0],[151.983,2,0.0],[152.122,1,0.0],[152.389,3,0.0],[152.528,2,0.0],[152.656,1,0.0],[152.796,0,0.0],[152.923,3,0.0],[153.063,2,0.0],[153.19,1,0.0],[153.469,0,0.0],[153.469,2,0.0],[153.597,1,0.0],[153.597,3,0.0],[153.736,0,0.0],[153.736,2,0.0],[153.875,1,0.0],[153.875,3,0.0],[154.003,0,0.0],[154.003,2,0.0],[154.142,1,0.0],[154.142,3,0.0],[154.282,0,0.0],[154.282,2,0.0],[154.421,1,0.0],[154.421,3,0.0],[154.549,0,0.0],[154.688,2,0.0],[154.816,0,0.0],[154.955,2,0.0],[155.083,0,0.0],[155.292,2,0.0],[155.361,1,0.0],[155.628,2,0.0],[155.768,0,0.0],[155.768,3,0.0],[155.895,1,0.0],[156.174,3,0.89],[156.302,0,0.0],[156.302,2,0.0],[156.441,1,0.0],[156.58,2,0.0],[156.708,1,0.0],[156.847,1,0.0],[156.847,2,0.0],[156.987,1,0.0],[157.114,2,0.0],[157.254,1,0.0],[157.381,0,0.0],[157.381,3,0.0],[157.521,1,0.0],[157.66,3,0.0],[157.788,2,0.0],[157.927,1,0.0],[158.055,0,0.0],[158.194,1,0.0],[158.333,2,0.0],[158.461,3,0.0],[158.601,2,0.0],[158.74,1,0.0],[158.868,0,0.0],[159.007,0,0.0],[159.007,3,0.0],[159.135,1,0.0],[159.402,2,0.0],[159.611,1,0.0],[159.68,2,0.0],[159.947,0,0.0],[160.087,1,0.0],[160.226,2,0.0],[160.354,3,0.0],[160.493,0,0.0],[160.621,1,0.0],[160.76,2,0.0],[161.027,1,0.0],[161.166,3,0.0],[161.294,1,0.0],[161.561,1,0.496],[161.7,3,0.0],[161.84,0,0.0],[161.979,2,0.0],[162.107,3,0.0],[162.246,2,0.0],[162.385,3,0.0],[162.652,3,0.0],[162.78,2,0.0],[162.919,1,0.0],[163.059,0,0.0],[163.186,3,0.0],[163.326,2,0.0],[163.453,1,0.0],[163.593,0,0.0],[163.732,3,0.0],[163.871,2,0.0],[163.999,1,0.0],[164.138,0,0.0],[164.405,2,0.0],[164.545,0,0.0],[164.754,3,0.414],[164.823,1,0.0],[164.94,2,0.0],[165.09,1,0.0],[165.218,2,0.0],[165.288,0,0.0],[165.358,1,0.0],[165.474,0,0.0],[165.474,1,0.0],[165.625,2,0.0],[165.625,3,0.0],[165.764,0,0.0],[165.764,1,0.0],[165.892,2,0.0],[165.892,3,0.0],[166.019,0,0.0],[166.019,1,0.0],[166.159,2,0.0],[166.159,3,0.0],[166.298,1,0.0],[166.437,2,0.0],[166.565,1,0.0],[166.693,2,0.0],[166.844,1,0.0],[166.971,2,0.0],[167.099,1,0.0],[167.238,2,0.0],[167.378,1,0.0],[167.505,2,0.0],[167.645,1,0.0],[167.784,2,0.0],[167.912,0,0.0],[168.051,2,0.0],[168.179,0,0.0],[168.318,2,0.0],[168.457,0,0.0],[168.597,0,0.0],[168.724,1,0.0],[168.864,2,0.0],[168.991,3,0.0],[169.131,0,0.0],[169.258,1,0.496],[169.398,2,0.0],[169.537,3,0.0],[169.676,0,0.0],[169.676,2,0.0],[169.804,0,0.0],[169.804,3,0.0],[169.943,1,0.0],[170.071,3,0.0],[170.21,1,0.0],[170.21,2,0.0],[170.338,0,0.0],[170.478,2,0.0],[170.617,0,0.0],[170.756,2,0.0],[170.884,0,0.0],[171.023,0,0.0],[171.163,3,0.0],[171.29,0,0.0],[171.418,3,0.0],[171.557,0,0.0],[171.697,3,0.0],[171.836,0,0.0],[171.964,3,0.0],[172.103,0,0.0],[172.173,3,0.0],[172.242,2,0.0],[172.37,3,0.0],[172.579,0,1.088],[172.776,2,0.0],[172.916,1,0.0],[173.043,1,0.0],[173.043,2,0.0],[173.183,1,0.0],[173.322,3,0.0],[173.45,1,0.0],[173.577,2,0.0],[173.717,1,0.0],[173.856,3,0.0],[173.995,2,0.0],[174.123,1,0.0],[174.262,0,0.0],[174.402,1,0.0],[174.529,2,0.0],[174.657,3,0.0],[174.796,2,0.0],[174.936,1,0.0],[175.075,0,0.0],[175.203,1,0.0],[175.342,0,0.0],[175.481,1,0.0],[175.621,2,0.0],[175.737,3,0.0],[175.888,0,0.0],[176.015,1,0.0],[176.155,2,0.0],[176.283,3,0.0],[176.422,0,0.0],[176.55,1,0.0],[176.689,2,0.0],[176.817,0,0.0],[176.956,1,0.0],[177.095,0,0.0],[177.235,1,0.0],[177.362,0,0.0],[177.502,1,0.0],[177.641,0,0.0],[177.78,1,0.0],[177.908,0,0.0],[177.908,2,0.0],[178.036,1,0.0],[178.036,3,0.0],[178.175,0,0.0],[178.175,2,0.0],[178.314,1,0.0],[178.314,3,0.0],[178.442,0,0.0],[178.442,2,0.0],[178.581,1,0.0],[178.581,3,0.0],[178.721,0,0.0],[178.721,2,0.0],[178.86,0,0.751],[178.976,1,0.0],[179.115,3,0.0],[179.255,2,0.0],[179.394,1,0.0],[179.394,3,0.0],[179.522,2,0.0],[179.661,1,0.0],[179.661,2,0.0],[179.789,3,0.902],[179.928,0,0.0],[179.928,2,0.0],[180.067,0,0.0],[180.067,2,0.0],[180.195,1,0.0],[180.334,2,0.0],[180.474,2,0.0],[180.613,2,0.0],[180.741,0,0.0],[180.868,0,0.0],[180.95,1,0.0],[181.217,2,0.0],[181.286,1,0.0],[181.414,2,0.0],[181.681,3,1.169],[181.832,2,0.0],[181.96,2,0.0],[182.087,0,0.0],[182.215,2,0.0],[182.366,0,0.0],[182.494,2,0.0],[182.633,0,0.0],[182.761,0,0.0],[182.761,2,0.0],[182.9,0,0.0],[183.04,3,0.0],[183.109,1,0.0],[183.179,0,0.0],[183.295,1,0.0],[183.446,0,0.0],[183.574,1,0.0],[183.713,0,0.0],[183.841,1,0.0],[183.98,0,0.0],[184.119,1,0.0],[184.247,0,0.0],[184.386,1,0.0],[184.526,2,0.0],[184.653,3,0.0],[184.793,0,0.0],[184.92,1,0.0],[185.071,0,0.0],[185.199,3,0.0],[185.269,2,0.0],[185.338,0,0.0],[185.466,0,0.0],[185.466,3,0.0],[185.594,2,0.0],[185.733,0,0.0],[185.733,2,0.0],[185.814,1,0.0],[185.814,3,0.0],[185.884,0,0.0],[185.884,2,0.0],[186.0,1,0.0],[186.0,3,0.0],[186.151,0,0.0],[186.151,2,0.0],[186.279,1,0.0],[186.279,3,0.0],[186.418,0,0.0],[186.418,2,0.0],[186.546,1,0.0],[186.546,3,0.0],[186.685,0,0.0],[186.685,2,0.0],[186.813,0,0.0],[186.813,1,0.0],[186.952,2,0.0],[186.952,3,0.0],[187.08,0,0.0],[187.08,1,0.0],[187.219,2,0.0],[187.219,3,0.0],[187.358,0,0.0],[187.358,1,0.0],[187.498,2,0.0],[187.498,3,0.0],[187.625,0,0.0],[187.625,1,0.0],[187.765,2,0.0],[187.765,3,0.0],[187.892,0,0.0],[187.892,1,0.0],[188.032,2,0.0],[188.032,3,0.0],[188.16,0,0.0],[188.16,1,0.0],[188.299,2,0.0],[188.299,3,0.0],[188.438,0,0.0],[188.438,1,0.0],[188.577,2,0.0],[188.577,3,0.0],[188.705,0,0.0],[188.705,1,0.0],[188.845,2,0.0],[188.845,3,0.0],[188.984,0,0.0],[188.984,1,0.0],[189.112,2,0.0],[189.112,3,0.0],[189.251,0,0.0],[189.251,1,0.0],[189.39,2,0.0],[189.39,3,0.0],[189.46,0,0.0],[189.657,2,0.0],[189.855,0,0.0],[189.924,2,0.0],[190.052,0,0.0],[190.191,2,0.0],[190.319,0,0.0],[190.458,2,0.0],[190.598,0,0.0],[190.737,2,0.0],[190.865,0,0.0],[191.004,2,0.0],[191.132,0,0.0],[191.132,3,0.0],[191.271,1,0.0],[191.271,2,0.0],[191.399,0,0.0],[191.399,3,0.0],[191.538,1,0.0],[191.538,2,0.0],[191.677,0,0.0],[191.677,3,0.0],[191.805,1,0.0],[191.805,2,0.0],[191.944,0,0.0],[191.944,3,0.0],[192.072,1,0.0],[192.072,2,0.0],[192.211,0,0.0],[192.211,3,0.0],[192.351,1,0.0],[192.351,2,0.0],[192.478,0,0.0],[192.478,3,0.0],[192.618,1,0.0],[192.618,2,0.0],[192.757,0,0.0],[192.896,1,0.0],[193.024,2,0.0],[193.152,3,0.0],[193.291,0,0.0],[193.43,1,0.0],[193.558,2,0.0],[193.697,1,0.0],[193.837,2,0.0],[193.965,1,0.0],[194.104,2,0.0],[194.243,1,0.0],[194.371,2,0.0],[194.522,0,0.0],[194.522,1,0.0],[194.638,2,0.0],[194.638,3,0.0],[194.777,0,0.0],[194.777,1,0.0],[194.917,2,0.0],[194.917,3,0.0],[195.056,0,0.0],[195.056,1,0.0],[195.184,2,0.0],[195.184,3,0.0],[195.323,0,0.0],[195.323,1,0.0],[195.451,2,0.0],[195.451,3,0.0],[195.59,0,0.0],[195.59,1,0.0],[195.869,0,0.0],[195.996,3,0.0],[196.136,0,0.0],[196.263,3,0.0],[196.403,0,0.0],[196.542,3,0.0],[196.681,0,0.0],[196.937,0,0.0],[196.937,1,0.0],[197.076,2,0.0],[197.076,3,0.0],[197.215,0,0.0],[197.215,1,0.0],[197.355,2,0.0],[197.355,3,0.0],[197.482,0,0.0],[197.482,1,0.0],[197.622,2,0.0],[197.622,3,0.0],[197.749,0,0.0],[197.889,1,0.0],[198.016,2,0.0],[198.156,3,0.0],[198.283,2,0.0],[198.492,0,0.0],[198.562,1,0.0],[198.69,2,0.0],[198.829,3,0.0],[198.968,2,0.0],[199.096,1,0.0],[199.235,0,0.0],[199.375,1,0.0],[199.572,2,0.0],[199.642,0,0.0],[199.642,1,0.0],[199.781,1,0.0],[199.781,3,0.0],[199.909,0,0.0],[199.909,2,0.0],[200.048,1,0.0],[200.048,3,0.0],[200.118,0,0.0],[200.118,2,0.0],[200.187,1,0.0],[200.187,3,0.0],[200.315,0,0.0],[200.315,2,0.0],[200.454,1,0.0],[200.454,3,0.0],[200.594,0,0.0],[200.594,2,0.0],[200.663,1,0.0],[200.663,3,0.0],[200.733,2,0.0],[200.861,0,0.0],[201.0,0,0.0],[201.267,3,0.0],[201.465,2,0.0],[201.674,3,0.0],[201.801,2,0.0],[201.941,1,0.0],[202.068,0,0.0],[202.138,3,0.0],[202.335,2,0.0],[202.475,1,0.0],[202.544,0,0.0],[202.626,3,0.0],[202.753,2,0.0],[202.881,1,0.0],[203.02,0,0.554],[203.16,3,0.0],[203.229,1,0.0],[203.427,1,0.0],[203.427,2,0.0],[203.554,3,0.0],[203.624,2,0.0],[203.763,0,0.0],[203.833,1,0.0],[203.961,0,0.0],[204.1,1,0.0],[204.228,0,0.0],[204.309,1,0.0],[204.495,0,0.0],[204.495,2,0.0],[204.634,1,0.0],[204.634,3,0.0],[204.773,0,0.0],[204.773,2,0.0],[204.913,1,0.0],[204.913,3,0.0],[205.04,0,0.0],[205.04,2,0.0],[205.18,1,0.0],[205.18,3,0.0],[205.307,0,0.0],[205.307,2,0.0],[205.389,1,0.0],[205.389,3,0.0],[205.574,0,0.0],[205.574,2,0.0],[205.714,1,0.0],[205.714,3,0.0],[205.853,0,0.0],[205.853,2,0.0],[205.992,0,0.0],[206.12,1,0.0],[206.259,2,0.0],[206.387,3,0.0],[206.526,0,0.0],[206.654,1,0.0],[206.794,2,0.0],[206.933,3,0.0],[207.061,0,0.0],[207.2,1,0.0],[207.339,2,0.0],[207.467,0,0.0],[207.467,3,0.0],[207.606,1,0.0],[207.606,2,0.0],[207.734,0,0.0],[207.734,3,0.0],[207.873,1,0.0],[207.873,2,0.0],[208.013,0,0.0],[208.013,3,0.0],[208.14,1,0.0],[208.14,2,0.0],[208.28,0,0.0],[208.28,3,0.0],[208.407,1,0.0],[208.407,2,0.0],[208.547,0,0.0],[208.547,3,0.0],[208.628,1,0.0],[208.628,2,0.0],[208.814,0,0.0],[208.814,3,0.0],[208.953,1,0.0],[208.953,2,0.0],[209.034,0,0.0],[209.034,3,0.0],[209.243,3,0.739],[209.359,0,0.0],[209.359,2,0.0],[209.499,1,0.0],[209.638,2,0.0],[209.766,2,0.0],[209.905,2,0.0],[210.033,0,0.0],[210.172,3,1.03],[210.311,1,0.0],[210.439,2,0.0],[210.567,2,0.0],[210.671,2,0.0],[210.845,2,0.0],[210.985,0,0.0],[210.985,2,0.0],[211.124,0,0.0],[211.252,0,0.0],[211.519,1,0.0],[211.658,1,0.0],[211.658,2,0.0],[211.797,0,0.0],[212.064,3,0.751],[212.204,2,0.0],[212.331,0,0.0],[212.331,2,0.0],[212.471,2,0.0],[212.599,2,0.0],[212.738,2,0.0],[212.866,2,0.0],[213.005,0,0.0],[213.005,1,0.0],[213.144,2,0.0],[213.144,3,0.0],[213.272,0,0.0],[213.272,1,0.0],[213.411,2,0.0],[213.411,3,0.0],[213.539,0,0.0],[213.539,1,0.0],[213.678,2,0.0],[213.678,3,0.0],[213.818,0,0.0],[214.224,1,0.0],[214.433,3,0.0],[214.63,2,0.0],[214.758,1,0.0],[214.897,0,0.0],[215.025,1,0.0],[215.164,2,0.0],[215.304,3,0.0],[215.431,2,0.0],[215.582,1,0.0],[215.838,1,0.0],[215.977,2,0.0],[216.116,0,0.0],[216.256,3,0.0],[216.383,2,0.0],[216.523,1,0.0],[216.592,2,0.0],[216.79,3,0.0],[216.929,0,0.0],[217.057,2,0.0],[217.196,3,0.0],[217.324,2,0.0],[217.463,1,0.0],[217.591,0,0.0],[217.73,1,0.0],[217.869,0,0.0],[217.869,3,0.0],[217.997,1,0.0],[217.997,2,0.0],[218.136,0,0.0],[218.136,3,0.0],[218.276,1,0.0],[218.276,2,0.0],[218.404,0,0.0],[218.404,3,0.0],[218.543,1,0.0],[218.543,2,0.0],[218.682,0,0.0],[218.682,3,0.0],[218.81,1,0.0],[218.81,2,0.0],[218.938,0,0.0],[218.938,3,0.0],[219.077,0,1.03],[219.216,3,0.0],[219.356,1,0.0],[219.483,1,0.0],[219.483,3,0.0],[219.623,1,0.0],[219.82,2,0.0],[219.901,1,0.0],[220.017,3,0.0],[220.157,1,0.0],[220.296,2,0.0],[220.424,0,0.763],[220.563,3,0.0],[220.702,1,0.0],[220.9,2,0.0],[220.981,1,0.0],[221.097,1,0.0],[221.236,1,0.0],[221.376,0,0.0],[221.503,3,0.0],[221.643,2,0.0],[221.77,3,0.0],[221.921,2,0.0],[222.049,1,0.0],[222.049,2,0.0],[222.188,0,0.0],[222.316,3,0.0],[222.455,0,0.0],[222.583,1,0.0],[222.722,2,0.0],[222.862,0,0.0],[222.862,3,0.0],[222.989,0,0.0],[222.989,1,0.0],[223.129,2,0.0],[223.129,3,0.0],[223.256,0,0.0],[223.256,1,0.0],[223.396,2,0.0],[223.396,3,0.0],[223.535,0,0.0],[223.535,1,0.0],[223.663,2,0.0],[223.663,3,0.0],[223.802,0,0.0],[223.802,1,0.0],[223.93,2,0.0],[223.93,3,0.0],[224.069,0,0.0],[224.069,1,0.0],[224.208,2,0.0],[224.208,3,0.0],[224.348,0,0.0],[224.348,1,0.0],[224.487,1,0.0],[224.626,3,0.0],[224.754,1,0.0],[224.882,3,0.0],[225.021,1,0.0],[225.161,3,0.0],[225.288,1,0.0],[225.416,3,0.0],[225.555,3,0.705],[225.695,2,0.0],[225.822,0,0.0],[225.962,1,0.0],[226.101,2,0.0],[226.229,2,0.0],[226.31,0,0.0],[226.38,1,0.0],[226.519,0,0.0],[226.635,1,0.0],[226.774,2,0.0],[226.914,3,0.0],[227.041,0,0.0],[227.181,0,0.0],[227.181,2,0.0],[227.32,1,0.0],[227.32,3,0.0],[227.448,0,0.0],[227.448,2,0.0],[227.575,1,0.0],[227.575,3,0.0],[227.715,0,0.0],[227.715,2,0.0],[227.854,1,0.0],[227.854,3,0.0],[227.959,3,0.519],[228.121,0,0.0],[228.121,2,0.0],[228.26,0,0.0],[228.26,2,0.0],[228.4,2,0.0],[228.527,1,0.0],[228.667,0,0.0],[228.794,1,0.0],[228.934,2,0.0],[229.073,3,0.0],[229.212,2,0.0],[229.34,1,0.0],[229.468,0,0.0],[229.607,1,0.0],[229.746,0,0.0],[229.746,3,0.0],[229.874,1,0.0],[229.874,2,0.0],[230.013,0,0.0],[230.013,3,0.0],[230.141,1,0.0],[230.141,2,0.0],[230.281,0,0.0],[230.281,3,0.0],[230.42,1,0.0],[230.42,2,0.0],[230.559,0,0.0],[230.559,3,0.0],[230.687,1,0.0],[230.687,2,0.0],[230.826,0,0.0],[230.826,3,0.0],[230.954,1,0.0],[230.954,2,0.0],[231.093,0,0.0],[231.233,1,0.0],[231.36,2,0.0],[231.5,3,0.0],[231.627,0,0.0],[231.778,1,0.0],[231.906,2,0.0],[232.034,3,0.0],[232.185,0,0.0],[232.301,1,0.0],[232.44,2,0.0],[232.579,0,0.0],[232.579,1,0.0],[232.719,2,0.0],[232.719,3,0.0],[232.846,0,0.0],[232.846,1,0.0],[232.986,2,0.0],[232.986,3,0.0],[233.113,0,0.0],[233.113,1,0.0],[233.253,2,0.0],[233.253,3,0.0],[233.392,0,0.0],[233.392,1,0.0],[233.531,2,0.0],[233.531,3,0.0],[233.659,0,0.0],[233.659,1,0.0],[233.926,2,0.0],[234.065,0,0.0],[234.065,3,0.0],[234.193,2,0.0],[234.332,0,0.0],[234.472,3,0.0],[234.611,1,0.0],[234.611,2,0.0],[234.739,3,0.0],[234.878,2,0.0],[235.017,3,0.0],[235.145,2,0.0],[235.354,0,0.414],[235.435,1,0.0],[235.551,2,0.0],[235.691,1,0.0],[235.818,2,0.0],[236.027,3,0.693],[236.225,1,0.0],[236.225,2,0.0],[236.353,2,0.0],[236.492,1,0.0],[236.631,2,0.0],[236.77,0,0.0],[236.898,3,0.0],[237.038,1,0.0],[237.107,2,0.0],[237.293,1,0.0],[237.444,0,0.0],[237.444,3,0.0],[237.572,0,0.0],[237.711,0,0.0],[237.711,1,0.0],[237.85,2,0.0],[237.85,3,0.0],[237.978,0,0.0],[237.978,1,0.0],[238.117,2,0.0],[238.117,3,0.0],[238.257,0,0.0],[238.257,1,0.0],[238.384,2,0.0],[238.384,3,0.0],[238.524,0,0.0],[238.524,1,0.0],[238.651,0,0.0],[238.779,1,0.0],[238.93,0,0.0],[239.058,1,0.0],[239.197,0,0.0],[239.325,1,0.0],[239.464,0,0.0],[239.603,3,0.623],[239.743,0,0.0],[239.87,2,0.0],[240.01,2,0.0],[240.137,1,0.0],[240.277,2,0.0],[240.404,3,0.496],[240.544,0,0.0],[240.544,2,0.0],[240.671,1,0.0],[240.811,0,0.0],[240.95,0,0.0],[240.95,2,0.0],[241.078,0,0.0],[241.078,2,0.0],[241.217,1,0.0],[241.217,3,0.0],[241.356,0,0.0],[241.356,2,0.0],[241.484,1,0.0],[241.484,3,0.0],[241.623,0,0.0],[241.623,2,0.0],[241.763,1,0.0],[241.763,3,0.0],[241.902,0,0.0],[241.902,2,0.0],[242.03,1,0.0],[242.03,3,0.0],[242.169,0,0.0],[242.169,2,0.0],[242.297,1,0.0],[242.297,3,0.0],[242.436,0,0.0],[242.436,2,0.0],[242.575,1,0.0],[242.703,3,0.0],[242.843,1,0.0],[242.982,3,0.0],[243.11,1,0.0],[243.249,3,0.0],[243.377,1,0.0],[243.586,0,0.0],[243.655,1,0.0],[243.795,2,0.0],[243.922,3,0.0],[244.05,2,0.0],[244.189,1,0.0],[244.317,0,0.0],[244.456,1,0.0],[244.596,0,0.0],[244.596,2,0.0],[244.735,1,0.0],[244.735,3,0.0],[244.863,0,0.0],[244.863,2,0.0],[245.002,1,0.0],[245.002,3,0.0],[245.13,0,0.0],[245.13,2,0.0],[245.269,1,0.0],[245.269,3,0.0],[245.408,0,0.0],[245.408,2,0.0],[245.536,1,0.0],[245.536,3,0.0],[245.675,0,0.0],[245.675,2,0.0],[245.803,1,0.0],[245.803,3,0.0],[245.942,1,0.0],[246.082,3,0.0],[246.209,1,0.0],[246.349,3,0.0],[246.488,1,0.0],[246.616,3,0.0],[246.755,1,0.0],[246.894,3,0.0],[247.022,1,0.0],[247.161,0,0.0],[247.289,1,0.0],[247.428,2,0.0],[247.556,3,0.0],[247.695,2,0.0],[247.835,1,0.0],[247.963,0,0.0],[247.963,2,0.0],[248.102,1,0.0],[248.102,3,0.0],[248.241,0,0.0],[248.241,2,0.0],[248.38,1,0.0],[248.38,3,0.0],[248.508,0,0.0],[248.508,2,0.0],[248.647,1,0.0],[248.647,3,0.0],[248.775,0,0.0],[248.775,2,0.0],[248.915,1,0.0],[248.915,3,0.0],[248.996,0,0.0],[248.996,2,0.0],[249.182,1,0.0],[249.182,3,0.0],[249.309,0,0.0],[249.309,2,0.0],[249.46,0,0.0],[249.588,0,0.0],[249.588,3,0.0],[249.716,1,0.0],[249.855,0,0.0],[249.994,2,0.0],[250.134,0,0.0],[250.134,3,0.0],[250.261,1,0.0],[250.401,2,0.0],[250.54,0,0.0],[250.54,1,0.0],[250.668,2,0.0],[250.668,3,0.0],[250.807,0,0.0],[250.807,1,0.0],[250.935,2,0.0],[250.935,3,0.0],[251.086,0,0.0],[251.086,1,0.0],[251.213,2,0.0],[251.213,3,0.0],[251.341,0,0.0],[251.341,1,0.0],[251.469,2,0.0],[251.469,3,0.0],[251.62,0,0.0],[251.62,1,0.0],[251.747,0,0.0],[251.747,3,0.0],[251.887,3,0.0],[252.014,2,0.0],[252.154,3,0.0],[252.281,0,0.0],[252.421,1,0.0],[252.56,0,0.0],[252.699,2,0.0],[252.839,1,0.0],[252.966,0,0.0],[253.106,0,0.0],[253.106,3,0.0],[253.245,1,0.0],[253.245,2,0.0],[253.373,0,0.0],[253.373,3,0.0],[253.512,1,0.0],[253.512,2,0.0],[253.651,0,0.0],[253.651,3,0.0],[253.779,1,0.0],[253.779,2,0.0],[253.907,0,0.0],[253.907,3,0.0],[254.046,1,0.0],[254.046,2,0.0],[254.185,0,0.0],[254.185,3,0.0],[254.313,1,0.0],[254.313,2,0.0],[254.452,0,0.0],[254.452,3,0.0],[254.592,1,0.0],[254.592,2,0.0],[254.72,2,0.0],[254.859,0,0.0],[254.859,3,0.0],[254.998,2,0.0],[255.126,3,0.0],[255.265,2,0.0],[255.393,3,0.0],[255.532,2,0.0],[255.66,3,0.0],[255.811,1,0.0],[255.939,3,0.0],[256.066,1,0.0],[256.206,3,0.0],[256.345,1,0.0],[256.484,3,0.0],[256.6,1,0.0],[256.751,3,0.0],[256.879,1,0.0],[257.018,3,0.0],[258.11,2,1.643],[259.932,3,0.0],[260.873,3,0.82]],"soulMedium":[[0.059,0,0],[0.514,1,0],[0.825,2,0],[1.127,1,0],[1.452,3,1.074],[2.706,0,0],[3.365,3,0],[3.672,2,0],[3.983,1,0],[5.246,0,0],[6.232,3,0],[7.785,0,0],[8.151,1,0.435],[8.766,2,0],[10.325,0,0],[10.987,3,0],[11.291,1,0],[11.614,3,0],[12.862,0,0],[13.515,3,0],[13.84,2,0],[14.15,3,0],[15.404,0,0.949],[16.533,1,0],[17.57,1,0],[17.895,0,0],[18.536,0,0],[18.879,3,0],[20.431,0,0],[21.093,3,0],[21.401,2,0],[21.72,3,1.071],[22.971,0,0],[23.624,3,0],[23.946,2,0],[24.26,3,0],[25.511,0,0],[26.495,1,0],[27.908,1,0],[28.425,1,0.435],[29.04,2,0],[30.599,0,0],[31.261,3,0],[31.562,1,0],[31.885,2,0],[33.136,1,0],[33.789,2,0],[34.111,3,0],[34.421,2,0],[35.678,0,0.801],[36.659,1,0],[37.841,1,0],[38.169,0,0],[38.531,3,0],[39.15,2,0],[40.705,0,0],[41.367,3,0],[41.669,1,0],[41.994,2,1.071],[43.245,0,0],[43.895,2,0],[44.22,3,0],[44.528,2,0],[45.785,0,0],[48.182,1,0],[48.539,2,0.592],[49.311,2,0],[50.87,0,0],[51.227,3,0],[51.532,2,0],[51.836,1,0],[52.156,2,0],[53.41,0,0],[54.068,3,0],[54.385,1,0],[54.692,2,1.077],[55.949,0,0],[56.93,1,0],[58.126,1,0],[58.68,1,0],[59.302,2,0],[60.857,0,0.479],[61.516,3,0],[61.821,1,0],[62.146,3,0],[63.397,0,0],[64.047,2,0],[64.372,1,0],[64.68,3,0],[65.94,0,0],[67.066,1,0.998],[68.244,1,0],[68.703,2,0],[69.324,3,0],[70.88,0,0],[71.541,3,0],[71.849,2,0],[72.168,3,0],[73.416,0,0.47],[74.067,2,0],[74.392,3,0],[74.705,2,0],[75.956,0,0],[76.94,2,0],[78.29,1,0],[78.806,1,0],[79.422,3,1.3],[80.98,0,0],[81.642,3,0],[81.95,2,0],[82.266,3,0],[83.517,1,0],[84.17,2,0],[84.495,3,0],[84.8,2,0],[86.06,0,0.949],[87.189,1,0],[88.599,0,0],[89.583,1,0]],"soulHard":[[0.059,0,0],[0.059,3,0],[0.514,2,0],[0.825,3,0],[1.127,1,0],[1.452,3,1.074],[2.706,0,0],[3.057,1,0],[3.365,3,0],[3.672,2,0],[3.983,2,0],[4.357,1,0],[5.246,0,0],[5.907,1,0],[6.232,3,1.3],[7.785,0,0],[8.151,2,0],[8.456,2,0],[8.766,2,0],[8.917,3,0],[10.325,0,0],[10.325,3,0],[10.676,3,0],[10.987,3,0],[11.291,2,0],[11.614,3,1.068],[12.862,0,0],[13.216,3,0],[13.515,3,0],[13.84,3,0],[14.15,3,0],[15.404,0,0],[15.726,0,0],[16.049,0,0],[16.385,2,0],[16.533,3,0.856],[17.57,1,0],[17.57,2,0],[17.895,0,0],[18.257,2,0],[18.536,1,0],[18.536,2,0],[18.879,3,0],[20.431,0,0],[20.788,2,0],[21.093,3,0],[21.401,2,0],[21.72,3,1.071],[22.971,0,0],[23.296,0,0],[23.624,3,0],[23.946,2,0],[24.26,3,0],[25.511,0,0],[25.836,0,0],[26.155,0,0],[26.495,2,0],[26.64,3,1.088],[27.908,1,0],[27.908,2,0],[28.059,0,0],[28.425,1,0],[28.703,1,0],[29.04,2,0],[29.188,3,0],[30.599,0,0],[30.599,3,0],[30.95,3,0],[31.261,3,0],[31.562,1,0],[31.885,3,1.071],[33.136,1,0],[33.49,3,0],[33.789,3,0],[34.111,3,0],[34.421,2,0],[35.678,0,0],[36.0,0,0],[36.32,1,0],[36.659,2,0],[36.804,3,0.856],[37.841,1,0],[37.841,2,0],[38.169,0,0],[38.531,3,0],[38.83,1,0],[39.15,3,0],[39.298,2,0],[40.705,0,0],[40.705,3,0],[41.062,2,0],[41.367,3,0],[41.669,1,0],[41.994,3,1.071],[43.245,0,0],[43.596,2,0],[43.895,2,0],[44.22,2,0],[44.528,3,0],[45.785,0,0],[46.107,0,0],[46.452,1,0],[46.769,2,0],[46.92,3,1.083],[48.182,1,0],[48.182,2,0],[48.333,0,0],[48.539,1,0],[48.696,2,0],[48.98,1,0],[49.311,3,0],[49.459,2,0],[50.87,0,0],[50.87,3,0],[51.227,3,0],[51.532,3,0],[51.836,1,0],[52.156,2,1.074],[53.41,0,0],[53.758,1,0],[54.068,3,0],[54.385,2,0],[54.692,2,0],[55.949,0,0],[56.271,0,0],[56.594,1,0],[56.93,2,0],[57.084,3,0.862],[58.126,1,0],[58.126,2,0],[58.318,0,0],[58.68,1,0],[58.968,1,0],[59.302,3,0],[59.447,2,0],[60.857,0,0],[60.857,3,0],[61.211,2,0],[61.516,3,0],[61.821,1,0],[62.146,3,1.071],[63.397,0,0],[63.748,2,0],[64.047,2,0],[64.372,2,0],[64.68,3,0],[65.051,3,0],[65.94,0,0],[66.262,0,0],[66.581,1,0],[66.918,1,0],[67.066,2,0.998],[68.244,1,0],[68.244,2,0],[68.703,1,0],[69.01,1,0],[69.324,3,0],[70.88,0,0],[71.234,2,0],[71.541,3,0],[71.849,2,0],[72.168,3,1.068],[73.416,1,0],[73.768,2,0],[74.067,2,0],[74.392,3,0],[74.705,3,0],[75.956,0,0],[76.281,0,0],[76.603,0,0],[76.94,2,0],[77.085,3,1.025],[78.29,2,0],[78.29,1,0],[78.444,0,0],[78.806,1,0],[79.085,0,0],[79.422,3,0],[79.575,2,0],[80.98,0,0],[80.98,3,0],[81.337,3,0],[81.642,3,0],[81.95,2,0],[82.266,3,1.071],[83.517,1,0],[83.868,2,0],[84.17,2,0],[84.495,2,0],[84.8,3,0],[86.06,0,0],[86.385,0,0],[86.704,0,0],[87.041,2,0],[87.189,3,1.231],[88.599,0,0],[89.276,2,0],[89.583,1,0]],"soulInsane":[[0.059,0,0],[0.059,3,0],[0.166,1,0],[0.166,2,0],[0.514,2,0],[0.825,3,0],[1.127,1,0],[1.452,3,0],[1.452,0,0],[1.821,1,0.705],[2.706,0,0],[2.706,3,0],[3.057,2,0],[3.365,3,0],[3.672,2,0],[3.983,2,0],[3.983,1,0],[4.357,1,0],[5.246,0,0],[5.246,3,0],[5.573,0,0],[5.907,1,0],[6.232,3,0],[6.369,2,1.236],[7.785,0,0],[7.785,3,0],[8.151,2,0],[8.456,2,0],[8.766,3,0],[8.917,2,0],[9.532,0,0.612],[10.325,0,0],[10.325,3,0],[10.676,3,0],[10.987,3,0],[11.291,2,0],[11.291,1,0],[11.614,3,0],[12.862,0,0],[12.862,3,0],[13.216,3,0],[13.515,3,0],[13.515,0,0],[13.84,3,0],[14.15,3,0],[14.15,0,0],[14.519,2,0],[14.737,1,0.488],[15.404,0,0],[15.404,3,0],[15.726,0,0],[16.049,0,0],[16.385,2,0],[16.533,3,0],[17.57,1,0],[17.57,2,0],[17.895,0,0],[17.895,3,0],[18.008,1,0],[18.257,2,0],[18.536,1,0],[18.536,2,0],[18.879,3,0],[19.015,2,0],[19.163,1,0],[19.639,1,0.612],[20.431,0,0],[20.431,3,0],[20.788,3,0],[21.093,3,0],[21.401,2,0],[21.72,3,0],[22.086,1,0],[22.852,3,0],[22.971,2,0],[22.971,1,0],[23.296,0,0],[23.374,1,0],[23.624,3,0],[23.946,2,0],[23.946,1,0],[24.26,3,0],[24.625,2,0],[24.843,1,0.488],[25.511,0,0],[25.511,3,0],[25.836,0,0],[26.155,0,0],[26.495,2,0],[26.64,3,0],[26.828,2,0],[27.908,1,0],[27.908,2,0],[28.059,0,0],[28.425,2,0],[28.703,1,0],[29.04,3,0],[29.188,2,1.231],[30.599,0,0],[30.599,3,0],[30.95,3,0],[31.261,3,0],[31.562,1,0],[31.885,3,0],[33.136,1,0],[33.136,2,0],[33.49,3,0],[33.789,3,0],[33.789,0,0],[34.111,3,0],[34.111,0,0],[34.421,3,0],[34.79,2,0.708],[35.678,0,0],[35.678,3,0],[36.0,0,0],[36.32,1,0],[36.659,2,0],[36.804,3,0],[37.841,1,0],[37.841,2,0],[38.169,0,0],[38.169,3,0],[38.282,1,0],[38.531,3,0],[38.83,2,0],[39.15,3,0],[39.298,2,0],[39.434,1,1.091],[40.705,0,0],[40.705,3,0],[41.062,3,0],[41.367,3,0],[41.669,1,0],[41.994,3,0],[41.994,0,0],[42.36,1,0],[43.245,0,0],[43.245,3,0],[43.596,2,0],[43.895,2,0],[44.22,2,0],[44.22,1,0],[44.441,3,0],[44.528,2,0],[44.528,1,0],[44.899,2,0.705],[45.785,0,0],[45.785,3,0],[46.107,0,0],[46.452,1,0],[46.769,2,0],[46.92,3,0],[47.05,2,0],[48.182,1,0],[48.182,2,0],[48.333,0,0],[48.539,1,0],[48.696,2,0],[48.98,1,0],[49.056,0,0],[49.311,3,0],[49.459,2,0],[49.596,1,1.094],[50.87,0,0],[50.87,3,0],[51.227,3,0],[51.532,3,0],[51.836,2,0],[51.836,1,0],[52.156,2,0],[52.156,1,0],[52.524,1,0],[53.41,0,0],[53.41,3,0],[53.758,2,0],[54.068,3,0],[54.385,2,0],[54.385,1,0],[54.692,2,0],[54.692,1,0],[55.064,3,0.705],[55.949,0,0],[55.949,3,0],[56.271,0,0],[56.594,1,0],[56.93,2,0],[57.084,3,0],[57.223,2,0],[58.126,1,0],[58.126,2,0],[58.318,0,0],[58.318,3,0],[58.68,1,0],[58.968,1,0],[59.302,3,0],[59.447,2,0],[59.589,1,0],[60.068,0,0.609],[60.857,0,0],[60.857,3,0],[61.211,2,0],[61.516,3,0],[61.821,1,0],[62.146,3,0],[62.512,2,0],[63.397,0,0],[63.397,3,0],[63.748,3,0],[64.047,2,0],[64.047,1,0],[64.372,3,0],[64.372,0,0],[64.68,3,0],[64.68,0,0],[65.051,3,0.708],[65.94,0,0],[65.94,3,0],[66.262,0,0],[66.581,0,0],[66.918,1,0],[67.066,2,0],[68.244,1,0],[68.244,2,0],[68.34,0,0],[68.703,2,0],[69.01,1,0],[69.324,3,0],[69.463,2,0],[69.695,1,1.004],[70.88,0,0],[70.88,3,0],[71.234,2,0],[71.541,3,0],[71.849,2,0],[71.849,1,0],[72.168,3,0],[72.168,0,0],[72.531,2,0],[73.416,1,0],[73.416,2,0],[73.768,2,0],[74.067,2,0],[74.067,1,0],[74.392,3,0],[74.392,0,0],[74.705,3,0],[74.705,0,0],[75.074,2,0.702],[75.956,0,0],[75.956,3,0],[76.281,0,0],[76.603,0,0],[76.94,2,0],[77.085,3,0],[78.29,2,0],[78.29,1,0],[78.444,1,0],[78.806,2,0],[79.085,0,0],[79.163,1,0],[79.422,3,0],[79.575,2,0],[79.709,1,1.091],[80.98,0,0],[80.98,3,0],[81.337,3,0],[81.642,3,0],[81.95,2,0],[82.266,3,0],[82.266,0,0],[82.635,1,0],[83.517,1,0],[83.517,2,0],[83.868,2,0],[84.17,2,0],[84.17,1,0],[84.495,2,0],[84.495,1,0],[84.8,3,0],[84.8,0,0],[85.174,2,0.705],[86.06,0,0],[86.06,3,0],[86.385,0,0],[86.704,0,0],[87.041,2,0],[87.189,3,0],[88.489,0,0],[88.599,1,0],[88.599,2,0],[88.939,0,0],[89.276,2,0],[89.583,2,0.637]],"zeldaMedium":[[0.592,2,0.904],[1.678,3,0],[2.218,1,0.819],[3.318,0,0],[3.855,2,0.898],[4.946,3,0],[5.492,1,1.005],[7.123,2,0.936],[8.217,3,0],[8.76,2,0.936],[9.854,1,0],[10.4,0,0.889],[11.494,1,0],[12.034,1,0.808],[13.842,2,0.909],[14.93,3,0],[15.479,1,0.808],[16.582,0,0],[17.113,2,0.895],[18.207,3,0],[18.75,1,1.011],[20.384,2,0.933],[21.464,3,0],[22.021,2,0.93],[23.11,1,0],[23.652,3,2.8],[27.347,3,0.944],[28.433,2,0],[28.979,2,0],[29.521,0,0.912],[30.618,2,0.962],[31.704,1,0],[32.253,1,0],[32.798,1,0.767],[33.89,3,0.959],[34.978,2,0],[35.524,2,0],[36.069,0,0],[36.615,2,0],[37.161,3,2.8],[41.816,2,0.898],[42.896,3,0],[43.439,1,0.817],[44.547,0,0],[45.079,2,0.895],[46.17,3,0],[46.713,1,1.011],[48.35,2,0.933],[49.438,3,0],[49.984,2,0.936],[51.084,1,0],[51.621,0,0.886],[52.718,1,0],[53.255,1,0.808],[55.063,2,0.918],[56.157,3,0],[56.706,1,0.814],[57.797,0,0],[58.337,2,0.901],[59.429,3,0],[59.971,1,1.023],[61.608,2,0.93],[62.7,3,0],[63.242,2,0.936],[64.331,1,0],[64.877,3,2.8],[68.569,3,0.947],[69.654,2,0],[70.203,2,0],[70.745,0,0.912],[71.84,2,0.967],[72.928,1,0],[73.474,1,0],[74.022,1,0.785],[75.114,3,0.947],[76.199,2,0],[76.748,2,0],[77.293,0,0],[77.836,2,0],[78.382,3,2.8],[83.043,2,0.883],[84.12,3,0],[84.663,1,0.825],[85.772,0,0],[86.3,2,0.901],[87.394,3,0],[87.934,1,1.023],[89.574,2,0.93],[90.659,3,0],[91.205,2,0.936],[92.296,1,0],[92.845,0,0.854],[93.945,1,0]],"zeldaHard":[[0.592,2,0.904],[1.117,0,0],[1.678,3,0],[2.218,1,0.819],[2.752,3,0],[3.318,0,0],[3.596,1,0],[3.855,2,0.898],[4.386,0,0],[4.946,3,0],[5.492,1,1.005],[6.023,3,0],[7.123,2,0.936],[7.663,0,0],[8.217,3,0],[8.76,2,0.936],[9.3,0,0],[9.854,1,0],[10.4,0,0.889],[10.931,3,0],[11.494,1,0],[11.77,0,0],[12.034,1,0.808],[12.312,3,0],[13.842,2,0.909],[14.367,0,0],[14.93,3,0],[15.479,1,0.808],[16.007,3,0],[16.582,0,0],[16.852,1,0],[17.113,2,0.895],[17.65,0,0],[18.207,3,0],[18.75,1,1.011],[19.281,3,0],[20.384,2,0.933],[20.915,0,0],[21.464,3,0],[22.021,2,0.93],[22.547,0,0],[23.11,1,0],[23.652,3,2.8],[23.934,0,0],[25.458,1,0],[26.076,0,0],[27.347,3,0.944],[27.89,0,0],[28.433,2,0],[28.706,1,0],[28.979,2,0],[29.254,1,0],[29.521,0,0.912],[30.067,3,0],[30.618,2,0.962],[30.894,0,0],[31.704,1,0],[31.977,0,0],[32.253,1,0],[32.522,0,0],[32.798,1,0.767],[33.347,3,0],[33.89,3,0.959],[34.432,0,0],[34.978,2,0],[35.251,1,0],[35.524,2,0],[35.796,1,0],[36.069,0,0],[36.615,2,0],[37.161,3,2.8],[37.457,0,0],[38.026,1,0],[38.647,0,0],[39.184,1,0],[39.851,0,0],[40.49,1,0],[41.816,2,0.898],[42.342,0,0],[42.896,3,0],[43.439,1,0.817],[43.976,3,0],[44.547,0,0],[44.817,1,0],[45.079,2,0.895],[45.613,0,0],[46.17,3,0],[46.713,1,1.011],[47.244,3,0],[48.35,2,0.933],[48.884,0,0],[49.438,3,0],[49.984,2,0.936],[50.518,0,0],[51.084,1,0],[51.621,0,0.886],[52.158,3,0],[52.718,1,0],[52.991,0,0],[53.255,1,0.808],[53.539,3,0],[55.063,2,0.918],[55.6,0,0],[56.157,3,0],[56.706,1,0.814],[57.228,3,0],[57.797,0,0],[58.076,1,0],[58.337,2,0.901],[58.863,0,0],[59.429,3,0],[59.971,1,1.023],[60.502,3,0],[61.608,2,0.93],[62.142,0,0],[62.7,3,0],[63.242,2,0.936],[63.777,0,0],[64.331,1,0],[64.877,3,2.8],[65.158,0,0],[66.679,1,0],[67.303,0,0],[68.569,3,0.947],[69.114,0,0],[69.654,2,0],[69.93,1,0],[70.203,2,0],[70.481,1,0],[70.745,0,0.912],[71.294,3,0],[71.84,2,0.967],[72.115,0,0],[72.928,1,0],[73.201,0,0],[73.474,1,0],[73.747,0,0],[74.022,1,0.785],[74.571,3,0],[75.114,3,0.947],[75.659,0,0],[76.199,2,0],[76.472,1,0],[76.748,2,0],[77.018,1,0],[77.293,0,0],[77.836,2,0],[78.382,3,2.8],[78.669,0,0],[79.25,1,0],[80.199,0,0],[80.858,1,0],[81.525,0,0],[82.08,1,0],[83.043,2,0.883],[83.563,0,0],[84.12,3,0],[84.663,1,0.825],[85.197,3,0],[85.772,0,0],[86.042,1,0],[86.3,2,0.901],[86.831,0,0],[87.394,3,0],[87.934,1,1.023],[88.471,3,0],[89.574,2,0.93],[90.105,0,0],[90.659,3,0],[91.205,2,0.936],[91.742,0,0],[92.296,1,0],[92.845,0,0.854],[93.379,3,0],[93.945,1,0],[94.215,0,0],[94.761,3,0],[96.293,2,0]],"zeldaInsane":[[0.592,2,0.904],[0.592,1,0],[0.848,0,0],[1.117,1,0],[1.678,3,0],[2.218,1,0.819],[2.218,2,0],[2.482,3,0],[2.752,0,0],[3.318,0,0],[3.596,1,0],[3.855,2,0.898],[3.855,1,0],[4.119,0,0],[4.386,1,0],[4.946,3,0],[5.492,1,1.005],[5.492,2,0],[5.759,3,0],[6.023,0,0],[7.123,2,0.936],[7.123,1,0],[7.393,0,0],[7.663,1,0],[8.217,3,0],[8.76,2,0.936],[8.76,1,0],[9.027,0,0],[9.3,1,0],[9.854,1,0],[10.4,0,0.889],[10.4,3,0],[10.664,3,0],[10.931,2,0],[11.494,1,0],[11.659,3,0],[11.77,0,0],[12.034,1,0.808],[12.034,2,0],[12.312,3,0],[12.594,0,0],[13.842,2,0.909],[13.842,1,0],[14.1,0,0],[14.367,1,0],[14.93,3,0],[15.479,1,0.808],[15.479,2,0],[15.746,3,0],[16.007,0,0],[16.582,0,0],[16.852,1,0],[17.113,2,0.895],[17.113,1,0],[17.383,0,0],[17.65,1,0],[18.207,3,0],[18.75,1,1.011],[18.75,2,0],[19.011,3,0],[19.281,0,0],[20.384,2,0.933],[20.384,1,0],[20.645,0,0],[20.915,1,0],[21.464,3,0],[22.021,2,0.93],[22.021,1,0],[22.282,0,0],[22.547,1,0],[23.11,1,0],[23.652,3,2.8],[23.652,0,0],[23.934,0,0],[24.216,1,0],[25.458,0,0],[25.763,1,0],[26.076,0,0],[27.347,3,0.944],[27.347,0,0],[27.614,0,0],[27.89,1,0],[28.157,0,0],[28.433,2,0],[28.706,1,0],[28.979,2,0],[29.254,1,0],[29.521,0,0.912],[29.521,3,0],[29.794,3,0],[30.067,2,0],[30.346,3,0],[30.618,2,0.962],[30.618,1,0],[30.894,0,0],[31.164,1,0],[31.431,0,0],[31.704,1,0],[31.977,0,0],[32.253,1,0],[32.522,0,0],[32.798,1,0.767],[32.798,2,0],[33.071,3,0],[33.347,0,0],[33.89,3,0.959],[33.89,0,0],[34.162,0,0],[34.432,1,0],[34.705,0,0],[34.978,2,0],[35.251,1,0],[35.524,2,0],[35.796,1,0],[36.069,0,0],[36.336,3,0],[36.615,2,0],[36.891,0,0],[37.161,3,2.8],[37.161,0,0],[37.457,0,0],[37.727,1,0],[38.026,0,0],[38.33,1,0],[38.647,0,0],[38.972,1,0],[39.184,0,0],[39.407,1,0],[39.631,0,0],[39.851,1,0],[40.072,0,0],[40.298,1,0],[40.49,0,0],[40.67,1,0],[40.856,0,0],[41.816,2,0.898],[41.816,1,0],[42.075,0,0],[42.342,1,0],[42.896,3,0],[43.439,1,0.817],[43.439,2,0],[43.709,3,0],[43.976,0,0],[44.547,0,0],[44.817,1,0],[45.079,2,0.895],[45.079,1,0],[45.343,0,0],[45.613,1,0],[46.051,0,0],[46.17,3,0],[46.713,1,1.011],[46.713,2,0],[46.977,3,0],[47.244,0,0],[48.35,2,0.933],[48.35,1,0],[48.611,0,0],[48.884,1,0],[49.438,3,0],[49.984,2,0.936],[49.984,1,0],[50.248,0,0],[50.518,1,0],[51.084,1,0],[51.621,0,0.886],[51.621,3,0],[51.888,3,0],[52.158,2,0],[52.718,1,0],[52.991,0,0],[53.255,1,0.808],[53.255,2,0],[53.539,3,0],[53.821,0,0],[55.063,2,0.918],[55.063,1,0],[55.33,0,0],[55.6,1,0],[56.157,3,0],[56.706,1,0.814],[56.706,2,0],[56.959,3,0],[57.228,0,0],[57.797,0,0],[58.076,1,0],[58.337,2,0.901],[58.337,1,0],[58.863,0,0],[59.429,3,0],[59.971,1,1.023],[59.971,2,0],[60.233,3,0],[60.502,0,0],[61.608,2,0.93],[61.608,1,0],[61.87,0,0],[62.142,1,0],[62.7,3,0],[63.242,2,0.936],[63.242,1,0],[63.504,0,0],[63.777,1,0],[64.331,1,0],[64.877,3,2.8],[64.877,0,0],[65.158,0,0],[65.443,1,0],[66.679,0,0],[66.987,1,0],[67.303,0,0],[68.569,3,0.947],[68.569,0,0],[68.841,0,0],[69.114,1,0],[69.384,0,0],[69.654,2,0],[69.93,1,0],[70.203,2,0],[70.481,1,0],[70.745,0,0.912],[70.745,3,0],[71.015,3,0],[71.294,2,0],[71.84,2,0.967],[71.84,1,0],[72.115,0,0],[72.388,1,0],[72.655,0,0],[72.928,1,0],[73.201,0,0],[73.474,1,0],[73.747,0,0],[74.022,1,0.785],[74.022,2,0],[74.289,3,0],[74.571,0,0],[75.114,3,0.947],[75.114,0,0],[75.384,0,0],[75.659,1,0],[75.926,0,0],[76.199,2,0],[76.472,1,0],[76.748,2,0],[77.018,1,0],[77.293,0,0],[77.563,3,0],[77.836,2,0],[78.382,3,2.8],[78.382,0,0],[78.669,0,0],[78.951,1,0],[79.25,0,0],[80.199,1,0],[80.399,0,0],[80.628,1,0],[80.858,0,0],[81.072,1,0],[81.293,0,0],[81.525,1,0],[81.714,0,0],[81.894,1,0],[82.08,0,0],[83.043,2,0.883],[83.043,1,0],[83.296,0,0],[83.563,1,0],[84.12,3,0],[84.663,1,0.825],[84.663,2,0],[84.927,3,0],[85.197,0,0],[85.772,0,0],[86.042,1,0],[86.3,2,0.901],[86.3,1,0],[86.57,0,0],[86.831,1,0],[87.394,3,0],[87.934,1,1.023],[87.934,2,0],[88.201,3,0],[88.471,0,0],[89.574,2,0.93],[89.574,1,0],[89.832,0,0],[90.105,1,0],[90.659,3,0],[91.205,2,0.936],[91.205,1,0],[91.472,0,0],[91.742,1,0],[92.296,1,0],[92.845,0,0.854],[92.845,3,0],[93.109,3,0],[93.379,2,0],[93.945,1,0],[94.215,0,0],[94.482,3,0],[94.761,2,0],[95.042,3,0],[96.293,2,0]],"nhelvMedium":[[1.258,0,0.215],[1.602,1,0],[12.599,3,0.215],[12.943,2,0],[13.287,1,0],[14.318,0,0],[14.661,1,0],[15.005,2,0],[15.692,3,0.215],[16.036,2,0],[16.38,1,0],[16.723,0,0],[17.067,1,0],[17.411,2,0],[17.754,3,0],[18.442,0,0.215],[18.785,1,0],[19.129,2,0],[19.473,3,0],[19.816,2,0],[20.16,1,0],[20.504,0,0],[20.847,1,0],[21.191,2,0.558],[21.878,3,0],[22.222,2,0],[22.566,1,0],[22.909,0,0],[23.425,3,0],[23.94,0,0.215],[24.284,1,0],[24.628,2,0],[24.799,3,0],[25.143,2,0],[26.002,1,0],[26.69,3,0.215],[27.033,2,0],[27.377,1,0],[27.549,0,0],[27.892,1,0],[28.236,2,0],[28.752,1,0],[29.439,0,0.215],[29.783,1,0],[30.126,2,0],[30.298,3,0],[30.642,2,0],[31.501,1,0],[32.188,3,0.215],[32.532,2,0],[32.876,1,0],[33.047,0,0],[33.563,1,0],[34.25,0,0],[34.594,1,0],[34.938,2,0.215],[35.281,3,0],[35.625,2,0],[35.797,1,0],[36.14,0,0],[36.656,3,0],[37.171,0,0],[37.687,3,0.215],[38.031,2,0],[38.374,1,0],[38.546,0,0],[38.89,1,0],[39.405,2,0],[40.264,0,0],[40.608,1,0.387],[41.123,3,0],[41.295,2,0],[41.639,1,0],[41.983,0,0],[42.326,1,0],[42.842,0,0],[43.357,0,0.215],[43.701,1,0],[44.045,2,0],[44.56,3,0],[44.904,2,0],[45.591,3,0],[46.278,0,0.215],[46.622,1,0],[46.794,2,0],[47.138,3,0],[47.481,2,0],[47.997,0,0],[48.684,3,0],[49.028,2,0.215],[49.371,1,0],[49.543,0,0],[49.887,1,0],[50.746,0,0],[50.918,1,0],[51.262,2,0],[51.777,3,0.215],[52.121,2,0],[52.293,1,0],[52.808,0,0],[53.495,0,0],[53.667,1,0],[54.183,0,0],[54.87,1,0],[55.386,3,0.215],[55.729,2,0],[56.245,0,0],[56.417,1,0],[56.932,3,0],[57.276,2,0],[57.619,1,0],[57.791,0,0],[58.135,1,0.558],[58.994,0,0],[59.166,1,0],[59.681,0,0],[60.369,3,0],[60.541,2,0],[60.884,1,0.215],[61.228,0,0],[61.743,0,0],[61.915,1,0],[62.431,3,0],[63.118,3,0],[63.29,2,0],[63.805,1,0.558],[64.493,0,0],[64.664,1,0],[65.18,3,0],[65.524,2,0],[65.867,1,0],[66.039,0,0],[66.555,0,0.215],[66.898,1,0],[67.586,0,0],[68.101,3,0],[68.617,3,0],[68.788,2,0],[69.132,1,0],[69.991,0,0],[70.163,1,0.387],[70.679,3,0],[71.022,2,0],[71.366,1,0],[71.538,0,0],[71.881,1,0],[72.741,0,0],[73.428,0,0.215],[73.772,1,0],[74.115,2,0],[74.287,3,0],[74.631,2,0],[74.974,1,0],[75.49,3,0],[75.662,2,0],[76.177,3,0.558],[76.865,0,0],[77.036,1,0],[77.38,2,0],[78.239,3,0],[78.411,2,0],[78.927,0,0.215],[79.27,1,0],[79.614,2,0],[79.786,3,0],[80.129,2,0],[80.989,3,0],[81.16,2,0],[81.676,3,0.558],[82.363,0,0],[82.535,1,0],[82.879,2,0],[83.738,3,0],[83.91,2,0],[84.425,0,0.215],[84.769,1,0],[85.113,2,0],[85.284,3,0],[85.628,2,0],[86.487,3,0],[86.659,2,0],[87.174,3,0.558],[87.862,0,0],[88.034,1,0],[88.377,2,0],[88.721,3,0],[89.236,3,0],[89.408,2,0],[90.096,3,0.387],[90.611,1,0],[91.298,0,0],[91.642,1,0],[91.986,2,0],[92.329,3,0],[92.673,2,0],[93.017,1,0.215],[93.36,0,0],[93.704,1,0],[94.048,2,0],[94.735,3,0],[95.079,2,0],[95.422,1,0],[96.11,3,0.558],[96.797,0,0],[97.141,1,0],[97.484,2,0],[97.828,3,0],[98.172,2,0],[98.515,1,0],[98.859,0,0],[99.031,1,0.387],[99.546,3,0],[99.89,2,0],[100.577,3,0],[101.265,0,0],[101.608,1,0],[101.78,2,0.387],[102.296,3,0],[102.639,2,0],[102.983,1,0],[103.67,0,0],[104.014,1,0],[104.358,2,0],[104.53,3,0.387],[105.045,2,0],[105.732,3,0],[105.904,2,0],[106.248,1,0],[106.763,0,0],[107.107,1,0],[107.279,2,0.215],[107.623,3,0],[107.966,2,0],[108.654,1,0],[109.341,0,0],[109.856,3,0],[110.028,2,0.387],[110.544,0,0],[110.887,1,0],[111.575,0,0],[113.293,2,0.558],[114.324,3,0],[114.839,1,0],[115.699,2,0],[117.073,3,0.558],[117.761,2,0],[119.135,3,0],[119.823,0,0.558],[121.369,3,0],[121.713,2,0],[122.056,1,0],[122.572,2,0.387],[123.087,0,0],[123.603,0,0],[123.775,1,0],[124.29,3,0],[124.634,2,0],[124.978,1,0],[125.665,0,0],[126.009,1,0],[126.352,2,0],[126.524,3,0],[127.04,3,0],[127.383,2,0],[127.727,1,0],[128.242,0,0],[128.586,1,0],[128.93,2,0],[129.273,3,0],[129.617,2,0],[129.961,1,0],[130.648,3,0],[130.992,2,0],[131.335,1,0],[131.679,0,0],[132.023,1,0],[132.538,0,0],[132.882,1,0],[133.569,3,0],[134.256,2,0],[134.772,3,0],[135.287,3,0],[135.631,2,0],[135.975,1,0],[136.662,0,0],[137.006,1,0],[137.349,2,0],[137.521,3,0],[138.037,3,0],[138.38,2,0],[138.724,1,0],[138.896,0,0],[139.411,0,0],[139.755,1,0],[140.271,3,0],[140.786,2,0],[141.302,0,0],[141.817,3,0],[142.161,2,0],[142.504,1,0],[142.848,0,0],[143.02,1,0],[143.364,2,0],[144.223,0,0],[144.395,1,0],[144.738,2,0],[145.597,3,0],[145.769,2,0],[146.113,1,0],[146.457,0,0],[146.972,0,0],[147.144,1,0],[147.659,2,0],[148.347,3,0],[148.519,2,0],[148.862,1,0],[149.721,0,0],[149.893,1,0],[150.752,3,0],[151.096,2,0],[151.44,1,0],[151.783,0,0],[152.127,1,0],[152.471,2,0],[152.814,3,0],[153.33,2,0],[153.845,0,0],[154.017,1,0],[154.705,2,0],[155.22,3,0],[155.392,2,0]],"nhelvHard":[[1.001,0,0],[1.087,1,0],[1.173,2,0],[1.258,3,0],[1.344,2,0],[1.43,1,0],[1.516,0,0],[1.602,1,0.558],[1.602,2,0],[12.599,0,0.215],[12.943,1,0],[13.201,3,0],[13.287,2,0],[14.318,3,0],[14.661,2,0],[15.005,1,0],[15.692,0,0.215],[16.036,1,0],[16.38,0,0],[16.723,1,0],[17.067,2,0],[17.411,1,0],[17.754,2,0],[18.098,3,0],[18.356,0,0],[18.442,1,0],[18.699,3,0],[18.785,2,0.215],[19.129,1,0],[19.473,0,0],[19.559,1,0],[19.73,3,0],[19.816,2,0],[19.816,1,0],[19.902,0,0],[20.074,0,0],[20.16,1,0],[20.504,2,0],[20.847,3,0],[20.933,2,0],[21.019,1,0],[21.105,0,0],[21.191,1,0],[21.449,0,0],[21.535,1,0.215],[21.878,2,0],[22.222,0,0],[22.48,3,0],[22.566,2,0],[22.566,1,0],[22.823,0,0],[22.909,1,0],[23.081,2,0],[23.339,3,0],[23.425,2,0],[23.425,1,0],[23.511,0,0],[23.597,1,0],[24.112,0,0],[24.112,3,0],[24.198,1,0],[24.284,2,0.215],[24.284,0,0],[24.628,1,0],[24.628,2,0],[24.799,3,0],[24.799,0,0],[24.885,2,0],[25.143,3,0],[25.315,0,0],[25.659,1,0],[25.916,0,0],[26.002,1,0],[26.174,2,0],[26.432,3,0],[26.69,0,0],[26.861,2,0],[27.033,3,0.215],[27.377,0,0],[27.377,3,0],[27.549,3,0],[27.549,0,0],[27.892,0,0],[28.064,1,0],[28.236,3,0],[28.322,2,0],[28.408,1,0],[28.752,0,0],[28.923,2,0],[29.181,1,0],[29.439,3,0],[29.611,0,0],[29.697,1,0],[29.783,2,0.215],[30.126,3,0],[30.298,1,0],[30.642,0,0],[30.642,3,0],[30.814,3,0],[30.985,0,0],[31.157,3,0],[31.415,3,0],[31.501,2,0],[31.673,3,0],[31.93,0,0],[32.016,1,0],[32.188,3,0],[32.36,2,0],[32.532,1,0.215],[32.876,2,0],[33.047,3,0],[33.133,2,0],[33.219,1,0],[33.563,0,0],[33.821,1,0],[33.992,0,0],[34.164,3,0],[34.594,0,0],[34.594,3,0],[34.852,0,0],[34.938,1,0],[35.109,2,0],[35.281,3,0],[35.367,2,0],[35.625,0,0],[35.797,0,0],[35.797,3,0],[35.883,1,0],[35.969,2,0],[36.14,3,0],[36.312,0,0],[36.57,1,0],[36.742,2,0.387],[37.257,3,0],[37.601,3,0],[37.687,2,0],[37.945,0,0],[38.031,1,0],[38.031,2,0],[38.116,3,0],[38.546,3,0],[38.546,0,0],[38.632,2,0],[38.718,1,0],[38.718,3,0],[38.89,0,0],[39.319,0,0],[39.405,1,0],[39.405,2,0],[39.491,3,0.387],[40.007,3,0],[40.092,2,0],[40.264,1,0],[40.264,2,0],[40.608,0,0],[40.78,0,0],[40.78,3,0],[40.866,1,0],[41.123,3,0],[41.295,2,0],[41.467,1,0],[41.639,2,0],[41.639,1,0],[41.811,3,0],[41.983,2,0],[42.154,0,0],[42.326,1,0.215],[42.67,3,0],[42.756,2,0],[42.842,1,0],[42.928,0,0],[43.1,2,0],[43.357,1,0],[43.529,0,0],[44.045,0,0],[44.131,1,0],[44.56,2,0],[44.818,3,0],[44.904,2,0],[45.591,3,0],[45.591,0,0],[45.849,0,0],[45.935,1,0],[46.107,3,0],[46.193,2,0],[46.278,1,0],[46.278,3,0],[46.364,0,0],[46.536,0,0],[46.622,1,0],[46.794,3,0],[47.052,3,0],[47.138,2,0],[47.138,1,0],[47.309,0,0],[47.309,3,0],[47.481,0,0],[47.567,1,0.301],[47.997,0,0],[47.997,3,0],[48.255,2,0],[48.512,3,0],[48.684,1,0],[48.684,2,0],[49.028,3,0],[49.114,2,0],[49.371,1,0],[49.543,3,0],[49.801,0,0],[49.887,1,0],[49.887,2,0],[50.059,0,0],[50.316,3,0],[50.488,1,0],[50.746,0,0],[50.918,3,0],[51.004,2,0],[51.176,0,0],[51.262,1,0],[51.433,0,0],[51.777,3,0],[51.863,2,0.301],[52.293,0,0],[52.378,1,0],[52.55,3,0],[52.722,3,0],[52.808,2,0],[52.808,1,0],[52.98,0,0],[53.066,1,0],[53.667,3,0],[53.753,2,0],[54.097,0,0],[54.183,1,0],[54.44,2,0],[54.612,1,0],[54.87,0,0],[55.042,3,0],[55.128,2,0],[55.386,3,0],[55.557,0,0],[55.729,3,0],[55.987,2,0],[56.245,1,0],[56.417,0,0],[56.502,1,0],[56.588,2,0.215],[56.932,1,0],[57.19,2,0],[57.362,0,0],[57.619,3,0],[57.619,0,0],[57.791,0,0],[57.791,3,0],[58.049,3,0],[58.135,2,0],[58.135,1,0],[58.307,0,0],[58.736,0,0],[58.822,1,0],[58.994,0,0],[59.595,3,0],[59.681,2,0],[59.853,0,0],[59.939,1,0],[60.111,0,0],[60.369,3,0],[60.369,0,0],[60.541,2,0],[60.541,1,0],[60.798,3,0],[60.884,2,0],[60.884,1,0],[61.056,1,0],[61.314,2,0],[61.486,1,0],[61.743,0,0],[61.915,0,0],[62.001,1,0],[62.431,3,0],[62.602,3,0],[62.688,2,0],[62.86,1,0],[63.118,0,0],[63.29,3,0],[63.462,2,0],[63.633,3,0],[63.805,0,0],[63.805,3,0],[64.063,1,0],[64.235,3,0],[64.493,0,0],[64.664,0,0],[64.664,3,0],[64.75,1,0],[64.922,3,0],[65.008,2,0],[65.094,1,0],[65.18,0,0],[65.18,3,0],[65.867,3,0],[66.039,0,0],[66.125,1,0],[66.211,2,0.215],[66.555,0,0],[66.726,3,0],[66.812,2,0],[66.898,1,0],[67.929,0,0],[68.101,0,0],[68.187,1,0],[68.273,2,0],[68.359,3,0],[68.445,2,0],[68.617,0,0],[68.788,3,0],[69.132,1,0],[69.304,2,0],[69.562,0,0],[69.734,3,0],[69.819,2,0],[69.991,1,0.301],[70.421,0,0],[70.507,1,0],[70.679,3,0],[70.936,1,0],[71.108,2,0],[71.366,0,0],[71.538,2,0],[71.71,3,0],[71.796,2,0],[71.881,1,0],[72.053,0,0],[72.483,3,0],[72.741,0,0],[72.741,3,0],[72.998,2,0],[73.256,3,0],[73.428,1,0],[73.6,0,0],[73.772,0,0],[73.858,1,0],[74.115,0,0],[74.287,2,0],[74.545,3,0],[74.631,2,0],[74.803,1,0.301],[75.232,0,0],[75.318,1,0],[75.49,0,0],[75.748,3,0],[75.919,3,0],[76.005,2,0],[76.177,1,0],[76.349,2,0],[76.607,1,0],[76.865,2,0],[77.036,3,0],[77.294,0,0],[77.38,1,0],[77.552,2,0],[77.724,1,0],[77.981,0,0],[78.239,1,0],[78.411,3,0],[78.497,2,0],[78.755,0,0],[78.927,1,0],[79.184,2,0],[79.356,3,0],[79.614,2,0],[79.786,3,0.215],[80.129,2,0],[80.301,1,0],[80.559,2,0],[80.731,0,0],[80.817,1,0],[80.989,0,0],[81.246,3,0],[81.504,0,0],[81.676,1,0],[81.848,3,0],[82.105,1,0],[82.363,0,0],[82.535,3,0],[82.793,3,0],[82.879,2,0],[83.051,1,0],[83.308,2,0],[83.48,1,0],[83.738,0,0],[83.91,0,0],[83.996,1,0],[84.167,3,0],[84.253,2,0],[84.425,0,0.301],[84.855,3,0],[85.113,1,0],[85.284,2,0],[85.542,0,0],[85.628,1,0],[85.8,0,0],[86.229,3,0],[86.315,2,0],[86.487,0,0],[86.745,3,0],[86.917,0,0],[87.003,1,0],[87.174,2,0],[87.346,3,0],[87.604,0,0],[87.862,1,0],[88.034,2,0],[88.205,0,0],[88.377,1,0],[88.549,0,0],[88.807,2,0],[88.979,1,0],[89.236,0,0],[89.408,3,0],[89.494,2,0],[89.58,1,0.215],[89.924,2,0],[90.096,3,0],[90.439,2,0],[90.611,1,0],[91.127,0,0],[91.298,1,0],[91.47,0,0],[91.556,1,0],[91.642,2,0],[91.814,3,0],[91.986,0,0],[92.329,1,0],[92.587,3,0],[92.673,2,0],[92.673,1,0],[92.845,3,0],[93.017,0,0.215],[93.36,2,0],[93.704,3,0],[93.876,0,0],[94.048,1,0],[94.22,2,0],[94.391,1,0],[94.563,3,0],[94.735,2,0],[95.079,1,0],[95.337,0,0],[95.422,1,0],[95.594,0,0],[95.766,1,0],[95.938,2,0],[96.11,3,0.215],[96.453,1,0],[96.625,2,0],[96.797,0,0],[96.969,2,0],[97.141,0,0],[97.313,2,0],[97.484,3,0],[97.656,0,0],[97.828,2,0],[98.172,1,0],[98.172,2,0],[98.344,3,0],[98.515,0,0],[98.687,1,0],[98.859,3,0],[99.031,2,0],[99.203,0,0],[99.375,2,0],[99.546,1,0],[99.718,3,0],[99.89,2,0],[100.062,1,0.387],[100.577,3,0],[101.093,2,0],[101.265,3,0],[101.351,2,0],[101.437,1,0],[101.522,0,0],[101.608,1,0],[101.78,0,0],[101.866,1,0],[102.124,0,0],[102.296,3,0],[102.553,0,0],[102.725,3,0],[102.983,0,0.387],[103.499,3,0],[103.584,2,0],[103.67,1,0],[104.014,0,0],[104.1,1,0],[104.358,0,0],[104.53,3,0],[104.873,2,0],[105.045,1,0],[105.217,3,0],[105.303,2,0],[105.475,3,0],[105.732,0,0],[105.99,0,0],[106.076,1,0],[106.248,0,0.215],[106.592,1,0],[106.763,2,0],[106.935,0,0],[107.107,1,0],[107.279,2,0],[107.451,3,0],[107.623,0,0],[107.794,3,0],[107.966,0,0],[108.138,1,0],[108.31,3,0],[108.654,1,0],[109.341,0,0],[109.513,1,0],[109.684,3,0],[109.77,2,0],[109.856,1,0],[109.942,0,0],[110.028,1,0],[110.114,2,0],[110.2,3,0.215],[110.544,1,0],[110.715,0,0],[110.801,1,0],[110.887,2,0],[111.575,1,0],[113.293,2,0.558],[114.324,3,0],[114.839,1,0],[115.699,2,0],[117.073,3,0.558],[117.761,2,0],[119.135,3,0],[119.823,0,0.558],[121.197,3,0],[121.283,2,0],[121.369,1,0],[121.627,0,0],[121.713,1,0],[121.885,3,0],[121.97,2,0],[122.056,1,0],[122.142,0,0],[122.572,3,0.215],[122.916,0,0],[123.087,1,0],[123.259,0,0],[123.345,1,0],[123.431,2,0],[123.603,0,0],[123.775,1,0],[124.118,0,0],[124.29,1,0],[124.462,3,0],[124.548,2,0],[124.72,3,0],[124.978,0,0],[125.493,0,0],[125.579,1,0],[125.665,2,0],[125.837,3,0],[126.009,3,0],[126.094,2,0],[126.352,0,0],[126.524,1,0.215],[126.868,3,0],[127.04,0,0],[127.211,0,0],[127.297,1,0],[127.469,0,0],[127.727,3,0],[128.071,0,0],[128.242,2,0],[128.586,1,0],[128.758,3,0],[128.93,0,0],[129.102,1,0],[129.273,0,0],[129.445,3,0],[129.617,0,0],[129.789,3,0],[129.961,0,0],[130.133,3,0],[130.304,0,0.215],[130.648,1,0],[130.82,2,0],[130.992,1,0],[131.335,0,0],[131.593,3,0],[131.679,2,0],[131.937,0,0],[132.023,1,0],[132.109,2,0],[132.195,3,0],[132.538,2,0],[132.71,3,0],[132.796,2,0],[132.882,1,0],[133.569,2,0],[133.827,1,0],[133.999,0,0],[134.085,1,0],[134.171,2,0],[134.256,3,0],[134.342,2,0.301],[134.772,3,0],[134.858,2,0],[135.116,3,0],[135.287,0,0],[135.717,0,0],[135.803,1,0],[135.975,0,0],[136.233,2,0],[136.49,1,0],[136.662,2,0],[136.834,3,0],[137.092,3,0],[137.178,2,0],[137.349,0,0],[137.521,3,0.215],[137.865,0,0],[138.037,1,0],[138.295,2,0],[138.466,3,0],[138.638,0,0],[138.724,1,0],[138.896,3,0],[138.982,2,0],[139.068,1,0],[139.411,3,0],[139.583,2,0],[139.755,3,0],[140.614,2,0],[140.786,1,0],[140.958,0,0],[141.044,1,0],[141.13,2,0],[141.302,0,0],[141.473,1,0.387],[141.989,3,0],[142.075,2,0],[142.161,1,0],[142.333,2,0],[142.59,0,0],[142.676,1,0],[142.848,0,0],[143.02,1,0],[143.278,3,0],[143.364,2,0],[143.535,3,0],[143.707,1,0],[143.965,2,0],[144.223,3,0],[144.481,0,0],[144.652,0,0],[144.738,1,0],[144.824,2,0],[144.91,3,0.301],[145.34,2,0],[145.597,0,0],[145.769,3,0],[146.113,0,0],[146.285,1,0],[146.542,2,0],[146.714,3,0],[146.8,2,0],[146.972,0,0],[147.402,1,0],[147.573,0,0],[147.659,1,0],[147.831,3,0],[147.917,2,0],[148.089,3,0],[148.347,1,0],[148.519,3,0],[148.776,0,0],[148.862,1,0],[149.034,2,0.301],[149.464,3,0],[149.55,2,0],[149.721,0,0],[149.893,0,0],[149.979,1,0],[150.409,0,0],[150.581,2,0],[150.752,3,0],[151.096,0,0],[151.268,3,0],[151.354,2,0],[151.44,1,0],[151.44,3,0],[151.783,0,0],[152.041,0,0],[152.127,1,0.215],[152.471,0,0],[152.643,3,0],[152.728,2,0],[152.814,1,0],[153.072,2,0],[153.33,3,0],[153.33,0,0],[153.588,2,0],[153.845,1,0],[154.103,3,0],[154.275,2,0],[154.447,0,0],[154.533,1,0],[154.705,3,0],[154.79,2,0],[155.22,1,0],[155.392,0,0],[155.478,1,0]],"nhelvInsane":[[1.001,0,0],[1.087,1,0],[1.173,2,0],[1.258,3,0],[1.344,2,0],[1.43,1,0],[1.516,0,0],[1.602,1,0.558],[1.602,2,0],[12.599,0,0.215],[12.943,1,0],[13.201,3,0],[13.287,2,0],[14.318,3,0],[14.661,2,0],[15.005,1,0],[15.692,0,0.215],[16.036,1,0],[16.38,0,0],[16.723,1,0],[17.067,2,0],[17.067,1,0],[17.411,1,0],[17.754,2,0],[18.098,3,0],[18.356,0,0],[18.442,1,0],[18.699,3,0],[18.785,2,0.215],[19.129,1,0],[19.473,0,0],[19.559,1,0],[19.73,3,0],[19.816,2,0],[19.816,1,0],[19.902,0,0],[20.074,0,0],[20.16,1,0],[20.16,2,0],[20.504,2,0],[20.847,3,0],[20.933,2,0],[21.019,1,0],[21.105,0,0],[21.191,1,0],[21.449,0,0],[21.535,1,0.215],[21.878,2,0],[22.222,0,0],[22.48,3,0],[22.566,2,0],[22.566,1,0],[22.823,0,0],[22.909,1,0],[23.081,3,0],[23.167,2,0],[23.339,0,0],[23.425,1,0],[23.425,2,0],[23.511,3,0],[23.597,2,0],[23.597,1,0],[23.683,0,0],[23.854,3,0],[23.94,2,0],[24.026,1,0],[24.112,0,0],[24.112,3,0],[24.198,1,0],[24.284,2,0],[24.284,0,0],[24.37,3,0],[24.456,2,0],[24.542,1,0],[24.628,0,0],[24.628,3,0],[24.714,1,0],[24.799,2,0],[24.799,0,0],[24.885,3,0],[24.971,2,0],[25.057,1,0],[25.143,0,0],[25.143,3,0],[25.229,1,0],[25.315,2,0],[25.401,3,0],[25.487,2,0],[25.573,1,0],[25.659,0,0],[25.659,3,0],[25.745,1,0],[25.83,2,0],[25.916,3,0],[26.002,2,0],[26.002,1,0],[26.088,0,0],[26.174,1,0],[26.174,2,0],[26.26,3,0],[26.432,0,0],[26.518,1,0],[26.604,2,0],[26.69,3,0],[26.861,3,0],[26.947,2,0],[27.033,1,0],[27.033,3,0],[27.119,0,0],[27.205,1,0],[27.291,2,0],[27.377,3,0],[27.377,0,0],[27.549,0,0],[27.549,3,0],[27.635,1,0],[27.721,2,0],[27.806,3,0],[27.892,2,0],[27.978,1,0],[28.064,0,0],[28.15,1,0],[28.236,2,0],[28.236,0,0],[28.322,3,0],[28.408,2,0],[28.408,1,0],[28.494,0,0],[28.58,1,0],[28.666,2,0],[28.752,3,0],[28.752,0,0],[28.837,2,0],[28.923,1,0],[29.009,0,0],[29.181,3,0],[29.267,2,0],[29.353,1,0],[29.439,0,0],[29.439,3,0],[29.611,0,0],[29.611,3,0],[29.697,1,0],[29.783,2,0],[29.783,0,0],[29.868,3,0],[29.954,2,0],[30.04,1,0],[30.126,0,0],[30.126,3,0],[30.212,1,0],[30.298,2,0],[30.298,0,0],[30.384,3,0],[30.47,2,0],[30.556,1,0],[30.642,0,0],[30.642,3,0],[30.728,1,0],[30.814,2,0],[30.814,0,0],[30.899,3,0],[30.985,2,0],[31.071,1,0],[31.157,0,0],[31.157,3,0],[31.243,1,0],[31.329,2,0],[31.415,3,0],[31.501,2,0],[31.501,1,0],[31.587,0,0],[31.673,1,0],[31.759,2,0],[31.93,3,0],[32.016,2,0],[32.102,1,0],[32.188,0,0],[32.188,3,0],[32.36,0,0],[32.446,1,0],[32.532,2,0],[32.532,0,0],[32.618,3,0],[32.704,2,0],[32.79,1,0],[32.876,0,0],[32.876,3,0],[32.961,1,0],[33.047,2,0],[33.047,0,0],[33.133,3,0],[33.219,2,0.215],[33.563,0,0],[33.821,2,0],[33.992,0,0],[34.164,3,0],[34.25,2,0],[34.508,0,0],[34.594,1,0],[34.594,2,0],[34.68,3,0],[34.766,2,0],[34.852,1,0],[34.938,0,0],[34.938,3,0],[35.109,3,0],[35.109,0,0],[35.195,2,0],[35.281,1,0],[35.281,3,0],[35.367,0,0],[35.453,1,0],[35.539,2,0],[35.625,3,0],[35.625,0,0],[35.797,0,0],[35.797,3,0],[35.883,1,0],[35.969,2,0],[35.969,0,0],[36.054,3,0],[36.14,2,0],[36.226,1,0],[36.312,0,0],[36.312,3,0],[36.484,3,0],[36.484,0,0],[36.57,2,0],[36.656,1,0],[36.656,3,0],[36.742,0,0],[36.828,1,0],[36.914,2,0],[37.0,3,0],[37.171,0,0],[37.257,1,0],[37.343,2,0],[37.429,3,0],[37.515,2,0],[37.601,1,0],[37.687,0,0],[37.859,3,0],[37.859,0,0],[37.945,2,0],[38.031,1,0],[38.031,3,0],[38.116,0,0],[38.202,1,0],[38.202,2,0],[38.288,3,0],[38.374,2,0],[38.546,0,0],[38.546,3,0],[38.632,1,0],[38.718,2,0],[38.718,0,0],[38.804,3,0],[38.89,2,0],[38.976,1,0],[39.061,0,0],[39.061,3,0],[39.233,3,0],[39.233,0,0],[39.319,2,0],[39.405,1,0],[39.405,3,0],[39.491,0,0],[39.577,1,0],[39.663,2,0],[39.749,3,0],[39.921,0,0],[40.007,1,0],[40.092,2,0],[40.092,0,0],[40.178,3,0],[40.264,2,0],[40.264,1,0],[40.35,0,0],[40.436,1,0],[40.522,2,0],[40.608,3,0],[40.608,0,0],[40.694,2,0],[40.78,1,0],[40.78,3,0],[40.866,0,0],[40.952,1,0],[41.038,2,0],[41.123,3,0],[41.209,2,0],[41.295,1,0],[41.295,3,0],[41.381,0,0],[41.467,1,0],[41.553,2,0],[41.639,3,0],[41.639,0,0],[41.725,2,0],[41.811,1,0],[41.897,0,0],[41.983,1,0],[41.983,2,0],[42.069,3,0],[42.154,2,0],[42.154,1,0],[42.24,0,0],[42.326,1,0],[42.326,2,0],[42.412,3,0],[42.498,2,0],[42.584,1,0],[42.67,0,0],[42.756,1,0],[42.842,2,0],[42.928,3,0],[43.014,2,0],[43.1,1,0],[43.185,0,0],[43.271,1,0],[43.357,2,0],[43.443,3,0],[43.529,2,0],[43.615,1,0],[43.701,0,0],[43.787,1,0],[43.873,2,0],[43.959,3,0],[44.045,2,0],[44.131,1,0],[44.56,2,0],[44.56,1,0],[44.818,3,0],[44.904,2,0.387],[45.419,3,0],[45.591,0,0],[45.591,3,0],[45.677,1,0],[45.849,3,0],[45.935,2,0],[45.935,1,0],[46.107,0,0],[46.193,1,0],[46.278,2,0],[46.278,0,0],[46.364,3,0],[46.536,3,0],[46.622,2,0],[46.622,1,0],[46.794,0,0],[46.88,1,0],[46.966,2,0],[47.052,3,0],[47.138,2,0],[47.138,1,0],[47.309,0,0],[47.309,3,0],[47.481,3,0],[47.567,2,0],[47.739,0,0],[47.825,1,0],[47.911,2,0],[47.997,3,0],[47.997,0,0],[48.083,2,0],[48.169,1,0],[48.255,0,0],[48.34,1,0],[48.426,2,0],[48.512,3,0],[48.512,0,0],[48.598,2,0],[48.684,1,0],[48.684,3,0],[48.856,3,0],[48.942,2,0],[49.028,1,0],[49.028,3,0],[49.114,0,0],[49.286,0,0],[49.371,1,0],[49.371,2,0],[49.543,3,0],[49.629,2,0],[49.715,1,0],[49.801,0,0],[49.887,1,0],[49.887,2,0],[49.973,3,0],[50.059,2,0],[50.231,0,0],[50.316,1,0],[50.488,3,0],[50.574,2,0],[50.66,1,0],[50.746,0,0],[50.746,3,0],[50.832,1,0],[50.918,2,0],[50.918,0,0],[51.004,3,0],[51.176,0,0],[51.262,1,0],[51.262,2,0],[51.347,3,0],[51.433,2,0],[51.691,3,0],[51.777,2,0],[51.777,1,0],[51.863,0,0],[51.949,1,0],[52.035,2,0],[52.121,3,0],[52.293,0,0],[52.378,1,0],[52.464,2,0],[52.55,3,0],[52.636,2,0],[52.722,1,0],[52.808,0,0],[52.808,3,0],[52.98,3,0],[53.066,2,0],[53.238,0,0],[53.324,1,0],[53.409,2,0],[53.495,3,0],[53.667,3,0],[53.753,2,0],[53.925,3,0],[54.097,0,0],[54.183,1,0],[54.183,2,0],[54.355,3,0],[54.44,2,0],[54.526,1,0],[54.612,0,0],[54.784,0,0],[54.87,1,0],[55.042,3,0],[55.128,2,0],[55.214,1,0],[55.3,0,0],[55.386,1,0],[55.386,2,0],[55.557,0,0],[55.729,0,0],[55.815,1,0],[55.987,3,0],[56.073,2,0],[56.245,1,0],[56.417,0,0],[56.417,3,0],[56.502,1,0],[56.588,2,0],[56.674,3,0],[56.76,2,0],[56.846,1,0],[56.932,0,0],[57.104,3,0],[57.19,2,0],[57.276,1,0],[57.362,0,0],[57.448,1,0],[57.533,2,0],[57.619,3,0],[57.619,0,0],[57.705,2,0],[57.791,1,0],[57.791,3,0],[57.877,0,0],[57.963,1,0],[58.049,2,0],[58.135,3,0],[58.135,0,0],[58.221,2,0],[58.307,1,0],[58.393,0,0],[58.479,1,0],[58.564,2,0],[58.736,0,0],[58.822,1,0],[58.822,2,0],[58.908,3,0],[58.994,2,0],[58.994,1,0],[59.08,0,0],[59.166,1,0],[59.252,2,0],[59.424,3,0],[59.595,3,0],[59.681,2,0],[59.681,1,0],[59.853,0,0],[59.939,1,0],[60.111,3,0],[60.197,2,0],[60.283,1,0],[60.369,0,0],[60.369,3,0],[60.455,1,0],[60.541,2,0],[60.541,0,0],[60.626,3,0],[60.712,2,0],[60.798,1,0],[60.884,0,0],[60.884,3,0],[60.97,1,0],[61.056,2,0],[61.228,0,0],[61.314,1,0],[61.486,3,0],[61.572,2,0],[61.657,1,0],[61.743,0,0],[61.743,3,0],[61.829,1,0],[61.915,2,0],[61.915,0,0],[62.001,3,0],[62.087,2,0],[62.173,1,0],[62.259,0,0],[62.345,1,0],[62.431,2,0],[62.431,0,0],[62.602,0,0],[62.688,1,0],[62.86,3,0],[62.946,2,0],[63.118,0,0],[63.29,0,0],[63.376,1,0],[63.462,2,0],[63.462,0,0],[63.548,3,0],[63.633,2,0],[63.719,1,0],[63.805,0,0],[63.805,3,0],[63.891,1,0],[63.977,2,0],[64.063,3,0],[64.235,3,0],[64.321,2,0],[64.407,1,0],[64.493,0,0],[64.493,3,0],[64.579,1,0],[64.664,2,0],[64.664,0,0],[64.75,3,0],[64.922,0,0],[65.008,1,0],[65.008,2,0],[65.094,3,0],[65.18,2,0],[65.18,1,0],[65.438,3,0],[65.524,2,0],[65.61,1,0],[65.695,0,0],[65.781,1,0],[65.867,2,0],[65.953,3,0],[66.039,2,0],[66.125,1,0],[66.211,0,0],[66.297,1,0],[66.383,2,0],[66.555,0,0],[66.555,3,0],[66.726,0,0],[66.812,1,0],[66.898,2,0],[67.07,3,0],[67.156,2,0],[67.328,0,0],[67.414,1,0],[67.5,2,0],[67.586,3,0],[67.757,3,0],[67.843,2,0],[67.929,1,0],[68.101,0,0],[68.187,1,0],[68.273,2,0],[68.359,3,0],[68.445,2,0],[68.531,1,0],[68.617,0,0],[68.788,3,0],[68.788,0,0],[68.874,2,0],[68.96,1,0],[69.046,0,0],[69.132,1,0],[69.218,2,0],[69.304,3,0],[69.562,0,0],[69.734,0,0],[69.819,1,0],[69.819,2,0],[69.905,3,0],[69.991,2,0],[70.163,3,0],[70.249,2,0],[70.421,0,0],[70.507,1,0],[70.593,2,0],[70.679,3,0],[70.679,0,0],[70.85,3,0],[70.936,2,0],[71.022,1,0],[71.108,0,0],[71.194,1,0],[71.28,2,0],[71.366,3,0],[71.538,0,0],[71.624,1,0],[71.71,2,0],[71.796,3,0],[71.881,2,0],[71.967,1,0],[72.053,0,0],[72.225,3,0],[72.311,2,0],[72.483,0,0],[72.569,1,0],[72.655,2,0],[72.741,3,0],[72.741,0,0],[72.912,3,0],[72.998,2,0],[73.084,1,0],[73.17,0,0],[73.256,1,0],[73.342,2,0],[73.428,3,0],[73.6,0,0],[73.686,1,0],[73.772,2,0],[73.858,3,0],[73.943,2,0],[74.029,1,0],[74.115,0,0],[74.287,3,0],[74.287,0,0],[74.373,2,0],[74.459,1,0],[74.545,0,0],[74.631,1,0],[74.717,2,0],[74.803,3,0],[74.974,0,0],[75.06,1,0],[75.232,3,0],[75.318,2,0],[75.404,1,0],[75.49,0,0],[75.49,3,0],[75.662,0,0],[75.748,1,0],[75.919,3,0],[76.005,2,0],[76.091,1,0],[76.177,0,0],[76.177,3,0],[76.349,0,0],[76.435,1,0],[76.521,2,0],[76.607,3,0],[76.693,2,0],[76.779,1,0],[76.865,0,0],[76.865,3,0],[77.036,3,0],[77.122,2,0],[77.208,1,0],[77.294,0,0],[77.38,1,0],[77.466,2,0],[77.552,3,0],[77.724,0,0],[77.81,1,0],[77.981,3,0],[78.067,2,0],[78.153,1,0],[78.239,0,0],[78.411,0,0],[78.497,1,0],[78.583,2,0],[78.669,3,0],[78.755,2,0],[78.841,1,0],[78.927,0,0],[79.098,3,0],[79.184,2,0],[79.27,1,0],[79.356,0,0],[79.528,0,0],[79.614,1,0],[79.614,2,0],[79.786,3,0],[79.786,0,0],[79.872,2,0],[79.958,1,0],[80.043,0,0],[80.129,1,0],[80.215,2,0],[80.301,3,0],[80.473,0,0],[80.559,1,0],[80.645,2,0],[80.731,3,0],[80.817,2,0],[80.903,1,0],[80.989,0,0],[81.16,3,0],[81.246,2,0],[81.418,0,0],[81.504,1,0],[81.59,2,0],[81.676,3,0],[81.848,3,0],[81.934,2,0],[82.02,1,0],[82.105,0,0],[82.191,1,0],[82.277,2,0],[82.363,3,0],[82.363,0,0],[82.535,0,0],[82.621,1,0],[82.707,2,0],[82.793,3,0],[82.879,2,0],[82.965,1,0],[83.051,0,0],[83.222,3,0],[83.308,2,0],[83.48,0,0],[83.566,1,0],[83.652,2,0],[83.738,3,0],[83.738,0,0],[83.91,3,0],[83.996,2,0],[84.082,1,0],[84.167,0,0],[84.253,1,0],[84.339,2,0],[84.425,3,0],[84.597,0,0],[84.683,1,0],[84.769,2,0],[84.855,3,0],[84.941,2,0],[85.027,1,0],[85.113,0,0],[85.284,3,0],[85.284,0,0],[85.37,2,0],[85.456,1,0],[85.542,0,0],[85.628,1,0],[85.714,2,0],[85.8,3,0],[85.972,0,0],[86.058,1,0],[86.143,2,0],[86.229,3,0],[86.315,2,0],[86.401,1,0],[86.487,0,0],[86.487,3,0],[86.659,3,0],[86.745,2,0],[86.917,0,0],[87.003,1,0],[87.089,2,0],[87.174,3,0],[87.174,0,0],[87.346,3,0],[87.432,2,0],[87.518,1,0],[87.604,0,0],[87.69,1,0],[87.776,2,0],[87.862,3,0],[88.034,0,0],[88.034,3,0],[88.12,1,0],[88.205,2,0],[88.291,3,0],[88.377,2,0],[88.463,1,0],[88.549,0,0],[88.721,3,0],[88.807,2,0],[88.979,0,0],[89.065,1,0],[89.151,2,0],[89.236,3,0],[89.408,3,0],[89.408,0,0],[89.494,2,0],[89.58,1,0.215],[89.924,2,0],[90.096,3,0],[90.353,0,0],[90.439,1,0],[90.611,2,0],[90.783,3,0],[90.869,2,0],[90.955,1,0],[91.041,0,0],[91.127,1,0],[91.213,2,0],[91.298,3,0],[91.298,0,0],[91.47,0,0],[91.556,1,0],[91.642,2,0],[91.642,0,0],[91.814,3,0],[91.814,0,0],[91.9,2,0],[91.986,1,0],[91.986,3,0],[92.158,0,0],[92.244,1,0],[92.329,2,0],[92.329,0,0],[92.501,3,0],[92.587,2,0],[92.673,1,0],[92.673,3,0],[92.845,0,0],[92.845,3,0],[92.931,1,0],[93.017,2,0],[93.017,0,0],[93.103,3,0],[93.189,2,0],[93.275,1,0],[93.36,0,0],[93.36,3,0],[93.532,3,0],[93.618,2,0],[93.704,1,0],[93.704,3,0],[93.79,0,0],[93.876,1,0],[93.962,2,0],[94.048,3,0],[94.22,0,0],[94.306,1,0],[94.391,2,0],[94.477,3,0],[94.563,2,0],[94.735,3,0],[94.907,2,0],[95.079,3,0],[95.079,0,0],[95.251,3,0],[95.337,2,0],[95.422,1,0],[95.594,0,0],[95.68,1,0],[95.766,2,0],[95.852,3,0],[95.938,2,0],[96.024,1,0],[96.11,0,0],[96.282,3,0],[96.368,2,0],[96.453,1,0],[96.539,0,0],[96.625,1,0],[96.711,2,0],[96.797,3,0],[96.969,0,0],[97.055,1,0],[97.141,2,0],[97.227,3,0],[97.313,2,0],[97.399,1,0],[97.484,0,0],[97.484,3,0],[97.656,3,0],[97.742,2,0],[97.828,1,0],[97.828,3,0],[98.0,0,0],[98.086,1,0],[98.172,2,0],[98.172,0,0],[98.344,3,0],[98.429,2,0],[98.515,1,0],[98.601,0,0],[98.687,1,0],[98.773,2,0],[98.859,3,0],[99.031,0,0],[99.117,1,0],[99.203,2,0],[99.289,3,0],[99.375,2,0],[99.46,1,0],[99.546,0,0],[99.718,3,0],[99.804,2,0],[99.89,1,0],[99.976,0,0],[100.062,1,0],[100.148,2,0],[100.234,3,0],[100.406,0,0],[100.491,1,0],[100.577,2,0],[100.577,0,0],[100.663,3,0],[100.749,2,0],[100.835,1,0],[100.921,0,0],[101.093,3,0],[101.179,2,0],[101.265,1,0],[101.351,0,0],[101.437,1,0],[101.522,2,0],[101.608,3,0],[101.78,0,0],[101.866,1,0],[101.952,2,0],[102.038,3,0],[102.124,2,0],[102.21,1,0],[102.296,0,0],[102.468,3,0],[102.553,2,0],[102.639,1,0],[102.639,3,0],[102.725,0,0],[102.811,1,0],[102.897,2,0],[102.983,3,0],[103.155,0,0],[103.241,1,0],[103.327,2,0],[103.413,3,0],[103.499,2,0],[103.584,1,0],[103.67,0,0],[103.842,3,0],[103.928,2,0],[104.014,1,0],[104.014,3,0],[104.1,0,0],[104.186,1,0],[104.272,2,0],[104.358,3,0],[104.53,0,0],[104.53,3,0],[104.615,1,0],[104.701,2,0],[104.787,3,0],[104.873,2,0],[104.959,1,0],[105.045,0,0],[105.217,3,0],[105.303,2,0],[105.389,1,0],[105.475,0,0],[105.561,1,0],[105.646,2,0],[105.732,3,0],[105.904,0,0],[105.99,1,0],[106.076,2,0],[106.248,3,0],[106.334,2,0],[106.42,1,0],[106.592,0,0],[106.677,1,0],[106.763,2,0],[106.849,3,0],[106.935,2,0],[107.021,1,0],[107.107,0,0],[107.193,1,0],[107.279,2,0],[107.365,3,0],[107.451,2,0],[107.537,1,0],[107.623,0,0],[107.623,3,0],[107.708,1,0],[107.794,2,0],[107.88,3,0],[107.966,2,0],[108.052,1,0],[108.138,0,0],[108.224,1,0],[108.31,2,0],[108.31,0,0],[108.396,3,0],[108.482,2,0],[108.568,1,0],[108.654,0,0],[108.739,1,0],[108.825,2,0],[108.911,3,0],[108.997,2,0],[109.083,1,0],[109.169,0,0],[109.255,1,0],[109.341,2,0],[109.427,3,0],[109.513,2,0],[109.599,1,0],[109.684,0,0],[109.77,1,0],[109.856,2,0],[109.942,3,0],[110.028,2,0],[110.114,1,0],[110.2,0,0],[110.372,3,0],[110.458,2,0],[110.544,1,0],[110.63,0,0],[110.715,1,0],[110.801,2,0],[110.887,3,0.558],[111.575,1,0],[113.293,2,0],[114.324,3,0.387],[114.839,0,0],[115.699,2,0],[117.073,3,0.558],[117.761,2,0],[119.135,3,0],[119.823,0,0.558],[121.197,0,0],[121.283,1,0],[121.369,2,0],[121.455,3,0],[121.541,2,0],[121.627,1,0],[121.713,0,0],[121.799,1,0],[121.885,2,0],[121.97,3,0],[122.056,2,0],[122.142,1,0],[122.228,0,0],[122.314,1,0],[122.4,2,0],[122.486,3,0],[122.572,2,0],[122.572,1,0],[122.658,0,0],[122.744,1,0],[122.83,2,0],[122.916,3,0],[123.087,3,0],[123.173,2,0],[123.259,1,0],[123.345,0,0],[123.431,1,0],[123.517,2,0],[123.603,3,0],[123.775,0,0],[123.861,1,0],[123.947,2,0],[124.032,3,0],[124.118,2,0],[124.204,1,0],[124.29,0,0],[124.29,3,0],[124.462,3,0],[124.548,2,0],[124.634,1,0],[124.72,0,0],[124.806,1,0],[124.892,2,0],[124.978,3,0],[125.149,0,0],[125.235,1,0],[125.321,2,0],[125.407,3,0],[125.493,2,0],[125.579,1,0],[125.665,0,0],[125.837,3,0],[125.923,2,0],[126.009,1,0],[126.009,3,0],[126.094,0,0],[126.18,1,0],[126.266,2,0],[126.352,3,0],[126.524,0,0],[126.524,3,0],[126.61,1,0],[126.696,2,0],[126.782,3,0],[126.868,2,0],[126.954,1,0],[127.04,0,0],[127.04,3,0],[127.211,3,0],[127.297,2,0],[127.383,1,0],[127.469,0,0],[127.555,1,0],[127.641,2,0],[127.727,3,0],[127.899,0,0],[127.985,1,0],[128.071,2,0],[128.242,3,0],[128.328,2,0],[128.414,1,0],[128.5,0,0],[128.586,1,0],[128.672,2,0],[128.758,3,0],[128.758,0,0],[128.844,2,0],[128.93,1,0],[129.016,0,0],[129.102,1,0],[129.187,2,0],[129.273,3,0],[129.359,2,0],[129.445,1,0],[129.531,0,0],[129.617,1,0],[129.617,2,0],[129.703,3,0],[129.789,2,0],[129.875,1,0],[129.961,0,0],[130.047,1,0],[130.133,2,0],[130.218,3,0],[130.304,2,0],[130.39,1,0],[130.476,0,0],[130.562,1,0],[130.648,2,0],[130.82,0,0],[130.906,1,0],[130.992,2,0],[131.164,3,0],[131.249,2,0],[131.335,1,0],[131.421,0,0],[131.507,1,0],[131.593,2,0],[131.679,3,0],[131.765,2,0],[131.851,1,0],[131.937,0,0],[132.023,1,0],[132.109,2,0],[132.195,3,0],[132.452,0,0],[132.538,1,0],[132.71,3,0],[132.796,2,0],[132.882,1,0.558],[133.569,0,0],[133.655,1,0],[133.827,0,0],[133.999,3,0],[134.085,2,0],[134.171,1,0],[134.256,0,0],[134.342,1,0],[134.514,0,0],[134.772,0,0],[134.858,1,0],[135.116,3,0],[135.287,3,0],[135.373,2,0],[135.459,1,0],[135.631,0,0],[135.717,1,0],[135.803,2,0],[135.889,3,0],[135.975,2,0],[136.233,3,0],[136.404,3,0],[136.49,2,0],[136.576,1,0],[136.662,0,0],[136.834,0,0],[136.92,1,0],[137.006,2,0],[137.092,3,0],[137.178,2,0],[137.264,1,0],[137.349,0,0],[137.521,3,0],[137.607,2,0],[137.693,1,0],[137.779,0,0],[137.865,1,0],[137.951,2,0],[138.037,3,0],[138.037,0,0],[138.209,0,0],[138.295,1,0],[138.38,2,0],[138.466,3,0],[138.552,2,0],[138.638,1,0],[138.724,0,0],[138.896,3,0],[138.982,2,0],[139.068,1,0.215],[139.411,3,0],[139.583,0,0],[139.669,1,0],[139.755,2,0],[140.099,1,0],[140.271,2,0],[140.614,1,0],[140.786,2,0],[140.958,3,0],[141.044,2,0],[141.13,1,0],[141.302,0,0],[141.473,1,0],[141.817,0,0],[141.989,0,0],[142.075,1,0],[142.161,2,0],[142.333,3,0],[142.419,2,0],[142.504,1,0],[142.59,0,0],[142.676,1,0],[142.762,2,0],[142.848,3,0],[143.02,0,0],[143.02,3,0],[143.106,1,0],[143.192,2,0],[143.278,3,0],[143.364,2,0],[143.45,1,0],[143.535,0,0],[143.707,3,0],[143.793,2,0],[143.965,0,0],[144.051,1,0],[144.137,2,0],[144.223,3,0],[144.395,3,0],[144.481,2,0],[144.566,1,0],[144.652,0,0],[144.738,1,0],[144.824,2,0],[144.91,3,0],[145.168,0,0],[145.254,1,0],[145.34,2,0],[145.426,3,0],[145.511,2,0],[145.597,1,0],[145.769,3,0],[145.769,0,0],[145.855,2,0],[145.941,1,0],[146.027,0,0],[146.113,1,0],[146.199,2,0],[146.285,3,0],[146.457,0,0],[146.542,1,0],[146.628,2,0],[146.714,3,0],[146.8,2,0],[146.886,1,0],[146.972,0,0],[147.144,3,0],[147.23,2,0],[147.402,0,0],[147.488,1,0],[147.573,2,0],[147.659,3,0],[147.831,3,0],[147.917,2,0],[148.089,0,0],[148.175,1,0],[148.261,2,0],[148.347,3,0],[148.347,0,0],[148.519,3,0],[148.604,2,0],[148.69,1,0],[148.776,0,0],[148.862,1,0],[148.948,2,0],[149.034,3,0],[149.206,0,0],[149.292,1,0],[149.464,3,0],[149.55,2,0],[149.635,1,0],[149.721,0,0],[149.893,0,0],[149.979,1,0],[150.237,3,0],[150.323,2,0],[150.409,1,0],[150.581,0,0],[150.666,1,0],[150.752,2,0],[150.924,3,0],[151.01,2,0],[151.096,1,0],[151.096,3,0],[151.268,0,0],[151.354,1,0],[151.44,2,0],[151.44,0,0],[151.612,3,0],[151.697,2,0],[151.783,1,0],[151.955,0,0],[152.041,1,0],[152.127,2,0],[152.127,0,0],[152.299,3,0],[152.385,2,0],[152.471,1,0],[152.471,3,0],[152.643,0,0],[152.728,1,0],[152.814,2,0],[152.814,0,0],[152.9,3,0],[152.986,2,0],[153.072,1,0],[153.33,3,0],[153.33,0,0],[153.416,2,0],[153.502,1,0],[153.588,0,0],[153.845,2,0],[153.845,1,0],[154.017,0,0],[154.103,1,0],[154.189,2,0],[154.275,3,0],[154.361,2,0],[154.447,1,0],[154.533,0,0],[154.619,1,0],[154.705,2,0],[154.79,3,0],[154.876,2,0],[154.962,1,0],[155.048,0,0],[155.134,1,0],[155.22,2,0],[155.392,3,0],[155.478,2,0]]};   // [segundo, carril, duración de la nota larga (0 = normal)]
+  // Dificultades: nombre y velocidad de caída (s que tarda una nota en bajar)
   const DIFICULTADES_PIANO = {
-    medium: { nombre: "Medium", cancion: "In The Pool (Chainsaw Man · Reze)", url: () => cfg.musicaPianoMedium, caida: 1.6, col: "#22c55e", cuerno: 0.6 },
-    hard: { nombre: "Hard", cancion: "Eulogy for the Ego", url: () => cfg.musicaPiano, caida: 1.05, col: "#f59e0b", cuerno: 0.6 },
-    insane: { nombre: "Insane", cancion: "Freedom Dive", url: () => cfg.musicaPianoInsane, caida: 0.75, col: "#ef4444", cuerno: 0.6 },
-  };   // cuerno: precisión mínima para ganarlo (null = no se gana en esa dificultad)
-  const PIANO_OFFSET = 0;                                    // ajuste fino (s): positivo si las notas llegan tarde
+    medium: { nombre: "Medium", caida: 1.6, col: "#22c55e", cuerno: 0.6 },
+    hard: { nombre: "Hard", caida: 1.05, col: "#f59e0b", cuerno: 0.6 },
+    insane: { nombre: "Insane", caida: 0.75, col: "#ef4444", cuerno: 0.6 },
+  };   // cuerno: precisión mínima para ganarlo
+  // Rolas. mapas: dificultad -> clave en BEATMAPS_PIANO (la misma clave guarda el récord) · reto: dificultad que ocupa
+  // en el modo Reto (las que no lo traen solo salen en juego libre) · ajuste: offset propio en segundos (positivo si
+  // las notas llegan tarde, negativo si llegan antes)
+  const ROLAS_PIANO = {
+    pool: { nombre: "In The Pool", detalle: "Chainsaw Man · Reze", url: () => cfg.musicaPianoMedium, mapas: { medium: "medium" }, reto: "medium", ajuste: 0 },
+    eulogy: { nombre: "Eulogy for the Ego", url: () => cfg.musicaPiano, mapas: { hard: "hard" }, reto: "hard", ajuste: 0 },
+    freedom: { nombre: "Freedom Dive", url: () => cfg.musicaPianoInsane, mapas: { insane: "insane" }, reto: "insane", ajuste: 0 },
+    soul: { nombre: "Soul Within Dreamcore", detalle: "7 Weeks & 3 Days", url: () => cfg.musicaPianoSoul, mapas: { medium: "soulMedium", hard: "soulHard", insane: "soulInsane" }, ajuste: 0 },
+    zelda: { nombre: "Zelda's Lullaby", detalle: "Ocarina of Time", url: () => cfg.musicaPianoZelda, mapas: { medium: "zeldaMedium", hard: "zeldaHard", insane: "zeldaInsane" }, ajuste: 0 },
+    nhelv: { nombre: "Nhelv", detalle: "Silentroom × 駿 · BOFU2017", url: () => cfg.musicaPianoNhelv, mapas: { medium: "nhelvMedium", hard: "nhelvHard", insane: "nhelvInsane" }, ajuste: 0 },
+  };
   const CLAVE_PIANO = "espacio.piano.v1";
   const pianoEst = Object.assign({ records: {} }, leer(CLAVE_PIANO, {}));
   pianoEst.records = pianoEst.records || {};
@@ -5447,15 +5597,19 @@ function montar(raiz, opciones = {}) {
     dlg.innerHTML = `<div class="ee-personaje">
       <div class="ee-personaje-cab"><h2 id="eePersTit">🎹 Piano del balcón</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <div class="ee-dg-cuerpo">
-        <p class="ee-ed-paso">Pulsa <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> cuando cada nota quede dentro del recuadro de la línea (en pantalla táctil, toca el carril). Si fallas muchas seguidas, pierdes. Las notas largas se mantienen presionadas hasta el final. El <b>Cuerno de guerra</b> sale en Hard (más de 80 % de precisión) o Insane (más de 70 %).</p>
+        <p class="ee-ed-paso">Pulsa <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> cuando cada nota quede dentro del recuadro de la línea (en pantalla táctil, toca el carril). Si fallas muchas seguidas, pierdes. Las notas largas se mantienen presionadas hasta el final. El <b>Cuerno de guerra</b> sale en el modo Reto, al terminar la rola con 60 % de precisión o más.</p>
         <div class="ee-dg-marco" style="max-width:440px"><canvas class="ee-piano-lienzo" width="440" height="520" aria-label="Juego de ritmo del piano"></canvas></div>
-        <div class="ee-cc-flechas ee-piano-difs" data-difs>${Object.entries(DIFICULTADES_PIANO).map(([id, d]) => `<button type="button" class="ee-ed-op" data-dif="${id}" style="border-color:${d.col}"><b style="color:${d.col}">${d.nombre}</b><br><small>${esc(d.cancion)}${pianoEst.records[id] ? ` · récord ${pianoEst.records[id].rango} ${(pianoEst.records[id].precision * 100).toFixed(1)} %` : ""}</small></button>`).join("")}</div>
+        <div class="ee-piano-menu" data-menu>
+          <div class="ee-cc-flechas ee-piano-modos">${[["reto", "🏆 Reto", "gana el Cuerno"], ["libre", "🎵 Juego libre", "escoge tu rola"]].map(([id, n, d]) => `<button type="button" class="ee-ed-op" data-modo="${id}"><b>${n}</b><br><small>${d}</small></button>`).join("")}</div>
+          <div class="ee-cc-flechas ee-piano-rolas">${Object.entries(ROLAS_PIANO).map(([id, r]) => `<button type="button" class="ee-ed-op" data-rola="${id}"><b>🎵 ${esc(r.nombre)}</b>${r.detalle ? `<br><small>${esc(r.detalle)}</small>` : ""}</button>`).join("")}</div>
+          <div class="ee-cc-flechas ee-piano-difs" data-difs></div>
+        </div>
         <p class="ee-juego-msj" data-msj role="status" aria-live="polite"></p>
       </div>
     </div>`;
-    const cv = dlg.querySelector("canvas"), g = cv.getContext("2d"), msj = dlg.querySelector("[data-msj]"), btn = dlg.querySelector("[data-difs]");
+    const cv = dlg.querySelector("canvas"), g = cv.getContext("2d"), msj = dlg.querySelector("[data-msj]"), btn = dlg.querySelector("[data-menu]"), difs = dlg.querySelector("[data-difs]");
     const W2 = cv.width, H2 = cv.height, LINEA = H2 - 80, X0 = 40, CW = (W2 - 80) / 4;
-    let dif = "hard", CAIDA = 1.25, MAPA = BEATMAPS_PIANO.hard, audioDe = null;
+    let modo = pianoEst.modo === "libre" ? "libre" : "reto", rola = ROLAS_PIANO[pianoEst.rola] ? pianoEst.rola : "soul", dif = "hard", clave = "", CAIDA = 1.25, MAPA = BEATMAPS_PIANO.hard;
     const TECLAS = ["d", "f", "j", "k"], COLORES = ["#f8fafc", "#60a5fa", "#60a5fa", "#f8fafc"];
     const VENT = { perfect: 0.05, great: 0.1, good: 0.15 };
     let notas, puntos, combo, maxCombo, salud, cuenta, estado = "intro", tInicio = 0, anim = 0, audio = null, sinAudio = false, juicio = null;
@@ -5468,16 +5622,32 @@ function montar(raiz, opciones = {}) {
       puntos = 0; combo = 0; maxCombo = 0; salud = 100; cuenta = { perfect: 0, great: 0, good: 0, miss: 0 }; juicio = null;
     };
     reiniciar();
-    const tiempo = () => (audio && !audio.paused && audio.currentTime > 0 ? audio.currentTime + PIANO_OFFSET : (performance.now() - tInicio) / 1000);
+    const rolaDeReto = d => Object.keys(ROLAS_PIANO).find(id => ROLAS_PIANO[id].reto === d);
+    const pintarMenu = () => {                                   // modo y rola marcados; dificultades con sus récords
+      const libre = modo === "libre";
+      btn.querySelectorAll("[data-modo]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modo === modo)));
+      btn.querySelectorAll("[data-rola]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rola === rola)));
+      btn.querySelector(".ee-piano-rolas").hidden = !libre;
+      difs.innerHTML = Object.entries(DIFICULTADES_PIANO).map(([id, D]) => {
+        const R = ROLAS_PIANO[libre ? rola : rolaDeReto(id)], k = R.mapas[id];
+        if (!k) return "";
+        const r = pianoEst.records[k], record = r ? `récord ${r.rango} ${(r.precision * 100).toFixed(1)} %` : "sin récord";
+        return `<button type="button" class="ee-ed-op" data-dif="${id}" style="border-color:${D.col}"><b style="color:${D.col}">${D.nombre}</b><br><small>${libre ? record : `${esc(R.nombre)} · ${record}`}</small></button>`;
+      }).join("");
+    };
+    pintarMenu();
+    const tiempo = () => (audio && !audio.paused && audio.currentTime > 0 ? audio.currentTime + ROLAS_PIANO[rola].ajuste : (performance.now() - tInicio) / 1000);
     const parar = () => { try { if (audio) { audio.pause(); audio.currentTime = 0; } } catch (e) { /* nada */ } pianoActivo = false; };
     const empezar = nueva => {
-      if (nueva !== dif || !MAPA) { dif = nueva; if (audio) { try { audio.pause(); } catch (e) { /* nada */ } } audio = null; sinAudio = false; }
-      const D = DIFICULTADES_PIANO[dif]; CAIDA = D.caida; MAPA = BEATMAPS_PIANO[dif];
+      if (modo === "reto") rola = rolaDeReto(nueva);
+      const R = ROLAS_PIANO[rola], k = R.mapas[nueva];
+      if (k !== clave) { clave = k; if (audio) { try { audio.pause(); } catch (e) { /* nada */ } } audio = null; sinAudio = false; }
+      dif = nueva; CAIDA = DIFICULTADES_PIANO[dif].caida; MAPA = BEATMAPS_PIANO[clave];
       reiniciar(); estado = "jugando"; pianoActivo = true; btn.hidden = true; msj.textContent = "";
       tInicio = performance.now() + 2000;                      // 2 s de cuenta regresiva
       if (!audio && !sinAudio) {
         try {
-          const url = D.url();
+          const url = R.url();
           audio = new Audio(new URL(url, document.baseURI).href);
           audio.addEventListener("error", () => { sinAudio = true; audio = null; msj.textContent = `No encontré la canción (${url}). Se juega sin música.`; }, sg);
           audio.addEventListener("ended", () => { if (estado === "jugando") terminar(true); }, sg);
@@ -5487,7 +5657,14 @@ function montar(raiz, opciones = {}) {
       setTimeout(() => { if (estado === "jugando" && audio) audio.play().catch(() => { sinAudio = true; }); }, 2000);
       cv.focus();
     };
-    btn.addEventListener("click", ev => { const d = ev.target.closest("[data-dif]"); if (d) empezar(d.dataset.dif); }, sg);
+    btn.addEventListener("click", ev => {
+      const m = ev.target.closest("[data-modo]"), r = ev.target.closest("[data-rola]"), d = ev.target.closest("[data-dif]");
+      if (d) return empezar(d.dataset.dif);
+      if (!m && !r) return;
+      if (m) { modo = pianoEst.modo = m.dataset.modo; rola = ROLAS_PIANO[pianoEst.rola] ? pianoEst.rola : "soul"; }
+      else rola = pianoEst.rola = r.dataset.rola;
+      escribir(CLAVE_PIANO, pianoEst); pintarMenu(); msj.textContent = ""; juicio = null; estado = "intro";
+    }, sg);
     const golpe = l => {
       presionadas[l] = performance.now();
       if (estado !== "jugando") return;
@@ -5538,16 +5715,16 @@ function montar(raiz, opciones = {}) {
         avisar("Fallaste demasiadas notas. ¡Inténtalo otra vez!");
         return;
       }
-      const rec = pianoEst.records[dif];
-      if (!rec || pts > rec.puntos) { pianoEst.records[dif] = { puntos: pts, rango: r, precision: p }; escribir(CLAVE_PIANO, pianoEst); }
+      const rec = pianoEst.records[clave];
+      if (!rec || pts > rec.puntos) { pianoEst.records[clave] = { puntos: pts, rango: r, precision: p }; escribir(CLAVE_PIANO, pianoEst); pintarMenu(); }
       let premio = "";
-      if (!accesorios.obtenidos.includes("cuerno")) {
+      if (modo === "reto" && !accesorios.obtenidos.includes("cuerno")) {
         const minimo = DIFICULTADES_PIANO[dif].cuerno;
-        if (minimo !== null && p >= minimo) {
+        if (p >= minimo) {
           accesorios.obtenidos.push("cuerno"); guardarAccesorios();
           premio = " ¡Obtuviste el Cuerno de guerra! Equípalo en «Personaje» y pulsa C para tocarlo.";
           avisar("¡Obtuviste: Cuerno de guerra!");
-        } else premio = minimo === null ? " (El Cuerno solo sale en Hard o Insane.)" : ` (Para el Cuerno en ${DIFICULTADES_PIANO[dif].nombre} necesitas ${Math.round(minimo * 100)} % de precisión o más.)`;
+        } else premio = ` (Para el Cuerno en ${DIFICULTADES_PIANO[dif].nombre} necesitas ${Math.round(minimo * 100)} % de precisión o más.)`;
       }
       msj.textContent = `${DIFICULTADES_PIANO[dif].nombre} · Rango ${r} · ${pts.toLocaleString("es-MX")} pts · Precisión ${(p * 100).toFixed(1)} % · Combo máx. ${maxCombo}.${premio}`;
       btn.hidden = false;
@@ -5634,11 +5811,11 @@ function montar(raiz, opciones = {}) {
         g.textAlign = "center"; g.font = "900 30px system-ui"; g.fillStyle = col; g.fillText(juicio.tipo.toUpperCase(), W2 / 2, LINEA - 60);
       }
       if (estado === "jugando" && t < 0) { g.textAlign = "center"; g.font = "900 54px system-ui"; g.fillStyle = "#f8fafc"; g.fillText(String(Math.ceil(-t)), W2 / 2, H2 / 2 - 40); }
-      if (estado === "intro") { g.textAlign = "center"; g.font = "700 16px system-ui"; g.fillStyle = "#cbd5e1"; g.fillText("Escoge una dificultad para empezar", W2 / 2, H2 / 2 - 40); }
+      if (estado === "intro") { g.textAlign = "center"; g.font = "700 16px system-ui"; g.fillStyle = "#cbd5e1"; g.fillText(modo === "libre" ? "Escoge rola y dificultad para empezar" : "Escoge una dificultad para empezar", W2 / 2, H2 / 2 - 40); }
       if (estado === "jugando" || estado === "fin") { g.textAlign = "center"; g.font = "800 12px system-ui"; g.fillStyle = DIFICULTADES_PIANO[dif].col; g.textBaseline = "alphabetic"; g.fillText(DIFICULTADES_PIANO[dif].nombre.toUpperCase(), W2 / 2, 22); }
       anim = requestAnimationFrame(cuadro);
     };
-    abrirDlg(dlg); btn.focus();
+    abrirDlg(dlg); btn.querySelector(`[data-modo="${modo}"]`).focus({ preventScroll: true });
     anim = requestAnimationFrame(cuadro);
   }
   /* ---------------- FISHING! Estanque de pipí del baño de la derecha ----------------
@@ -5666,7 +5843,7 @@ function montar(raiz, opciones = {}) {
     { id: "usb-linux", nombre: "USB con Linux instalado", r: "raro", ico: "💾", desc: "Tiene una distro que nadie conoce. Bootea a la primera." },
     { id: "feto-frank", nombre: "Feto de Frank", r: "legendario", ico: "🫙", desc: "Flotando en un frasco. Frank dice que no es suyo." },
     { id: "boletos-bjork", nombre: "Boletos para Björk", r: "legendario", ico: "🎟️", desc: "Primera fila. Mojados, pero válidos." },
-    { id: "termo-tecmilenio", nombre: "Termo de Tecmilenio", r: "legendario", ico: "🥤", desc: "Edición oficial. Todavía huele a café de la cafetería." },
+    { id: "termo-tecmilenio", nombre: "Termo de TETAS DEL MILENIO", r: "legendario", ico: "🥤", desc: "Edición oficial. Todavía huele a café de la cafetería." },
     { id: "balatas-pinter", nombre: "Balatas de Pinter 2007", r: "legendario", ico: "🛞", desc: "Originales de agencia. Nadie sabe qué es un Pinter." },
     { id: "termo-tec", nombre: "Termo del Tec de Monterrey", r: "mitico", ico: "🏆", desc: "El objeto más codiciado. Brilla con luz propia." },
   ];
@@ -5720,12 +5897,12 @@ function montar(raiz, opciones = {}) {
         c.fillStyle = "rgba(255,255,255,.45)"; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(-4 + (k % 3) * 4, -8 + Math.floor(k / 3) * 7, 1.1, 0, TAU); c.fill(); } c.restore(); } });
     o.alHablar = () => { darAccesorio("raqueta", true); dialogoPersonaje(el.dlgPersonaje, { nombre: "Raqueta de pádel", icono: "🏓", idTitulo: "eePersTit",
       paginas: ["*Hay una raqueta de pádel tirada junto al estanque. Huele a… mejor no pensarlo.*", ["🎁 Nuevo accesorio: Raqueta de pádel", "Póntela en «Personaje» → Accesorios y pulsa V para hacer parry (cada 30 s)."]] }); }; }
-  { const tx = (PL(5.8, 0.5)[0] + PL(6.9, 2.6)[0]) / 2, ty = PL(6.9, 2.6)[1] + 0.9;   // el Accesorio Ninja, en la cajuela del Tesla del CAPI (después de que Mayte lo aplastó)
+  { const tx = (PL(5.8, 0.5)[0] + PL(6.9, 2.6)[0]) / 2, ty = PL(6.9, 2.6)[1] + 0.9;   // el Accesorio Ninja, en la cajuela del Tesla del CAPI (después de que Mayrrano lo aplastó)
     const o = objetoInteractivo({ id: "obj-ninja-capi", nombre: "cajuela del Tesla", icono: "🥷", etiquetaAccion: "Revisar la", x: tx, y: ty, solido: [0, 0, 0, 0],
       visible: () => capiAplastado() && !accesorios.obtenidos.includes("ninja"),
       dibujar: o => { if (!o.visible()) return; const [px, py] = P(o.x, o.y - 0.5, 0.4), b = Math.sin(performance.now() / 250) * 2; c.font = "18px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✨", px, py + b); } });
     o.alHablar = () => { darAccesorio("ninja", true); dialogoPersonaje(el.dlgPersonaje, { nombre: "Tesla del CAPI", icono: "🥷", idTitulo: "eePersTit",
-      paginas: ["*La cajuela del Tesla quedó abierta después del aplastón de Mayte.*", "*Entre cables y un cupón vencido hay una banda negra de ninja…*", "CAPI (desde el suelo): «…compare… eso es mío…»",
+      paginas: ["*La cajuela del Tesla quedó abierta después del aplastón de Mayrrano.*", "*Entre cables y un cupón vencido hay una banda negra de ninja…*", "CAPI (desde el suelo): «…compare… eso es mío…»",
         ["🎁 Nuevo accesorio: Accesorio Ninja del CAPI", "Cada 20 s te protege de un ataque (no te quita vida) y te da 1 s de invulnerabilidad."]] }); }; }
 
   // Pececitos en pixel art (cuadrícula de colores); se dibujan en el lienzo chico del minijuego
@@ -5907,7 +6084,7 @@ function montar(raiz, opciones = {}) {
     anim = requestAnimationFrame(cuadro);
   }
   /* ---------------- LA BÚSQUEDA DEL CUPÓN 2x1 LEGENDARIO (Don Carlos) ----------------
-     Don Carlos está sentado en una banca del patio. Le compras una torta de jamón (OXXO) y luego te manda a buscar
+     Don Carlos está sentado en una banca del patio. Le compras una torta de jamón (Loxo) y luego te manda a buscar
      una promoción de buffet 2x1 por toda la escuela: cada lugar da una pista inútil hasta llegar al Coliseo.
      Al final se queda para siempre afuera del Coliseo, comiendo otra torta. */
   const carlosHecha = () => Misiones.estado.completadas.includes("cupon2x1");
@@ -5917,7 +6094,7 @@ function montar(raiz, opciones = {}) {
     id: "npc-carlos", nombre: "Don Carlos", apariencia: AP_CARLOS,
     paginas: () => carlosHecha()
       ? ["*Don Carlos le da una mordida a otra torta de jamón*", "Oye, creo que bajé otros 0.2 gramos.", "Hoy sí voy a hacer ejercicio. Bueno, mañana.",
-         "¿No has visto a Mayte? Creo que está comiendo demasiado.", "(Esta torta no cuenta, estoy en déficit calórico.)"]
+         "¿No has visto a Mayrrano? Creo que está comiendo demasiado.", "(Esta torta no cuenta, estoy en déficit calórico.)"]
       : ["*revisa su celular*", "Uff, qué calor. Ni ganas de caminar."],
   };
   const NPC_CARLOS = npcHablante({ ...DEF_CARLOS, x: 20.8, y: 30.4 });                 // patio, en su banca
@@ -5973,7 +6150,7 @@ function montar(raiz, opciones = {}) {
     NPC_CARLOS.alHablar = () => {
       if (!Misiones.esperando("carlos-torta")) return normal();
       const base = { nombre: "Don Carlos", apariencia: AP_CARLOS, idTitulo: "eePersTit" };
-      if (!(inventario.comida.torta > 0)) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["¿Y mi torta?", "(Cómprala en el OXXO del primer piso.)"] });
+      if (!(inventario.comida.torta > 0)) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["¿Y mi torta?", "(Cómprala en el Loxo del primer piso.)"] });
       inventario.comida.torta--; if (inventario.comida.torta <= 0) delete inventario.comida.torta; guardarInventario();
       Misiones.hablo("carlos-torta"); const p = Misiones._pendiente || []; Misiones._pendiente = null;
       dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p });
@@ -5985,9 +6162,9 @@ function montar(raiz, opciones = {}) {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Don Carlos", apariencia: AP_CARLOS, idTitulo: "eePersTit", npcId: "npc-carlos" });   // ya se puede entregar
     };
   }
-  /* ---------------- EL 2x1 QUE HIZO TEMBLAR LA ESCUELA (Mayte) ----------------
-     Mayte te sigue por la escuela (cada paso hace temblar la cámara, deja ondas en el piso y suena pesado; los
-     NPC cercanos comentan). El CAPI pide ayuda para entrar al Tecmi, Mayte lo aplasta y suelta la Llave del
+  /* ---------------- EL 2x1 QUE HIZO TEMBLAR LA ESCUELA (Mayrrano) ----------------
+     Mayrrano te sigue por la escuela (cada paso hace temblar la cámara, deja ondas en el piso y suena pesado; los
+     NPC cercanos comentan). El CAPI pide ayuda para entrar al Tecmi, Mayrrano lo aplasta y suelta la Llave del
      Coliseo. Don Carlos se une en la entrada; en la arena tocan la estatua y despierta el Guardián del Banquete. */
   const mayteActiva = () => !!Misiones.estado.activas.mayte2x1;
   const mayteHecha = () => Misiones.estado.completadas.includes("mayte2x1");
@@ -5996,10 +6173,10 @@ function montar(raiz, opciones = {}) {
   const carlosAcompana = () => mayteActiva() && Misiones.objetivoListo("mayte2x1", 4) && !Misiones.completa("mayte2x1");
   // "casa" (pasillo del primer piso) · "sigue" (te acompaña) · "arena" (al final, en el Coliseo con Don Carlos)
   const mayteFase = () => mayteHecha() || mayteListaParaEntregar() ? "arena" : mayteActiva() ? "sigue" : "casa";
-  const AP_MAYTE = { nombre: "Mayte", piel: PIEL[2], pelo: "#3b2416", peinado: "largo", ropa: "#ec4899", pantalon: "#1f2937", accesorio: "ninguno", gordo: 1.8 };
+  const AP_MAYTE = { nombre: "Mayrrano", piel: PIEL[2], pelo: "#3b2416", peinado: "largo", ropa: "#ec4899", pantalon: "#1f2937", accesorio: "ninguno", gordo: 1.8 };
   const MAYTE_CASA = PL(12.4, 27.6), MAYTE_ARENA = [COL_CX - 2.2, PF.y1 - 4.2], CARLOS_ARENA = [COL_CX + 2.2, PF.y1 - 4.2];
   const DEF_MAYTE = {
-    id: "npc-mayte", nombre: "Mayte", apariencia: AP_MAYTE,
+    id: "npc-mayte", nombre: "Mayrrano", apariencia: AP_MAYTE,
     paginas: () => mayteHecha()
       ? ["El sábado vamos al buffet con mis abuelos. Don Carlos dice que se apunta.", "Oye, ¿y si el Guardián tenía un 2x1 escondido?", "¡Ay, ya sé! Vamos a Costco y luego a Plaza Cumbres."]
       : ["*habla por teléfono*", "…sí, abue, el domingo vamos al buffet. Sí. Sí. Te quiero. Bye."],
@@ -6007,7 +6184,7 @@ function montar(raiz, opciones = {}) {
   const NPC_MAYTE = npcHablante({ ...DEF_MAYTE, x: MAYTE_CASA[0], y: MAYTE_CASA[1] });
   const NPC_MAYTE_ARENA = npcHablante({ ...DEF_MAYTE, x: MAYTE_ARENA[0], y: MAYTE_ARENA[1] });
   const NPC_CARLOS_ARENA = npcHablante({ ...DEF_CARLOS, x: CARLOS_ARENA[0], y: CARLOS_ARENA[1],
-    paginas: ["Mayte y yo ya tenemos plan: buffet el sábado, Costco el domingo.", "Pero caminando, ¿eh? Por el ejercicio.", "*saca otra torta de jamón*"] });
+    paginas: ["Mayrrano y yo ya tenemos plan: buffet el sábado, Costco el domingo.", "Pero caminando, ¿eh? Por el ejercicio.", "*saca otra torta de jamón*"] });
   NPC_MAYTE.visible = () => mayteFase() === "casa";
   NPC_MAYTE_ARENA.visible = () => mayteFase() === "arena";
   NPC_CARLOS_ARENA.visible = mayteHecha;
@@ -6017,11 +6194,11 @@ function montar(raiz, opciones = {}) {
     dibujarAvatar(c, AP_MAYTE, { x: px, y: py, dir: "down" });
     rr(c, px + 9, py - 44, 5, 9, 1.5, "#111827");
     c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    const w = c.measureText("Mayte").width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Mayte", px, py - 57.5);
+    const w = c.measureText("Mayrrano").width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Mayrrano", px, py - 57.5);
     marcaMision("npc-mayte", px, py);
     return true;
   };
-  // --- Acompañantes: Mayte (y Don Carlos) te siguen; sus pasos hacen temblar la escuela
+  // --- Acompañantes: Mayrrano (y Don Carlos) te siguen; sus pasos hacen temblar la escuela
   const seguidor = (x, y) => ({ x, y, dir: "down", mov: false, paso: 0, pasoT: 0 });
   const segMayte = seguidor(MAYTE_CASA[0], MAYTE_CASA[1]), segCarlos = seguidor(MAYTE_CASA[0], MAYTE_CASA[1]);
   let temblorEvento = 0, temblorDialogo = 0, salto = null, polvo = [];
@@ -6059,7 +6236,7 @@ function montar(raiz, opciones = {}) {
     for (let i = burbujas.length - 1; i >= 0; i--) if (ahora > burbujas[i].hasta) burbujas.splice(i, 1);
     for (let i = polvo.length - 1; i >= 0; i--) if (ahora - polvo[i].t0 > 1400) polvo.splice(i, 1);
     if (mayteFase() !== "sigue") return;
-    if (salto) {                                                        // Mayte salta sobre el CAPI
+    if (salto) {                                                        // Mayrrano salta sobre el CAPI
       const p = Math.min(1, (ahora - salto.t0) / 650);
       segMayte.x = salto.x0 + (salto.x1 - salto.x0) * p; segMayte.y = salto.y0 + (salto.y1 - salto.y0) * p; segMayte.alto = Math.sin(p * Math.PI) * 2.6;
       if (p >= 1) { segMayte.alto = 0; const fin = salto.fin; salto = null; fin(); }
@@ -6070,13 +6247,13 @@ function montar(raiz, opciones = {}) {
     else { segCarlos.x = segMayte.x; segCarlos.y = segMayte.y; }
     // comentarios: al cambiar de zona y de etapa, y de vez en cuando mientras caminan
     const zona = nombreZona(jug.x, jug.y);
-    if (zona !== zonaMayte) { if (zonaMayte !== null && ZONAS_MAYTE[zona]) avisar(`Mayte: «${ZONAS_MAYTE[zona]}»`); zonaMayte = zona; }
+    if (zona !== zonaMayte) { if (zonaMayte !== null && ZONAS_MAYTE[zona]) avisar(`Mayrrano: «${ZONAS_MAYTE[zona]}»`); zonaMayte = zona; }
     const m = MISIONES.mayte2x1, etapa = m.objetivos.findIndex((_, i) => !Misiones.objetivoListo("mayte2x1", i));
     if (etapa !== etapaMayte) {
-      if (etapaMayte !== -1 && etapa === 3) setTimeout(() => avisar("Mayte: «¡OYE! Creo que el CAPI sabe dónde está la promoción. Vamos al estacionamiento.»"), 1500);
+      if (etapaMayte !== -1 && etapa === 3) setTimeout(() => avisar("Mayrrano: «¡OYE! Creo que el CAPI sabe dónde está la promoción. Vamos al estacionamiento.»"), 1500);
       etapaMayte = etapa;
     }
-    if (segMayte.mov && ahora > charlaEn) { charlaEn = ahora + 22000 + Math.random() * 10000; if (charlaEn > 0 && ahora > 5000) avisar(`Mayte: «${CHARLA_MAYTE[Math.floor(Math.random() * CHARLA_MAYTE.length)]}»`); }
+    if (segMayte.mov && ahora > charlaEn) { charlaEn = ahora + 22000 + Math.random() * 10000; if (charlaEn > 0 && ahora > 5000) avisar(`Mayrrano: «${CHARLA_MAYTE[Math.floor(Math.random() * CHARLA_MAYTE.length)]}»`); }
     if (segMayte.mov && ahora > burbujaEn) {                            // los NPC cercanos voltean y comentan
       burbujaEn = ahora + 4500 + Math.random() * 3500;
       const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && !["npc-mayte", "npc-carlos"].includes(n.id) && Math.hypot(n.x - segMayte.x, n.y - segMayte.y) < 7);
@@ -6115,7 +6292,7 @@ function montar(raiz, opciones = {}) {
       const w = c.measureText(nombre).width + 12; rr(c, px - w / 2, py - 66 - alto, w, 16, 8, color); c.fillStyle = "#fff"; c.fillText(nombre, px, py - 57.5 - alto);
     } });
     if (carlosAcompana()) dibujaSeg(segCarlos, AP_CARLOS, "Don Carlos", "rgba(7,48,31,.86)");
-    dibujaSeg(segMayte, AP_MAYTE, "Mayte", "rgba(157,23,77,.9)");
+    dibujaSeg(segMayte, AP_MAYTE, "Mayrrano", "rgba(157,23,77,.9)");
   }
   // --- El CAPI: queda aplastado después del evento
   const dibujarCapiAntes = NPC_CAPI.dibujar;
@@ -6131,11 +6308,11 @@ function montar(raiz, opciones = {}) {
     NPC_CAPI.alHablar = () => {
       const base = { nombre: "El CAPI", apariencia: NPC_CAPI.apariencia, idTitulo: "eePersTit" };
       if (Misiones.esperando("capi-mayte")) return dialogoPersonaje(el.dlgPersonaje, { ...base,
-        paginas: ["*El CAPI está recargado en su Tesla*", "CAPI: «¡COMPARE! ¿Qué hacen por acá?»", "Mayte: «Oye, ¿no has visto una promoción de buffet 2x1?»",
-          "CAPI: «¡CLARO QUE SÍ, COMPARE!»", "CAPI: «De hecho, tengo algo relacionado con eso en la cajuela de mi Tesla.»", "Mayte: «¡¿EN SERIO?! ¡DÁMELO!»",
-          "CAPI: «Tranquila, compare. Primero necesito un favor.»", "CAPI: «Mira, compare, necesito que me ayudes a entrar al Tecmi.»",
+        paginas: ["*El CAPI está recargado en su Tesla*", "CAPI: «¡COMPARE! ¿Qué hacen por acá?»", "Mayrrano: «Oye, ¿no has visto una promoción de buffet 2x1?»",
+          "CAPI: «¡CLARO QUE SÍ, COMPARE!»", "CAPI: «De hecho, tengo algo relacionado con eso en la cajuela de mi Tesla.»", "Mayrrano: «¡¿EN SERIO?! ¡DÁMELO!»",
+          "CAPI: «Tranquila, compare. Primero necesito un favor.»", "CAPI: «Mira, compare, necesito que me ayudes a entrar a TETAS DEL MILENIO.»",
           "CAPI: «Me expulsaron por andar acosando chavas de prepa.»", "CAPI: «¡Pero yo ya cambié, COMPARE!»", "CAPI: «Nomás necesito que me ayudes a conseguir una oportunidad.»",
-          "Mayte: «¿QUÉ?»", "Mayte: «¿Todavía quieres que te ayudemos después de lo que acabas de decir?»", "CAPI: «¡COMPARE, ESPERA!»"],
+          "Mayrrano: «¿QUÉ?»", "Mayrrano: «¿Todavía quieres que te ayudemos después de lo que acabas de decir?»", "CAPI: «¡COMPARE, ESPERA!»"],
         botones: [{ texto: "…uh oh", accion: "mayteFuria" }] });
       if (capiAplastado() && !Misiones.esperando("foto-capi") && !Misiones.esperando("capi-promo") && !Misiones.estadoNpc("npc-capi"))
         return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*sigue en el suelo, con la forma de una lonja*", "…compare."] });
@@ -6149,10 +6326,10 @@ function montar(raiz, opciones = {}) {
       flashFoto(); temblorEvento = 30; polvo.push({ x: NPC_CAPI.x, y: NPC_CAPI.y, t0: performance.now() });
       sonidoPisada(true); setTimeout(() => sonidoPisada(true), 90); sonidoTono(60, 0.5);
       Misiones.hablo("capi-mayte"); Misiones._pendiente = null;
-      setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayte", apariencia: AP_MAYTE, idTitulo: "eePersTit",
+      setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayrrano", apariencia: AP_MAYTE, idTitulo: "eePersTit",
         paginas: ["*La pantalla se pone blanca. Una nube de polvo. Un golpe enorme.*", "CAPI: «C-COMPA... RE...»", "*El CAPI queda aplastado en el suelo.*",
-          "Mayte: «Ay, perdón. Se me pasó la mano.»", ["*Encuentras algo en el suelo, junto al CAPI*", "🔑 Objeto conseguido: Llave del Coliseo", "Objeto clave · Permite abrir la entrada del Coliseo."],
-          "Mayte: «¡MIRA! ¡Una llave!»", "Mayte: «Debe ser del Coliseo. ¡Vamos a ver qué hay ahí!»"] }), 900);
+          "Mayrrano: «Ay, perdón. Se me pasó la mano.»", ["*Encuentras algo en el suelo, junto al CAPI*", "🔑 Objeto conseguido: Llave del Coliseo", "Objeto clave · Permite abrir la entrada del Coliseo."],
+          "Mayrrano: «¡MIRA! ¡Una llave!»", "Mayrrano: «Debe ser del Coliseo. ¡Vamos a ver qué hay ahí!»"] }), 900);
     } };
   }
   // --- Don Carlos en la entrada del Coliseo se une al grupo
@@ -6163,10 +6340,10 @@ function montar(raiz, opciones = {}) {
       Misiones.hablo("carlos-mayte"); Misiones._pendiente = null;
       segCarlos.x = NPC_CARLOS_COLISEO.x; segCarlos.y = NPC_CARLOS_COLISEO.y;
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Don Carlos", apariencia: AP_CARLOS, idTitulo: "eePersTit",
-        paginas: ["*Don Carlos está sentada en su banca de siempre*", "Don Carlos: «¡Mayte! ¡Qué gusto verte!»", "Mayte: «¡Don Carlos! ¿Qué haces aquí?»",
-          "Don Carlos: «Pues aquí, caminando un poquito. Ya bajé otros 0.2 gramos.»", "Mayte: «¡Ay, qué bueno! Yo también estoy intentando cuidarme.»",
-          "Don Carlos: «¿Y cómo van tus visitas al buffet con tus abuelos?»", "Mayte: «¡Muy bien! Todas las semanas vamos. Aunque ahora andamos buscando una promoción 2x1.»",
-          "Don Carlos: «¡¿UNA PROMOCIÓN 2X1?!»", "Mayte: «¡SÍ! ¡Y creemos que está adentro del Coliseo!»", "Don Carlos: «¡PUES VAMOS!»",
+        paginas: ["*Don Carlos está sentada en su banca de siempre*", "Don Carlos: «¡Mayrrano! ¡Qué gusto verte!»", "Mayrrano: «¡Don Carlos! ¿Qué haces aquí?»",
+          "Don Carlos: «Pues aquí, caminando un poquito. Ya bajé otros 0.2 gramos.»", "Mayrrano: «¡Ay, qué bueno! Yo también estoy intentando cuidarme.»",
+          "Don Carlos: «¿Y cómo van tus visitas al buffet con tus abuelos?»", "Mayrrano: «¡Muy bien! Todas las semanas vamos. Aunque ahora andamos buscando una promoción 2x1.»",
+          "Don Carlos: «¡¿UNA PROMOCIÓN 2X1?!»", "Mayrrano: «¡SÍ! ¡Y creemos que está adentro del Coliseo!»", "Don Carlos: «¡PUES VAMOS!»",
           ["*Don Carlos se une al grupo. Ahora tienes dos acompañantes.*", "(La escuela tiembla todavía más cuando caminan juntos.)"]],
         botones: [{ texto: "🔑 Abrir el Coliseo", accion: "mayteEntrar" }] });
     };
@@ -6181,7 +6358,7 @@ function montar(raiz, opciones = {}) {
       if (enemigos.some(e => e.esGuardian)) return;
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Estatua de invocación", icono: "🗿", idTitulo: "eePersTit",
         paginas: [["*Una enorme estatua con símbolos extraños. Tiene una inscripción:*", "«AQUELLOS QUE BUSQUEN EL BANQUETE ETERNO DESPERTARÁN AL GUARDIÁN.»"],
-          "Mayte: «Oigan, ¿y esa estatua?»", "Don Carlos: «Parece que tiene algo escrito.»", "Mayte: «¿Y si la tocamos?»", "Don Carlos: «¡Pues dale!»"],
+          "Mayrrano: «Oigan, ¿y esa estatua?»", "Don Carlos: «Parece que tiene algo escrito.»", "Mayrrano: «¿Y si la tocamos?»", "Don Carlos: «¡Pues dale!»"],
         botones: [{ texto: "✋ Tocar la estatua", accion: "mayteInvocar" }] });
     };
   }
@@ -6196,9 +6373,9 @@ function montar(raiz, opciones = {}) {
     setTimeout(() => {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "El Guardián del Banquete", icono: "🍽️", idTitulo: "eePersTit",
         paginas: ["*La estatua comienza a agrietarse. El suelo tiembla tanto que todos pierden el equilibrio.*",
-          "Don Carlos: «Oye... creo que esto no era una promoción.»", "Mayte: «¡¿QUÉ ESTÁ PASANDO?!»", "Don Carlos: «¡MAYTE, CREO QUE DESPERTAMOS ALGO!»",
+          "Don Carlos: «Oye... creo que esto no era una promoción.»", "Mayrrano: «¡¿QUÉ ESTÁ PASANDO?!»", "Don Carlos: «¡MAYRRANO, CREO QUE DESPERTAMOS ALGO!»",
           ["JEFE DESPERTADO", "EL GUARDIÁN DEL BANQUETE"],
-          "Guardián: «¿QUIÉNES SON LOS INSOLENTES QUE HAN INTERRUMPIDO MI DESCANSO?»", "Mayte: «Nosotros nada más veníamos por una promoción...»",
+          "Guardián: «¿QUIÉNES SON LOS INSOLENTES QUE HAN INTERRUMPIDO MI DESCANSO?»", "Mayrrano: «Nosotros nada más veníamos por una promoción...»",
           "Don Carlos: «¿No tendrá un 2x1?»", "Guardián: «¡¡¡AHORA PAGARÁN POR DESPERTARME!!!»"],
         botones: [{ texto: "⚔️ ¡Combate!", accion: "guardianPelear" }] });
       oscuro.classList.remove("ee-oscuro--on");
@@ -6313,46 +6490,46 @@ function montar(raiz, opciones = {}) {
       }
     } }));
   }
-  // --- Diálogos nuevos de los NPC mientras Mayte te acompaña (la escuela retumba)
+  // --- Diálogos nuevos de los NPC mientras Mayrrano te acompaña (la escuela retumba)
   const LINEAS_CON_MAYTE = {
-    "npc-banos": ["¡MAYTE! ¿Qué onda? Ya decía yo que estaba retumbando mi salón.", "Mayte: «¡Gabo! ¿Todavía vas a la promo 2x1 de los martes?»",
-      "Gabo: «Obvio, si ahí nos vemos cada semana. Somos compas.»", "*Gabo se acerca a ti y te susurra*", "Gabo: «¿Ves? Te dije que la conocía.»"],
-    "npc-carlos": ["*Don Carlos mira a Mayte de arriba abajo*", "Don Carlos: «Mira nada más quién viene haciendo temblar el patio…»",
-      "Mayte: «Hola, Don Carlos. ¿Ya bajó sus 0.5 gramos?»", "Don Carlos: «0.7, para que sepas. Yo me estoy inyectando, ¿y tú qué?»",
-      "Don Carlos: «Aquí la más grande de la escuela soy yo, ¿eh? No me vengas a quitar el puesto.»", "Mayte: «Ay, ni compito. Yo ya gané.»",
-      "Don Carlos: «¡¿PERDÓN?! ¡Yo me como dos tortas en lo que tú abres el refri!»", "Mayte: «Yo me como el refri.»", "*Las dos se quedan viendo fijamente. El piso tiembla un poquito.*"],
-    "npc-glazer": ["Bro… ¿sentiste eso? Se movieron todos los discos de la Smith.", "Mayte: «Hola. ¿Aquí regalan proteína?»", "Glazer: «Se vende, bro. Y no te la recomiendo… por razones legales.»"],
-    "npc-gimnasio": ["¡ALTO! ¿Quién está haciendo sentadillas sin permiso? ¡Todo el gimnasio está temblando!", "Mayte: «Nomás vine a ver, profe.»",
-      "Coach: «Pues ya que viniste: tres series de doce. ¡ARRIBA!»", "Mayte: «Mejor mañana.»", "Coach: «…eso dicen todos.»"],
-    "npc-hormiga": ["*la laptop de Hormiga brinca del piso*", "¡OYE! Se me movió el render. Voy a tener que empezar de nuevo.", "Mayte: «¿Eres youtuber? ¡Mi abuelito ve YouTube!»", "Hormiga: «…gracias, supongo.»"],
-    "npc-sala": ["Shh… aquí se estudia. Y se estudia SIN TEMBLOR.", "Mayte: «Perdón, perdón, camino de puntitas.»", "*BUM. BUM. BUM.*", "Franc: «…¿eso fue de puntitas?»"],
-    "npc-tavo": ["¡Ese beat! ¿Quién está marcando el bombo? Boom… boom…", "Mayte: «Soy yo caminando.»", "Tavo: «Te voy a samplear. Vas a salir en mi álbum de lo-fi.»"],
-    "npc-capi": ["¡COMPARE! ¿Fue un temblor? ¡Mi Tesla tiene alarma de sismos, compare!", "Mayte: «Hola. Bonito carro.»", "CAPI: «¡GRACIAS, COMPARE! Nomás no te recargues en él, por favor.»"],
-    "npc-jp-barbero": ["Hermano, aguas, que se me mueve la navaja… ¿quién viene contigo?", "Mayte: «Hola, ¿cortan pelo de mujer?»", "JP: «Claro, pero quieta, ¿eh? Con tantito que tiembles te hago un fade sin querer.»"],
-    "npc-jp": ["¿Qué fue eso, hermano? Pensé que se había despertado el Centinela.", "Mayte: «Hola, JP.»", "JP: «Ah, eras tú. Todo bien, todo bien.»"],
-    "npc-rexi": ["*Rexi se esconde detrás de una bolsa de basura*", "¿Y ese temblor? ¿Ya vienen por mí otra vez?", "Mayte: «Huele raro aquí.»", "Rexi: «…sí, perdón.»"],
-    "npc-chinchin": ["¡Ay! Se me salió la línea del dibujo. ¿Quién está saltando?", "Mayte: «¿Lees manhwas? ¡A mí me gustan los de cocina!»",
+    "npc-banos": ["¡MAYRRANO! ¿Qué onda? Ya decía yo que estaba retumbando mi salón.", "Mayrrano: «¡Gaby! ¿Todavía vas a la promo 2x1 de los martes?»",
+      "Gaby: «Obvio, si ahí nos vemos cada semana. Somos compas.»", "*Gaby se acerca a ti y te susurra*", "Gaby: «¿Ves? Te dije que la conocía.»"],
+    "npc-carlos": ["*Don Carlos mira a Mayrrano de arriba abajo*", "Don Carlos: «Mira nada más quién viene haciendo temblar el patio…»",
+      "Mayrrano: «Hola, Don Carlos. ¿Ya bajó sus 0.5 gramos?»", "Don Carlos: «0.7, para que sepas. Yo me estoy inyectando, ¿y tú qué?»",
+      "Don Carlos: «Aquí la más grande de la escuela soy yo, ¿eh? No me vengas a quitar el puesto.»", "Mayrrano: «Ay, ni compito. Yo ya gané.»",
+      "Don Carlos: «¡¿PERDÓN?! ¡Yo me como dos tortas en lo que tú abres el refri!»", "Mayrrano: «Yo me como el refri.»", "*Las dos se quedan viendo fijamente. El piso tiembla un poquito.*"],
+    "npc-glazer": ["Bro… ¿sentiste eso? Se movieron todos los discos de la Smith.", "Mayrrano: «Hola. ¿Aquí regalan proteína?»", "Glazer: «Se vende, bro. Y no te la recomiendo… por razones legales.»"],
+    "npc-gimnasio": ["¡ALTO! ¿Quién está haciendo sentadillas sin permiso? ¡Todo el gimnasio está temblando!", "Mayrrano: «Nomás vine a ver, profe.»",
+      "Coach: «Pues ya que viniste: tres series de doce. ¡ARRIBA!»", "Mayrrano: «Mejor mañana.»", "Coach: «…eso dicen todos.»"],
+    "npc-hormiga": ["*la laptop de Hormiga brinca del piso*", "¡OYE! Se me movió el render. Voy a tener que empezar de nuevo.", "Mayrrano: «¿Eres youtuber? ¡Mi abuelito ve YouTube!»", "Hormiga: «…gracias, supongo.»"],
+    "npc-sala": ["Shh… aquí se estudia. Y se estudia SIN TEMBLOR.", "Mayrrano: «Perdón, perdón, camino de puntitas.»", "*BUM. BUM. BUM.*", "Franky: «…¿eso fue de puntitas?»"],
+    "npc-tavo": ["¡Ese beat! ¿Quién está marcando el bombo? Boom… boom…", "Mayrrano: «Soy yo caminando.»", "Tavo: «Te voy a samplear. Vas a salir en mi álbum de lo-fi.»"],
+    "npc-capi": ["¡COMPARE! ¿Fue un temblor? ¡Mi Tesla tiene alarma de sismos, compare!", "Mayrrano: «Hola. Bonito carro.»", "CAPI: «¡GRACIAS, COMPARE! Nomás no te recargues en él, por favor.»"],
+    "npc-jp-barbero": ["Hermano, aguas, que se me mueve la navaja… ¿quién viene contigo?", "Mayrrano: «Hola, ¿cortan pelo de mujer?»", "JP: «Claro, pero quieta, ¿eh? Con tantito que tiembles te hago un fade sin querer.»"],
+    "npc-jp": ["¿Qué fue eso, hermano? Pensé que se había despertado el Centinela.", "Mayrrano: «Hola, JP.»", "JP: «Ah, eras tú. Todo bien, todo bien.»"],
+    "npc-rexi": ["*Rexi se esconde detrás de una bolsa de basura*", "¿Y ese temblor? ¿Ya vienen por mí otra vez?", "Mayrrano: «Huele raro aquí.»", "Rexi: «…sí, perdón.»"],
+    "npc-chinchin": ["¡Ay! Se me salió la línea del dibujo. ¿Quién está saltando?", "Mayrrano: «¿Lees manhwas? ¡A mí me gustan los de cocina!»",
       "Chin-Chin: «¿De comida? Te recomiendo uno buenísimo. Pero no me tiembles cerca de la tablet, porfa.»"],
-    "npc-brandon": ["*Brandon sigue estirando, de lado, sin darse cuenta de nada*", "¿Qué onda? ¿Está temblando o soy yo?", "Mayte: «¡Hola! Qué güero estás.»",
+    "npc-brandon": ["*Brandon sigue estirando, de lado, sin darse cuenta de nada*", "¿Qué onda? ¿Está temblando o soy yo?", "Mayrrano: «¡Hola! Qué güero estás.»",
       "Brandon: «Eso me dicen. Hay unos vatos bien raros que también me lo dicen.»"],
-    "npc-marshmello": ["¡ESPERA! ¿Esto es un sismo? ¡Voy a hacer un live!", "Mayte: «¿Me sacas en tu historia?»", "Marshmello: «Obvio: “Sobreviviendo al terremoto con mi compa 🫨 #Fuerza”.»"],
-    "npc-buscador": ["¿Sientes eso, hermano? La tierra tiembla… el Güero se acerca.", "Mayte: «No, soy yo.»", "El Buscador: «…anotado. El Güero se manifiesta a través de ella.»"],
-    "npc-profeta": ["¡LA TIERRA TIEMBLA! ¡ES UNA SEÑAL! ¡LO VI EN MIS SUEÑOS!", "Mayte: «¿Soñaste conmigo?»", "El Profeta: «…soñé con una botella de agua. Pero tú también cuentas.»"],
-    "npc-iluminado": ["¡Lo sabía! ¡El Güero llega con terremotos!", "Mayte: «Hola. ¿Quién es el Güero?»", "El Iluminado: «Shhh. Aún no eres digna.»"],
-    "npc-david": ["*se le cae el control*", "¡IIIIIEEEEEUUUU! ¡ME TIRASTE DE LA PISTA! Iba en primer lugar…", "Mayte: «¿Juegas Mario Kart? Yo siempre agarro a Bowser.»", "David Pro: «…obvio.»"],
-    "npc-richie": ["¡Qué onda, hermano! ¿Quién es tu amiga? ¿Y por qué se está moviendo el piso?", "Mayte: «Hola, soy Mayte.»",
-      "Richie: «¡Mucho gusto, Mayte! Cualquier amiga de mi compa es amiga mía. Cuídense del temblor, ¿eh?»"],
-    "npc-erick": ["*Erick se quita los audífonos*", "¿Fue un creeper? Sonó como explosión.", "Mayte: «No, fui yo.»", "Erick: «…pues casi me explota la base.»"],
-    "npc-checo-hv": ["Shhh… nos van a descubrir con tanto ruido.", "Mayte: «¿Descubrir qué?»", "Checo: «Nada. Aquí no pasa nada. Váyanse.»"],
-    "npc-pau-hv": ["¿Quién trae tanto escándalo? Esto es Mensajería, no un antro.", "Mayte: «Perdón, ¿aquí venden algo?»", "Pau: «No. Bueno… depende.»"],
+    "npc-marshmello": ["¡ESPERA! ¿Esto es un sismo? ¡Voy a hacer un live!", "Mayrrano: «¿Me sacas en tu historia?»", "Marshmello: «Obvio: “Sobreviviendo al terremoto con mi compa 🫨 #Fuerza”.»"],
+    "npc-buscador": ["¿Sientes eso, hermano? La tierra tiembla… el Güero se acerca.", "Mayrrano: «No, soy yo.»", "El Buscador: «…anotado. El Güero se manifiesta a través de ella.»"],
+    "npc-profeta": ["¡LA TIERRA TIEMBLA! ¡ES UNA SEÑAL! ¡LO VI EN MIS SUEÑOS!", "Mayrrano: «¿Soñaste conmigo?»", "El Profeta: «…soñé con una botella de agua. Pero tú también cuentas.»"],
+    "npc-iluminado": ["¡Lo sabía! ¡El Güero llega con terremotos!", "Mayrrano: «Hola. ¿Quién es el Güero?»", "El Iluminado: «Shhh. Aún no eres digna.»"],
+    "npc-david": ["*se le cae el control*", "¡IIIIIEEEEEUUUU! ¡ME TIRASTE DE LA PISTA! Iba en primer lugar…", "Mayrrano: «¿Juegas Mario Kart? Yo siempre agarro a Bowser.»", "David Pro: «…obvio.»"],
+    "npc-richie": ["¡Qué onda, hermano! ¿Quién es tu amiga? ¿Y por qué se está moviendo el piso?", "Mayrrano: «Hola, soy Mayrrano.»",
+      "Richie: «¡Mucho gusto, Mayrrano! Cualquier amiga de mi compa es amiga mía. Cuídense del temblor, ¿eh?»"],
+    "npc-erick": ["*Erick se quita los audífonos*", "¿Fue un creeper? Sonó como explosión.", "Mayrrano: «No, fui yo.»", "Erick: «…pues casi me explota la base.»"],
+    "npc-checo-hv": ["Shhh… nos van a descubrir con tanto ruido.", "Mayrrano: «¿Descubrir qué?»", "Checo: «Nada. Aquí no pasa nada. Váyanse.»"],
+    "npc-pau-hv": ["¿Quién trae tanto escándalo? Esto es Mensajería, no un antro.", "Mayrrano: «Perdón, ¿aquí venden algo?»", "Pau: «No. Bueno… depende.»"],
     "npc-victima": ["¡AAAH! ¿¡REXI OTRA VEZ!?", "*voltea*", "Ah, no… es tu amiga. Perdón. Es que sonó igualito."],
-    "npc-viltrum": ["*El Viltrumita voltea por primera vez*", "Interesante. En Viltrum los terremotos se anuncian con anticipación.", "Mayte: «¿Y tú quién eres?»", "Viltrumita: «Alguien que no va a responder esa pregunta.»"],
-    "npc-trio": ["*los tres se agarran entre ellos*", "¿¡FUE UN TEMBLOR!?", "Mayte: «No, fui yo. Hola.»", "Estudiante: «…ah. Hola.»"],
+    "npc-viltrum": ["*El Viltrumita voltea por primera vez*", "Interesante. En Viltrum los terremotos se anuncian con anticipación.", "Mayrrano: «¿Y tú quién eres?»", "Viltrumita: «Alguien que no va a responder esa pregunta.»"],
+    "npc-trio": ["*los tres se agarran entre ellos*", "¿¡FUE UN TEMBLOR!?", "Mayrrano: «No, fui yo. Hola.»", "Estudiante: «…ah. Hola.»"],
   };
   function lineasConMayte(npcId) {
     if (!npcId || npcId === "npc-mayte" || mayteFase() !== "sigue") return null;
     if (LINEAS_CON_MAYTE[npcId]) return LINEAS_CON_MAYTE[npcId];
-    return ["*El piso tiembla a cada paso de Mayte*", FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], "Mayte: «Hola. ¿No has visto una promoción de buffet 2x1?»", "…no."];
+    return ["*El piso tiembla a cada paso de Mayrrano*", FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], "Mayrrano: «Hola. ¿No has visto una promoción de buffet 2x1?»", "…no."];
   }
   function guardianVencido() {
     avisosGuardian = []; empuje = null; flashFoto(); temblorEvento = 18;
@@ -6360,12 +6537,12 @@ function montar(raiz, opciones = {}) {
     avisar("¡Derrotaste al Guardián del Banquete!");
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "El Guardián del Banquete", icono: "🍽️", idTitulo: "eePersTit",
       paginas: ["*El Guardián desaparece en una explosión de luz.*", "Guardián: «HAN DEMOSTRADO SER DIGNOS...»", "Guardián: «EL BANQUETE ETERNO... LES PERTENECE...»",
-        ["*Donde estaba el Guardián quedan unas monedas, una llave vieja y un plato que brilla.*", "(Habla con Mayte.)"]] }), 700);
+        ["*Donde estaba el Guardián quedan unas monedas, una llave vieja y un plato que brilla.*", "(Habla con Mayrrano.)"]] }), 700);
   }
   /* ---------------- EL BANQUETE ETERNO: el origen de La Aglomeración ----------------
-     Después de vencer al Guardián, Mayte y Don Carlos quieren volver a tocar la estatua. La placa de atrás explica
+     Después de vencer al Guardián, Mayrrano y Don Carlos quieren volver a tocar la estatua. La placa de atrás explica
      por qué no deberían: el Guardián eran dos comensales que encontraron un 2x1 eterno y se fundieron en uno; cuando
-     un Guardián cae, el Banquete elige nuevos dueños. Al tocar el altar, Mayte y Don Carlos se funden para siempre en
+     un Guardián cae, el Banquete elige nuevos dueños. Al tocar el altar, Mayrrano y Don Carlos se funden para siempre en
      el jefe del Coliseo (NOMBRE_HOCICO). Antes de eso la estatua no invoca a nadie: todavía no existe. */
   const agloActiva = () => !!Misiones.estado.activas.aglomeracion;
   const agloHecha = () => Misiones.estado.completadas.includes("aglomeracion");
@@ -6397,11 +6574,11 @@ function montar(raiz, opciones = {}) {
             "«El Banquete los convirtió en su GUARDIÁN, para que nadie más reclamara la promoción.»",
             "«Cuando un Guardián cae, el Banquete busca nuevos dueños: los que lo vencieron… y todavía tienen hambre.»",
             "«QUIEN VUELVA A TOCAR ESTE ALTAR CON HAMBRE EN EL CORAZÓN SERÁ EL BANQUETE PARA SIEMPRE. NO HAY VUELTA ATRÁS.»",
-            "Mayte: «…¿O sea que sí hay 2x1?»", "Don Carlos: «¡Y NUNCA SE ACABA!»", "Tú: «No, esperen, eso no es lo que dice—»",
-            "Mayte y Don Carlos: «¡TÓCALA!»", "(Toca el altar… si te atreves.)"] });
+            "Mayrrano: «…¿O sea que sí hay 2x1?»", "Don Carlos: «¡Y NUNCA SE ACABA!»", "Tú: «No, esperen, eso no es lo que dice—»",
+            "Mayrrano y Don Carlos: «¡TÓCALA!»", "(Toca el altar… si te atreves.)"] });
       }
       if (Misiones.esperando("altar-fusion")) return dialogoPersonaje(el.dlgPersonaje, { ...baseAltar(),
-        paginas: ["*Mayte y Don Carlos te miran con los ojos brillosos.*", "Mayte: «Ándale, tócalo. Por el 2x1.»", "Don Carlos: «¿Qué es lo peor que puede pasar?»"],
+        paginas: ["*Mayrrano y Don Carlos te miran con los ojos brillosos.*", "Mayrrano: «Ándale, tócalo. Por el 2x1.»", "Don Carlos: «¿Qué es lo peor que puede pasar?»"],
         botones: [{ texto: "✋ Tocar el altar", accion: "agloFusion" }] });
       if (Misiones.esperando("aglo-vencida")) return dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
         paginas: ["*Del altar sale un ruido de tripas gigantescas.*", `${NOMBRE_HOCICO}: «¿¡VOLVISTE!? ¡¡¡TENEMOS HAMBRE!!!»`],
@@ -6419,14 +6596,14 @@ function montar(raiz, opciones = {}) {
     let n = 0; const sube = setInterval(() => { temblorEvento = 12 + n * 4; n++; if (n > 12) clearInterval(sube); }, 220);
     flashFoto();
     setTimeout(() => {
-      Misiones.hablo("altar-fusion"); Misiones._pendiente = null;                 // desde aquí Mayte y Don Carlos ya no existen por separado
+      Misiones.hablo("altar-fusion"); Misiones._pendiente = null;                 // desde aquí Mayrrano y Don Carlos ya no existen por separado
       oscuro.classList.remove("ee-oscuro--on");
       dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
-        paginas: ["*Tocas el altar. Mayte y Don Carlos ponen sus manos encima de la tuya.*", "*El altar brilla. Huele a buffet. A muchos buffets.*",
-          "Don Carlos: «¿Sienten eso? Huele a pozole… y a sushi… y a pizza…»", "Mayte: «¡ES EL 2x1! ¡POR FIN!»",
-          "*Una luz roja las envuelve. Sus cuerpos empiezan a acercarse… y a juntarse.*", "Mayte: «Oye… Don Carlos… ¿por qué estás tan cerca?»",
+        paginas: ["*Tocas el altar. Mayrrano y Don Carlos ponen sus manos encima de la tuya.*", "*El altar brilla. Huele a buffet. A muchos buffets.*",
+          "Don Carlos: «¿Sienten eso? Huele a pozole… y a sushi… y a pizza…»", "Mayrrano: «¡ES EL 2x1! ¡POR FIN!»",
+          "*Una luz roja las envuelve. Sus cuerpos empiezan a acercarse… y a juntarse.*", "Mayrrano: «Oye… Don Carlos… ¿por qué estás tan cerca?»",
           "Don Carlos: «¡NO ME PUEDO SEPARAR! ¡ME ESTOY PEGANDO A TI!»", "*BUM. BUM. BUM. El Coliseo entero tiembla.*",
-          ["JEFE DEL COLISEO", NOMBRE_HOCICO.toUpperCase(), "Mayte + Don Carlos · Para siempre"],
+          ["JEFE DEL COLISEO", NOMBRE_HOCICO.toUpperCase(), "Mayrrano + Don Carlos · Para siempre"],
           `${NOMBRE_HOCICO}: «¡¡¡TENEMOS… HAMBRE!!!»`, `${NOMBRE_HOCICO}: «¡¡¡EL BANQUETE ES NUESTRO!!! ¡¡¡Y TÚ ERES EL POSTRE!!!»`],
         botones: [{ texto: "⚔️ ¡Combate!", accion: "invocarHocico" }] });
     }, 2800);
@@ -6436,7 +6613,7 @@ function montar(raiz, opciones = {}) {
     if (!Misiones.esperando("aglo-vencida")) return;
     Misiones.hablo("aglo-vencida"); Misiones._pendiente = null;
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
-      paginas: [`*${NOMBRE_HOCICO} cae al suelo con un estruendo.*`, "Mayte: «Ay… ¿ya podemos… separarnos?»",
+      paginas: [`*${NOMBRE_HOCICO} cae al suelo con un estruendo.*`, "Mayrrano: «Ay… ¿ya podemos… separarnos?»",
         "Don Carlos: «No… no puedo… sentir mis piernas… ¿o son las tuyas?»", "*Por más que lo intentan, ya no pueden volver a su cuerpo normal.*",
         "*El altar las jala de vuelta. Ahora son parte del Coliseo.*", "«Vuelve cuando quieras… siempre vamos a tener hambre…»", "(Habla con el altar.)"] }), 1200);
   }
@@ -6528,28 +6705,28 @@ function montar(raiz, opciones = {}) {
         "¡MUCHAS GRACIAS! De verdad, muchas gracias.", "Lo extrañaba. Ya me había acostumbrado a él.", ["Toma, por tu silencio.", "💰 +$80"],
         "Y si alguien pregunta, este cubrebocas siempre ha sido así, ¿eh?"] });
   }
-  /* ---------------- EL TRABAJO DE FRANC (misión secreta de Hora Vive) ----------------
-     Franc, el de la sala de estudio, en realidad hace trabajitos para Hora Vive. Nunca lo admite.
-     Idea futura: Franc es el que recluta estudiantes para Hora Vive (no es líder, pero mueve gente). */
+  /* ---------------- EL TRABAJO DE FRANKY (misión secreta de Hora Vive) ----------------
+     Franky, el de la sala de estudio, en realidad hace trabajitos para Hora Vive. Nunca lo admite.
+     Idea futura: Franky es el que recluta estudiantes para Hora Vive (no es líder, pero mueve gente). */
   const francHecha = () => Misiones.estado.completadas.includes("trabajoFranc");
   const francActiva = () => !!Misiones.estado.activas.trabajoFranc;
-  const MENSAJES_HV = [["*A Franc le vibra el celular. Alcanzas a ver el contacto: «HV».*", "«¿Ya?»", "*Franc voltea el celular boca abajo.*"],
-    ["*Le llega otro mensaje. Contacto: «HV».*", "«No olvides lo de hoy.»", "Franc: «Es mi mamá.»"],
-    ["*El celular de Franc vibra tres veces seguidas. «HV», «HV», «HV».*", "Franc: «Spam.»"]];
+  const MENSAJES_HV = [["*A Franky le vibra el celular. Alcanzas a ver el contacto: «HV».*", "«¿Ya?»", "*Franky voltea el celular boca abajo.*"],
+    ["*Le llega otro mensaje. Contacto: «HV».*", "«No olvides lo de hoy.»", "Franky: «Es mi mamá.»"],
+    ["*El celular de Franky vibra tres veces seguidas. «HV», «HV», «HV».*", "Franky: «Spam.»"]];
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => {
-      if (francHecha()) return [["Franc: «Qué onda, hermano.»", "*Te mira más tiempo del normal.*"],
-        ["*Le llega un mensaje de «HV». Esta vez no lo esconde.*", "Franc: «Tranquilo. Ya eres de confianza.»"],
-        "Franc: «Si alguien te pregunta por un paquete, tú nunca viste nada.»",
-        "Franc: «Y si algún día quieres ganar un dinerito extra… ya sabes dónde estudio.»",
-        "Franc: «Bueno, \"estudio\".»"];
+      if (francHecha()) return [["Franky: «Qué onda, hermano.»", "*Te mira más tiempo del normal.*"],
+        ["*Le llega un mensaje de «HV». Esta vez no lo esconde.*", "Franky: «Tranquilo. Ya eres de confianza.»"],
+        "Franky: «Si alguien te pregunta por un paquete, tú nunca viste nada.»",
+        "Franky: «Y si algún día quieres ganar un dinerito extra… ya sabes dónde estudio.»",
+        "Franky: «Bueno, \"estudio\".»"];
       const p = typeof prev === "function" ? prev() : prev;
       return Math.random() < 0.45 ? [...p, MENSAJES_HV[Math.floor(Math.random() * MENSAJES_HV.length)]] : p;
     };
   }
   // Su escritorio: libros abiertos (que no está leyendo) y una nota
   objetoInteractivo({
-    id: "obj-escritorio-franc", nombre: "Escritorio de Franc", icono: "📚",
+    id: "obj-escritorio-franc", nombre: "Escritorio de Franky", icono: "📚",
     x: 42.8, y: FYS + 13.3,
     paginas: () => [["*Varios libros abiertos. Ninguno está subrayado. Uno está al revés.*"],
       ["Hay una nota pegada en la portada de Cálculo:", "«Reunión después de clases.»", "Abajo, en letra chiquita: «HV»"]],
@@ -6673,7 +6850,7 @@ function montar(raiz, opciones = {}) {
     c.restore();
   }
   /* ---------------- LOS DE PRIMERO (misión larga, una sola noche: 6:40 p. m. – 11:58 p. m.) ----------------
-     Franc dirige a los «Mata Bebés», que cobran cuotas a los de primero; Hora Vive se queda con una parte.
+     Franky dirige a los «Mata Bebés», que cobran cuotas a los de primero; Hora Vive se queda con una parte.
      Lugares (tercer piso): aula 304 (izquierda, abajo), pasillo izquierdo, laboratorio de computación (Salón 305,
      derecha arriba) y las escaleras. La ruta (A: aceptas la oferta de Valeria · B: la rechazas) se guarda en st.ruta
      mientras dura y en CLAVE_LDP al terminar. */
@@ -6727,52 +6904,52 @@ function montar(raiz, opciones = {}) {
   const AP_RUBEN = { nombre: "Rubén", piel: PIEL[1], pelo: PELO[2], peinado: "rapado", ropa: "#16a34a", pantalon: "#1e3a8a", accesorio: "gorra", mochila: true };
   const apFranc = () => NPC_SALA.apariencia, apErick = () => NPC_ERICK.apariencia;
 
-  // Acto 1 (6:40 p. m.): Franc recoge sus libros en la sala de estudio
+  // Acto 1 (6:40 p. m.): Franky recoge sus libros en la sala de estudio
   { const normal = NPC_SALA.alHablar;
     NPC_SALA.alHablar = () => !Misiones.esperando("ldp-franc") ? normal() : escenaLDP("ldp-franc", NPC_SALA, {
-      paginas: ["*Franc está recogiendo sus libros. Ni te mira.*", "Franc: «Aquí no. Sube al aula 304. Yo llego después, para que no nos vean juntos.»"],
+      paginas: ["*Franky está recogiendo sus libros. Ni te mira.*", "Franky: «Aquí no. Sube al aula 304. Yo llego después, para que no nos vean juntos.»"],
       opciones: [
-        { texto: "¿De qué es la reunión?", resp: ["Franc: «De negocios, hermano. Sube y escucha. Hoy no hablas mucho.»"] },
-        { texto: "¿Y Sofía?", resp: ["Franc: «¿La de primero? Ya pagó. Hoy ya no es tu problema. Hoy es el de todos.»"] },
-        { texto: "Voy.", resp: ["Franc: «Así me gusta.»"] }] });
+        { texto: "¿De qué es la reunión?", resp: ["Franky: «De negocios, hermano. Sube y escucha. Hoy no hablas mucho.»"] },
+        { texto: "¿Y Sofía?", resp: ["Franky: «¿La de primero? Ya pagó. Hoy ya no es tu problema. Hoy es el de todos.»"] },
+        { texto: "Voy.", resp: ["Franky: «Así me gusta.»"] }] });
     const vis = NPC_SALA.visible;
-    NPC_SALA.visible = () => (!vis || vis()) && !(ldpActiva() && etapaLDP() >= 1);   // esa noche Franc anda en el tercer piso
+    NPC_SALA.visible = () => (!vis || vis()) && !(ldpActiva() && etapaLDP() >= 1);   // esa noche Franky anda en el tercer piso
   }
   // Acto 2 (7:00 p. m.): la reunión en el aula 304, con las luces apagadas
   const C304 = [6.5, Y3 + 42];
   const NPC_VALERIA_304 = npcLDP({ id: "ldp-reunion", nombre: "Valeria", x: C304[0], y: C304[1] - 1.7, apariencia: AP_VALERIA,
       paginas: ["Valeria: «Siéntate. Ya casi empezamos.»"] }, [1], () => ({
       paginas: ["*Aula 304. Las luces están apagadas. Hay tres personas sentadas en círculo.*",
-        "Valeria: «Este es el nuevo. El que recogió el paquete de Franc. Siéntate.»",
+        "Valeria: «Este es el nuevo. El que recogió el paquete de Franky. Siéntate.»",
         "Tomás: *sin levantar la vista de su libreta* «Hay que hablar de los de primero. La cuota del mes no llegó completa.»",
         "Erick Gaming: *en una esquina, alejado* «Llegó completa. Lo que no llegó es la parte que se quedó la diferencia.»",
         "Valeria: «Erick, otra vez no. Nadie te pidió opinar.»", "Erick: «Nunca me piden. Solo me ponen a firmar.»",
-        "Franc: *entra y cierra la puerta* «Ya estoy aquí. Hablemos de lo importante: los Mata Bebés no tienen por qué pagar a nadie que no sea de la casa.»"],
+        "Franky: *entra y cierra la puerta* «Ya estoy aquí. Hablemos de lo importante: los Mata Bebés no tienen por qué pagar a nadie que no sea de la casa.»"],
       opciones: [
-        { texto: "¿Qué son los Mata Bebés?", resp: ["Tomás: «Los de tercero que se encargan de los de primero. Franc los dirige.»", "Franc: «Los coordino. Es diferente.»"] },
+        { texto: "¿Qué son los Mata Bebés?", resp: ["Tomás: «Los de tercero que se encargan de los de primero. Franky los dirige.»", "Franky: «Los coordino. Es diferente.»"] },
         { texto: "¿Qué le hacen a los de primero?", resp: ["Valeria: «Los asustan. Les quitan el celular, les piden dinero de la comida, les hacen firmar deudas. Como son de primero, nadie los escucha.»",
-          "Franc: «El apodo es de ellos, no mío. Los de primero dicen que nos los \"comemos\". Es una broma.»", "Erick: «Ya no es una broma.»"] },
+          "Franky: «El apodo es de ellos, no mío. Los de primero dicen que nos los \"comemos\". Es una broma.»", "Erick: «Ya no es una broma.»"] },
         { texto: "Yo no cobro nada.", resp: ["Valeria: «Todavía.»", "Tomás: *apunta algo en su libreta*"] }] }), { sentado: true });
   npcLDP({ id: "ldp-tomas", nombre: "Tomás", x: C304[0] - 1.8, y: C304[1], apariencia: AP_TOMAS,
     paginas: ["*Tomás no levanta la vista de su libreta.*", "Tomás: «Habla con Valeria. Yo solo llevo las cuentas.»"] }, [1], null, { sentado: true, dir: "right" });
-  npcLDP({ id: "ldp-franc-304", nombre: "Franc", x: 11.2, y: C304[1], apariencia: apFranc(),
-    paginas: ["Franc: «Aquí no me hables como si fuéramos compas. Habla con Valeria.»"] }, [1], null, { dir: "left" });
+  npcLDP({ id: "ldp-franc-304", nombre: "Franky", x: 11.2, y: C304[1], apariencia: apFranc(),
+    paginas: ["Franky: «Aquí no me hables como si fuéramos compas. Habla con Valeria.»"] }, [1], null, { dir: "left" });
   npcLDP({ id: "ldp-erick-304", nombre: "Erick Gaming", x: 1.7, y: Y3 + 46.3, apariencia: apErick(),
-    paginas: () => etapaLDP() === 2 ? ["Erick: *en voz baja* «La mochila de Franc. Ahí está todo. Tú decides.»"] : ["*Erick está en una esquina, lejos de todos, viendo el piso.*"] }, [1, 2], null, { dir: "right" });
-  // Acto 3 (7:30 p. m.): la mochila de Franc, olvidada en una silla
+    paginas: () => etapaLDP() === 2 ? ["Erick: *en voz baja* «La mochila de Franky. Ahí está todo. Tú decides.»"] : ["*Erick está en una esquina, lejos de todos, viendo el piso.*"] }, [1, 2], null, { dir: "right" });
+  // Acto 3 (7:30 p. m.): la mochila de Franky, olvidada en una silla
   const OBJ_MOCHILA_FRANC = objetoInteractivo({
-    id: "ldp-mochila", nombre: "Mochila de Franc", icono: "🎒", x: C304[0], y: C304[1] + 1.8, solido: [-99, -99, -99, -99],
+    id: "ldp-mochila", nombre: "Mochila de Franky", icono: "🎒", x: C304[0], y: C304[1] + 1.8, solido: [-99, -99, -99, -99],
     paginas: ["Una silla vacía."],
     visible: () => etapaLDP() === 2,
     dibujar: o => { if (!o.visible()) return; const [a, b, w, h] = rectMundo(o.x - 0.3, o.y - 0.26, o.x + 0.3, o.y + 0.26, "#1e3a8a", "#0f172a");
       c.fillStyle = "#3b82f6"; c.fillRect(a + w * 0.2, b + h * 0.55, w * 0.6, h * 0.3); },
   });
-  const PAGINAS_LIBRO = [["📒 El cuaderno de Franc", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
+  const PAGINAS_LIBRO = [["📒 El cuaderno de Franky", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
     ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HV» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"]];
   OBJ_MOCHILA_FRANC.alHablar = () => !Misiones.esperando("ldp-mochila")
-    ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Mochila de Franc", icono: "🎒", idTitulo: "eePersTit", paginas: ["Ya no hay nada."] })
-    : escenaLDP("ldp-mochila", { nombre: "Mochila de Franc", icono: "🎒" }, {
-      paginas: ["*Todos se fueron. Franc dejó su mochila en una silla del aula 304.*", "*Asoma un cuaderno.*"],
+    ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Mochila de Franky", icono: "🎒", idTitulo: "eePersTit", paginas: ["Ya no hay nada."] })
+    : escenaLDP("ldp-mochila", { nombre: "Mochila de Franky", icono: "🎒" }, {
+      paginas: ["*Todos se fueron. Franky dejó su mochila en una silla del aula 304.*", "*Asoma un cuaderno.*"],
       opciones: [
         { texto: "Tomar el cuaderno", resp: [] },
         { texto: "Dejarlo", avanza: false, resp: ["*Lo dejas donde estaba.*", "(Sin ese cuaderno nadie va a saber qué pasa con los de primero. Puedes volver a revisar la mochila.)"] },
@@ -6785,15 +6962,15 @@ function montar(raiz, opciones = {}) {
     opciones: [
       { texto: "¿Por qué no hablaste antes?", resp: ["Erick: «¿Y quién me iba a creer? Soy el de Minecraft. El raro.»"] },
       { texto: "¿Me vas a ayudar?", resp: ["Erick: «Si me ayudas tú, sí. Pero si nos ven juntos, a mí me culpan primero. Yo soy el raro, ¿recuerdas? Nadie le cree al raro.»"] }] });
-  npcLDP({ id: "ldp-franc-pasillo", nombre: "Franc", x: 15.4, y: Y3 + 46.4, apariencia: apFranc(),
-    paginas: ["Franc: «…»"] }, [4], {
-    paginas: ["*Unos minutos después, Franc aparece en la esquina del pasillo.*",
-      "Franc: «Sé que lo tienes. Escucha, hermano: si lo llevas a la dirección, a ti no te pasa nada. A los de primero, sí.»",
-      "Franc: «Yo empecé igual que tú. Me quitaron todo en primero. Nadie me ayudó. Por eso lo hago, para que los de primero tengan a alguien.»"],
+  npcLDP({ id: "ldp-franc-pasillo", nombre: "Franky", x: 15.4, y: Y3 + 46.4, apariencia: apFranc(),
+    paginas: ["Franky: «…»"] }, [4], {
+    paginas: ["*Unos minutos después, Franky aparece en la esquina del pasillo.*",
+      "Franky: «Sé que lo tienes. Escucha, hermano: si lo llevas a la dirección, a ti no te pasa nada. A los de primero, sí.»",
+      "Franky: «Yo empecé igual que tú. Me quitaron todo en primero. Nadie me ayudó. Por eso lo hago, para que los de primero tengan a alguien.»"],
     opciones: [
-      { texto: "Eso no justifica lo que les haces.", resp: ["Franc: *se ríe, sin humor* «Tú también firmaste el paquete, hermano. Eso también era un crimen.»"] },
-      { texto: "Entonces ayúdalos, Franc.", resp: ["Franc: «Eso hago, hermano. A mi manera.»"] },
-      { texto: "Dame el libro.", resp: ["Franc: «El libro ya lo tienes tú. Por eso estoy aquí.»", "*Se va sin decir nada más.*"] }] });
+      { texto: "Eso no justifica lo que les haces.", resp: ["Franky: *se ríe, sin humor* «Tú también firmaste el paquete, hermano. Eso también era un crimen.»"] },
+      { texto: "Entonces ayúdalos, Franky.", resp: ["Franky: «Eso hago, hermano. A mi manera.»"] },
+      { texto: "Dame el libro.", resp: ["Franky: «El libro ya lo tienes tú. Por eso estoy aquí.»", "*Se va sin decir nada más.*"] }] });
   // Acto 5 (9:00 p. m.) y Acto 7 (10:40 p. m.): el laboratorio de computación (Salón 305)
   const LAB = { x0: 51.8, y0: Y3 + 0.2, x1: 63.8, y1: Y3 + 11.8 };
   const ERICK_LAB = [61.4, Y3 + 10.9];
@@ -6812,7 +6989,7 @@ function montar(raiz, opciones = {}) {
     paginas: ["*Erick no te voltea a ver.*"] }, [7], {
     paginas: ["*Laboratorio de computación. Erick espera con la memoria USB en la mano.*", "Erick: «¿Lo entregaste?»"],
     opciones: [
-      { texto: "Sí, lo entregué.", resp: ["Erick: *baja la memoria despacio* «Sabía que eras de los que se quedan con la tarjeta. Franc siempre dice que a los nuevos hay que vigilarlos. Yo no le hice caso.»"] },
+      { texto: "Sí, lo entregué.", resp: ["Erick: *baja la memoria despacio* «Sabía que eras de los que se quedan con la tarjeta. Franky siempre dice que a los nuevos hay que vigilarlos. Yo no le hice caso.»"] },
       { texto: "Erick, tenemos que hablar.", resp: ["Erick: «Ya no hay nada que hablar. Ya viste el libro. Ya sabes que todo lo que hice fue firmar.»"] },
       { texto: "No, todavía no.", resp: ["Erick: «No me mientas. Valeria ya lo anda contando por todo el pasillo.»"] }] }, { dir: "up" });
   objetoInteractivo({ id: "ldp-consola", nombre: "Consola vieja", icono: "🖥️", decorativo: true, x: ERICK_LAB[0] + 1.4, y: ERICK_LAB[1],
@@ -6833,16 +7010,16 @@ function montar(raiz, opciones = {}) {
           resp: ["*Le das el cuaderno.*", "Valeria: «Sabía que eras listo. Bienvenido adentro.»", "(10:40 p. m. · Erick te espera en el laboratorio de computación.)"] },
         { texto: "Rechazarla", efecto: () => { const st = Misiones.estado.activas.losDePrimero; st.ruta = "B"; st.p = st.p || []; st.p[7] = 1; st.p[8] = 1; },
           resp: ["Valeria: «Entonces suerte, nuevo. La vas a necesitar.»", "*Se va sin hacer ruido.*",
-            "(Le mandas mensaje a Erick. No contesta. Algo va mal… Ve con Franc, a las escaleras del tercer piso.)"] }] };
+            "(Le mandas mensaje a Erick. No contesta. Algo va mal… Ve con Franky, a las escaleras del tercer piso.)"] }] };
   npcLDP({ id: "ldp-valeria", nombre: "Valeria", x: 14.3, y: Y3 + 42, apariencia: AP_VALERIA, paginas: ["Valeria: «…»"] }, [6], {
     paginas: ["*Pasillo del tercer piso. Valeria espera sola, apoyada contra la puerta del aula 304.*",
-      "Valeria: «Franc me dijo que tienes algo que me pertenece. Creo que te equivocaste de bando.»",
-      "Valeria: «Yo sé quién firmó todo en el libro, ¿sabes? No fue Franc. No fue Tomás. Fue Erick. Su firma está en cada página.»"],
+      "Valeria: «Franky me dijo que tienes algo que me pertenece. Creo que te equivocaste de bando.»",
+      "Valeria: «Yo sé quién firmó todo en el libro, ¿sabes? No fue Franky. No fue Tomás. Fue Erick. Su firma está en cada página.»"],
     opciones: [
       { texto: "Erick firmó porque lo obligaron.", resp: ["Valeria: «Y aun así firmó. A la dirección no le importa el porqué.»"], siguiente: OFERTA_VALERIA },
       { texto: "¿Y tú qué ganas con eso, Valeria?", resp: ["Valeria: «Que el raro desaparezca y el negocio siga. Así de simple.»"], siguiente: OFERTA_VALERIA },
       { texto: "Dame la oferta.", resp: [], siguiente: OFERTA_VALERIA }] });
-  // Acto 8 (11:30 p. m.): Sofía y Rubén, junto a las escaleras. Después aparece Franc (y con él se cierra la misión)
+  // Acto 8 (11:30 p. m.): Sofía y Rubén, junto a las escaleras. Después aparece Franky (y con él se cierra la misión)
   npcLDP({ id: "ldp-escaleras", nombre: "Sofía", x: 21.6, y: Y3 + 45.6, apariencia: AP_SOFIA, paginas: ["Sofía: «Ya cierran la escuela…»"] }, [8, 9], {
     paginas: ["*Ya casi cierran la escuela. Sofía y Rubén esperan junto a las escaleras.*",
       "Sofía: *en voz baja* «Te vi con Erick hace rato. Y ahora Valeria te saluda. ¿Qué hiciste?»",
@@ -6854,14 +7031,14 @@ function montar(raiz, opciones = {}) {
   { const s = npcsDelMundo().find(n => n.id === "ldp-escaleras"), v = s.visible; s.visible = () => v() && rutaLDP() === "A"; }
   npcLDP({ id: "ldp-ruben", nombre: "Rubén", x: 20.2, y: Y3 + 45.9, apariencia: AP_RUBEN, paginas: ["*Rubén te mira con los brazos cruzados.*"] }, [8, 9]);
   { const r = npcsDelMundo().find(n => n.id === "ldp-ruben"), v = r.visible; r.visible = () => v() && rutaLDP() === "A"; }
-  // Franc en la esquina de las escaleras: comparte id con el Franc de siempre para cerrar la misión ahí mismo
-  npcLDP({ id: "npc-sala", nombre: "Franc", x: 17.2, y: Y3 + 45.4, apariencia: apFranc(), paginas: ["Franc: «…»"] }, [9], null, { dir: "right" });
+  // Franky en la esquina de las escaleras: comparte id con el Franky de siempre para cerrar la misión ahí mismo
+  npcLDP({ id: "npc-sala", nombre: "Franky", x: 17.2, y: Y3 + 45.4, apariencia: apFranc(), paginas: ["Franky: «…»"] }, [9], null, { dir: "right" });
   // Después de la noche
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => {
-      if (!ldpActiva() && rutaLDP() === "A") return ["Franc: «Qué onda, socio.»", "Franc: «¿Ya fuiste a la sala de los líderes? Tienes acceso, úsalo.»",
-        "Franc: «Y no se te olvide tu encargo: vigila a Erick. Si se mueve, me avisas.»"];
-      if (!ldpActiva() && rutaLDP() === "B") return ["*Franc ni te voltea a ver.*", "Franc: «No te conozco, hermano.»"];
+      if (!ldpActiva() && rutaLDP() === "A") return ["Franky: «Qué onda, socio.»", "Franky: «¿Ya fuiste a la sala de los líderes? Tienes acceso, úsalo.»",
+        "Franky: «Y no se te olvide tu encargo: vigila a Erick. Si se mueve, me avisas.»"];
+      if (!ldpActiva() && rutaLDP() === "B") return ["*Franky ni te voltea a ver.*", "Franky: «No te conozco, hermano.»"];
       return typeof prev === "function" ? prev() : prev;
     };
   }
@@ -6924,18 +7101,18 @@ function montar(raiz, opciones = {}) {
       const w = c.measureText("Valeria").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Valeria", px, py - 51.5); return true; }; }
   npcHablante({ id: "lid-tomas", nombre: "Tomás", x: L(10.5, 9.0)[0], y: L(10.5, 9.0)[1], apariencia: AP_TOMAS,
     paginas: ["*Tomás cuenta billetes y los apunta en una libreta nueva.*", "Tomás: «Tu parte está en la caja fuerte. Una vez al día. No seas avaricioso.»",
-      "Tomás: «El cuaderno viejo de Franc ya está archivado. Con una página nueva.»"] });
+      "Tomás: «El cuaderno viejo de Franky ya está archivado. Con una página nueva.»"] });
   { const t = npcsDelMundo().find(n => n.id === "lid-tomas");
     t.dibujar = (px, py) => { dibujarAvatar(c, t.apariencia, { x: px, y: py + 6, dir: "up", sentado: true, esc: 0.92 });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       const w = c.measureText("Tomás").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Tomás", px, py - 51.5); return true; }; }
-  npcHablante({ id: "lid-franc", nombre: "Franc", x: L(24.3, 9.9)[0], y: L(24.3, 9.9)[1], apariencia: NPC_SALA.apariencia,
-    paginas: ["Franc: *echado en el sillón* «¿Qué tal la vista desde arriba, socio?»", "Franc: «Revisa las cámaras de vez en cuando. Erick sigue en el laboratorio.»",
-      "Franc: «Mañana empezamos a reclutar a los nuevos de primero. Tú me vas a ayudar.»"] });
+  npcHablante({ id: "lid-franc", nombre: "Franky", x: L(24.3, 9.9)[0], y: L(24.3, 9.9)[1], apariencia: NPC_SALA.apariencia,
+    paginas: ["Franky: *echado en el sillón* «¿Qué tal la vista desde arriba, socio?»", "Franky: «Revisa las cámaras de vez en cuando. Erick sigue en el laboratorio.»",
+      "Franky: «Mañana empezamos a reclutar a los nuevos de primero. Tú me vas a ayudar.»"] });
   { const f = npcsDelMundo().find(n => n.id === "lid-franc");
     f.dibujar = (px, py) => { dibujarAvatar(c, f.apariencia, { x: px, y: py + 6, dir: "right", sentado: true, esc: 0.92 });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      const w = c.measureText("Franc").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Franc", px, py - 51.5); return true; }; }
+      const w = c.measureText("Franky").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Franky", px, py - 51.5); return true; }; }
   // Caja fuerte: tu parte, una vez al día
   objetoInteractivo({ id: "lid-caja", nombre: "Caja fuerte", icono: "🔐", x: L(2.0, 12.2)[0], y: L(2.0, 12.2)[1],
     solido: [L(1.2, 11.5)[0], L(1.2, 11.5)[1], L(2.8, 12.9)[0], L(2.8, 12.9)[1]],
@@ -6970,20 +7147,20 @@ function montar(raiz, opciones = {}) {
   objetoInteractivo({ id: "lid-organigrama", nombre: "Organigrama de Hora Vive", icono: "📌", x: L(7, 0.9)[0], y: L(7, 0.9)[1],
     solido: [L(4.6, 0.3)[0], L(4.6, 0.3)[1], L(9.4, 1.0)[0], L(9.4, 1.0)[1]],
     paginas: [["HORA VIVE · ORGANIGRAMA", "👑 Valeria — Líder", "📒 Tomás — Cuentas"],
-      ["🍼 Franc — Mata Bebés y reclutamiento", "🎉 Pau y Checo — Fiestas y negocios"],
+      ["🍼 Franky — Mata Bebés y reclutamiento", "🎉 Pau y Checo — Fiestas y negocios"],
       ["🎮 Erick Gaming — División gamer", "(Alguien escribió abajo con plumón: «el que firma»)"],
       ["🆕 Tú — Nuevo de adentro", "(Tu foto está pegada con un clip. Es la de tu credencial. No sabes cómo la consiguieron.)"]],
     dibujar: o => { const [a, b, w, h] = rectMundo(L(4.6, 0.3)[0], L(4.6, 0.3)[1], L(9.4, 1.0)[0], L(9.4, 1.0)[1], "#f5f5f4", "#78716c");
       c.strokeStyle = "#b91c1c"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(a + w / 2, b + 4); c.lineTo(a + w * 0.2, b + h - 4); c.moveTo(a + w / 2, b + 4); c.lineTo(a + w * 0.8, b + h - 4); c.moveTo(a + w / 2, b + 4); c.lineTo(a + w / 2, b + h - 4); c.stroke(); } });
-  // El cuaderno de Franc (el que entregaste) y el paquete misterioso, de trofeos
-  objetoInteractivo({ id: "lid-cuaderno", nombre: "Cuaderno de Franc", icono: "📒", x: L(12.4, 7.4)[0], y: L(12.4, 7.4)[1], solido: [-99, -99, -99, -99],
+  // El cuaderno de Franky (el que entregaste) y el paquete misterioso, de trofeos
+  objetoInteractivo({ id: "lid-cuaderno", nombre: "Cuaderno de Franky", icono: "📒", x: L(12.4, 7.4)[0], y: L(12.4, 7.4)[1], solido: [-99, -99, -99, -99],
     paginas: ["*El cuaderno que le entregaste a Valeria. Está sobre la mesa, abierto.*", "Ahora tiene una página nueva al final.",
       ["Columna «HV»:", "Tu nombre. Con una cantidad fija cada mes."]],
     dibujar: o => { rectMundo(o.x - 0.3, o.y - 0.2, o.x + 0.3, o.y + 0.2, "#fef3c7", "#92400e"); } });
   objetoInteractivo({ id: "lid-vitrina", nombre: "Vitrina", icono: "🏆", x: L(2.0, 4.5)[0], y: L(2.0, 4.5)[1],
     solido: [L(1.2, 2.6)[0], L(1.2, 2.6)[1], L(2.8, 6.4)[0], L(2.8, 6.4)[1]],
-    paginas: ["*Una vitrina con «trofeos» de Hora Vive.*", "Una caja con la etiqueta «PAQUETE CONFIDENCIAL · No abrir». La reconoces: es la que le llevaste a Franc.",
-      "Sigue sin abrir.", "Al lado: un control de Xbox firmado por «un streamer» (es la firma de Erick) y un vaso de Creamio con la fecha de la primera fiesta."],
+    paginas: ["*Una vitrina con «trofeos» de Hora Vive.*", "Una caja con la etiqueta «PAQUETE CONFIDENCIAL · No abrir». La reconoces: es la que le llevaste a Franky.",
+      "Sigue sin abrir.", "Al lado: un control de Xbox firmado por «un streamer» (es la firma de Erick) y un vaso de El Cremas con la fecha de la primera fiesta."],
     dibujar: o => { const [a, b, w, h] = rectMundo(L(1.2, 2.6)[0], L(1.2, 2.6)[1], L(2.8, 6.4)[0], L(2.8, 6.4)[1], "rgba(186,230,253,.55)", "#475569");
       c.fillStyle = "#c08a4b"; c.fillRect(a + w * 0.2, b + h * 0.12, w * 0.6, h * 0.18);
       c.fillStyle = "#111827"; c.fillRect(a + w * 0.25, b + h * 0.45, w * 0.5, h * 0.12); c.fillStyle = "#f9a8d4"; c.fillRect(a + w * 0.38, b + h * 0.72, w * 0.24, h * 0.16); } });
@@ -7026,8 +7203,202 @@ function montar(raiz, opciones = {}) {
       ["#22c55e", "#f59e0b", "#3b82f6", "#ef4444"].forEach((col, i) => { c.fillStyle = col; c.fillRect(a + (a2 - a) * (0.12 + i * 0.22), b, 5, 14); }); });
     [[x0 + 3.8, y1 - 1.6], [x1 - 3.8, y1 - 1.6]].forEach(([x, y]) => planta(x, y));
   }
-  /* ===================== JEFE SECRETO: MARIO, EL DOCTOR DE LA PESTILENCIA =====================
-     Mario duerme en el Salón 202 (segundo piso). Si lo despiertas y le preguntas por la tarea, se enoja y
+  /* ===================== 🪩 SALÓN DE BAILE (post-game) =====================
+     Escaleras en la esquina de abajo del gimnasio, cerradas con candado. La llave te la da el Coach en
+     «Los viejos pasos del Coach» (se desbloquea al terminar «El archivo de David Pro»). Abajo está la disco:
+     pista de LED, muro de pantallas, bola disco, público bailando… y Axel Hurtado Nicolás (la botarga de la Paloma 12) esperándote para el DUELO DE ESTILO
+     (vive en otro archivo: cfg.urlBaile; guarda el resultado en CLAVE_BAILE y te regresa aquí). */
+  const CLAVE_BAILE = "espacio.dueloBaile.v1";
+  const BAILE_GYM = { x0: 59.9, y0: 17.5, x1: 62.6, y1: 21.5 };           // las escaleras del gimnasio (coordenadas del lobby)
+  const tieneLlaveBaile = () => inventario.misiones.includes("llave-baile");
+  const BAJAR_BAILE = { id: "bajar-baile", nombre: "al salón de baile", etiquetaAccion: "Bajar",
+    zona: [BAILE_GYM.x0 - 0.6, BAILE_GYM.y0 - 0.6, BAILE_GYM.x1, BAILE_GYM.y1], ancla: [(BAILE_GYM.x0 + BAILE_GYM.x1) / 2, BAILE_GYM.y0 + 0.4],
+    alHablar: () => {
+      if (tieneLlaveBaile()) return empezarTransicion("salonBaile");
+      const vencio = Misiones.estado.completadas.includes("archivoDavid");
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Reja con candado", icono: "🔒", idTitulo: "eePersTit",
+        paginas: ["*Una reja con un candado enorme. Abajo se alcanza a ver una bola disco llena de polvo.*", "Letrero: «SALÓN DE BAILE · CERRADO POR HUMILLACIÓN (de una paloma)»",
+          vencio ? "(El Coach seguro sabe algo de esto…)" : "(No tienes la llave.)"] });
+    } };
+  const SALIR_BAILE = { id: "salir-baile", nombre: "al gimnasio", etiquetaAccion: "Subir",
+    zona: [(DISCO.x0 + DISCO.x1) / 2 - 2.6, DISCO.y1 - 4.4, (DISCO.x0 + DISCO.x1) / 2 + 2.6, DISCO.y1], ancla: [(DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3.4],
+    alHablar: () => empezarTransicion("gymDesdeBaile") };
+  INTERACTIVOS_ESCALERA.push(BAJAR_BAILE, SALIR_BAILE);
+  const DB = (x, y) => [DISCO.x0 + x, DISCO.y0 + y];
+  // 🪩 el salón es REDONDO: centro, radio de la pared, de la pista de LED y del público
+  const DC = { x: (DISCO.x0 + DISCO.x1) / 2, y: DISCO.y0 + 14.4, R: 13.6, pista: 6.6, publico: 8.9, BPM: 100 };
+  const PISTA = { x0: DC.x - DC.pista, y0: DC.y - DC.pista, x1: DC.x + DC.pista, y1: DC.y + DC.pista };
+  // Axel Hurtado Nicolás, la botarga de la Paloma 12, en medio de la pista
+  const NPC_DAVID_BAILE = npcHablante({ id: "david-baile", nombre: "Axel Hurtado Nicolás", x: DC.x, y: DC.y - 2.4,
+    apariencia: { nombre: "Axel Hurtado Nicolás", piel: PIEL[2], pelo: PELO[0], peinado: "rizado", ropa: "#15803d", pantalon: "#9ca3af", accesorio: "gorra", spriteAxel: true },
+    visible: () => true, paginas: ["…"] });
+  NPC_DAVID_BAILE.alHablar = () => {
+    const st = leer(CLAVE_BAILE, {}) || {};
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Axel Hurtado Nicolás", apariencia: NPC_DAVID_BAILE.apariencia, idTitulo: "eePersTit",
+      paginas: st.ganadas ? ["Axel: «¡Rrrú! Otra vez tú.»", "Axel: «Esa vez fue suerte. Aquí abajo la paloma que manda soy yo.»", "Axel: «¿Revancha?»"]
+        : ["*Una botarga de paloma con jersey verde baila sola en medio de la pista. El número 12 brilla con las luces.*", "Axel: «¡Rrrú! ¿Tú eres el que le ganó a David Pro?»",
+          "Axel: «Soy Axel Hurtado Nicolás. La Paloma 12. Fui yo el que humilló al Coach en esta misma pista.»", "Axel: «Allá arriba habrá lásers y planos espirituales… aquí solo hay ESTILO.»",
+          "Axel: «Y si me haces sudar… me quito la cabeza. Nadie ha visto eso y sigue de pie.»", "Axel: «¿Duelo?»"],
+      botones: [{ texto: "💃 Duelo de estilo", accion: "dueloBaile" }, { texto: "Todavía no", accion: "cerrarDlg" }] });
+  };
+  const IMG_AXEL = new Image(); IMG_AXEL.src = new URL("Sprites/axel/axel-paloma.webp", document.baseURI).href;   // sprites de la botarga (los mismos del duelo)
+  NPC_DAVID_BAILE.dibujar = (px, py) => {                               // saluda / baila sin parar (cuadros 5-8 = saludo · 0-4 = pasos)
+    const t = performance.now() / 1000, beat = t * 142 / 60, b = Math.abs(Math.sin(beat * Math.PI)) * 4;
+    const k = Math.floor(beat / 4) % 2 === 0 ? 5 + [0, 1, 2, 3, 3, 2, 1, 0][Math.floor(t / 0.14) % 8] : [0, 1, 3, 2][Math.floor(beat) % 4];
+    c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(px, py + 2, 22, 6, 0, 0, TAU); c.fill();
+    if (IMG_AXEL.complete && IMG_AXEL.naturalWidth) { const H = 96; c.drawImage(IMG_AXEL, k * 400, 0, 400, 400, px - H / 2, py - H * 392 / 400 - b, H, H); }
+    else dibujarAvatar(c, NPC_DAVID_BAILE.apariencia, { x: px, y: py - b, dir: "down" });
+    c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    const n = "🐦 Axel Hurtado Nicolás", w = c.measureText(n).width + 12; rr(c, px - w / 2, py - 112, w, 16, 8, "rgba(21,128,61,.92)"); c.fillStyle = "#f0fdf4"; c.fillText(n, px, py - 103.5);
+    marcaMision(NPC_DAVID_BAILE.id, px, py - 46); return true;
+  };
+  const videoBaile = document.createElement("video"); videoBaile.muted = true; videoBaile.loop = true; videoBaile.playsInline = true; videoBaile.preload = "none";
+  function actualizarVideoBaile() {
+    const aqui = jug.y >= DISCO.y0 - 1;
+    if (aqui && !videoBaile.src) videoBaile.src = new URL(cfg.videoBaile, document.baseURI).href;
+    if (aqui && videoBaile.paused) videoBaile.play().catch(() => {}); else if (!aqui && !videoBaile.paused) videoBaile.pause();
+  }
+  function entrarDueloBaile() {
+    const st = leer(CLAVE_BAILE, {}) || {};
+    escribir(CLAVE_BAILE, Object.assign(st, { pendiente: true, resultado: null, regreso: [NPC_DAVID_BAILE.x, NPC_DAVID_BAILE.y + 2.2], t: Date.now() }));
+    const destino = new URL(cfg.urlBaile, document.baseURI);
+    destino.searchParams.set("volver", location.href.split("#")[0]);
+    try { destino.searchParams.set("av", JSON.stringify(avatar)); } catch (e) {}
+    avisar("💃 ¡A la pista con la Paloma 12!");
+    setTimeout(() => { location.href = destino.href; }, 400);
+  }
+  function revisarRegresoBaile() {
+    const st = leer(CLAVE_BAILE, null);
+    if (!st || !st.pendiente || !st.resultado) return;
+    st.pendiente = false;
+    if (Array.isArray(st.regreso)) { jug.x = st.regreso[0]; jug.y = st.regreso[1]; cam.px = undefined; }
+    const ap = NPC_DAVID_BAILE.apariencia;
+    if (st.resultado === "ganado") {
+      const primera = !st.ganadas; st.ganadas = (st.ganadas || 0) + 1; escribir(CLAVE_BAILE, st);
+      saldo += primera ? 1000 : 150; guardarSaldo();
+      if (primera && !inventario.misiones.includes("trofeo-estilo")) { inventario.misiones.push("trofeo-estilo"); guardarInventario(); }
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Axel Hurtado Nicolás", apariencia: ap, idTitulo: "eePersTit",
+        paginas: primera ? ["*Axel se queda quieto por primera vez en años. Tiene la cabeza de la botarga bajo el brazo.*", "Axel: «…»", "Axel: «Ok. Tienes estilo. Rrrú.»",
+          "*El público se vuelve loco. El Coach, desde la cabina del DJ, llora.*", "Ganaste el Trofeo de estilo 🪩 y $1000."] : ["Axel: «Otra vez… ¿cómo?»", "Ganaste $150."] });
+    } else {
+      escribir(CLAVE_BAILE, st);
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Axel Hurtado Nicolás", apariencia: ap, idTitulo: "eePersTit",
+        paginas: ["Axel: «Ni la paloma más chafa baila tan mal, compa.»", "*Axel se vuelve a poner la cabeza de la botarga y sigue bailando.*", "(Puedes volver a retarlo cuando quieras.)"] });
+    }
+  }
+  function construirSalonBaile() {
+    const { x0, y0, x1, y1 } = DISCO, cx = DC.x, cy = DC.y, R = DC.R;
+    // --- escaleras en el gimnasio (con reja si no tienes la llave) ---
+    escaleras(BAILE_GYM.x0, BAILE_GYM.y0, BAILE_GYM.x1 - BAILE_GYM.x0, BAILE_GYM.y1 - BAILE_GYM.y0, { cartel: "Salón de baile" });
+    solidos.push([BAILE_GYM.x0 + 0.2, BAILE_GYM.y0 + 1.4, BAILE_GYM.x1, BAILE_GYM.y1]);
+    agregar((BAILE_GYM.x0 + BAILE_GYM.x1) / 2, BAILE_GYM.y0 + 0.2, 3.4, () => {
+      const [a, b] = P(BAILE_GYM.x0, BAILE_GYM.y0 + 0.15, 0), [a2] = P(BAILE_GYM.x1, BAILE_GYM.y0 + 0.15, 0), t = performance.now() / 1000;
+      if (!tieneLlaveBaile()) {
+        c.strokeStyle = "#374151"; c.lineWidth = 3; for (let x = a + 4; x < a2; x += 9) { c.beginPath(); c.moveTo(x, b - 26); c.lineTo(x, b + 4); c.stroke(); }
+        c.beginPath(); c.moveTo(a, b - 26); c.lineTo(a2, b - 26); c.moveTo(a, b - 4); c.lineTo(a2, b - 4); c.stroke();
+        c.font = "16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🔒", (a + a2) / 2, b - 14);
+      } else { c.save(); c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6); c.shadowColor = "#e879f9"; c.shadowBlur = 14; c.font = "900 15px system-ui"; c.textAlign = "center"; c.fillStyle = "#f5d0fe"; c.fillText("🪩 DISCO", (a + a2) / 2, b - 16); c.restore(); }
+    });
+    // ===================== LA DISCO REDONDA =====================
+    const pc = () => { const [sx, sy] = P(cx, cy, 0), [ex] = P(cx + 1, cy, 0); return [sx, sy, ex - sx]; };   // centro en pantalla y pixeles por unidad
+    const puerta = a => Math.abs(((a - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.2;   // hueco de la puerta (abajo)
+    // la pared: un anillo de bloques sólidos (con el hueco de la salida abajo)
+    for (let k = 0; k < 140; k++) { const a = k / 140 * Math.PI * 2; if (puerta(a)) continue; const x = cx + Math.cos(a) * (R + 0.35), y = cy + Math.sin(a) * (R + 0.35); solidos.push([x - 0.4, y - 0.4, x + 0.4, y + 0.4]); }
+    solidos.push([x0, cy + R + 0.3, cx - 2.3, y1], [cx + 2.3, cy + R + 0.3, x1, y1]);   // a los lados de la salida
+    decals.push(() => {
+      const t = performance.now() / 1000, beat = t * DC.BPM / 60, B = Math.floor(beat), golpe = Math.pow(1 - (beat % 1), 3), [sx, sy, u] = pc();
+      // fuera del círculo: negro
+      rectPiso(x0, y0, x1 - x0, y1 - y0, "#05020a", null, 0);
+      // piso del salón: alfombra oscura con anillos
+      c.save(); c.beginPath(); c.arc(sx, sy, R * u, 0, TAU); c.clip();
+      const gr = c.createRadialGradient(sx, sy, 0, sx, sy, R * u); gr.addColorStop(0, "#2a1146"); gr.addColorStop(0.6, "#160a26"); gr.addColorStop(1, "#0b0614"); c.fillStyle = gr; c.fillRect(sx - R * u, sy - R * u, R * u * 2, R * u * 2);
+      for (let r = DC.pista + 0.8; r < R; r += 1.1) { c.strokeStyle = "rgba(168,85,247,.10)"; c.lineWidth = u * 0.08; c.beginPath(); c.arc(sx, sy, r * u, 0, TAU); c.stroke(); }
+      // manchas de reflector que se mueven por el piso
+      c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 4; k++) { const a = t * (0.4 + k * 0.13) + k * 1.7, rr = (4 + 4 * Math.sin(t * 0.7 + k)) * u, x = sx + Math.cos(a) * rr * 1.4, y = sy + Math.sin(a * 1.3) * rr, hue = (k * 90 + t * 30) % 360;
+        const sp = c.createRadialGradient(x, y, 0, x, y, 2.6 * u); sp.addColorStop(0, `hsla(${hue},100%,65%,.35)`); sp.addColorStop(1, `hsla(${hue},100%,60%,0)`); c.fillStyle = sp; c.beginPath(); c.arc(x, y, 2.6 * u, 0, TAU); c.fill(); }
+      c.globalCompositeOperation = "source-over";
+      // 🟪 PISTA DE LED REDONDA (anillos y gajos que giran)
+      const anillos = [0, 1.3, 2.7, 4.1, 5.4, DC.pista], gajos = 16, giro = t * 0.25;
+      for (let i = 0; i < anillos.length - 1; i++) for (let j = 0; j < gajos; j++) {
+        const a0 = giro * (i % 2 ? -1 : 1) + j / gajos * TAU, a1 = a0 + TAU / gajos, on = (i + j + B) % 3 === 0 || (i === 0 && B % 2 === 0), hue = (j * 22 + i * 50 + B * 25) % 360;
+        c.beginPath(); c.arc(sx, sy, anillos[i + 1] * u, a0, a1); c.arc(sx, sy, anillos[i] * u, a1, a0, true); c.closePath();
+        c.fillStyle = on ? `hsl(${hue},85%,${45 + golpe * 20}%)` : (i % 2 ? "#24123a" : "#1c0e2e"); c.fill(); c.strokeStyle = "#0a0412"; c.lineWidth = Math.max(1.5, u * 0.07); c.stroke();
+      }
+      c.strokeStyle = `hsla(${(t * 60) % 360},100%,70%,.9)`; c.lineWidth = u * 0.18; c.beginPath(); c.arc(sx, sy, DC.pista * u, 0, TAU); c.stroke();   // orilla de neón de la pista
+      // rayos de luz de la bola disco barriendo el salón
+      c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 8; k++) { const a = t * 0.6 + k * TAU / 8, hue = (k * 45 + t * 40) % 360, L = R * u;
+        const rg = c.createLinearGradient(sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L); rg.addColorStop(0, `hsla(${hue},100%,70%,.28)`); rg.addColorStop(1, `hsla(${hue},100%,60%,0)`);
+        c.fillStyle = rg; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(a - 0.09) * L, sy + Math.sin(a - 0.09) * L); c.lineTo(sx + Math.cos(a + 0.09) * L, sy + Math.sin(a + 0.09) * L); c.closePath(); c.fill(); }
+      // puntitos de luz de la bola disco
+      for (let k = 0; k < 40; k++) { const a = k * 2.4 + t * 0.5, r = (1.5 + (k * 53 % 110) / 10) * u; c.fillStyle = `hsla(${(k * 37) % 360},100%,80%,.45)`; c.beginPath(); c.arc(sx + Math.cos(a) * r, sy + Math.sin(a) * r, Math.max(2, u * 0.12), 0, TAU); c.fill(); }
+      // humo
+      for (let k = 0; k < 5; k++) { const x = sx + Math.sin(t * 0.13 + k * 2) * R * u * 0.6, y = sy + Math.cos(t * 0.11 + k * 1.3) * R * u * 0.55, hm = c.createRadialGradient(x, y, 0, x, y, 4 * u);
+        hm.addColorStop(0, "rgba(192,132,252,.10)"); hm.addColorStop(1, "rgba(192,132,252,0)"); c.fillStyle = hm; c.beginPath(); c.arc(x, y, 4 * u, 0, TAU); c.fill(); }
+      c.restore();
+      // la pared redonda: anillo grueso con neón por dentro (con la puerta abajo)
+      const ab = Math.PI / 2 + 0.2, ae = Math.PI / 2 - 0.2 + TAU;
+      c.save(); c.lineCap = "butt";
+      c.strokeStyle = "#1a1025"; c.lineWidth = u * 0.9; c.beginPath(); c.arc(sx, sy, (R + 0.45) * u, ab, ae); c.stroke();
+      c.strokeStyle = "#0a0510"; c.lineWidth = u * 0.12; c.beginPath(); c.arc(sx, sy, (R + 0.9) * u, ab, ae); c.stroke();
+      c.shadowBlur = 16; for (let k = 0; k < 2; k++) { const hue = k ? 190 : 300; c.shadowColor = `hsl(${hue},100%,60%)`; c.strokeStyle = `hsla(${hue},100%,${65 + golpe * 15}%,.95)`; c.lineWidth = u * 0.1;
+        c.setLineDash([u * 1.2, u * 0.6]); c.lineDashOffset = (k ? -1 : 1) * t * u * 2; c.beginPath(); c.arc(sx, sy, (R + (k ? 0.08 : 0.2)) * u, ab, ae); c.stroke(); }
+      c.restore();
+      // láseres que cruzan el salón
+      c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+      for (let k = 0; k < 6; k++) { const a0 = k / 6 * TAU + 0.3, ox = sx + Math.cos(a0) * R * u, oy = sy + Math.sin(a0) * R * u, a = a0 + Math.PI + Math.sin(t * 0.8 + k) * 0.6, hue = k % 2 ? 140 : 320;
+        c.strokeStyle = `hsla(${hue},100%,60%,${0.35 + golpe * 0.3})`; c.lineWidth = Math.max(1.5, u * 0.07); c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + Math.cos(a) * R * u * 1.9, oy + Math.sin(a) * R * u * 1.9); c.stroke(); }
+      c.restore();
+    });
+    // salida: escaleras abajo, en el hueco de la pared
+    escaleras(cx - 2.2, cy + R - 1.6, 4.4, 2.2, { cartel: "Gimnasio", flecha: "▲" });
+    // 📺 teles paradas sobre la pared de arriba (siguen la curva y pasan el video)
+    for (let i = 0; i < 7; i++) { const a = Math.PI + 0.32 + i * (Math.PI - 0.64) / 6, tx = cx + Math.cos(a) * (R - 0.2), ty = cy + Math.sin(a) * (R - 0.2);
+      agregar(tx, ty, 3, () => {
+        const [px, py] = P(tx, ty, 0), [, , u] = pc(), w = 3.1 * u, h = 1.9 * u, rot = (a + Math.PI / 2) * 0.55, t = performance.now() / 1000, B = Math.floor(t * DC.BPM / 60), on = (i + B) % 2 === 0;
+        c.save(); c.translate(px, py); c.rotate(rot);
+        rr(c, -w / 2 - 6, -h - 14, w + 12, h + 12, 6, "#1f2937"); c.fillStyle = "#111827"; c.fillRect(-4, -8, 8, 10);
+        c.beginPath(); c.rect(-w / 2, -h - 8, w, h); c.clip(); c.fillStyle = "#000"; c.fillRect(-w / 2, -h - 8, w, h);
+        if (videoBaile.readyState >= 2 && videoBaile.videoWidth) { const vw = videoBaile.videoWidth, vh = videoBaile.videoHeight, k = Math.max(w / vw, h / vh); c.drawImage(videoBaile, -vw * k / 2, -h - 8 + (h - vh * k) / 2, vw * k, vh * k); }
+        c.globalCompositeOperation = "color"; c.fillStyle = `hsla(${(i * 50 + B * 20) % 360},90%,55%,${on ? 0.3 : 0.65})`; c.fillRect(-w / 2, -h - 8, w, h);
+        c.globalCompositeOperation = "source-over"; if (!on) { c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(-w / 2, -h - 8, w, h); }
+        c.fillStyle = "rgba(0,0,0,.2)"; for (let y = -h - 8; y < -8; y += 3) c.fillRect(-w / 2, y, w, 1);
+        c.restore(); });
+    }
+    // 🔊 bocinas en diagonal
+    [Math.PI * 0.75, Math.PI * 0.25, Math.PI * 1.25, Math.PI * 1.75].forEach(a => { const x = cx + Math.cos(a) * (R - 1.4) - 0.7, y = cy + Math.sin(a) * (R - 1.4) - 0.8;
+      solidos.push([x, y, x + 1.4, y + 1.6]);
+      agregar(x + 0.7, y + 0.8, 2.6, () => { caja(x, y, 1.4, 1.6, 0, 2.4, "#18181b"); const [px, py] = P(x + 0.7, y + 0.8, 2.4), t = performance.now() / 1000, golpe = Math.pow(1 - ((t * DC.BPM / 60) % 1), 3);
+        [9, -9].forEach(oy => { c.beginPath(); c.arc(px, py + oy, 6 + golpe * 3, 0, TAU); c.fillStyle = "#3f3f46"; c.fill(); c.strokeStyle = "#a1a1aa"; c.lineWidth = 1.5; c.stroke(); }); }); });
+    // 🎧 cabina del DJ (arriba, adentro del círculo)
+    const dj = [cx, cy - R + 3.6]; solidos.push([dj[0] - 2.6, dj[1] - 0.7, dj[0] + 2.6, dj[1] + 0.7]);
+    agregar(dj[0], dj[1], 1.6, () => { caja(dj[0] - 2.6, dj[1] - 0.7, 5.2, 1.4, 0, 1.1, "#1e1b4b"); const [px, py] = P(dj[0], dj[1], 1.1), t = performance.now() / 1000;
+      c.save(); c.shadowColor = "#22d3ee"; c.shadowBlur = 12; c.fillStyle = "#a5f3fc"; c.font = "900 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("DJ COACH FIEBRE", px, py); c.restore();
+      [-30, 30].forEach(dx => { c.save(); c.translate(px + dx, py + 12); c.rotate(t * 5); c.fillStyle = "#111"; c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.fill(); c.fillStyle = "#f43f5e"; c.fillRect(-1, -8, 2, 6); c.restore(); }); });
+    // letrero de neón (arriba de la pista)
+    agregar(cx, cy - DC.pista - 1.2, 0.1, () => { const [px, py] = P(cx, cy - DC.pista - 1.3, 0), t = performance.now() / 1000, parpadeo = Math.sin(t * 11) > 0.95 ? 0.4 : 1;
+      c.save(); c.globalAlpha = parpadeo; c.shadowColor = "#e879f9"; c.shadowBlur = 20; c.fillStyle = "#fae8ff"; c.font = "900 26px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✦ SALÓN DE BAILE ✦", px, py); c.restore(); });
+    // 🪩 bola disco colgando sobre el centro
+    agregar(cx, cy + 3, 8, () => { const [px, py] = P(cx, cy, 6), t = performance.now() / 1000;
+      c.strokeStyle = "#71717a"; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py - 240); c.lineTo(px, py - 22); c.stroke();
+      c.save(); c.globalCompositeOperation = "lighter"; const hl = c.createRadialGradient(px, py, 0, px, py, 60); hl.addColorStop(0, "rgba(255,255,255,.35)"); hl.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = hl; c.beginPath(); c.arc(px, py, 60, 0, TAU); c.fill(); c.restore();
+      c.save(); c.beginPath(); c.arc(px, py, 22, 0, TAU); c.clip(); c.fillStyle = "#9ca3af"; c.fillRect(px - 22, py - 22, 44, 44);
+      for (let yy = -22; yy < 22; yy += 5) for (let xx = -22; xx < 22; xx += 5) { c.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * Math.max(0, Math.sin(xx * 0.8 + yy * 1.2 + t * 7))})`; c.fillRect(px + xx + 0.5, py + yy + 0.5, 4, 4); }
+      c.restore(); c.strokeStyle = "#27272a"; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 22, 0, TAU); c.stroke(); });
+    // 👯 el público en círculo alrededor de la pista (con un pasillo abajo para que llegues con Axel)
+    let k = 0;
+    [[DC.publico, 30, 0], [DC.publico + 1.6, 36, 0.09], [DC.publico + 3.1, 42, 0.04]].forEach(([rad, n, off]) => {
+      for (let i = 0; i < n; i++) { const a = i / n * TAU + off; if (Math.abs(((a - Math.PI / 2 + Math.PI * 3) % TAU) - Math.PI) < 0.36) continue;
+        const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad, ap = avatarAleatorio(900 + k), fase = (k * 0.37) % 1, dir = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? "left" : "right") : (Math.sin(a) > 0 ? "up" : "down"); k++;
+        solidos.push([x - 0.3, y - 0.3, x + 0.3, y + 0.3]);
+        agregar(x, y, 1.5, () => { const t = performance.now() / 1000, bt = t * DC.BPM / 60 + fase, b = Math.abs(Math.sin(bt * Math.PI)) * 7, [px, py] = P(x, y);
+          dibujarAvatar(c, ap, { x: px, y: py - b, dir: Math.floor(bt) % 4 === 3 ? "down" : dir });
+          if (Math.floor(bt + fase * 4) % 8 === 0) { c.strokeStyle = ap.ropa || "#fff"; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(px - 7, py - 30 - b); c.lineTo(px - 12, py - 46 - b); c.moveTo(px + 7, py - 30 - b); c.lineTo(px + 12, py - 46 - b); c.stroke(); } }); }
+    });
+  }
+  /* ===================== JEFE SECRETO: LUIGI, EL DOCTOR DE LA PESTILENCIA =====================
+     Luigi duerme en el Salón 202 (segundo piso). Si lo despiertas y le preguntas por la tarea, se enoja y
      te lleva a «El salón apestoso» (una arena aparte) a pelear. 5000 de vida; a la mitad se despierta de verdad.
      Ataques: lluvia de automóviles, pedo radioactivo (te frena), bombardeo fecal (deja charcos) y el
      TRACTOCAMIÓN DEL APOCALIPSIS (escóndete detrás de un pupitre). */
@@ -7035,15 +7406,15 @@ function montar(raiz, opciones = {}) {
   let estMario = Object.assign({ vencido: false, despertadas: 0 }, leer(CLAVE_MARIO, {}) || {});
   const guardarMario = () => escribir(CLAVE_MARIO, estMario);
   const MARIO_HP = 3000, MARIO_RADIO = 1.15;
-  const AP_MARIO = { nombre: "Mario", piel: PIEL[2], pelo: "#3b2a1a", peinado: "rizado", ropa: "#7c8a3a", pantalon: "#4b4a3a", accesorio: "ninguno", gordo: 1.25 };
+  const AP_MARIO = { nombre: "Luigi", piel: PIEL[2], pelo: "#3b2a1a", peinado: "rizado", ropa: "#7c8a3a", pantalon: "#4b4a3a", accesorio: "ninguno", gordo: 1.25 };
   const JERO = ["𓀀𓂀𓃰𓆣𓅓𓇳...", "𓆑𓂋𓃭𓅱𓇋...", "𓃠𓂀𓆣...", "𓂀𓃭𓆑...", "𓇳𓃰...", "𓀀𓂀..."];
   const SALON_MARIO = { x0: 0.2, y0: PISO2.y0 + 12.2, x1: 12.8, y1: PISO2.y0 + 23.8 };
   const MARIO_SILLA = [6.5, SALON_MARIO.y0 + 8.9];
   let humoSalonHasta = 0;                                            // humo verde en el salón después de ganarle
   let lentoHasta = 0;                                                // el pedo radioactivo te frena
   const factorLento = () => (performance.now() < lentoHasta ? 0.5 : 1);
-  // --- Mario dormido en su escritorio
-  const NPC_MARIO = npcHablante({ id: "npc-mario", nombre: "Mario", x: MARIO_SILLA[0], y: MARIO_SILLA[1], apariencia: AP_MARIO, paginas: ["𓀀𓂀𓃰..."] });
+  // --- Luigi dormido en su escritorio
+  const NPC_MARIO = npcHablante({ id: "npc-mario", nombre: "Luigi", x: MARIO_SILLA[0], y: MARIO_SILLA[1], apariencia: AP_MARIO, paginas: ["𓀀𓂀𓃰..."] });
   NPC_MARIO.visible = () => !enemigos.some(e => e.esMario);
   NPC_MARIO.zona = [MARIO_SILLA[0] - 2.6, MARIO_SILLA[1] - 2.2, MARIO_SILLA[0] + 2.6, MARIO_SILLA[1] + 2.4];
   NPC_MARIO.dibujar = (px, py) => {
@@ -7061,39 +7432,39 @@ function montar(raiz, opciones = {}) {
     // moscas y Zzz
     c.fillStyle = "#111"; for (let k = 0; k < 3; k++) { const an = t * (2 + k) + k * 2; c.beginPath(); c.arc(px + Math.cos(an) * (16 + k * 4), py - 34 + Math.sin(an * 1.3) * 8, 1.5, 0, TAU); c.fill(); }
     c.font = "700 13px system-ui"; c.textAlign = "center"; c.fillStyle = "#475569"; c.fillText("z".repeat(1 + Math.floor(t * 1.5) % 3).toUpperCase(), px + 18, py - 46 - (t * 8) % 8);
-    c.font = "600 11px system-ui, sans-serif"; c.textBaseline = "middle"; const w = c.measureText("Mario").width + 12;
-    rr(c, px - w / 2, py - 72, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Mario", px, py - 63.5);
+    c.font = "600 11px system-ui, sans-serif"; c.textBaseline = "middle"; const w = c.measureText("Luigi").width + 12;
+    rr(c, px - w / 2, py - 72, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Luigi", px, py - 63.5);
     return true;
   };
   const tieneObjM = id => inventario.misiones.includes(id);
   function hablarMario() {
-    const dormido = ["*Mario está completamente dormido sobre su escritorio.*", "*Hay ropa tirada, envolturas de comida y un olor insoportable alrededor de su asiento.*"];
-    if (Math.random() < 0.1) dormido.push("Mario: «¿Ya salió el nuevo Mario?»", "Mario: «𓀀𓂀𓃰𓆣𓅓𓇳...»");   // por un segundo habló normal
-    if (estMario.vencido) dormido.splice(0, 2, "*Mario está otra vez dormido.*", `Mario: «${JERO[0]}»`, "Mario: «Mario Kart... Nintendo Switch...»", "Mario: «No molestar... estoy trabajando...»");
-    const botones = [{ texto: estMario.vencido ? "Despertarlo otra vez" : "Despertar a Mario", accion: "marioDespertar" }];
+    const dormido = ["*Luigi está completamente dormido sobre su escritorio.*", "*Hay ropa tirada, envolturas de comida y un olor insoportable alrededor de su asiento.*"];
+    if (Math.random() < 0.1) dormido.push("Luigi: «¿Ya salió el nuevo Luigi?»", "Luigi: «𓀀𓂀𓃰𓆣𓅓𓇳...»");   // por un segundo habló normal
+    if (estMario.vencido) dormido.splice(0, 2, "*Luigi está otra vez dormido.*", `Luigi: «${JERO[0]}»`, "Luigi: «Mario Kart... Nintendo Switch...»", "Luigi: «No molestar... estoy trabajando...»");
+    const botones = [{ texto: estMario.vencido ? "Despertarlo otra vez" : "Despertar a Luigi", accion: "marioDespertar" }];
     if (tieneObjM("seguro-carro")) botones.push({ texto: "Enseñarle el seguro de carro", accion: "marioSeguro" });
     if (tieneObjM("craneo-bangladesh")) botones.push({ texto: "Enseñarle el cráneo", accion: "marioCraneo" });
-    dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: dormido, botones });
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: dormido, botones });
   }
   NPC_MARIO.alHablar = hablarMario;
   function despertarMario() {
     estMario.despertadas++; guardarMario();
     const pag = estMario.vencido && estMario.despertadas % 2 === 0
-      ? ["*Mario abre un ojo.*", "Mario: «¿Ya llegó mi turno del Seven?»", "Mario: «Ah, no... sigo en la escuela.»", "Mario: «Qué hueva.»"]
-      : [`Mario: «${JERO[0]}»`, `Mario: «${JERO[1]}»`, "*No entiendes absolutamente nada.*", "*Después de unos segundos, Mario levanta la cabeza.*",
-         "Mario: «𓃠𓂀𓆣... Nintendo... Mario... 𓅓𓇳»", "Mario: «𓂀𓃭𓆑... Estoy bien... pérdida total... mi carro... 𓆣𓅓»",
-         "Mario: «𓇳𓃰... OXXO... SEVEN... doctor... 𓅱»", "Mario: «𓀀𓂀... No tengo tiempo para hablar con personas... Mario Kart... 𓆣»"];
-    dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: pag,
+      ? ["*Luigi abre un ojo.*", "Luigi: «¿Ya llegó mi turno del Seven?»", "Luigi: «Ah, no... sigo en la escuela.»", "Luigi: «Qué hueva.»"]
+      : [`Luigi: «${JERO[0]}»`, `Luigi: «${JERO[1]}»`, "*No entiendes absolutamente nada.*", "*Después de unos segundos, Luigi levanta la cabeza.*",
+         "Luigi: «𓃠𓂀𓆣... Nintendo... Luigi... 𓅓𓇳»", "Luigi: «𓂀𓃭𓆑... Estoy bien... pérdida total... mi carro... 𓆣𓅓»",
+         "Luigi: «𓇳𓃰... Loxo... SEVEN... doctor... 𓅱»", "Luigi: «𓀀𓂀... No tengo tiempo para hablar con personas... Mario Kart... 𓆣»"];
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: pag,
       botones: [{ texto: "¿Qué?", accion: "marioOp", id: "que" }, { texto: "¿Hablas español?", accion: "marioOp", id: "esp" }, { texto: "¿Ya hiciste la tarea?", accion: "marioOp", id: "tarea" }] });
   }
   function opcionMario(id) {
-    const base = { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit" };
-    if (id === "que") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Mario: «𓀀𓂀... ¿𓃰?»", "*Mario se vuelve a dormir.*"] });
-    if (id === "esp") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Mario: «𓂀... sí... 𓆣𓅓... nativo...»", "*Se vuelve a dormir a media palabra.*"] });
+    const base = { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit" };
+    if (id === "que") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Luigi: «𓀀𓂀... ¿𓃰?»", "*Luigi se vuelve a dormir.*"] });
+    if (id === "esp") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Luigi: «𓂀... sí... 𓆣𓅓... nativo...»", "*Se vuelve a dormir a media palabra.*"] });
     temblorDialogo = 7;
-    dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Mario: «...»", "Mario: «𓀀𓂀𓃰𓆣𓅓»", "Mario: «¿¿¿¿¿¿LA TAREA??????»",
-      "Mario: «¿QUIÉN TE CREES PARA PREGUNTARME ESO?»", "Mario: «¡YO TRABAJO EN DOS ESTABLECIMIENTOS Y SOY DOCTOR!»",
-      "Mario: «¡MI CARRO ESTÁ EN PÉRDIDA TOTAL Y TÚ ME PREGUNTAS POR LA TAREA!»", ["⚠️ JEFE DESBLOQUEADO", "MARIO · EL DOCTOR DE LA PESTILENCIA"]],
+    dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Luigi: «...»", "Luigi: «𓀀𓂀𓃰𓆣𓅓»", "Luigi: «¿¿¿¿¿¿LA TAREA??????»",
+      "Luigi: «¿QUIÉN TE CREES PARA PREGUNTARME ESO?»", "Luigi: «¡YO TRABAJO EN DOS ESTABLECIMIENTOS Y SOY DOCTOR!»",
+      "Luigi: «¡MI CARRO ESTÁ EN PÉRDIDA TOTAL Y TÚ ME PREGUNTAS POR LA TAREA!»", ["⚠️ JEFE DESBLOQUEADO", "LUIGI · EL DOCTOR DE LA PESTILENCIA"]],
       botones: [{ texto: "⚔️ ¡Pelear!", accion: "marioPelear" }] });
   }
   // --- La arena: «El salón apestoso» (un salón gigante y sucio, con pupitres para cubrirte)
@@ -7129,11 +7500,11 @@ function montar(raiz, opciones = {}) {
   }
   function arrancarMario() {                                         // ya estás en la arena
     cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null; lentoHasta = 0;
-    enemigos.push({ esMario: true, nombreJefe: "Mario · El Doctor de la Pestilencia", hp: MARIO_HP, hpMax: MARIO_HP, radio: MARIO_RADIO,
+    enemigos.push({ esMario: true, nombreJefe: "Luigi · El Doctor de la Pestilencia", hp: MARIO_HP, hpMax: MARIO_HP, radio: MARIO_RADIO,
       x: MARIO_ARENA.x0 + 17, y: MARIO_ARENA.y0 + 4.8, fase: 1, estado: "mover", t: 2.5, dir: "down", paso: 0, mov: false, ultimo: null, ultimoTruck: 0 });
     temblorEvento = 20;
-    avisar("¡JEFE: MARIO, EL DOCTOR DE LA PESTILENCIA!");
-    anunciar("Comienza la pelea contra Mario. Esquiva los carros, los gases y escóndete del tractocamión.");
+    avisar("¡JEFE: LUIGI, EL DOCTOR DE LA PESTILENCIA!");
+    anunciar("Comienza la pelea contra Luigi. Esquiva los carros, los gases y escóndete del tractocamión.");
   }
   function limpiarMario() { cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null; lentoHasta = 0; }
   const enArena = (x, y) => x > MARIO_ARENA.x0 + 0.8 && x < MARIO_ARENA.x1 - 0.8 && y > MARIO_ARENA.y0 + 1.2 && y < MARIO_ARENA.y1 - 0.8;
@@ -7143,7 +7514,7 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     if (nombreZona(jug.x, jug.y) !== "El salón apestoso") {          // te desmayaste o saliste: se cancela
       enemigos.splice(enemigos.indexOf(en), 1); limpiarMario();
-      avisar("Mario se volvió a dormir. Regresa al Salón 202 si quieres la revancha."); return;
+      avisar("Luigi se volvió a dormir. Regresa al Salón 202 si quieres la revancha."); return;
     }
     if (en.derrotado) {                                               // cae de rodillas
       if (ahora - en.derrotado > 2200 && !en.cerrado) { en.cerrado = true; marioVencido(en); }
@@ -7152,7 +7523,7 @@ function montar(raiz, opciones = {}) {
     const f2 = en.fase === 2, k = f2 ? 0.62 : 1;
     if (!f2 && en.hp <= en.hpMax * 0.5) {                            // segunda fase: se despierta
       en.fase = 2; en.estado = "despierta"; en.t = 3.2; en.dice = ahora; limpiarMario(); temblorEvento = 30;
-      avisar("¡MARIO SE DESPERTÓ! La pestilencia llena el salón.");
+      avisar("¡LUIGI SE DESPERTÓ! La pestilencia llena el salón.");
     }
     const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
     if (d < en.radio + 0.45 && ahora - (en.ultimoContacto || 0) > 1000) { en.ultimoContacto = ahora; golpear(18); }
@@ -7246,12 +7617,12 @@ function montar(raiz, opciones = {}) {
     const botin = ["ropa-podrida", "seguro-carro", "trozos-carro", "miados-paciente"];
     if (primera) { botin.forEach(id => { if (!inventario.misiones.includes(id)) inventario.misiones.push(id); }); guardarInventario(); }
     humoSalonHasta = Date.now() + 90000;
-    dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit",
-      paginas: ["*Mario cae de rodillas.*", "Mario: «𓂀𓃰𓅓...»", "Mario: «Bueno... creo que ya es hora de ir al OXXO.»", "Mario: «Pero primero... una partidita de Mario Kart...»",
-        "Mario: «La tarea... luego...»", "*Mario cae al suelo y deja caer varios objetos.*",
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
+      paginas: ["*Luigi cae de rodillas.*", "Luigi: «𓂀𓃰𓅓...»", "Luigi: «Bueno... creo que ya es hora de ir al Loxo.»", "Luigi: «Pero primero... una partidita de Mario Kart...»",
+        "Luigi: «La tarea... luego...»", "*Luigi cae al suelo y deja caer varios objetos.*",
         primera ? ["🏆 JEFE DERROTADO", "Botín: 👕 Ropa podrida · 📄 Seguro de carro · 🔩 Trozos de carro roto · 🧪 Miados de un paciente"] : ["🏆 JEFE DERROTADO", "(Esta vez no soltó nada nuevo.)"]],
       botones: [{ texto: "Regresar al Salón 202", accion: "marioSalir" }] });
-    anunciar("Mario derrotado.");
+    anunciar("Luigi derrotado.");
   }
   // --- Dibujo de la pelea
   function dibujarMarioJefe(en) {
@@ -7374,7 +7745,7 @@ function montar(raiz, opciones = {}) {
         paginas: ["David Pro: «Ni lo intentes. No me voy a mover de aquí.»", ["Para distraerlo todavía te falta:", ...falta.map(op => "• " + op.map(nombreObj).join(" o "))]] });
       dialogoPersonaje(el.dlgPersonaje, { nombre: "David Pro", apariencia: NPC_DAVID.apariencia, idTitulo: "eePersTit",
         paginas: ["*Pones la Ropa podrida junto a su silla.*", "*Luego los Miados de un paciente sobre su escritorio.*", "*Y el Cráneo, mirándolo fijamente.*",
-          "David Pro: «…¿qué es ese olor?»", "*Le enseñas el seguro del carro de Mario y los trozos del carro.*", "David Pro: «¿Eso es… un CHOQUE en la vida real? ¿Hay repetición?»",
+          "David Pro: «…¿qué es ese olor?»", "*Le enseñas el seguro del carro de Luigi y los trozos del carro.*", "David Pro: «¿Eso es… un CHOQUE en la vida real? ¿Hay repetición?»",
           "*Le enseñas tu tarjeta.*", "David Pro: «…»", "David Pro: «¡IIIIIIIEEEEEEEUUUUUUUUU!»", "*David Pro sale corriendo al baño. Deja la compu prendida.*"],
         botones: [{ texto: "Continuar", accion: "davidDistraido" }] });
     };
@@ -7415,9 +7786,9 @@ function montar(raiz, opciones = {}) {
   }
   /* ---------------- EL MATA BEBÉS (final de la historia de Hora Vive) ----------------
      Se desbloquea al terminar «Los de primero». Te la da Erick (ruta A: aceptaste la oferta de Valeria y lo dejaste solo)
-     o Franc (ruta B: rechazaste la oferta y Hora Vive te corrió).
+     o Franky (ruta B: rechazaste la oferta y Hora Vive te corrió).
      1) Abres el paquete confidencial (vitrina de la sala de los líderes): frascos con fetos y, abajo, el suministro.
-     2) Erick/Franc te explica por qué se llaman los «Mata Bebés» (y por qué a veces se pescan fetos).
+     2) Erick/Franky te explica por qué se llaman los «Mata Bebés» (y por qué a veces se pescan fetos).
      3) Entras al Cuarto de admisiones (planta baja): por dentro es la base de verdad de Hora Vive.
      4) ¡JEFE! Todos los líderes de Hora Vive a la vez.  5) Destruyes las 3 pilas del suministro y el cuarto arde.
      Al terminar, Hora Vive deja de existir (sus miembros desaparecen y la sala de los líderes queda clausurada). */
@@ -7428,8 +7799,8 @@ function montar(raiz, opciones = {}) {
   const mbPaso = i => mbActiva() && Misiones.objetivoListo("mataBebes", i);
   const hvExtinta = () => Misiones.estado.completadas.includes("mataBebes");
   const hvFuera = () => hvExtinta() || mbActiva();                  // los líderes ya no están en su sala
-  const mbDador = () => (rutaLDP() === "B" ? "Franc" : "Erick");
-  const MB_DADOR_DONDE = () => (rutaLDP() === "B" ? "Franc (sala de estudio)" : "Erick (laboratorio de computación, tercer piso)");
+  const mbDador = () => (rutaLDP() === "B" ? "Franky" : "Erick");
+  const MB_DADOR_DONDE = () => (rutaLDP() === "B" ? "Franky (sala de estudio)" : "Erick (laboratorio de computación, tercer piso)");
   const AP_PAU = { nombre: "Pau", piel: PIEL[2], pelo: PELO[2], peinado: "largo", ropa: "#f59e0b", pantalon: "#1f2937", accesorio: "ninguno" };
   const AP_CHECO = () => (NPCS_EXTRA.find(n => n.id === "npc-checo-hv") || {}).apariencia || { nombre: "Checo", piel: PIEL[1], pelo: PELO[0], peinado: "rapado", ropa: "#7f1d1d", pantalon: "#111827", accesorio: "gorra" };
   // Los de Hora Vive y los líderes desaparecen (están en admisiones o ya no existen)
@@ -7440,13 +7811,13 @@ function montar(raiz, opciones = {}) {
   { const v = NPC_ERICK.visible; NPC_ERICK.visible = () => (!v || v()) && !(hvExtinta() && rutaLDP() !== "B"); }   // en la ruta A, Erick sigue en el laboratorio
   // El paquete de la vitrina: ahora sí se abre
   { const o = OBJETOS_INTERACTIVOS.find(x => x.id === "lid-vitrina"), prev = o.paginas;
-    Object.defineProperty(o, "paginas", { get: () => (hvExtinta() || mbPaso(0)) ? ["*La vitrina está abierta. El paquete confidencial ya no está.*", "Solo queda el control de Xbox firmado por Erick y el vaso de Creamio."] : prev }); }
-  // Puerta de la sala de los líderes: durante la misión entras (ruta B: con la tarjeta vieja de Franc); al final queda clausurada
+    Object.defineProperty(o, "paginas", { get: () => (hvExtinta() || mbPaso(0)) ? ["*La vitrina está abierta. El paquete confidencial ya no está.*", "Solo queda el control de Xbox firmado por Erick y el vaso de El Cremas."] : prev }); }
+  // Puerta de la sala de los líderes: durante la misión entras (ruta B: con la tarjeta vieja de Franky); al final queda clausurada
   { const prev = PUERTA_LIDERES.alHablar;
     PUERTA_LIDERES.alHablar = () => {
       if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { nombre: "Puerta del fondo", icono: "🚪", idTitulo: "eePersTit",
         paginas: ["*La puerta tiene una cinta amarilla cruzada: «CLAUSURADO».*", "El lector de tarjetas está arrancado de la pared.", "(Hora Vive ya no existe.)"] });
-      if (mbActiva() && !tarjetaAdentro()) { avisar("*bip* Pasas la tarjeta vieja de Franc. Funciona."); return empezarTransicion("lideres"); }
+      if (mbActiva() && !tarjetaAdentro()) { avisar("*bip* Pasas la tarjeta vieja de Franky. Funciona."); return empezarTransicion("lideres"); }
       return prev();
     }; }
 
@@ -7536,7 +7907,7 @@ function montar(raiz, opciones = {}) {
         A ? "Valeria: «Sabía que alguien iba a abrir ese paquete. Nunca pensé que fueras tú, socio.»" : "Valeria: «El expulsado. Y viene solo. Qué valiente.»",
         "Valeria: «Aquí es donde «admitimos» a los de primero. Les damos la bienvenida, su credencial… y su primera deuda.»",
         "Tomás: *cierra su libreta* «Sin estas cajas no hay suplementos, no hay fiestas y no hay Mata Bebés. Las cuentas no mienten.»",
-        A ? "Franc: *se para junto a Valeria* «Lo siento, socio. De aquí arriba nadie se baja.»" : "Pau: «¿Y Franc? ¿Te mandó solito? Típico de Franc.»",
+        A ? "Franky: *se para junto a Valeria* «Lo siento, socio. De aquí arriba nadie se baja.»" : "Pau: «¿Y Franky? ¿Te mandó solito? Típico de Franky.»",
         "Valeria: «¿Quieres saber quién nos manda los paquetes? Yo tampoco.»", "Valeria: «Solo llegan. Con un sello morado. Y una nota: «para la casa».»",
         "Checo: «Ya estuvo de plática.»", ["⚠️ JEFE", "LOS LÍDERES DE HORA VIVE"]],
       botones: [{ texto: "⚔️ ¡Pelear!", accion: "hvPelear" }] });
@@ -7551,7 +7922,7 @@ function montar(raiz, opciones = {}) {
       { tipo: "pau", nombre: "Pau · Fiestas", ap: AP_PAU, x: 29, y: 6.5 },
       { tipo: "checo", nombre: "Checo · Negocios", ap: AP_CHECO(), x: 6, y: 13 },
     ];
-    if (rutaLDP() !== "B") lideres.push({ tipo: "franc", nombre: "Franc · Mata Bebés", ap: NPC_SALA.apariencia, x: 34, y: 13 });
+    if (rutaLDP() !== "B") lideres.push({ tipo: "franc", nombre: "Franky · Mata Bebés", ap: NPC_SALA.apariencia, x: 34, y: 13 });
     lideres.forEach(l => enemigos.push({ esLiderHV: true, tipo: l.tipo, nombreJefe: l.nombre, ap: l.ap, hp: HV_HP[l.tipo], hpMax: HV_HP[l.tipo], radio: 0.85,
       x: x0 + l.x, y: y0 + l.y, estado: "mover", et: 0, dir: "down", paso: 0, mov: false, ang: 0, golpeT: 0, hpPrev: HV_HP[l.tipo] }));
     temblorEvento = 18; avisar("¡JEFE: LOS LÍDERES DE HORA VIVE!");
@@ -7791,8 +8162,8 @@ function montar(raiz, opciones = {}) {
   // Lo que dicen después de que Hora Vive deja de existir
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => hvExtinta()
-      ? (rutaLDP() === "B" ? ["*Franc está estudiando. El libro está al derecho.*", "Franc: «No me mires así. Estoy estudiando de verdad, hermano.»", "Franc: «…tengo un examen de recuperación por TODO lo del año.»"]
-        : ["*Franc tiene un citatorio en la mano. No te mira.*", "Franc: «Tú me tiraste, socio. Ojalá haya valido la pena.»"])
+      ? (rutaLDP() === "B" ? ["*Franky está estudiando. El libro está al derecho.*", "Franky: «No me mires así. Estoy estudiando de verdad, hermano.»", "Franky: «…tengo un examen de recuperación por TODO lo del año.»"]
+        : ["*Franky tiene un citatorio en la mano. No te mira.*", "Franky: «Tú me tiraste, socio. Ojalá haya valido la pena.»"])
       : (typeof prev === "function" ? prev() : prev); }
   { const prev = NPC_ERICK_LAB.paginas;
     NPC_ERICK_LAB.paginas = () => (hvExtinta() && rutaLDP() !== "B")
@@ -7806,12 +8177,12 @@ function montar(raiz, opciones = {}) {
      Se guardan en CLAVE_LOGROS y se ven en el Inventario. Los secretos salen como «???» hasta que los consigues. */
   const CLAVE_LOGROS = "espacio.logros.v1";
   const LOGROS = {
-    "empleado-creamio": { nombre: "Empleado de Creamio", desc: "Completa la misión de Ratatoskar." },
+    "empleado-creamio": { nombre: "Empleado de El Cremas", desc: "Completa la misión de Ratatoskar." },
     "tercero-discordia": { nombre: "El tercero en discordia", desc: "Intentaste formar parte de una conversación en la que claramente no estabas incluido.", secreto: true },
     "barista-pro": { nombre: "Barista profesional", desc: "Prepara 50 bebidas correctamente." },
     "agua-calcetin": { nombre: "Agua de calcetín", desc: "Entrega cinco pedidos incorrectos." },
-    "cliente-frecuente": { nombre: "Cliente frecuente", desc: "Compra diez cosas en Creamio." },
-    "explotacion-laboral": { nombre: "Explotación laboral", desc: "Completa diez turnos en Creamio." },
+    "cliente-frecuente": { nombre: "Cliente frecuente", desc: "Compra diez cosas en El Cremas." },
+    "explotacion-laboral": { nombre: "Explotación laboral", desc: "Completa diez turnos en El Cremas." },
     "conversacion-productiva": { nombre: "Conversación productiva", desc: "Recibe diez respuestas de una sola palabra de Ratatoskar." },
     "tecnico-youtube": { nombre: "Técnico certificado por YouTube", desc: "Descompusiste una Nintendo Switch siguiendo instrucciones de alguien que tampoco sabía qué estaba haciendo." },
     "todo-respeto": { nombre: "Con todo el respeto del mundo", desc: "Derrota a JP, el Barbero Enfurecido." },
@@ -7835,8 +8206,8 @@ function montar(raiz, opciones = {}) {
 
   /* ---------------- RATATOSKAR, DUEÑA DE CREAMIO · «¡Un café para llevar!» ----------------
      Seca y cortante con el jugador. Con Óscar, en cambio, tiene todo el tiempo del mundo (hasta deja su negocio solo).
-     Lugares: detrás del mostrador de Creamio, o sentada con Óscar en la mesita de adentro.
-     Su misión enseña el minijuego «Creamio Simulator» (prepara bebidas antes de que se acabe la paciencia del cliente),
+     Lugares: detrás del mostrador de El Cremas, o sentada con Óscar en la mesita de adentro.
+     Su misión enseña el minijuego «El Cremas Simulator» (prepara bebidas antes de que se acabe la paciencia del cliente),
      que después se puede repetir para ganar $100 por turno. */
   const CLAVE_RATA = "espacio.ratatoskar.v1";
   let estRata = Object.assign({ escuchada: 0 }, leer(CLAVE_RATA, {}) || {});
@@ -7878,18 +8249,18 @@ function montar(raiz, opciones = {}) {
   };
   NPC_RATA.dibujar = dibujarSentado(NPC_RATA, "right");
   NPC_OSCAR.dibujar = dibujarSentado(NPC_OSCAR, "left");
-  // La mesita de Creamio (y los globos de su plática secreta)
-  objetoInteractivo({ id: "mesa-creamio", nombre: "Mesa de Creamio", decorativo: true, x: MESA_CREAMIO[0], y: MESA_CREAMIO[1],
+  // La mesita de El Cremas (y los globos de su plática secreta)
+  objetoInteractivo({ id: "mesa-creamio", nombre: "Mesa de El Cremas", decorativo: true, x: MESA_CREAMIO[0], y: MESA_CREAMIO[1],
     solido: [MESA_CREAMIO[0] - 0.7, MESA_CREAMIO[1] - 0.45, MESA_CREAMIO[0] + 0.7, MESA_CREAMIO[1] + 0.45],
     dibujar: o => {
       const [px, py] = P(o.x, o.y, 0.75), [ex] = P(o.x + 0.75, o.y, 0.75), r = ex - px;
       c.fillStyle = "rgba(0,0,0,.15)"; c.beginPath(); c.ellipse(px + 3, py + 14, r, r * 0.45, 0, 0, TAU); c.fill();
       c.fillStyle = "#c08a5a"; c.beginPath(); c.ellipse(px, py, r, r * 0.55, 0, 0, TAU); c.fill(); c.strokeStyle = "#7c4a2d"; c.lineWidth = 2; c.stroke();
-      c.fillStyle = "#f5f5f4"; c.fillRect(px - 10, py - 6, 6, 7); c.fillRect(px + 5, py - 5, 6, 7);                  // dos vasos de Creamio
+      c.fillStyle = "#f5f5f4"; c.fillRect(px - 10, py - 6, 6, 7); c.fillRect(px + 5, py - 5, 6, 7);                  // dos vasos de El Cremas
       c.fillStyle = "#e7a6c0"; c.fillRect(px - 10, py - 6, 6, 2); c.fillRect(px + 5, py - 5, 6, 2);
       if (!(cafeActivo() || cafeHecho()) && !oscarPresente()) { c.fillStyle = "#fff"; c.save(); c.translate(px - 2, py + 2); c.rotate(-0.2); c.fillRect(-7, -5, 14, 10); c.restore(); }   // sus pedidos
     } });
-  const PLATICA_RATA = ["Ratatoskar: «No, pero es que el otro día pasó algo en Creamio.»", "Óscar: «¿Qué pasó?»", "Ratatoskar: «Mira, te voy a contar.»",
+  const PLATICA_RATA = ["Ratatoskar: «No, pero es que el otro día pasó algo en El Cremas.»", "Óscar: «¿Qué pasó?»", "Ratatoskar: «Mira, te voy a contar.»",
     "Ratatoskar: «Entró uno y pidió un capuchino sin café.»", "Óscar: «¿Y qué le diste?»", "Ratatoskar: «Leche con espuma. Se fue feliz.»", "Óscar: «Jajaja, no manches.»",
     "Ratatoskar: «Y el que me ayuda a veces… ni sé cómo se llama.»", "Óscar: «¿El que te atiende los pedidos?»", "Ratatoskar: «Ese. Bueno, el punto es que…»",
     "Ratatoskar: «…y luego le dije: no, Óscar no está. Y sí estabas.»", "Óscar: «Siempre estoy.»", "Ratatoskar: «Por eso.»"];
@@ -7905,13 +8276,13 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now(), base = baseRata();
     if (Misiones.completa("cafeParaLlevar")) return dialogoPersonaje(el.dlgPersonaje, { ...base, npcId: "npc-rata", paginas: ["…"] });   // cobrar
     if (!cafeActivo() && !cafeHecho()) {                               // 1. Una conversación interrumpida
-      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Ratatoskar está sentada en una mesa de Creamio, revisando unos pedidos.*",
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Ratatoskar está sentada en una mesa de El Cremas, revisando unos pedidos.*",
         "Tú: «¿Qué haces?»", "Ratatoskar: «Revisando unos pedidos.»", "Tú: «¿Tienes mucho trabajo?»", "Ratatoskar: «Sí.»", "Tú: «¿Necesitas ayuda?»", "Ratatoskar: «Pues…»",
-        "*Ratatoskar voltea hacia la entrada de Creamio.*", "Ratatoskar: «¿Ese no es Óscar?»", "Tú: «¿Entonces necesitas que te ayude o…?»", "Ratatoskar: «Bueno, voy a hablar con Óscar.»"],
+        "*Ratatoskar voltea hacia la entrada de El Cremas.*", "Ratatoskar: «¿Ese no es Óscar?»", "Tú: «¿Entonces necesitas que te ayude o…?»", "Ratatoskar: «Bueno, voy a hablar con Óscar.»"],
         botones: [{ texto: "…", accion: "rataEscena1" }] });
     }
     if (ahora < rataConOscarHasta) { unaPalabra(); return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Ratatoskar: «Estoy hablando con Óscar.»"] }); }
-    if (cafeActivo() && Misiones.esperando("rata-mostrador")) {        // 2. El problema de Creamio
+    if (cafeActivo() && Misiones.esperando("rata-mostrador")) {        // 2. El problema de El Cremas
       Misiones.hablo("rata-mostrador"); Misiones._pendiente = null;
       return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Ratatoskar está detrás del mostrador. Hay varios clientes esperando sus bebidas.*",
         "Tú: «¿Ahora sí necesitas ayuda?»", "Ratatoskar: «Sí, tengo muchos pedidos.»", "Tú: «¿Y qué quieres que haga?»", "Ratatoskar: «Prepara los cafés.»",
@@ -7933,7 +8304,7 @@ function montar(raiz, opciones = {}) {
     unaPalabra();
   }
   const PREG_RATA = [
-    ["¿Cómo estás?", "Bien."], ["¿Cómo va Creamio?", "Bien."], ["¿Qué haces?", "Nada."], ["¿Has vendido mucho?", "Más o menos."],
+    ["¿Cómo estás?", "Bien."], ["¿Cómo va El Cremas?", "Bien."], ["¿Qué haces?", "Nada."], ["¿Has vendido mucho?", "Más o menos."],
     ["¿Dónde está Óscar?", "No sé, ahorita lo busco."], ["¿Quieres hablar?", "Ahorita no."], ["¿Qué me recomiendas comprar?", "Lo que quieras."],
     ["¿Necesitas ayuda?", "¿Quieres trabajar?"], ["¿Puedo trabajar otra vez?", "Sí."],
   ];
@@ -7943,7 +8314,7 @@ function montar(raiz, opciones = {}) {
   function respuestaRata(i) {
     const [p, r] = PREG_RATA[i], base = baseRata();
     if (Math.random() < 0.15) { oscarCiclo = { presente: true, hasta: performance.now() + 60000 };   // Óscar pasa por ahí: se acaba la plática
-      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, "*Óscar entra a Creamio.*", "Ratatoskar: «Bueno, voy con Óscar.»", "*Se va a sentar con él.*"] }); }
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, "*Óscar entra a El Cremas.*", "Ratatoskar: «Bueno, voy con Óscar.»", "*Se va a sentar con él.*"] }); }
     if (!r.includes(" ")) unaPalabra();
     if (i === 7) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, `Ratatoskar: «${r}»`], botones: [{ texto: "☕ Trabajar un turno", accion: "rataTurno" }, { texto: "No", accion: "cerrarDlg" }] });
     if (i === 8) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, "Ratatoskar: «Sí.»", "Tú: «¿Cuánto me vas a pagar?»", "Ratatoskar: «Lo mismo.»"],
@@ -7976,7 +8347,7 @@ function montar(raiz, opciones = {}) {
   };
   const ESPECIALES_CREAMIO = () => [
     { nombre: "David Pro", ap: NPC_DAVID.apariencia, pide: "capuchino", dice: "«¡BUEEEEGH! ¡TIENEN QUE NERFEAR A STEVE!»" },
-    { nombre: "Franc", ap: NPC_SALA.apariencia, pide: "americano", dice: "«Tengo examen mañana, hermano.»" },
+    { nombre: "Franky", ap: NPC_SALA.apariencia, pide: "americano", dice: "«Tengo examen mañana, hermano.»" },
     { nombre: "Hormiga", ap: NPC_HORMIGA.apariencia, pide: "espresso", dice: "«Tengo que terminar un video para Hércules el Canal.»" },
     { nombre: "Seguidor del Güero", ap: NPC_PROFETA.apariencia, pide: "capuchino", dice: "«Es una ofrenda para nuestro señor.»" },
     { nombre: "Chin-Chin", ap: NPC_CHINCHIN.apariencia, pide: "frappe", dice: "«Tengo que terminar un dibujo.»" },
@@ -7987,10 +8358,10 @@ function montar(raiz, opciones = {}) {
     dlg.classList.add("ee-dlg--personaje");
     const botonIngr = Object.entries(INGR_CREAMIO).map(([k, v]) => `<button type="button" class="ee-btn ee-cs-b" data-ing="${k}">${v.ico} ${esc(v.nombre)}</button>`).join("");
     dlg.innerHTML = `<div class="ee-personaje">
-      <div class="ee-personaje-cab"><h2 id="eePersTit">☕ Creamio Simulator</h2><span class="ee-ed-reloj" data-cuenta>0/${CLIENTES_TURNO}</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
+      <div class="ee-personaje-cab"><h2 id="eePersTit">☕ El Cremas Simulator</h2><span class="ee-ed-reloj" data-cuenta>0/${CLIENTES_TURNO}</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <div class="ee-dg-cuerpo">
         <div class="ee-dg-marco" style="position:relative">
-          <canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="El mostrador de Creamio" style="width:100%;height:auto;max-width:${W}px;cursor:pointer"></canvas>
+          <canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="El mostrador de El Cremas" style="width:100%;height:auto;max-width:${W}px;cursor:pointer"></canvas>
           <div class="ee-dg-intro" data-hoja hidden style="overflow:auto">
             <p class="ee-dg-titulo" style="color:#7c4a2d">📄 INSTRUCCIONES (pegadas junto a la máquina)</p>
             ${Object.values(RECETAS_CREAMIO).map(r => `<p class="ee-dg-regla" style="text-align:left"><b>${esc(r.nombre[0].toUpperCase() + r.nombre.slice(1))}</b>: ${r.vaso === "taza" ? "☕ taza" : "🥤 vaso de plástico"} + ${r.lleva.map(i => esc(INGR_CREAMIO[i].nombre.replace(" (máquina)", ""))).join(" + ")}</p>`).join("")}
@@ -8064,7 +8435,7 @@ function montar(raiz, opciones = {}) {
       mensaje(`${cliente.nombre}: «Gracias.» ✔`, "ee-juego-msj--ok"); cliente = null;
       if (atendidos >= CLIENTES_TURNO) return terminar();
       if (enMision && atendidos === 3 && !rataSeFue) {                // 4. La llegada de Óscar
-        return setTimeout(() => escena(["*Óscar entra a Creamio.*", "Ratatoskar: «Ah, llegó Óscar.»", "Tú: «¿Me ayudas con los pedidos que faltan?»", "Ratatoskar: «Tú sigue atendiendo.»",
+        return setTimeout(() => escena(["*Óscar entra a El Cremas.*", "Ratatoskar: «Ah, llegó Óscar.»", "Tú: «¿Me ayudas con los pedidos que faltan?»", "Ratatoskar: «Tú sigue atendiendo.»",
           "Tú: «¿A dónde vas?»", "Ratatoskar: «Con Óscar.»", "*Ratatoskar se sienta con Óscar y se pone a platicar. Te quedas solo con los clientes que faltan.*"], () => { rataSeFue = true; nuevoCliente(); }), 700);
       }
       setTimeout(nuevoCliente, 900);
@@ -8128,7 +8499,7 @@ function montar(raiz, opciones = {}) {
       } else { g.fillStyle = "rgba(255,255,255,.5)"; g.font = "700 12px system-ui"; g.textAlign = "center"; g.fillText("(elige un vaso)", 287, 222); }
       anim = requestAnimationFrame(dibujar);
     }
-    if (!enMision) mensaje("Otro turno en Creamio. Ratatoskar: «Ahí están las instrucciones.»");
+    if (!enMision) mensaje("Otro turno en El Cremas. Ratatoskar: «Ahí están las instrucciones.»");
     nuevoCliente();
     anim = requestAnimationFrame(dibujar);
     abrirDlg(dlg);
@@ -8394,31 +8765,31 @@ function montar(raiz, opciones = {}) {
     },
     aglomeracion: {
       titulo: "El Banquete Eterno", npc: "npc-mayte", secuencial: true, requisitos: ["mayte2x1"],
-      descripcion: "Mayte y Don Carlos quieren volver a tocar la estatua del Coliseo. Lee la placa antes… ¿o no?",
+      descripcion: "Mayrrano y Don Carlos quieren volver a tocar la estatua del Coliseo. Lee la placa antes… ¿o no?",
       textoEntregar: "Tomar lo que quedó",
       objetivos: [
         { tipo: "hablar", npc: "placa-altar", texto: "Lee la placa de atrás de la estatua (Coliseo)" },
-        { tipo: "hablar", npc: "altar-fusion", texto: "Toca el altar con Mayte y Don Carlos" },
+        { tipo: "hablar", npc: "altar-fusion", texto: "Toca el altar con Mayrrano y Don Carlos" },
         { tipo: "hablar", npc: "aglo-vencida", texto: `Derrota a ${NOMBRE_HOCICO}` },
       ],
       recompensa: { saldo: 400, item: "torta-aglomeracion" },
       dialogos: {
-        ofrecer: ["Mayte: «Oye… ¿viste que la estatua tiene algo escrito atrás?»", "Don Carlos: «Seguro dice dónde está el 2x1 de verdad.»",
-          "Mayte: «¿Y si la volvemos a tocar? A lo mejor ahora sí sale.»", "Tú: «Mmm… no sé. La última vez salió un Guardián gigante.»",
+        ofrecer: ["Mayrrano: «Oye… ¿viste que la estatua tiene algo escrito atrás?»", "Don Carlos: «Seguro dice dónde está el 2x1 de verdad.»",
+          "Mayrrano: «¿Y si la volvemos a tocar? A lo mejor ahora sí sale.»", "Tú: «Mmm… no sé. La última vez salió un Guardián gigante.»",
           "Don Carlos: «¡Ándale! ¿Qué es lo peor que puede pasar?»"],
-        enCurso: ["Mayte: «¡La estatua, la estatua!»", "Don Carlos: «Huele a buffet desde aquí.»"],
-        completar: ["*Donde estaban Mayte y Don Carlos solo queda una torta de jamón a medio comer. Sigue caliente.*",
+        enCurso: ["Mayrrano: «¡La estatua, la estatua!»", "Don Carlos: «Huele a buffet desde aquí.»"],
+        completar: ["*Donde estaban Mayrrano y Don Carlos solo queda una torta de jamón a medio comer. Sigue caliente.*",
           "*Desde dentro del altar se escucha:*", "«…oye, ¿esa torta era mía o tuya?»", "«…ya no sé dónde termino yo y empiezas tú.»"],
-        final: [`(Mayte y Don Carlos ya no pueden volver a su cuerpo normal. Ahora son ${NOMBRE_HOCICO}, jefe del Coliseo.)`,
+        final: [`(Mayrrano y Don Carlos ya no pueden volver a su cuerpo normal. Ahora son ${NOMBRE_HOCICO}, jefe del Coliseo.)`,
           "(Puedes retarlas cuando quieras desde la estatua.)"],
       },
     },
     mayte2x1: {
       titulo: "El 2x1 que hizo temblar la escuela", npc: "npc-mayte", secuencial: true, requisitos: ["cupon2x1"],
-      descripcion: "Mayte escuchó de una promoción de buffet 2x1 en la escuela. Te va a seguir a todos lados.",
+      descripcion: "Mayrrano escuchó de una promoción de buffet 2x1 en la escuela. Te va a seguir a todos lados.",
       textoEntregar: "Recoger el botín",
       objetivos: [
-        { tipo: "visitar", zona: "Gimnasio", texto: "Busca la promoción con Mayte: el gimnasio" },
+        { tipo: "visitar", zona: "Gimnasio", texto: "Busca la promoción con Mayrrano: el gimnasio" },
         { tipo: "visitar", zona: "Sala de estudio", texto: "Busca en la sala de estudio (sótano)" },
         { tipo: "visitar", zona: "Baños", texto: "Busca en los baños (primer piso)" },
         { tipo: "hablar", npc: "capi-mayte", da: "llave-coliseo", texto: "Pregúntale al CAPI (estacionamiento)" },
@@ -8428,7 +8799,7 @@ function montar(raiz, opciones = {}) {
       ],
       recompensa: { saldo: 300, item: "plato-banquete", items: ["llave-antigua"] },
       dialogos: {
-        ofrecer: ["*Mayte está parada en el pasillo hablando por teléfono. Cuando te acercas, cuelga.*", "Ay, hola. Oye, ¿tienes un momentito?",
+        ofrecer: ["*Mayrrano está parada en el pasillo hablando por teléfono. Cuando te acercas, cuelga.*", "Ay, hola. Oye, ¿tienes un momentito?",
           "Es que fíjate que todos los fines de semana voy con mis abuelos al buffet. ¡Me encanta!",
           "También todas las semanas voy al Costco y a Plaza Cumbres. Ya hasta me conocen los empleados.",
           "Mi papá nos abandonó hace tiempo, pero pues ni modo, una aprende a vivir con eso.",
@@ -8437,10 +8808,10 @@ function montar(raiz, opciones = {}) {
           "¡AY, ESPERA! Casi se me olvida.", "Escuché que hay una promoción de buffet 2x1 por algún lugar de la escuela.",
           "¿Me ayudas a encontrarla? ¡Tenemos que investigar!", "Ven, sígueme. Bueno, mejor yo te sigo a ti."],
         enCurso: ["¡Vamos, vamos! El 2x1 no se va a encontrar solo."],
-        completar: ["Mayte: «Bueno... creo que no encontramos el 2x1.»", "Don Carlos: «Pero por lo menos hicimos ejercicio.»",
-          "Mayte: «¿Y si vamos al Costco?»", "Don Carlos: «¡ME PARECE PERFECTO!»"],
+        completar: ["Mayrrano: «Bueno... creo que no encontramos el 2x1.»", "Don Carlos: «Pero por lo menos hicimos ejercicio.»",
+          "Mayrrano: «¿Y si vamos al Costco?»", "Don Carlos: «¡ME PARECE PERFECTO!»"],
         final: [["*Recogen lo que dejó el Guardián*", "• 300 monedas", "• Llave antigua del Coliseo", "• Plato del Banquete Eterno"],
-          "(Mayte y Don Carlos se quedan en el Coliseo, planeando su próxima visita al buffet.)"],
+          "(Mayrrano y Don Carlos se quedan en el Coliseo, planeando su próxima visita al buffet.)"],
       },
     },
     cupon2x1: {
@@ -8448,7 +8819,7 @@ function montar(raiz, opciones = {}) {
       descripcion: "Don Carlos quiere una torta de jamón… y luego una promoción de buffet 2x1.",
       textoEntregar: "Ni modo",
       objetivos: [
-        { tipo: "comprar", producto: "torta", texto: "Compra una torta de jamón (OXXO, primer piso)" },
+        { tipo: "comprar", producto: "torta", texto: "Compra una torta de jamón (Loxo, primer piso)" },
         { tipo: "hablar", npc: "carlos-torta", texto: "Llévale la torta a Don Carlos (patio)",
           dialogo: ["¡ESO ES TODO!", "Mira nada más, una tortita no le hace daño a nadie.", "Aunque ahora que lo pienso, tengo que seguir bajando de peso...",
             "*se la termina en tres mordidas*", "¡AH, CIERTO!", "Escuché que hay una promoción de buffet 2x1 por ahí.",
@@ -8465,11 +8836,11 @@ function montar(raiz, opciones = {}) {
       dialogos: {
         ofrecer: ["*Don Carlos está sentado en una banca, revisando su celular*", "Oye, ven tantito.",
           "Fíjate que últimamente he estado cuidándome bastante. Me estoy inyectando para bajar de peso.", "¡Ya bajé 0.5 gramos! ¡Una barbaridad!",
-          "Aunque la verdad no he hecho ejercicio porque tampoco hay que exagerar.", "*mira hacia otro lado*", "Oye, como que Mayte se ve más gorda.",
+          "Aunque la verdad no he hecho ejercicio porque tampoco hay que exagerar.", "*mira hacia otro lado*", "Oye, como que Mayrrano se ve más gorda.",
           "Bueno, cambiando de tema, ¿me puedes hacer un favorcito?", "Tengo un antojo tremendo de una torta de jamón. Cómprame una, porfa. Yo luego te lo compenso."],
         enCurso: () => Misiones.objetivoListo("cupon2x1", 1)
           ? ["¿Ya encontraste la promoción?", "Mi salud depende de eso."]
-          : ["¿Y mi torta?", "La venden en el OXXO del primer piso."],
+          : ["¿Y mi torta?", "La venden en el Loxo del primer piso."],
         completar: ["*No hay ningún anuncio, cartel ni promoción. Don Carlos llega caminando lentamente desde un costado.*",
           "¿Qué pasó? ¿Encontraste algo?", "¿Cómo que no hay nada?", "¡PERO SI ME DIJERON QUE AQUÍ ERA!",
           "Bueno, ni modo. Supongo que tendremos que buscar otro día.", "*mira hacia el Coliseo y suspira*", "Por lo menos ya caminé un poquito. Eso cuenta como ejercicio, ¿no?"],
@@ -8500,88 +8871,88 @@ function montar(raiz, opciones = {}) {
       },
     },
     trabajoFranc: {
-      titulo: "El trabajo de Franc", npc: "npc-sala", secuencial: true, secreta: true,
-      descripcion: "Misión secundaria secreta. Franc, el de la sala de estudio, necesita que alguien recoja un paquete por él. No preguntes qué contiene.",
+      titulo: "El trabajo de Franky", npc: "npc-sala", secuencial: true, secreta: true,
+      descripcion: "Misión secundaria secreta. Franky, el de la sala de estudio, necesita que alguien recoja un paquete por él. No preguntes qué contiene.",
       textoEntregar: "Ya quedó",
       objetivos: [
         { tipo: "hablar", npc: "obj-paquete-franc", da: "paquete-hv", texto: "Recoge el paquete en el primer piso (junto a la cafetería)",
-          dialogo: ["Levantas la caja. Pesa más de lo que parece.", "(Regresa con Franc a la sala de estudio.)"] },
-        { tipo: "hablar", npc: "npc-sala", texto: "Lleva el paquete con Franc (sala de estudio)",
-          dialogo: ["Franc: «Excelente, hermano. Sabía que podía confiar en ti.»", "*Ni siquiera lo agarra. Solo lo mira.*",
-            "Franc: «Ahora necesito que lo lleves a Mensajería Hora Vive.»", "Tú: «¿Y por qué no lo llevas tú?»", "Franc: «Porque estoy estudiando, hermano.»",
+          dialogo: ["Levantas la caja. Pesa más de lo que parece.", "(Regresa con Franky a la sala de estudio.)"] },
+        { tipo: "hablar", npc: "npc-sala", texto: "Lleva el paquete con Franky (sala de estudio)",
+          dialogo: ["Franky: «Excelente, hermano. Sabía que podía confiar en ti.»", "*Ni siquiera lo agarra. Solo lo mira.*",
+            "Franky: «Ahora necesito que lo lleves a Mensajería Hora Vive.»", "Tú: «¿Y por qué no lo llevas tú?»", "Franky: «Porque estoy estudiando, hermano.»",
             "*Tiene el libro al revés.*"] },
         { tipo: "hablar", npc: "npc-checo-hv", quita: ["paquete-hv"], texto: "Entrega el paquete en Mensajería Hora Vive",
-          dialogo: ["*Checo ve el paquete y se le cambia la cara.*", "Checo: «Ah, el envío de Franc.»",
+          dialogo: ["*Checo ve el paquete y se le cambia la cara.*", "Checo: «Ah, el envío de Franky.»",
             "Checo: «¿No te ha contado todavía?»", "Checo: «Ese cabrón lleva bastante tiempo trabajando con nosotros.»",
             "Checo: «Es de los pocos que todavía sabe mantener la boca cerrada.»", "*Se lleva la caja a la parte de atrás.*",
-            "(Regresa con Franc.)"] },
+            "(Regresa con Franky.)"] },
       ],
       recompensa: { saldo: 200, item: "tarjeta-hv" },
       alEntregar: listo => {
         Misiones._cbFranc = listo; Misiones._francPregunto = false;
-        dialogoPersonaje(el.dlgPersonaje, { nombre: "Franc", apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
-          paginas: ["*Te quedas viendo a Franc un momento.*"],
+        dialogoPersonaje(el.dlgPersonaje, { nombre: "Franky", apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
+          paginas: ["*Te quedas viendo a Franky un momento.*"],
           botones: [{ texto: "Oye… ¿tú eres de Hora Vive?", accion: "francFin", id: "hv" }, { texto: "Nada. Todo bien.", accion: "francFin", id: "nada" }] });
       },
       dialogos: {
-        ofrecer: ["*Franc está sentado en una esquina, mirando su celular. Tiene varios libros abiertos, pero no está estudiando.*",
-          "Franc: «Qué onda, hermano. ¿Todo bien?»", "Franc: «Oye, ¿me puedes hacer un favorcito?»",
-          "Franc: «Estoy esperando un paquete y necesito que alguien lo recoja por mí. No puedo salir de aquí.»",
-          "Franc: «No preguntes qué contiene, solamente necesito que lo lleves a un lugar.»"],
+        ofrecer: ["*Franky está sentado en una esquina, mirando su celular. Tiene varios libros abiertos, pero no está estudiando.*",
+          "Franky: «Qué onda, hermano. ¿Todo bien?»", "Franky: «Oye, ¿me puedes hacer un favorcito?»",
+          "Franky: «Estoy esperando un paquete y necesito que alguien lo recoja por mí. No puedo salir de aquí.»",
+          "Franky: «No preguntes qué contiene, solamente necesito que lo lleves a un lugar.»"],
         enCurso: () => Misiones.objetivoListo("trabajoFranc", 1)
-          ? ["Franc: «Mensajería Hora Vive, hermano. En el sótano. Rápido y sin abrirlo.»"]
-          : ["Franc: «El paquete está en el primer piso, junto a la cafetería. No lo abras.»"],
-        completar: ["*Franc sigue sentado como si nada hubiera pasado.*", "Franc: «¿Ya lo entregaste?»", "Franc: «Perfecto. Entonces estamos bien.»"],
+          ? ["Franky: «Mensajería Hora Vive, hermano. En el sótano. Rápido y sin abrirlo.»"]
+          : ["Franky: «El paquete está en el primer piso, junto a la cafetería. No lo abras.»"],
+        completar: ["*Franky sigue sentado como si nada hubiera pasado.*", "Franky: «¿Ya lo entregaste?»", "Franky: «Perfecto. Entonces estamos bien.»"],
         final: () => [...(Misiones._francPregunto
-            ? ["Franc: «¿Hora Vive? No sé de qué hablas, hermano.»", "Franc: «Tú sigue haciendo tus cosas y yo las mías.»", "*Su celular vibra. «HV». No lo contesta.*"]
-            : ["Franc: «Así me gusta. Sin preguntas.»"]),
-          ["Misión completada: Trabajo discreto", "• 200 monedas", "• Tarjeta de contacto de Hora Vive", "• Franc tiene nuevos diálogos", "• Hora Vive ahora te reconoce como alguien de confianza"]],
+            ? ["Franky: «¿Hora Vive? No sé de qué hablas, hermano.»", "Franky: «Tú sigue haciendo tus cosas y yo las mías.»", "*Su celular vibra. «HV». No lo contesta.*"]
+            : ["Franky: «Así me gusta. Sin preguntas.»"]),
+          ["Misión completada: Trabajo discreto", "• 200 monedas", "• Tarjeta de contacto de Hora Vive", "• Franky tiene nuevos diálogos", "• Hora Vive ahora te reconoce como alguien de confianza"]],
       },
     },
     losDePrimero: {
       titulo: "Los de primero", npc: "npc-sala", secuencial: true, secreta: true, requisitos: ["trabajoFranc"],
-      descripcion: "Misión larga, una sola noche (6:40 p. m. – 11:58 p. m.). Franc dirige a los «Mata Bebés», que le cobran cuotas a los de primero. Hora Vive se queda con una parte.",
+      descripcion: "Misión larga, una sola noche (6:40 p. m. – 11:58 p. m.). Franky dirige a los «Mata Bebés», que le cobran cuotas a los de primero. Hora Vive se queda con una parte.",
       textoEntregar: "…",
       objetivos: [
-        { tipo: "hablar", npc: "ldp-franc", texto: "6:40 p. m. · Habla con Franc (sala de estudio)", dialogo: ["(7:00 p. m. · Sube al aula 304, en el tercer piso. Salón de la izquierda, hasta abajo.)"] },
+        { tipo: "hablar", npc: "ldp-franc", texto: "6:40 p. m. · Habla con Franky (sala de estudio)", dialogo: ["(7:00 p. m. · Sube al aula 304, en el tercer piso. Salón de la izquierda, hasta abajo.)"] },
         { tipo: "hablar", npc: "ldp-reunion", texto: "7:00 p. m. · La reunión en el aula 304 (tercer piso)",
-          dialogo: ["*La reunión termina. Uno por uno se van sin despedirse.*", "*Franc deja su mochila en una silla.*"] },
-        { tipo: "hablar", npc: "ldp-mochila", da: "libro-cuentas", texto: "7:30 p. m. · Revisa la mochila de Franc (aula 304)",
-          dialogo: [["📒 Cuaderno de Franc", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
+          dialogo: ["*La reunión termina. Uno por uno se van sin despedirse.*", "*Franky deja su mochila en una silla.*"] },
+        { tipo: "hablar", npc: "ldp-mochila", da: "libro-cuentas", texto: "7:30 p. m. · Revisa la mochila de Franky (aula 304)",
+          dialogo: [["📒 Cuaderno de Franky", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
             ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HV» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"],
             "(7:50 p. m. · Sal al pasillo del tercer piso.)"] },
         { tipo: "hablar", npc: "ldp-erick-pasillo", texto: "7:50 p. m. · Erick te espera en el pasillo del tercer piso", dialogo: ["(8:15 p. m. · Alguien te está esperando en la esquina del pasillo…)"] },
-        { tipo: "hablar", npc: "ldp-franc-pasillo", texto: "8:15 p. m. · Franc, en la esquina del pasillo (junto a las escaleras)", dialogo: ["(9:00 p. m. · Ve con Erick al laboratorio de computación: Salón 305, a la derecha arriba.)"] },
+        { tipo: "hablar", npc: "ldp-franc-pasillo", texto: "8:15 p. m. · Franky, en la esquina del pasillo (junto a las escaleras)", dialogo: ["(9:00 p. m. · Ve con Erick al laboratorio de computación: Salón 305, a la derecha arriba.)"] },
         { tipo: "hablar", npc: "ldp-erick-lab", texto: "9:00 p. m. · Lleva la copia a Erick (laboratorio de computación, Salón 305)", dialogo: ["(10:10 p. m. · Alguien te busca afuera del aula 304.)"] },
         { tipo: "hablar", npc: "ldp-valeria", texto: "10:10 p. m. · Valeria te espera en la puerta del aula 304" },
         { tipo: "hablar", npc: "ldp-traicion", texto: "10:40 p. m. · Erick te espera en el laboratorio de computación",
           dialogo: ["Erick: «Me dejaste igual que ellos. Solo que tú no tienes que firmar nada.»",
             "Erick: «Me voy a quedar con el raro. Eso es lo único que tengo. Tú puedes quedarte con la tarjeta.»", "(11:30 p. m. · Ya casi cierran. Ve a las escaleras del tercer piso.)"] },
         { tipo: "hablar", npc: "ldp-escaleras", texto: "11:30 p. m. · Sofía y Rubén, junto a las escaleras del tercer piso",
-          dialogo: ["*Alguien aparece en la esquina, con las manos en los bolsillos.*", "(Habla con Franc.)"] },
+          dialogo: ["*Alguien aparece en la esquina, con las manos en los bolsillos.*", "(Habla con Franky.)"] },
       ],
       get recompensa() {
         const r = rutaLDP();
         return r === "A" ? { saldo: 300, items: ["tarjeta-hv-adentro"] } : r === "B" ? { items: ["citatorio-direccion"] } : { texto: "Depende de lo que decidas esta noche" };
       },
       dialogos: {
-        ofrecer: ["*Franc te ve llegar y cierra su libro de golpe.*", "Franc: «Hermano. Justo a ti te buscaba.»",
-          "Franc: «Hoy en la noche hay junta. Gente importante. Ya es hora de que veas cómo funciona esto de verdad.»",
-          "Franc: «Es una sola noche. De las 6:40 a casi media noche. ¿Jalas?»"],
-        enCurso: () => ["Franc: «La noche no se va a esperar, hermano.»"],
+        ofrecer: ["*Franky te ve llegar y cierra su libro de golpe.*", "Franky: «Hermano. Justo a ti te buscaba.»",
+          "Franky: «Hoy en la noche hay junta. Gente importante. Ya es hora de que veas cómo funciona esto de verdad.»",
+          "Franky: «Es una sola noche. De las 6:40 a casi media noche. ¿Jalas?»"],
+        enCurso: () => ["Franky: «La noche no se va a esperar, hermano.»"],
         get completar() {
           return rutaLDP() === "B"
-            ? ["*Franc está en la esquina. No sonríe.*", "Franc: «Valeria me contó que la rechazaste.»", "Franc: «Te dije que los de arriba se fijan en quien sabe callar. Tú no supiste.»"]
-            : ["*Franc aparece en la esquina, con las manos en los bolsillos.*",
-               "Franc: «Excelente, hermano. Como te dije, los de arriba se fijan en quien sabe callar. Ahora ya eres de los nuestros.»"];
+            ? ["*Franky está en la esquina. No sonríe.*", "Franky: «Valeria me contó que la rechazaste.»", "Franky: «Te dije que los de arriba se fijan en quien sabe callar. Tú no supiste.»"]
+            : ["*Franky aparece en la esquina, con las manos en los bolsillos.*",
+               "Franky: «Excelente, hermano. Como te dije, los de arriba se fijan en quien sabe callar. Ahora ya eres de los nuestros.»"];
         },
         final: () => rutaLDP() === "B"
           ? [["🕛 11:58 p. m.", "Final B: La venganza de Erick"],
              "*Justo antes del cierre, Erick sube la copia del libro a un foro de la escuela. En la última página está tu nombre.*",
-             "Valeria y Tomás te expulsan de Hora Vive. Tu tarjeta ya no sirve.", "*Franc se da la vuelta y se va. Te abandona.*",
+             "Valeria y Tomás te expulsan de Hora Vive. Tu tarjeta ya no sirve.", "*Franky se da la vuelta y se va. Te abandona.*",
              "Al día siguiente, la dirección abre una investigación. Eres el primer sospechoso."]
           : [["🕛 11:58 p. m.", "Final A: Ascenso"], "Hora Vive te da un lugar en la organización y acceso a la sala de los líderes.",
-             "Franc: «Un último encargo: vigila a Erick.»", "*En el laboratorio, Erick se queda solo.*"],
+             "Franky: «Un último encargo: vigila a Erick.»", "*En el laboratorio, Erick se queda solo.*"],
       },
     },
     influencerGuero: {
@@ -8796,7 +9167,7 @@ function montar(raiz, opciones = {}) {
           dialogo: ["¿Gameplay? Tengo como 400 horas en Zelda, hermano. Toma."] },
         { tipo: "hablar", npc: "npc-tavo", da: "musica-lofi", texto: "Consigue música de fondo (Tavo, tercer piso)",
           dialogo: ["¿Música de fondo? Tengo un lo-fi que compuse con la calculadora científica.", "Sin copyright… creo. Llévatelo."] },
-        { tipo: "hablar", npc: "npc-banos", da: "miniatura-gabo", texto: "Consigue una miniatura (Gabo, baños del primer piso)",
+        { tipo: "hablar", npc: "npc-banos", da: "miniatura-gabo", texto: "Consigue una miniatura (Gaby, baños del primer piso)",
           dialogo: ["¿Una miniatura? Ponme a mí, pero hazme mamadísimo."] },
       ],
       recompensa: { saldo: 200, item: "mouse-hercules", accesorio: "tinte" },
@@ -8818,7 +9189,7 @@ function montar(raiz, opciones = {}) {
     },
     suplementos: {
       titulo: "El negocio de los suplementos", npc: "npc-banos", secuencial: true,
-      descripcion: "El Glazer del gimnasio vende suplementos que, según él, dan fuerza sobrehumana. Gabo quiere saber cuándo llega el siguiente cargamento.",
+      descripcion: "El Glazer del gimnasio vende suplementos que, según él, dan fuerza sobrehumana. Gaby quiere saber cuándo llega el siguiente cargamento.",
       objetivos: [
         { tipo: "hablar", npc: "npc-glazer", texto: "Pregúntale al Glazer (gimnasio) cuándo llega el siguiente cargamento",
           // Con el Favor del Coach el Glazer te lo cuenta sin contraseña (se completan todos los pasos)
@@ -8857,14 +9228,29 @@ function montar(raiz, opciones = {}) {
         completar: ["¡Eso es disciplina! Te ganaste mi favor.", "Si algún día necesitas algo, cuenta con el Coach."],
       },
     },
+    llaveSalonBaile: {
+      titulo: "Los viejos pasos del Coach", npc: "npc-gimnasio", requisitos: ["archivoDavid"],
+      descripcion: "Post-game. Abajo del gimnasio hay un salón de baile cerrado con candado. El Coach tiene la llave… pero primero quiere ver que estás en forma.",
+      objetivos: [{ tipo: "ejercicio", cantidad: 3 }, { tipo: "entregar", producto: "malteada-chocolate", cantidad: 1 }],
+      recompensa: { saldo: 100, item: "llave-baile" },
+      dialogos: {
+        ofrecer: ["¡Órale! ¿Y esos brazos? ¿Y esa postura?", "Desde la última vez que te vi has entrenado un montón, se nota. Ya no eres el mismo que llegó aquí sin saber usar la Smith.",
+          "…", "Te voy a contar algo que no le cuento a nadie.", "Hace años yo era el rey de la pista. Me decían «el Coach Fiebre del Sábado».",
+          "Hasta que llegó Axel Hurtado Nicolás, la botarga de la Paloma 12, y nos humilló a todos. Con UN solo paso.", "Cerré el salón con candado y me dediqué a las pesas. Nunca lo superé.",
+          "Pero tú… tú tienes algo. A lo mejor tú sí puedes vengarnos… en el terreno de la paloma.", "Primero calienta: haz ejercicio en 3 máquinas.", "Y tráeme una malteada de chocolate de El Cremas. Bailar da hambre."],
+        enCurso: ["¿Ya calentaste en 3 máquinas? ¿Y mi malteada de chocolate? (El Cremas, primer piso)"],
+        completar: ["*El Coach se toma la malteada de un trago.*", "Eso. Tienes la disciplina. Todo ese entrenamiento valió la pena.", "Toma: la llave del salón de baile. Las escaleras están en la esquina de abajo del gimnasio.",
+          "Axel te va a estar esperando allá abajo. Nunca se quita la botarga. Nunca deja de bailar.", "Gánale con estilo, campeón. Por todos nosotros."],
+      },
+    },
     hidratacion: {
       titulo: "Hidratación", npc: "npc-gimnasio", requisitos: ["favorCoach"],
       descripcion: "Al Coach se le acabó el agua y no puede dejar el gimnasio.",
       objetivos: [{ tipo: "entregar", producto: "agua", cantidad: 1 }],
       recompensa: { saldo: 30 },
       dialogos: {
-        ofrecer: ["Oye, se me acabó el agua y no puedo dejar solo el gimnasio.", "¿Me traes una botella de agua del OXXO? Está en el primer piso."],
-        enCurso: ["¿Ya tienes el agua? El OXXO está en el primer piso, junto al Creamio."],
+        ofrecer: ["Oye, se me acabó el agua y no puedo dejar solo el gimnasio.", "¿Me traes una botella de agua del Loxo? Está en el primer piso."],
+        enCurso: ["¿Ya tienes el agua? El Loxo está en el primer piso, junto a El Cremas."],
         completar: ["¡Justo lo que necesitaba! Muchas gracias.", "Toma, por la ayuda."],
       },
     },
@@ -8881,11 +9267,11 @@ function montar(raiz, opciones = {}) {
     },
     cafeParaLlevar: {
       titulo: "¡Un café para llevar!", npc: "npc-rata", secuencial: true,
-      descripcion: "Misión secundaria. Ratatoskar, la dueña de Creamio, tiene muchos pedidos… y a Óscar.",
+      descripcion: "Misión secundaria. Ratatoskar, la dueña de El Cremas, tiene muchos pedidos… y a Óscar.",
       textoEntregar: "Ya terminé",
       objetivos: [
-        { tipo: "hablar", npc: "rata-mostrador", texto: "Encuentra nuevamente a Ratatoskar (Creamio, primer piso)" },
-        { tipo: "hablar", npc: "rata-turno", texto: "Creamio Simulator: atiende bien a 5 clientes" },
+        { tipo: "hablar", npc: "rata-mostrador", texto: "Encuentra nuevamente a Ratatoskar (El Cremas, primer piso)" },
+        { tipo: "hablar", npc: "rata-turno", texto: "El Cremas Simulator: atiende bien a 5 clientes" },
       ],
       recompensa: { saldo: 100 },
       dialogos: {
@@ -8894,7 +9280,7 @@ function montar(raiz, opciones = {}) {
         completar: ["*Ratatoskar sigue sentada con Óscar.*", "Tú: «Ya terminé.»", "Ratatoskar: «Ah, bueno.»", "*Sigue hablando con Óscar.*", "Tú: «¿Y mis 100 monedas?»", "Ratatoskar: «Ah, sí.»"],
         final: () => { desbloquearLogro("empleado-creamio");
           return ["*Saca las monedas y te las da sin dejar de ver a Óscar.*", "Tú: «¿Necesitas algo más?»", "Ratatoskar: «No.»", "*Vuelve a hablar con Óscar.*",
-            ["🏆 Logro: Empleado de Creamio", "Trabajaste mientras la dueña hablaba con Óscar."], ["☕ Minijuego permanente: Creamio Simulator", "Háblale a Ratatoskar cuando quieras trabajar otro turno ($100)."]]; },
+            ["🏆 Logro: Empleado de El Cremas", "Trabajaste mientras la dueña hablaba con Óscar."], ["☕ Minijuego permanente: El Cremas Simulator", "Háblale a Ratatoskar cuando quieras trabajar otro turno ($100)."]]; },
       },
     },
     mataBebes: {
@@ -8912,19 +9298,19 @@ function montar(raiz, opciones = {}) {
         { tipo: "hablar", get npc() { return MISIONES.mataBebes.npc; }, get texto() { return `Enséñale el frasco a ${MB_DADOR_DONDE()}`; },
           get dialogo() {
             return rutaLDP() === "B"
-              ? ["*Franc ve el frasco y cierra su libro. Despacio.*", "Franc: «…lo abriste.»",
-                 "Franc: «Los Mata Bebés nunca fueron de cobrarle a los de primero. Eso era la pantalla.»",
-                 "Franc: «El apodo lo pusimos a propósito. Si alguien encontraba un frasco con un feto, todos iban a pensar que era una broma pesada de los Mata Bebés, unos payasos de tercero.»",
-                 "Franc: «Nadie revisa un frasco con un feto, hermano. Por eso el polvo va abajo.»",
-                 "Franc: «Y cuando había revisión… yo tiraba los lotes al agua. ¿Nunca has pescado uno? Por eso sale el «Feto de Frank». Nunca me dejaron de decir Frank.»",
-                 "Franc: «Valeria me usó igual que a ti. En el citatorio venía mi nombre también.»",
-                 "Franc: «Hoy en la noche se juntan todos en el Cuarto de admisiones, en la planta baja. Ahí «admiten» a los de primero… y ahí guardan todo el suministro.»",
-                 "Franc: «Yo no puedo entrar. Me conocen. Tú sí.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"]
+              ? ["*Franky ve el frasco y cierra su libro. Despacio.*", "Franky: «…lo abriste.»",
+                 "Franky: «Los Mata Bebés nunca fueron de cobrarle a los de primero. Eso era la pantalla.»",
+                 "Franky: «El apodo lo pusimos a propósito. Si alguien encontraba un frasco con un feto, todos iban a pensar que era una broma pesada de los Mata Bebés, unos payasos de tercero.»",
+                 "Franky: «Nadie revisa un frasco con un feto, hermano. Por eso el polvo va abajo.»",
+                 "Franky: «Y cuando había revisión… yo tiraba los lotes al agua. ¿Nunca has pescado uno? Por eso sale el «Feto de Frank». Nunca me dejaron de decir Frank.»",
+                 "Franky: «Valeria me usó igual que a ti. En el citatorio venía mi nombre también.»",
+                 "Franky: «Hoy en la noche se juntan todos en el Cuarto de admisiones, en la planta baja. Ahí «admiten» a los de primero… y ahí guardan todo el suministro.»",
+                 "Franky: «Yo no puedo entrar. Me conocen. Tú sí.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"]
               : ["*Erick ve el frasco y se quita los audífonos.*", "Erick: «…lo abriste. Nadie lo había abierto nunca.»",
                  "Erick: «¿Sabes por qué se llaman los Mata Bebés? Todos creen que es porque les quitan el dinero a los de primero.»",
                  "Erick: «Eso es la pantalla. Si alguien encuentra un frasco con un feto, piensa que es una broma pesada de los de tercero. Y ya.»",
                  "Erick: «Nadie revisa un frasco con un feto. Por eso el polvo va abajo. Por eso los paquetes.»",
-                 "Erick: «Cuando había revisión, Franc tiraba los lotes al agua. ¿Nunca has pescado uno? Así es como salen.»",
+                 "Erick: «Cuando había revisión, Franky tiraba los lotes al agua. ¿Nunca has pescado uno? Así es como salen.»",
                  "Erick: «Yo firmaba las entregas. Nunca supe qué firmaba. Hasta hoy.»",
                  "Erick: «Hoy en la noche se juntan todos en el Cuarto de admisiones, en la planta baja. Ahí «admiten» a los de primero y ahí está todo el suministro.»",
                  "Erick: «Tú tienes la tarjeta. Yo ya no tengo nada. Acaba con ellos.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"];
@@ -8937,24 +9323,24 @@ function montar(raiz, opciones = {}) {
       dialogos: {
         get ofrecer() {
           return rutaLDP() === "B"
-            ? ["*Franc te ve llegar. Esta vez no finge que estudia.*", "Franc: «Hermano. Tú y yo venimos en el mismo citatorio.»", "Franc: «Valeria me usó. Igual que a ti.»",
-               "Franc: «¿Te acuerdas del paquete que me recogiste? Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
-               "Franc: «Toma mi tarjeta vieja. Todavía abre esa puerta. Ábrelo… y luego te cuento por qué nos dicen los Mata Bebés.»"]
-            : ["*Erick está solo en el laboratorio. No voltea.*", "Erick: «¿Vienes a vigilarme? Franc te mandó, ¿no?»",
+            ? ["*Franky te ve llegar. Esta vez no finge que estudia.*", "Franky: «Hermano. Tú y yo venimos en el mismo citatorio.»", "Franky: «Valeria me usó. Igual que a ti.»",
+               "Franky: «¿Te acuerdas del paquete que me recogiste? Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
+               "Franky: «Toma mi tarjeta vieja. Todavía abre esa puerta. Ábrelo… y luego te cuento por qué nos dicen los Mata Bebés.»"]
+            : ["*Erick está solo en el laboratorio. No voltea.*", "Erick: «¿Vienes a vigilarme? Franky te mandó, ¿no?»",
                "Erick: «Te voy a decir algo que nadie en Hora Vive sabe que sé.»",
                "Erick: «El paquete confidencial. El que llevaste. Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
                "Erick: «Tú tienes la tarjeta. Ábrelo. Y luego dime si sigues queriendo ser «de los de adentro».»"];
         },
-        get enCurso() { return rutaLDP() === "B" ? ["Franc: «Hora Vive no se va a caer solita, hermano.»"] : ["Erick: «¿Ya? Cada día que pasa, más de primero firman.»"]; },
+        get enCurso() { return rutaLDP() === "B" ? ["Franky: «Hora Vive no se va a caer solita, hermano.»"] : ["Erick: «¿Ya? Cada día que pasa, más de primero firman.»"]; },
         get completar() {
           return rutaLDP() === "B"
-            ? ["*Franc huele el humo en tu ropa.*", "Franc: «Ya no hay Hora Vive. Y ya no hay Mata Bebés.»", "Franc: «Mañana voy a estudiar. De verdad. Con el libro al derecho.»"]
+            ? ["*Franky huele el humo en tu ropa.*", "Franky: «Ya no hay Hora Vive. Y ya no hay Mata Bebés.»", "Franky: «Mañana voy a estudiar. De verdad. Con el libro al derecho.»"]
             : ["*Erick ve el humo que sale del lobby en las cámaras viejas del laboratorio.*", "Erick: «Lo hiciste.»", "Erick: «Ya no tengo que firmar nada. Nunca más.»"];
         },
         final: () => [
           ...(rutaLDP() === "B"
-            ? ["Franc: «Una cosa más. El día que me reclutaron no fue Valeria.»", "Franc: «Me escribió alguien desde una laptop. Nunca le vi la cara. Solo firmaba «P».»",
-               "Franc: «Y la pantalla… se ponía morada.»"]
+            ? ["Franky: «Una cosa más. El día que me reclutaron no fue Valeria.»", "Franky: «Me escribió alguien desde una laptop. Nunca le vi la cara. Solo firmaba «P».»",
+               "Franky: «Y la pantalla… se ponía morada.»"]
             : ["Erick: «¿Sabes qué es lo raro? Anoche la consola vieja se prendió sola.»", "Erick: «Escribió una sola línea y se apagó:»", ["C:\\> PRIMOGENITO.EXE", "«ya llegaste?»"],
                "Erick: «…yo no escribí eso.»"]),
           ["Misión completada: El Mata Bebés", "• 600 monedas", "• Expediente de Hora Vive", "• Hora Vive dejó de existir: la sala de los líderes quedó clausurada"],
@@ -9421,29 +9807,37 @@ function montar(raiz, opciones = {}) {
 
     // Suelos por zona (estacionamiento, jardín, pasillos, salones, cafetería, tiendas)
     const zonas = [
-      [0, 0, 32, 6, "#7d8389"], [0, 6, 32, 6, "#7fb070"],
-      [9.9, 12, 27.2, 34, "#e8e1cf"], [0, 12, 4.9, 34, "#e8e1cf"],
-      [4.9, 12, 9.9, 16.7, "#cfe0e8"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8"], [4.9, 27.4, 9.9, 34, "#f0d9b5"],
-      [27.2, 12, 32, 16.5, "#cfe0e8"], [27.2, 16.5, 32, 22, "#cfe0e8"], [27.2, 22, 32, 28.3, "#cfe0e8"], [27.2, 28.3, 32, 34, "#cfe0e8"],
-      [14.0, 12, 22.9, 15.5, "#d8d2e6"], [14.4, 18, 18.5, 22.4, "#f3c9c0"], [18.7, 18, 23.0, 22.4, "#f7e2b8"]
+      [0, 0, 32, 6, "#7d8389", "asfalto"], [0, 6, 32, 12, "#cfc9bd", "concreto"],   // estacionamiento (asfalto) y plaza de enfrente (concreto)
+      [9.9, 12, 27.2, 34, "#e8e1cf", "cuarzo"], [0, 12, 4.9, 34, "#e8e1cf", "cuarzo"],
+      [4.9, 12, 9.9, 16.7, "#cfe0e8", "madera"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8", "madera"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8", "madera"], [4.9, 27.4, 13.0, 34, "#f0d9b5", "cuarzo"],
+      [27.2, 12, 32, 16.5, "#cfe0e8", "madera"], [27.2, 16.5, 32, 22, "#cfe0e8", "madera"], [27.2, 22, 32, 28.3, "#cfe0e8", "madera"], [27.2, 28.3, 32, 34, "#cfe0e8", "madera"],
+      [14.0, 12, 22.9, 15.5, "#d8d2e6"], [14.4, 18, 18.5, 22.4, "#c9c7c4", "cuarzoOscuro"], [18.7, 18, 23.0, 22.4, "#f7e2b8"]
     ];
-    // estilo caricatura: salones de madera, pasillos de mosaico blanco, OXXO de cuadritos y Creamio rosa
-    const TIPO_ZONA = { "#cfe0e8": "madera", "#e8e1cf": "mosaico", "#f0d9b5": "mosaico", "#d8d2e6": "mosaico", "#f3c9c0": "oxxo", "#f7e2b8": "creamio" };
+    // estilo caricatura: salones de madera, pasillos de mosaico blanco, Loxo de cuadritos y El Cremas rosa
+    const TIPO_ZONA = { "#cfe0e8": "madera", "#e8e1cf": "mosaico", "#f0d9b5": "mosaico", "#d8d2e6": "mosaico", "#f3c9c0": "oxxo", "#c9c7c4": "oxxo", "#f7e2b8": "creamio" };
     function pisoZona(a, b, w, d, col) {
       const tipo = ESTILO.activo && TIPO_ZONA[col]; if (!tipo) return rectPiso(a, b, w, d, col, PAL.junta, 1);
       const [x0, y0] = P(a, b), [x1, y1] = P(a + w, b + d);
       c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip();
       if (tipo === "madera") { c.fillStyle = patronMadera(c); c.fillRect(x0, y0, x1 - x0, y1 - y0); }
-      else if (tipo === "mosaico") { c.fillStyle = ESTILO.piso; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.strokeStyle = ESTILO.junta; c.lineWidth = 1; c.beginPath();
-        for (let x = Math.ceil(a); x <= a + w; x++) { const [px] = P(x, 0); c.moveTo(px, y0); c.lineTo(px, y1); }
-        for (let y = Math.ceil(b); y <= b + d; y++) { const [, py] = P(0, y); c.moveTo(x0, py); c.lineTo(x1, py); } c.stroke(); }
+      else if (tipo === "mosaico") { c.fillStyle = patronPiso(col === "#f0d9b5" ? "mosaicoCrema" : "mosaico", c); c.fillRect(x0, y0, x1 - x0, y1 - y0); }
       else if (tipo === "oxxo") { const t = S2 * 0.4; for (let yy = 0; y0 + yy < y1; yy += t) for (let xx = 0; x0 + xx < x1; xx += t) { c.fillStyle = (Math.round(xx / t) + Math.round(yy / t)) % 2 ? "#d5d8dc" : "#eef0f2"; c.fillRect(x0 + xx, y0 + yy, t + 0.5, t + 0.5); } }
       else if (tipo === "creamio") { c.fillStyle = "#f6c3d1"; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.fillStyle = "#fbe3b4"; c.beginPath(); c.ellipse((x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * 0.05, (x1 - x0) * 0.4, (y1 - y0) * 0.34, 0, 0, TAU); c.fill(); }
       c.restore();
     }
     decals.push(() => {
       rectPiso(0, FY, PW, PH, PAL.piso, PAL.junta, 1);
-      zonas.forEach(([x0, y0, x1, y1, col]) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); pisoZona(a, b, c2 - a, d - b, col); });
+      zonas.forEach(([x0, y0, x1, y1, col, tex]) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); if (ESTILO.activo && TIPO_ZONA[col]) pisoZona(a, b, c2 - a, d - b, col); else rectPiso(a, b, c2 - a, d - b, tex ? textura(tex, col) : col, PAL.junta, 1); });
+    });
+
+    // Logotipo del Loxo pintado en el piso, junto a la puerta
+    const imgOxxo = new Image(); imgOxxo.src = new URL(cfg.logoOxxo.url, document.baseURI).href;
+    decals.push(() => {
+      return;                                           // (el logo del piso ya no se dibuja)
+      if (!imgOxxo.complete || !imgOxxo.naturalWidth) return;
+      const L = cfg.logoOxxo, [px, py] = P(...PL(L.x, L.y)), w = L.ancho * K * S2, h = w * imgOxxo.naturalHeight / imgOxxo.naturalWidth;
+      c.save(); rr(c, px - w / 2, py - h / 2, w, h, 12, "#fff"); c.clip();
+      c.drawImage(imgOxxo, px - w / 2, py - h / 2, w, h); c.restore();
     });
 
     // Rótulos del plano (texto en el suelo)
@@ -9454,7 +9848,7 @@ function montar(raiz, opciones = {}) {
       [7.4, 14.9, "Salón"], [7.4, 19.5, "Salón"], [7.4, 25.0, "Salón"], [7.4, 32.4, "Cafetería"],
       [29.6, 14.2, "Salón"], [29.6, 19.2, "Salón"], [29.6, 25.2, "Salón"], [29.6, 31.2, "Salón"],
       [18.45, 13.6, "Cuarto de admisiones"], 
-      [16.45, 22.0, "OXXO"], [20.85, 22.0, "Creamio (malteadas)"], [25.0, 25.4, "Televisor grande"],
+      [16.45, 22.0, "Loxo"], [20.85, 22.0, "El Cremas (malteadas)"], [25.0, 25.4, "Televisor grande"],
       [18.5, 27.0, "Explanada con sofás y sillas"]
     ];
     decals.push(() => {
@@ -9465,11 +9859,11 @@ function montar(raiz, opciones = {}) {
 
     // Muros: perímetro, mureta del estacionamiento, fachada con salidas y puerta, columnas y salones
     muros([
-      [0, 0, 32, 0], [0, 34, 12.6, 34], [14.3, 34, 21.8, 34], [23.5, 34, 32, 34], [0, 0, 0, 34], [32, 0, 32, 34],
+      [0, 0, 32, 0], [0, 34, 12.6, 34], [14.3, 34, 21.8, 34], [23.5, 34, 32, 34], [0, 0, 0, 12], [32, 0, 32, 34],
       [0, 6, 9.2, 6], [11.0, 6, 32, 6],                        // mureta del estacionamiento con paso
       [0, 12, 10.7, 12], [13.4, 12, 17.7, 12], [19.9, 12, 23.8, 12], [26.6, 12, 32, 12],
       [4.9, 12, 4.9, 14.2], [4.9, 15.2, 4.9, 30], [4.9, 31, 4.9, 34],
-      [9.9, 12, 9.9, 13.8], [9.9, 14.8, 9.9, 19.0], [9.9, 20.0, 9.9, 24.5], [9.9, 25.5, 9.9, 30], [9.9, 31, 9.9, 34],
+      [9.9, 12, 9.9, 13.8], [9.9, 14.8, 9.9, 19.0], [9.9, 20.0, 9.9, 24.5], [9.9, 25.5, 9.9, 27.4], [9.9, 27.4, 13.0, 27.4], [13.0, 27.4, 13.0, 29.9], [13.0, 31.1, 13.0, 34],
       [4.9, 16.7, 9.9, 16.7], [4.9, 22.5, 9.9, 22.5], [4.9, 27.4, 9.9, 27.4],
       [14.0, 12, 14.0, 15.5], [22.9, 12, 22.9, 15.5], [14.0, 15.5, 22.9, 15.5],
       [14.4, 18, 18.5, 18], [14.4, 18, 14.4, 22.4], [18.5, 18, 18.5, 22.4], [14.4, 22.4, 15.8, 22.4], [17.1, 22.4, 18.5, 22.4],
@@ -9477,6 +9871,17 @@ function montar(raiz, opciones = {}) {
       [27.2, 12, 27.2, 13.6], [27.2, 14.6, 27.2, 18.2], [27.2, 19.2, 27.2, 24.0], [27.2, 25.0, 27.2, 30.0], [27.2, 31.0, 27.2, 34],
       [27.2, 16.5, 32, 16.5], [27.2, 22.0, 32, 22.0], [27.2, 28.3, 32, 28.3]
     ]);
+    // Puertas y números de los salones del primer piso
+    { const pt = (xw, ya, yb, lado, num, o) => { const [wx, wa] = PL(xw, ya), [, wb] = PL(xw, yb); puertaSalon(wx, wa, wb, lado, num, o); };
+      pt(9.9, 13.8, 14.8, -1, "101"); pt(9.9, 19.0, 20.0, -1, "102"); pt(9.9, 24.5, 25.5, -1, "103");
+      pt(4.9, 14.2, 15.2, 1, null);
+      pt(27.2, 13.6, 14.6, 1, "104"); pt(27.2, 18.2, 19.2, 1, "105"); pt(27.2, 24.0, 25.0, 1, "106"); pt(27.2, 30.0, 31.0, 1, "107");
+      pt(13.0, 29.9, 31.1, -1, null, { vidrio: true }); pt(4.9, 30.0, 31.0, 1, null, { vidrio: true });
+      const ph = (y, xa, xb, col, ic) => { const [wa, wy] = PL(xa, y), [wb] = PL(xb, y); puertaH(wy, wa, wb, -1, col, { icono: ic }); };
+      ph(22.4, 15.8, 17.1, "#dc2626", "🛒"); ph(22.4, 20.2, 21.5, "#ec4899", "🥤"); }
+    // Balcón: barandal en la orilla (antes era pared)
+    { const [bx, b0] = PL(0, 12), [, b1] = PL(0, 34); solidos.push([bx - 0.25, b0, bx + 0.12, b1]); barandal(bx + 0.06, b0, bx + 0.06, b1);
+      decals.push(() => { const [a, y0] = P(bx - 3, b0), [a2, y1] = P(bx, b1); const g = c.createLinearGradient(a, 0, a2, 0); g.addColorStop(0, "rgba(125,180,220,0)"); g.addColorStop(1, "rgba(125,180,220,.35)"); c.fillStyle = g; c.fillRect(a, y0, a2 - a, y1 - y0); }); }
     // Paso de cebra y letrero hacia la calle (arriba del estacionamiento)
     decals.push(() => {
       for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, 0.15), [c2, d] = PL(12.3 + i, 0.75); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
@@ -9484,15 +9889,41 @@ function montar(raiz, opciones = {}) {
       void px2; void py2;
     });
 
-    // Árboles (macetones sólidos)
-    [[2.9, 7.1, 8.6, 9.7], [11.3, 7.8, 21.7, 9.6], [23.8, 7.3, 30.7, 9.9]].forEach(p => {
+    // Rayas de los cajones, topes, flechas y guarnición amarilla del estacionamiento
+    decals.push(() => {
+      const raya = (x0, y0, x1, y1, col) => { const [a, b] = P(...PL(x0, y0)), [c2, d] = P(...PL(x1, y1)); c.fillStyle = col; c.fillRect(a, b, c2 - a, d - b); };
+      [[0.8, 5], [23.1, 6]].forEach(([x, n]) => { for (let i = 0; i < n; i++) { const xi = x + i * 1.6; raya(xi - 0.03, 0.3, xi + 0.03, 2.9, "rgba(245,245,240,.9)");
+        if (i < n - 1) { raya(xi + 0.45, 0.32, xi + 1.15, 0.45, "#e0b324"); } } raya(x - 0.03, 2.86, x + (n - 1) * 1.6 + 0.03, 2.92, "rgba(245,245,240,.9)"); });
+      c.fillStyle = "rgba(245,245,240,.85)";                                         // flechas del carril
+      [[5, 1], [14, 1], [27, -1]].forEach(([px, dir]) => { const [x, y] = P(...PL(px, 4.2)); c.beginPath();
+        c.moveTo(x + dir * 30, y); c.lineTo(x + dir * 12, y - 12); c.lineTo(x + dir * 12, y - 5); c.lineTo(x - dir * 22, y - 5); c.lineTo(x - dir * 22, y + 5); c.lineTo(x + dir * 12, y + 5); c.lineTo(x + dir * 12, y + 12); c.closePath(); c.fill(); });
+      raya(0, 5.86, 9.2, 6, "#e8b923"); raya(11.0, 5.86, 32, 6, "#e8b923");            // guarnición amarilla junto a la mureta
+      for (let x = 0.3; x < 32; x += 0.9) if (x < 9 || x > 11.2) raya(x, 5.86, x + 0.45, 6, "#2b2b2b");
+      raya(0, 11.45, 32, 12, "rgba(120,105,85,.18)");                                    // sombrita junto a la fachada
+    });
+    // Árboles: jardineras con pasto, orilla de concreto, arbustos y flores
+    [[2.9, 7.1, 8.6, 9.7], [11.3, 7.8, 21.7, 9.6], [23.8, 7.3, 30.7, 9.9]].forEach((p, n) => {
       const [x0, y0, x1, y1] = RECT(...p);
       solidos.push([x0, y0, x1, y1]);
-      agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.6, () => caja(x0, y0, x1 - x0, y1 - y0, 0, 1.4, "#3f8f4f"));
+      const rnd = rngTex(31 + n * 7), arbustos = [], flores = [];
+      for (let x = x0 + 0.9; x < x1 - 0.6; x += 1.5 + rnd() * 0.8) arbustos.push([x, y0 + 0.8 + rnd() * (y1 - y0 - 1.6), 0.55 + rnd() * 0.35]);
+      for (let k = 0; k < (x1 - x0) * 3; k++) flores.push([x0 + 0.3 + rnd() * (x1 - x0 - 0.6), y0 + 0.3 + rnd() * (y1 - y0 - 0.6), ["#f472b6", "#facc15", "#fff", "#f87171"][k % 4]]);
+      agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.6, () => {
+        caja(x0, y0, x1 - x0, y1 - y0, 0, 0.5, "#b8b0a2");                                  // orilla
+        const [a, b] = P(x0 + 0.22, y0 + 0.22), [a2, b2] = P(x1 - 0.22, y1 - 0.22);
+        c.fillStyle = patronPiso("pasto", c); c.fillRect(a, b, a2 - a, b2 - b);
+        c.strokeStyle = "rgba(40,60,30,.5)"; c.lineWidth = 1.5; c.strokeRect(a, b, a2 - a, b2 - b);
+        flores.forEach(([x, y, col]) => { const [px, py] = P(x, y); c.fillStyle = col; c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill(); c.fillStyle = "#facc15"; c.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); });
+        arbustos.forEach(([x, y, r]) => { const [px, py] = P(x, y), R = r * S2;
+          c.fillStyle = "rgba(30,50,20,.25)"; c.beginPath(); c.arc(px + 4, py + 6, R, 0, TAU); c.fill();
+          [[0, 0, 1, "#2f7d3b"], [-0.35, -0.2, 0.62, "#3f9a49"], [0.3, -0.3, 0.55, "#4fae55"], [-0.05, -0.45, 0.45, "#6cc46a"]].forEach(([dx, dy, k, col]) => {
+            c.fillStyle = col; c.beginPath(); c.arc(px + dx * R, py + dy * R, R * k, 0, TAU); c.fill(); });
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke(); });
+      });
     });
     // Silla de guardado (banca), junto a la mureta del estacionamiento
     const sg = PL(14.8, 6.3);
-    sofa("p1-silla-guardado", sg[0], sg[1], 4.0 * K, "#8a6b4f");
+    sofa("p1-silla-guardado", sg[0], sg[1], 4.0 * K, "#8a6b4f", cfg.bancaVerde);
 
     // Bajadas hacia el lobby: cajas sólidas junto a la columna izquierda
     [[3.1, 17.7, 4.9, 19.3], [2.8, 20.9, 4.9, 22.5]].forEach(p => {
@@ -9522,12 +9953,56 @@ function montar(raiz, opciones = {}) {
     salonMesas(27.2, 22, 32, 28.3, 600, [29.6, 25.6, 32.0, 28.3]);   // esquina libre: escritorio de Chin-Chin
     salonMesas(27.2, 28.3, 32, 34, 620, [28.8, 31.6, 32.0, 34.0]);
 
-    // Cafetería: cuatro mesas con cuatro alumnos cada una
-    [[6.4, 29.0], [8.4, 29.0], [6.4, 32.0], [8.4, 32.0]].map(([x, y]) => PL(x, y)).forEach(([x, y], i) => {
-      mesaRedonda("p1-cafe-" + i, x, y, 0.9, "#2f7d57");
-      asientosDe["p1-cafe-" + i].forEach(([sx, sy, l], j) => { if (i === 3 && l === "S") return;   // la ocupa el Viltrumita (cuando aparece)
-        alumnoSentado(sx, sy, l === "N" ? "down" : "up", 700 + i * 10 + j); });
-    });
+    // Cafetería: cocina con barra de comida, menú, la señora que sirve, seis mesas y una mesa alta
+    { const C = { x0: 4.9, y0: 27.4, x1: 13.0, y1: 34 };
+      const coc = RECT(4.95, 27.45, 11.3, 28.45), barra = RECT(5.1, 28.45, 11.3, 29.05);
+      solidos.push([coc[0], coc[1], coc[2], barra[3]]);
+      decals.push(() => {                                                    // piso de la cocina (cuadritos rojos)
+        const [a, b] = P(coc[0], coc[1]), [a2, b2] = P(coc[2], coc[3]), t = 12;
+        for (let y = b; y < b2; y += t) for (let x = a; x < a2; x += t) { c.fillStyle = (Math.round((x - a) / t) + Math.round((y - b) / t)) % 2 ? "#b91c1c" : "#fef2f2"; c.fillRect(x, y, t + 0.5, t + 0.5); }
+      });
+      agregar((coc[0] + coc[2]) / 2, coc[1] + 0.3, 1.2, () => {                // estufa, refri y menú en la pared
+        const [a, b] = P(coc[0], coc[1]);
+        rr(c, a + 8, b + 4, 60, 26, 3, "#4b5563"); [[22, 12], [50, 12], [22, 24], [50, 24]].forEach(([dx, dy]) => { c.strokeStyle = "#111"; c.lineWidth = 2; c.beginPath(); c.arc(a + dx, b + dy - 4, 5, 0, TAU); c.stroke(); });
+        const t = performance.now() / 1000; c.fillStyle = "#57534e"; c.beginPath(); c.ellipse(a + 22, b + 8, 9, 6, 0, 0, TAU); c.fill();
+        for (let k = 0; k < 3; k++) { const f = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(255,255,255,${0.5 * (1 - f)})`; c.beginPath(); c.arc(a + 22 + Math.sin(t * 2 + k) * 3, b + 4 - f * 22, 3 + f * 5, 0, TAU); c.fill(); }
+        rr(c, a + 78, b + 2, 26, 34, 3, "#e5e7eb"); c.fillStyle = "#9ca3af"; c.fillRect(a + 80, b + 14, 22, 1.5); c.fillRect(a + 99, b + 6, 2, 6);
+        const mx = (P(coc[0], 0)[0] + P(coc[2], 0)[0]) / 2 + 95; rr(c, mx - 70, b - 6, 140, 34, 4, "#1f2d24"); c.strokeStyle = "#a16207"; c.lineWidth = 3; c.strokeRect(mx - 70, b - 6, 140, 34);
+        c.fillStyle = "#fef9c3"; c.font = "800 9px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("MENÚ DEL DÍA", mx, b + 2);
+        c.font = "600 7.5px system-ui"; c.fillStyle = "#fff"; c.fillText("Chilaquiles $45 · Torta $40 · Café $15", mx, b + 13); c.fillText("Enchiladas $50 · Agua fresca $12", mx, b + 22);
+      });
+      agregar((barra[0] + barra[2]) / 2, barra[1] + 0.2, 1.3, () => {          // barra con charolas de comida y vidrio
+        caja(barra[0], barra[1], barra[2] - barra[0], barra[3] - barra[1], 0, 1.0, "#a8a29e");
+        const [a, b] = P(barra[0], barra[1]), [a2, b2] = P(barra[2], barra[3]), comidas = ["🌮", "🥘", "🍝", "🥗", "🍗", "🌯", "🍰"];
+        const n = comidas.length, paso = (a2 - a - 70) / n;
+        for (let k = 0; k < n; k++) { const x = a + 12 + k * paso; rr(c, x, b + 5, paso - 6, b2 - b - 12, 3, "#e7e5e4"); c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(comidas[k], x + (paso - 6) / 2, b + (b2 - b) / 2 - 1); }
+        c.fillStyle = "rgba(186,230,253,.45)"; c.fillRect(a + 8, b2 - 7, a2 - a - 70, 4);
+        rr(c, a2 - 50, b + 4, 40, b2 - b - 10, 4, "#1f2937"); c.fillStyle = "#22c55e"; c.fillRect(a2 - 44, b + 8, 28, 8); c.fillStyle = "#facc15"; c.font = "700 7px system-ui"; c.fillText("CAJA", a2 - 30, b2 - 12);
+        for (let k = 0; k < 4; k++) rr(c, a + 14 + k * 26, b2 + 2, 22, 5, 2, "#a16207");   // charolas
+      });
+      const [dx, dy] = PL(8.2, 27.9);
+      const NPC_CAFE = npcHablante({ id: "npc-cafeteria", nombre: "Doña Chuy", x: dx, y: dy,
+        apariencia: { nombre: "Doña Chuy", piel: PIEL[3], pelo: PELO[6], peinado: "cola", ropa: "#f5f5f4", pantalon: "#7f1d1d", accesorio: "ninguno" },
+        paginas: () => [["¡Pásele, mijo! ¿Qué le sirvo?", "Hay chilaquiles, tortas, enchiladas y café de olla."],
+                        ["Hoy los chilaquiles están bien buenos, ¿eh?", "Nomás no le digas a la de El Cremas que mi café es mejor."],
+                        ["¿Otra vez tú? Ya ni estudias, nomás vienes a comer.", "Ándale, te pongo extra crema."]][Math.floor(Date.now() / 60000) % 3] });
+      NPC_CAFE.ancla = [dx, barra[3] + 0.9]; NPC_CAFE.zona = [dx - 3, barra[1] - 0.5, dx + 3, barra[3] + 2.2];
+      [[6.2, 30.0], [10.6, 30.0], [6.2, 32.0], [8.4, 32.0], [8.4, 30.0], [10.6, 32.0]].map(([x, y]) => PL(x, y)).forEach(([x, y], i) => {
+        mesaRedonda("p1-cafe-" + i, x, y, 0.9, "#2f7d57");
+        asientosDe["p1-cafe-" + i].forEach(([sx, sy, l], j) => { if (i === 3 && l === "S") return;   // la ocupa el Viltrumita (cuando aparece)
+          if ((i + j) % 4 === 3) return;                                                           // algunos lugares libres
+          alumnoSentado(sx, sy, l === "N" ? "down" : "up", 700 + i * 10 + j); });
+      });
+      { const [hx, hy] = PL(12.05, 32.75); mesaAlta("p1-cafe-alta", hx, hy, "#b91c1c"); }
+      // letrero grande de la cafetería, del lado del pasillo
+      { const [lx, ly] = PL(13.0, 28.6); agregar(lx + 0.1, ly, 3, () => { const [px, py] = P(lx + 1.25, ly), w = 128, h = 38;
+          c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(px - w / 2 + 4, py - h / 2 + 5, w, h);
+          rr(c, px - w / 2, py - h / 2, w, h, 9, "#5b3416"); rr(c, px - w / 2 + 3, py - h / 2 + 3, w - 6, h - 6, 7, "#92400e");
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(px - w / 2, py - h / 2, w, h);
+          c.font = "18px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("☕", px - w / 2 + 18, py + 1);
+          c.fillStyle = "#fef3c7"; c.font = "900 13px system-ui"; c.fillText("CAFETERÍA", px + 12, py - 4); c.font = "700 7px system-ui"; c.fillStyle = "#fde68a"; c.fillText("comida · café · antojitos", px + 12, py + 9); }); }
+      void C;
+    }
 
     // Tele gigante entre los dos sofás (pasa los videos de cfg.videosTele)
     { const T = TELE_GIGANTE;
@@ -9554,6 +10029,7 @@ function montar(raiz, opciones = {}) {
     [[11.3, 14.5], [11.3, 17.5], [11.3, 20.5], [11.3, 23.5], [11.3, 26.5], [11.3, 29.5], [11.3, 32.3],
      [24.0, 14.5], [24.0, 17.5], [24.0, 20.5], [24.0, 23.5], [24.0, 26.5], [24.0, 29.5], [24.0, 32.3],
      [16.5, 25.2], [19.8, 25.2]].forEach(([x, y], i) => {
+      if (x === 11.3 && y > 28) return;                        // ahí ya es la cafetería
       const [mx, my] = PL(x, y);
       mesaRedonda("p1-mesa-" + i, mx, my, 0.9, "#2f7d57");
     });
@@ -9578,7 +10054,7 @@ function montar(raiz, opciones = {}) {
       solidos.push([a, b, c2, d]);
       agregar((a + c2) / 2, (b + d) / 2, h, () => caja(a, b, c2 - a, d - b, 0, h, col));
     };
-    if (ESTILO.activo) {                                 // OXXO estilo caricatura: estantes con productos, mostrador con caja registradora y letrero
+    if (ESTILO.activo) {                                 // Loxo estilo caricatura: estantes con productos, mostrador con caja registradora y letrero
       const estante = (x0, y0, x1, y1) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); solidos.push([a, b, c2, d]);
         agregar((a + c2) / 2, (b + d) / 2, 1.6, () => { caja(a, b, c2 - a, d - b, 0, 1.6, "#c0392b");
           const cols = ["#22c55e", "#facc15", "#3b82f6", "#f97316", "#ec4899", "#a3e635"];
@@ -9592,14 +10068,14 @@ function montar(raiz, opciones = {}) {
           c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(x0, y0 - hb, x1 - x0, hb);
           const lw = Math.min((x1 - x0) * 0.55, 140), lh = hb * 1.25, lx = (x0 + x1) / 2 - lw / 2, ly = y0 - hb / 2 - lh / 2;
           rr(c, lx, ly, lw, lh, 6, "#f6c90e"); rr(c, lx + 4, ly + 4, lw - 8, lh - 8, 4, "#d62828"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(lx, ly, lw, lh, 6) : c.rect(lx, ly, lw, lh); c.stroke();
-          c.font = `900 ${Math.round(lh * 0.62)}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText("OXXO", (x0 + x1) / 2, ly + lh / 2 + 1); }); }
+          c.font = `900 ${Math.round(lh * 0.62)}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText("Loxo", (x0 + x1) / 2, ly + lh / 2 + 1); }); }
     } else {
-    mueble(15.0, 18.9, 17.9, 19.4, 1.0, "#d8a31a");     // mostrador del OXXO
-    mueble(14.5, 19.9, 14.9, 22.0, 1.6, "#c0392b");     // estantes del OXXO
+    mueble(15.0, 18.9, 17.9, 19.4, 1.0, "#d8a31a");     // mostrador del Loxo
+    mueble(14.5, 19.9, 14.9, 22.0, 1.6, "#c0392b");     // estantes del Loxo
     mueble(18.0, 19.9, 18.4, 22.0, 1.6, "#c0392b");
     }
-    mueble(19.3, 18.9, 22.4, 19.4, 1.0, "#e7a6c0");     // mostrador del Creamio
-    mueble(18.8, 19.9, 19.2, 21.4, 1.4, "#f3d9a4");     // vitrinas del Creamio
+    mueble(19.3, 18.9, 22.4, 19.4, 1.0, "#e7a6c0");     // mostrador de El Cremas
+    mueble(18.8, 19.9, 19.2, 21.4, 1.4, "#f3d9a4");     // vitrinas de El Cremas
     mueble(22.5, 19.9, 22.9, 21.4, 1.4, "#f3d9a4");
     npcsDelMundo().forEach(n => {
       if (!n.visible) solidos.push([n.x - 0.3, n.y - 0.3, n.x + 0.3, n.y + 0.3]);
@@ -9641,6 +10117,7 @@ function montar(raiz, opciones = {}) {
     construirSalaLideres();
     construirArenaMario();
     construirArenaHV();
+    construirSalonBaile();
     construirPisoAlto(PISO2, 2, true);
     construirPisoAlto(PISO3, 3, false);
     construirBarberia();
@@ -9662,25 +10139,89 @@ function montar(raiz, opciones = {}) {
     }
   }
   /* ----- Baños: dos bloques al sur del primer piso, cada uno con su puerta, lavabos y cubículos ----- */
+  // Puerta abatible de salón (pared vertical en xw, hueco de ya a yb). lado: +1 si el salón está a la derecha, -1 a la izquierda.
+  // Se abre sola cuando te acercas. num: letrero con el número del salón del lado del pasillo (opcional).
+  function puertaSalon(xw, ya, yb, lado, num, o = {}) {
+    const L = yb - ya, cyM = (ya + yb) / 2, col = o.col || "#9a5b2e", vidrio = !!o.vidrio;
+    let ab = 0;
+    agregar(xw, cyM, 2.4, () => {
+      const cerca = Math.hypot(jug.x - xw, jug.y - cyM) < Math.max(2.3, L * 0.9 + 0.8);
+      ab += ((cerca ? 1 : 0) - ab) * 0.14;
+      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xw, ya), ex = px + lado * Math.sin(an) * L * S2, ey = py + Math.cos(an) * L * S2;
+      c.save(); c.lineCap = "round";
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 10; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = vidrio ? "#bfe3f5" : col; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      if (vidrio) { c.strokeStyle = "#94a3b8"; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke(); }
+      else { c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - 1.5, py); c.lineTo(ex - 1.5, ey); c.stroke(); }
+      const mx = px + (ex - px) * 0.84, my = py + (ey - py) * 0.84;                    // manija
+      c.fillStyle = "#facc15"; c.beginPath(); c.arc(mx, my, 3, 0, TAU); c.fill(); c.strokeStyle = "#713f12"; c.lineWidth = 1; c.stroke();
+      c.fillStyle = "#3f3f46"; c.beginPath(); c.arc(px, py, 3.6, 0, TAU); c.fill();    // bisagra
+      c.restore();
+      if (num) {                                                                        // placa con el número, del lado del pasillo
+        const [nx, ny] = P(xw - lado * 0.55, ya - 0.55), w = o.ancho || 50, h = 26;
+        c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(nx - w / 2 + 2, ny - h / 2 + 3, w, h);
+        rr(c, nx - w / 2, ny - h / 2, w, h, 6, o.placa || "#1e3a5f");
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.strokeRect(nx - w / 2, ny - h / 2, w, h);
+        c.fillStyle = "rgba(255,255,255,.75)"; c.font = "800 6.5px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.titulo || "SALÓN", nx, ny - 6.5);
+        c.fillStyle = "#fff"; c.font = "900 13px system-ui"; c.fillText(num, nx, ny + 4.5);
+      }
+    });
+  }
+  // Barandal (pasamanos de metal + vidrio) a lo largo de un segmento horizontal o vertical (coordenadas del mundo)
+  function barandal(x0, y0, x1, y1) {
+    const horiz = Math.abs(x1 - x0) >= Math.abs(y1 - y0), lar = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(lar / 1.6));
+    for (let k = 0; k < n; k++) {                    // por tramos: así se ordena bien con lo que pasa enfrente
+      const a = k / n, b = (k + 1) / n, sx0 = x0 + (x1 - x0) * a, sy0 = y0 + (y1 - y0) * a, sx1 = x0 + (x1 - x0) * b, sy1 = y0 + (y1 - y0) * b;
+      agregar((sx0 + sx1) / 2, (sy0 + sy1) / 2, 1.1, () => {
+        const [p0x, p0y] = P(sx0, sy0), [p1x, p1y] = P(sx1, sy1);
+        c.save();
+        c.fillStyle = "rgba(186,230,253,.38)";                                         // vidrio
+        if (horiz) c.fillRect(p0x, p0y - 4, p1x - p0x, 8); else c.fillRect(p0x - 4, p0y, 8, p1y - p0y);
+        c.lineCap = "round"; c.strokeStyle = "#1f2937"; c.lineWidth = 5; c.beginPath(); c.moveTo(p0x, p0y); c.lineTo(p1x, p1y); c.stroke();
+        c.strokeStyle = "#cbd5e1"; c.lineWidth = 3; c.beginPath(); c.moveTo(p0x, p0y); c.lineTo(p1x, p1y); c.stroke();
+        c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 1; c.beginPath(); c.moveTo(p0x - (horiz ? 0 : 1), p0y - (horiz ? 1 : 0)); c.lineTo(p1x - (horiz ? 0 : 1), p1y - (horiz ? 1 : 0)); c.stroke();
+        [[p0x, p0y], [p1x, p1y]].forEach(([x, y]) => { c.fillStyle = "#374151"; c.beginPath(); c.arc(x, y, 3.4, 0, TAU); c.fill(); c.fillStyle = "#e5e7eb"; c.beginPath(); c.arc(x - 0.8, y - 0.8, 1.3, 0, TAU); c.fill(); });
+        c.restore();
+      });
+    }
+  }
+  // Puerta en una pared horizontal (y), hueco de xa a xb; lado: +1 abre hacia abajo (y crece), -1 hacia arriba. Se abre sola al acercarte.
+  function puertaH(y, xa, xb, lado, col, o = {}) {
+    const L = xb - xa, cxM = (xa + xb) / 2;
+    let ab = 0;
+    agregar(cxM, y + 0.05, 2.4, () => {
+      const cerca = Math.hypot(jug.x - cxM, jug.y - y) < Math.max(2.3, L * 0.9 + 0.8);
+      ab += ((cerca ? 1 : 0) - ab) * 0.14;
+      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xa, y), ex = px + Math.cos(an) * L * S2, ey = py + lado * Math.sin(an) * L * S2;
+      c.save(); c.lineCap = "round";
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 10; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = col; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, py - 1.5); c.lineTo(ex, ey - 1.5); c.stroke();
+      const mx = px + (ex - px) * 0.84, my = py + (ey - py) * 0.84;
+      c.fillStyle = "#e5e7eb"; c.beginPath(); c.arc(mx, my, 3, 0, TAU); c.fill(); c.strokeStyle = "#374151"; c.lineWidth = 1; c.stroke();
+      c.fillStyle = "#3f3f46"; c.beginPath(); c.arc(px, py, 3.6, 0, TAU); c.fill();
+      if (o.icono) { const qx = px + (ex - px) * 0.45, qy = py + (ey - py) * 0.45; c.fillStyle = "#fff"; c.beginPath(); c.arc(qx, qy, 5.5, 0, TAU); c.fill(); c.font = "8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.icono, qx, qy + 0.5); }
+      c.restore();
+    });
+  }
   function construirBanos() {
     const Y0 = 34, Y1 = 42, YC = 40.5;                 // techo, piso y arranque de los cubículos (coords del plano)
-    const IZQ = [0, 15.1], DER = [19.7, 32];           // bloque izquierdo y bloque derecho
-    const etiquetas = [];
-    const bloque = (x0, y0, x1, y1, h, col) => {
-      const r = RECT(x0, y0, x1, y1);
-      solidos.push(r);
-      agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, h, () => caja(r[0], r[1], r[2] - r[0], r[3] - r[1], 0, h, col));
-    };
-    // Piso de azulejo de los dos bloques
-    decals.push(() => [IZQ, DER].forEach(([a, b]) => {
-      const r = RECT(a, Y0, b, Y1);
-      rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], "#ccd4d7", PAL.junta, 1);
-    }));
+    const IZQ = [0, 15.1], DER = [19.7, 32];           // bloque izquierdo (HOMBRES) y bloque derecho (MUJERES)
+    const TEMA = { h: { piso: "azulejoAzul", puerta: "#3b82f6", oscuro: "#1e40af", claro: "#bfdbfe" }, m: { piso: "azulejoRosa", puerta: "#ec4899", oscuro: "#9d174d", claro: "#fbcfe8" } };
+    const enRect = (r) => jug.x > r[0] && jug.x < r[2] && jug.y > r[1] && jug.y < r[3];
+    const solido = (x0, y0, x1, y1) => solidos.push(RECT(x0, y0, x1, y1));
+    // Piso de azulejo: azul en el de hombres, rosita en el de mujeres; tapete en cada entrada
+    decals.push(() => {
+      [[IZQ, "h"], [DER, "m"]].forEach(([[a, b], t]) => { const r = RECT(a, Y0, b, Y1); rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], patronPiso(TEMA[t].piso, c), PAL.junta, 1); });
+      [[12.6, 14.3, "h"], [21.8, 23.5, "m"]].forEach(([a, b, t]) => { const [x0, y0] = P(...PL(a + 0.1, 34.1)), [x1, y1] = P(...PL(b - 0.1, 34.9));
+        rr(c, x0, y0, x1 - x0, y1 - y0, 6, TEMA[t].oscuro); c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; c.setLineDash([5, 4]); c.strokeRect(x0 + 5, y0 + 5, x1 - x0 - 10, y1 - y0 - 10); c.setLineDash([]); });
+    });
     // Perímetro de la zona y muros que separan los dos bloques del pasillo de en medio
     muros([[0, Y1, 32, Y1], [0, Y0, 0, Y1], [32, Y0, 32, Y1], [IZQ[1], Y0, IZQ[1], Y1], [DER[0], Y0, DER[0], Y1]]);
-    // Cubículos: divisorias, frente con hueco de puerta y taza dentro
-    const cubiculos = (x0, x1, n) => {
-      const w = (x1 - x0) / n;
+
+    // ---------- Cubículos con puerta de verdad (se cierra cuando entras) ----------
+    const cubiculos = (x0, x1, n, t) => {
+      const w = (x1 - x0) / n, T = TEMA[t];
       for (let i = 0; i < n; i++) {
         const a = x0 + i * w, b = a + w, cx = (a + b) / 2;
         if (i > 0) muros([[a, YC, a, Y1]]);
@@ -9696,22 +10237,139 @@ function montar(raiz, opciones = {}) {
             if (!ino.popoHasta || performance.now() > ino.popoHasta) return;
             const [px, py] = P((r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 0.05, 0.5);
             c.font = "16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💩", px, py);
+          });
+          // Puerta: abatible hacia adentro; abierta casi pegada a la divisoria, cerrada cuando hay alguien adentro
+          const adentro = RECT(a + 0.05, YC + 0.05, b - 0.05, Y1), [hx, hy] = PL(cx + 0.55, YC), largo = 1.1 * K;
+          const ocupadoFijo = t === "m" && i === 0;                                       // ahí está sentado el estudiante
+          let ang = 1.45;
+          agregar(hx, hy + 0.05, 1.6, () => {
+            const ocupado = ocupadoFijo || enRect(adentro) || (ino.popoHasta && performance.now() < ino.popoHasta);
+            ang += ((enRect(adentro) ? 0 : 1.45) - ang) * 0.2;
+            const [px, py] = P(hx, hy), L = largo * S2, ex = px - Math.cos(ang) * L, ey = py + Math.sin(ang) * L;
+            c.save(); c.lineCap = "round";
+            c.strokeStyle = ESTILO.linea; c.lineWidth = 9; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+            c.strokeStyle = T.puerta; c.lineWidth = 6; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+            c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, py - 1.5); c.lineTo(ex, ey - 1.5); c.stroke();
+            const mx = px + (ex - px) * 0.82, my = py + (ey - py) * 0.82;               // jaladera
+            c.fillStyle = "#e5e7eb"; c.beginPath(); c.arc(mx, my, 2.6, 0, TAU); c.fill(); c.strokeStyle = "#374151"; c.lineWidth = 1; c.stroke();
+            c.fillStyle = "#4b5563"; c.beginPath(); c.arc(px, py, 3.2, 0, TAU); c.fill();   // bisagra
+            c.restore();
+            // indicador libre/ocupado arriba del marco
+            const [ix, iy] = P(...PL(cx, YC)); rr(c, ix - 17, iy - 26, 34, 10, 3, "#1f2937");
+            c.fillStyle = ocupado ? "#ef4444" : "#22c55e"; c.fillRect(ix - 15, iy - 23.5, 30, 5);
+            c.fillStyle = "#fff"; c.font = "800 6px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ocupado ? "OCUPADO" : "LIBRE", ix, iy - 21);
           }); }
-        etiquetas.push([cx, YC + 0.55, "Baño"]);
       }
     };
-    cubiculos(IZQ[0], IZQ[1], 6);
-    cubiculos(DER[0], DER[1], 5);
-    // Lavabos (barra delgada) y mueble largo detrás, en cada bloque
-    [[0.4, 12.0], [22.4, 31.6]].forEach(([a, b]) => {
-      bloque(a, 35.8, b, 36.4, 1.0, "#cfd6d9");
-      bloque(a, 36.9, b, 38.4, 1.35, "#aab3b7");
-      etiquetas.push([(a + b) / 2, 35.4, "Lavabos"]);
-    });
-    decals.push(() => {
-      c.save(); c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#2a2f2c";
-      // (las etiquetas «Baño» / «Lavabos» ya no se dibujan en el suelo)
-      c.restore();
+    cubiculos(IZQ[0], IZQ[1], 6, "h");
+    cubiculos(DER[0], DER[1], 5, "m");
+
+    // ---------- Regaderas pegadas a la pared de arriba (la que está ocupada echa agua) ----------
+    const regaderas = (x0, x1, n, t, cortina) => {
+      const w = (x1 - x0) / n, yA = Y0 + 0.08, yB = 35.9;
+      for (let i = 0; i < n; i++) {
+        const a = x0 + i * w, b = a + w, cx = (a + b) / 2, dentro = RECT(a + 0.1, yA, b - 0.1, yB + 0.2);
+        solido(a - 0.06, yA, a + 0.06, yB); if (i === n - 1) solido(b - 0.06, yA, b + 0.06, yB);
+        const gotas = Array.from({ length: 26 }, (_, k) => [Math.random(), Math.random(), 0.5 + Math.random()]);
+        decals.push(() => {                                                             // charola, coladera y agua en el piso
+          const [p0x, p0y] = P(...PL(a + 0.08, yA)), [p1x, p1y] = P(...PL(b - 0.08, yB));
+          c.fillStyle = patronPiso("azulejoGris", c); c.fillRect(p0x, p0y, p1x - p0x, p1y - p0y);
+          c.fillStyle = "rgba(15,23,42,.12)"; c.fillRect(p0x, p0y, p1x - p0x, 6); c.strokeStyle = "rgba(100,116,139,.6)"; c.lineWidth = 2; c.strokeRect(p0x + 1, p0y + 1, p1x - p0x - 2, p1y - p0y - 2);
+          const [dx, dy] = P(...PL(cx, (yA + yB) / 2 + 0.25)); c.fillStyle = "#94a3b8"; c.beginPath(); c.arc(dx, dy, 6, 0, TAU); c.fill();
+          c.strokeStyle = "#475569"; c.lineWidth = 1; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(dx - 4, dy + k * 2.4); c.lineTo(dx + 4, dy + k * 2.4); c.stroke(); }
+          if (enRect(dentro)) { c.fillStyle = "rgba(125,211,252,.28)"; c.beginPath(); c.ellipse(dx, dy - 6, (p1x - p0x) * 0.38, (p1y - p0y) * 0.36, 0, 0, TAU); c.fill(); }
+        });
+        [a, ...(i === n - 1 ? [b] : [])].forEach(xp => { const [wx0, wy0] = PL(xp, yA), [, wy1] = PL(xp, yB);
+          agregar(wx0, (wy0 + wy1) / 2, 2.2, () => { const [px, py] = P(wx0, wy0), [, py1] = P(wx0, wy1);
+            c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(px - 1, py, 7, py1 - py + 4);
+            rr(c, px - 4, py, 8, py1 - py + 2, 3, TEMA[t].oscuro); c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(px - 2.5, py + 2, 2, py1 - py - 4);
+            c.strokeStyle = ESTILO.linea; c.lineWidth = 1.5; c.strokeRect(px - 4, py, 8, py1 - py + 2); }); });
+        agregar(...PL(cx, yA + 0.1), 2.2, () => {
+          const on = enRect(dentro), tt = performance.now() / 1000;
+          const [px, py] = P(...PL(cx, yA)), [, pyB] = P(...PL(cx, yB));
+          // tubo y regadera
+          c.fillStyle = "#9ca3af"; c.fillRect(px - 2, py, 4, 12); c.fillStyle = "#d1d5db"; c.beginPath(); c.arc(px, py + 16, 9, 0, TAU); c.fill();
+          c.strokeStyle = "#4b5563"; c.lineWidth = 1.5; c.stroke(); c.fillStyle = "#6b7280"; for (let k = 0; k < 6; k++) { const an = k / 6 * TAU; c.fillRect(px + Math.cos(an) * 5 - 0.8, py + 16 + Math.sin(an) * 5 - 0.8, 1.6, 1.6); }
+          // llaves
+          [-1, 1].forEach(s => { c.fillStyle = s < 0 ? "#ef4444" : "#3b82f6"; c.beginPath(); c.arc(px + s * 15, py + 6, 3.5, 0, TAU); c.fill(); });
+          // agua
+          gotas.forEach(([u, v, sp]) => {
+            if (!on && u > 0.08) return;
+            const fase = (v + tt * sp * (on ? 1.6 : 0.4)) % 1, gx = px + (u - 0.5) * 30 * (0.4 + fase), gy = py + 22 + fase * (pyB - py - 30);
+            c.fillStyle = `rgba(56,189,248,${0.95 - fase * 0.45})`; c.fillRect(gx - 1, gy, 2, on ? 7 : 4);
+          });
+          if (on) { c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.ellipse(px, py + 40, 26, 30, 0, 0, TAU); c.fill(); }   // vaporcito
+          // cortina con argollas (se corre cuando entras)
+          const [ax] = P(...PL(a + 0.12, yB)), [bx] = P(...PL(b - 0.12, yB)), abierta = on ? 0.95 : 0.35, fin = ax + (bx - ax) * abierta;
+          c.strokeStyle = "#9ca3af"; c.lineWidth = 2; c.beginPath(); c.moveTo(ax, pyB); c.lineTo(bx, pyB); c.stroke();
+          c.beginPath(); c.moveTo(ax, pyB - 5); c.lineTo(fin, pyB - 5); for (let x = fin; x >= ax; x -= 2) c.lineTo(x, pyB + 6 + Math.sin(x * 0.45) * 3);
+          c.closePath(); c.fillStyle = cortina; c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.4; c.stroke();
+          c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = 1; for (let x = ax + 5; x < fin - 2; x += 7) { c.beginPath(); c.moveTo(x, pyB - 4); c.lineTo(x, pyB + 4); c.stroke(); }
+          c.fillStyle = "#e5e7eb"; for (let x = ax + 3; x <= fin; x += 9) { c.beginPath(); c.arc(x, pyB, 1.8, 0, TAU); c.fill(); }
+        });
+      }
+      agregar(...PL((x0 + x1) / 2, yB + 0.2), 0.1, () => { const [px, py] = P(...PL((x0 + x1) / 2, yB + 0.32));
+        rr(c, px - 30, py - 6, 60, 12, 6, "rgba(15,23,42,.65)"); c.fillStyle = "#e0f2fe"; c.font = "800 8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🚿 REGADERAS", px, py + 0.5); });
+    };
+    regaderas(0.3, 9.3, 4, "h", "#60a5fa");
+    regaderas(26.0, 31.8, 3, "m", "#f9a8d4");
+
+    // ---------- Lavabos: isla con espejo, tarjas, llaves de metal y jaboneras ----------
+    const lavabos = (x0, x1, y0, n, t) => {
+      const y1 = y0 + 1.05, r = RECT(x0, y0, x1, y1); solidos.push(r);
+      agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 1.2, () => {
+        caja(r[0], r[1], r[2] - r[0], r[3] - r[1], 0, 1.0, "#d6d3d1");
+        const [a, b] = P(r[0], r[1]), [a2, b2] = P(r[2], r[3]);
+        // espejo a lo largo de la isla (con brillitos)
+        const gE = c.createLinearGradient(a, b, a2, b); gE.addColorStop(0, "#bae6fd"); gE.addColorStop(0.5, "#e0f2fe"); gE.addColorStop(1, "#bae6fd");
+        c.fillStyle = "#64748b"; c.fillRect(a + 3, b + 2, a2 - a - 6, 11); c.fillStyle = gE; c.fillRect(a + 5, b + 4, a2 - a - 10, 7);
+        c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 2; for (let x = a + 30; x < a2 - 10; x += 70) { c.beginPath(); c.moveTo(x, b + 10); c.lineTo(x + 6, b + 4); c.stroke(); }
+        // tarjas
+        const paso = (a2 - a) / n;
+        for (let k = 0; k < n; k++) {
+          const sx = a + paso * (k + 0.5), sy = b + (b2 - b) * 0.62;
+          c.fillStyle = "#fff"; c.beginPath(); c.ellipse(sx, sy, paso * 0.3, (b2 - b) * 0.24, 0, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.stroke();
+          const gT = c.createRadialGradient(sx, sy - 2, 1, sx, sy, paso * 0.26); gT.addColorStop(0, "#f8fafc"); gT.addColorStop(1, "#cbd5e1");
+          c.fillStyle = gT; c.beginPath(); c.ellipse(sx, sy + 1, paso * 0.22, (b2 - b) * 0.16, 0, 0, TAU); c.fill();
+          c.fillStyle = "#64748b"; c.beginPath(); c.arc(sx, sy + 2, 2, 0, TAU); c.fill();          // coladera
+          c.fillStyle = "#9ca3af"; c.fillRect(sx - 2, sy - (b2 - b) * 0.36, 4, 9);                 // llave
+          c.fillStyle = "#e5e7eb"; c.fillRect(sx - 6, sy - (b2 - b) * 0.38, 12, 3.5);
+          if (k < n - 1) { const jx = a + paso * (k + 1); rr(c, jx - 3.5, b + (b2 - b) * 0.45, 7, 10, 2, TEMA[t].puerta); c.fillStyle = "#fff"; c.fillRect(jx - 1.5, b + (b2 - b) * 0.45 - 2.5, 3, 3); }   // jabonera
+        }
+      });
+    };
+    lavabos(1.4, 11.2, 37.0, 5, "h");
+    lavabos(24.6, 31.2, 36.55, 3, "m");
+    // Secador de manos y bote de basura
+    [[11.9, 37.5, "h"], [23.6, 37.0, "m"]].forEach(([x, y]) => { const [wx, wy] = PL(x, y); solidos.push([wx - 0.35, wy - 0.35, wx + 0.35, wy + 0.35]);
+      agregar(wx, wy, 0.9, () => { const [px, py] = P(wx, wy); c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.arc(px + 3, py + 4, 11, 0, TAU); c.fill();
+        c.fillStyle = "#6b7280"; c.beginPath(); c.arc(px, py, 11, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.stroke();
+        c.fillStyle = "#374151"; c.beginPath(); c.arc(px, py, 7, 0, TAU); c.fill(); c.fillStyle = "#f1f5f9"; c.beginPath(); c.moveTo(px - 4, py - 2); c.lineTo(px + 1, py - 6); c.lineTo(px + 4, py + 1); c.closePath(); c.fill(); }); });
+    // Letrero amarillo de «piso mojado» frente a las regaderas de hombres
+    { const [wx, wy] = PL(10.3, 35.9); agregar(wx, wy, 0.8, () => { const [px, py] = P(wx, wy);
+      c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(px, py - 14); c.lineTo(px + 12, py + 8); c.lineTo(px - 12, py + 8); c.closePath(); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = "#1f2937"; c.font = "900 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("!", px, py + 1);
+      c.font = "800 6px system-ui"; c.fillText("PISO MOJADO", px, py + 14); }); }
+
+    // Puertas de entrada de cada baño (abren hacia adentro)
+    { const [xa] = PL(12.6, 0), [xb, yy] = PL(14.3, 34), [xc] = PL(21.8, 0), [xd] = PL(23.5, 0);
+      puertaH(yy, xa, xb, 1, TEMA.h.puerta, { icono: "🚹" }); puertaH(yy, xc, xd, 1, TEMA.m.puerta, { icono: "🚺" }); }
+    // ---------- Letreros de HOMBRES / MUJERES en la pared, junto a cada entrada ----------
+    const monito = (x, y, s, mujer) => {
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y - 9 * s, 3.6 * s, 0, TAU); c.fill();
+      if (mujer) { c.beginPath(); c.moveTo(x, y - 5 * s); c.lineTo(x + 6 * s, y + 5 * s); c.lineTo(x - 6 * s, y + 5 * s); c.closePath(); c.fill(); c.fillRect(x - 2.6 * s, y + 4 * s, 1.8 * s, 6 * s); c.fillRect(x + 0.8 * s, y + 4 * s, 1.8 * s, 6 * s); }
+      else { rr(c, x - 4.2 * s, y - 5 * s, 8.4 * s, 9 * s, 2 * s, "#fff"); c.fillStyle = "#fff"; c.fillRect(x - 3.6 * s, y + 3 * s, 2.8 * s, 7 * s); c.fillRect(x + 0.8 * s, y + 3 * s, 2.8 * s, 7 * s); }
+    };
+    [[11.4, "h", "HOMBRES"], [24.9, "m", "MUJERES"]].forEach(([x, t, txt]) => {
+      const [wx, wy] = PL(x, Y0); agregar(wx, wy + 0.6, 3, () => {
+        const [px, py] = P(wx, wy), T = TEMA[t], w = 112, h = 40;
+        c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(px - w / 2 + 4, py - h / 2 + 5, w, h);
+        rr(c, px - w / 2, py - h / 2, w, h, 9, T.oscuro); rr(c, px - w / 2 + 3, py - h / 2 + 3, w - 6, h - 6, 7, T.puerta);
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.beginPath(); if (c.roundRect) c.roundRect(px - w / 2, py - h / 2, w, h, 9); else c.rect(px - w / 2, py - h / 2, w, h); c.stroke();
+        monito(px - w / 2 + 20, py + 1, 1.25, t === "m");
+        c.fillStyle = "#fff"; c.font = "900 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, px + 12, py + 1);
+        c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(px - w / 2 + 6, py - h / 2 + 5, w - 12, 3);
+      });
     });
   }
 
@@ -9777,11 +10435,53 @@ function montar(raiz, opciones = {}) {
   }
   // Sala de estudio del tercer piso: mesa del culto con vela, fotos borrosas y dibujos raros
   function construirSalaCulto() {
-    const [mx, my] = SALA_CULTO.mesa;
-    decals.push(() => { const [a, b] = P(SALA_CULTO.x0, SALA_CULTO.y0, 0), [c2, d] = P(SALA_CULTO.x1, SALA_CULTO.y1, 0); c.fillStyle = "rgba(30,20,50,.18)"; c.fillRect(a, b, c2 - a, d - b); });
+    const [mx, my] = SALA_CULTO.mesa, S = SALA_CULTO, R = 3.5;
+    const simbolos = ["✦", "☾", "◬", "✧", "☉", "⟁", "✶", "☽"];
+    const velas = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return [mx + Math.cos(a) * (R + 0.55), my + Math.sin(a) * (R + 0.55) * 0.92, i * 1.7]; });
+    const polvo = Array.from({ length: 40 }, (_, i) => [S.x0 + Math.random() * (S.x1 - S.x0), S.y0 + Math.random() * (S.y1 - S.y0), Math.random() * 10]);
+    // Piso: oscuridad morada, alfombra roja desde la puerta y el círculo ritual que brilla
+    decals.push(() => {
+      const [a, b] = P(S.x0, S.y0), [a2, b2] = P(S.x1, S.y1), t = performance.now() / 1000;
+      c.save();
+      c.fillStyle = "rgba(24,8,36,.62)"; c.fillRect(a, b, a2 - a, b2 - b);
+      const [cx, cy] = P(mx, my), vg = c.createRadialGradient(cx, cy, 40, cx, cy, Math.max(a2 - a, b2 - b) * 0.7);
+      vg.addColorStop(0, "rgba(120,40,20,.18)"); vg.addColorStop(1, "rgba(0,0,0,.45)"); c.fillStyle = vg; c.fillRect(a, b, a2 - a, b2 - b);
+      const [ra, rb] = P(S.x0, my - 0.8), [rc, rd] = P(mx - 1.5, my + 0.8);              // alfombra
+      c.fillStyle = "#7f1d1d"; c.fillRect(ra, rb, rc - ra, rd - rb); c.strokeStyle = "#ca8a04"; c.lineWidth = 2; c.strokeRect(ra + 3, rb + 3, rc - ra - 6, rd - rb - 6);
+      const pul = 0.55 + 0.45 * Math.sin(t * 2.2), r1 = R * S2, r2 = (R - 0.45) * S2;
+      c.shadowColor = "#c084fc"; c.shadowBlur = 14 * pul;
+      c.strokeStyle = `rgba(192,132,252,${0.55 + 0.35 * pul})`; c.lineWidth = 3;
+      c.beginPath(); c.arc(cx, cy, r1, 0, TAU); c.stroke(); c.beginPath(); c.arc(cx, cy, r2, 0, TAU); c.stroke();
+      c.lineWidth = 1.6; c.beginPath();                                                   // estrella de 7 picos
+      for (let k = 0; k <= 7; k++) { const an = -Math.PI / 2 + k * (3 / 7) * TAU + t * 0.08, x = cx + Math.cos(an) * r2, y = cy + Math.sin(an) * r2; k ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke();
+      c.shadowBlur = 0; c.fillStyle = `rgba(233,213,255,${0.6 + 0.4 * pul})`; c.font = "700 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+      for (let k = 0; k < 16; k++) { const an = k / 16 * TAU - t * 0.15; c.fillText(simbolos[k % simbolos.length], cx + Math.cos(an) * (r1 + r2) / 2, cy + Math.sin(an) * (r1 + r2) / 2); }
+      c.restore();
+    });
     solidos.push([mx - 1.5, my - 1.0, mx + 1.5, my + 1.0]);
+    // Altar del fondo con el ojo que todo lo ve
+    const AL = [S.x1 - 1.3, my - 1.6, S.x1 - 0.2, my + 1.6]; solidos.push(AL);
+    agregar((AL[0] + AL[2]) / 2, my, 2.5, () => {
+      caja(AL[0], AL[1], AL[2] - AL[0], AL[3] - AL[1], 0, 1.1, "#3b0764");
+      const [px, py] = P((AL[0] + AL[2]) / 2, my), t = performance.now() / 1000;
+      c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(px, py - 22); c.lineTo(px + 19, py + 13); c.lineTo(px - 19, py + 13); c.closePath(); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.stroke();
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(px, py + 2, 9, 5, 0, 0, TAU); c.fill(); c.fillStyle = "#7f1d1d"; c.beginPath(); c.arc(px + Math.sin(t * 0.7) * 3, py + 2, 3.2, 0, TAU); c.fill();
+      for (let k = 0; k < 3; k++) { const fase = (t * 0.35 + k / 3) % 1;                 // humo de incienso
+        c.fillStyle = `rgba(200,190,220,${0.35 * (1 - fase)})`; c.beginPath(); c.arc(px - 14 + Math.sin(t + k) * 5, py + 18 - fase * 60, 4 + fase * 9, 0, TAU); c.fill(); }
+    });
+    // Estandartes en las paredes de arriba y abajo
+    [0.22, 0.5, 0.78].forEach(f => [[S.y0 + 0.15, 1], [S.y1 - 0.15, -1]].forEach(([y, s]) => {
+      const x = S.x0 + (S.x1 - S.x0) * f; agregar(x, y + s * 0.2, 2.6, () => {
+        const [px, py] = P(x, y), w = 30, h = 48, y0 = s > 0 ? py : py - h;
+        c.fillStyle = "#6b0f1a"; c.beginPath(); c.moveTo(px - w / 2, y0); c.lineTo(px + w / 2, y0); c.lineTo(px + w / 2, y0 + h); c.lineTo(px, y0 + h - 9); c.lineTo(px - w / 2, y0 + h); c.closePath(); c.fill();
+        c.strokeStyle = "#ca8a04"; c.lineWidth = 2; c.stroke(); c.fillStyle = "#1c1917"; c.fillRect(px - w / 2 - 3, y0 - 2, w + 6, 4);
+        c.fillStyle = "#facc15"; c.font = "800 16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("👁", px, y0 + h * 0.42);
+      }); }));
+    // Mesa con fotos y la vela grande
     agregar(mx, my, 3.3, () => {
-      const [a, b, w, h] = rectMundo(mx - 1.5, my - 1.0, mx + 1.5, my + 1.0, "#5b3a29", "#2e1d14");
+      const [a, b, w, h] = rectMundo(mx - 1.5, my - 1.0, mx + 1.5, my + 1.0, "#3b1d14", "#1c0d08");
+      c.fillStyle = "#581c87"; c.fillRect(a + w * 0.08, b + h * 0.3, w * 0.84, h * 0.4);               // mantel morado
       [[0.12, 0.15, -10], [0.7, 0.12, 14], [0.2, 0.62, 8], [0.68, 0.6, -6]].forEach(([fx, fy, rot], i) => {   // fotos borrosas y dibujos
         c.save(); c.translate(a + fx * w, b + fy * h); c.rotate(rot * Math.PI / 180);
         c.fillStyle = i % 2 ? "#fefce8" : "#e7e5e4"; c.fillRect(0, 0, w * 0.2, h * 0.3);
@@ -9789,11 +10489,24 @@ function montar(raiz, opciones = {}) {
         c.restore();
       });
       const [vx, vy] = P(mx, my, 0), f = Math.sin(performance.now() / 90) * 1.5 + Math.sin(performance.now() / 37);   // vela
-      const brillo = c.createRadialGradient(vx, vy - 10, 2, vx, vy - 10, 46); brillo.addColorStop(0, "rgba(255,200,80,.45)"); brillo.addColorStop(1, "rgba(255,200,80,0)");
-      c.fillStyle = brillo; c.fillRect(vx - 46, vy - 56, 92, 92);
+      const brillo = c.createRadialGradient(vx, vy - 10, 2, vx, vy - 10, 60); brillo.addColorStop(0, "rgba(255,200,80,.5)"); brillo.addColorStop(1, "rgba(255,200,80,0)");
+      c.fillStyle = brillo; c.fillRect(vx - 60, vy - 70, 120, 120);
       c.fillStyle = "#fef3c7"; c.fillRect(vx - 4, vy - 10, 8, 14);
       c.fillStyle = "#f59e0b"; c.beginPath(); c.ellipse(vx, vy - 15 + f * 0.3, 3, 6 + f * 0.4, 0, 0, TAU); c.fill();
     });
+    // Velas alrededor del círculo
+    velas.forEach(([x, y, fs]) => agregar(x, y, 0.6, () => {
+      const [px, py] = P(x, y), t = performance.now() / 1000, f = Math.sin(t * 9 + fs) * 1.2 + Math.sin(t * 23 + fs);
+      const g = c.createRadialGradient(px, py - 8, 1, px, py - 8, 26); g.addColorStop(0, "rgba(255,190,90,.45)"); g.addColorStop(1, "rgba(255,190,90,0)");
+      c.fillStyle = g; c.fillRect(px - 26, py - 34, 52, 52);
+      c.fillStyle = "#2b2b2b"; c.fillRect(px - 5, py + 1, 10, 3);
+      c.fillStyle = "#f5f0e1"; c.fillRect(px - 3, py - 9, 6, 11); c.fillStyle = "rgba(0,0,0,.15)"; c.fillRect(px + 1, py - 9, 2, 11);
+      c.fillStyle = "#fb923c"; c.beginPath(); c.ellipse(px, py - 13 + f * 0.2, 2.4, 4.6 + f * 0.3, 0, 0, TAU); c.fill();
+      c.fillStyle = "#fef08a"; c.beginPath(); c.ellipse(px, py - 12, 1.1, 2.2, 0, 0, TAU); c.fill();
+    }));
+    // Polvito que flota con la luz de las velas
+    agregar(mx, S.y1 - 0.1, 3, () => { const t = performance.now() / 1000;
+      polvo.forEach(([x, y, s]) => { const [px, py] = P(x + Math.sin(t * 0.3 + s) * 0.6, y - ((t * 0.25 + s) % 3)); c.fillStyle = `rgba(253,230,138,${0.25 + 0.2 * Math.sin(t * 2 + s)})`; c.fillRect(px, py, 2, 2); }); });
   }
   // Segundo y tercer piso (igual al dibujo): 4 salones por lado, pared grande al centro, pasillo alrededor.
   // conSubida: escalera de arriba hacia el siguiente piso (el tercer piso no la tiene).
@@ -9801,8 +10514,8 @@ function montar(raiz, opciones = {}) {
     const { x0, y0, x1, y1 } = pz, IZQ = 13, DER = 51.6, cortes = [0, 12, 24, 36, 48];
     decals.push(() => {
       rectPiso(x0, y0, x1 - x0, y1 - y0, "#e8e1cf", PAL.junta, 1);
-      rectPiso(x0, y0, IZQ, 48, "#cfe0e8", PAL.junta, 1);
-      rectPiso(DER, y0, x1 - DER, 48, "#cfe0e8", PAL.junta, 1);
+      rectPiso(x0, y0, IZQ, 48, textura("madera", "#cfe0e8"), PAL.junta, 1);               // salones
+      rectPiso(DER, y0, x1 - DER, 48, textura("madera", "#cfe0e8"), PAL.junta, 1);
     });
     // Perímetro
     muroLinea(x0, y0, x1, y0); muroLinea(x0, y1, x1, y1); muroLinea(x0, y0, x0, y1); muroLinea(x1, y0, x1, y1);
@@ -9812,8 +10525,10 @@ function montar(raiz, opciones = {}) {
       const ya = y0 + cortes[i], yb = y0 + cortes[i + 1], ym = (ya + yb) / 2;
       if (i > 0) { muroLinea(x0, ya, IZQ, ya); muroLinea(DER, ya, x1, ya); }
       [IZQ, DER].forEach(xp => { muroLinea(xp, ya, xp, ym - 1.3); muroLinea(xp, ym + 1.3, xp, yb); });
+      puertaSalon(IZQ, ym - 1.3, ym + 1.3, -1, `${num}0${i + 1}`);
+      puertaSalon(DER, ym - 1.3, ym + 1.3, 1, `${num}0${i + 5}`, num === 3 && i === 3 ? { col: "#4c1d95", placa: "#3b0764" } : {});
       const deNoche = num === 3 ? () => !nocheLDP() : null;      // la noche de «Los de primero» el tercer piso está vacío
-      if (num === 2 && i === 1) construirSalonMario(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20);   // el Salón 202: ahí duerme Mario
+      if (num === 2 && i === 1) construirSalonMario(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20);   // el Salón 202: ahí duerme Luigi
       else salonMundo(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20, deNoche, num === 3 && i === 3 ? () => !nocheLDP() : null);
       const culto = num === 3 && i === 3;                 // el Salón 308 es la sala de estudio donde se reúne el culto
       if (culto) construirSalaCulto(); else salonMundo(DER + 0.2, ya + 0.2, x1 - 0.2, yb - 0.2, 1000 + num * 100 + 50 + i * 20, deNoche, null, num === 3 && i === 0);
@@ -9822,7 +10537,27 @@ function montar(raiz, opciones = {}) {
     // Pared grande al centro
     const pc = [19, y0 + 6.3, 46.2, y0 + 42.3];
     solidos.push(pc);
-    agregar((pc[0] + pc[2]) / 2, (pc[1] + pc[3]) / 2, 2.7, () => caja(pc[0], pc[1], pc[2] - pc[0], pc[3] - pc[1], 0, 2.7, "#d6cdb8"));
+    // …que en realidad es el hueco del atrio: se ve el piso de abajo, con barandal alrededor
+    const genteAbajo = Array.from({ length: 14 }, (_, k) => [Math.random(), Math.random(), Math.random() * TAU, ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#f97316"][k % 6]]);
+    decals.push(() => {
+      const [a, b] = P(pc[0], pc[1]), [a2, b2] = P(pc[2], pc[3]), w = a2 - a, h = b2 - b, t = performance.now() / 1000;
+      c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
+      c.fillStyle = "#1a1512"; c.fillRect(a, b, w, h);
+      c.translate(a + w / 2, b + h / 2); c.scale(0.72, 0.72); c.translate(-(a + w / 2), -(b + h / 2));     // el piso de abajo, más chiquito (más lejos)
+      c.fillStyle = patronPiso(num === 2 ? "mosaico" : "mosaicoCrema", c); c.fillRect(a - w * 0.25, b - h * 0.25, w * 1.5, h * 1.5);
+      for (let mxp = a + w * 0.18; mxp < a2; mxp += w * 0.32) for (let myp = b + h * 0.2; myp < b2; myp += h * 0.3) {   // mesitas de abajo
+        c.fillStyle = "#c98f52"; c.beginPath(); c.arc(mxp, myp, 34, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.stroke(); }
+      genteAbajo.forEach(([u, v, f, col]) => { const x = a + (u + 0.06 * Math.sin(t * 0.3 + f)) * w, y = b + (v + 0.05 * Math.cos(t * 0.25 + f)) * h;
+        c.fillStyle = col; c.beginPath(); c.arc(x, y, 15, 0, TAU); c.fill(); c.fillStyle = "#3b2a1f"; c.beginPath(); c.arc(x, y - 3, 10, 0, TAU); c.fill(); });
+      c.setTransform(c.getTransform()); c.restore(); c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
+      c.fillStyle = "rgba(10,8,6,.38)"; c.fillRect(a, b, w, h);
+      const sombra = 70; [[a, b, w, sombra, 0, 1], [a, b2 - sombra, w, sombra, 0, -1], [a, b, sombra, h, 1, 0], [a2 - sombra, b, sombra, h, -1, 0]].forEach(([x, y, ww, hh, dx, dy]) => {
+        const g = c.createLinearGradient(dx > 0 ? x : dx < 0 ? x + ww : x, dy > 0 ? y : dy < 0 ? y + hh : y, dx > 0 ? x + ww : dx < 0 ? x : x, dy > 0 ? y + hh : dy < 0 ? y : y);
+        g.addColorStop(0, "rgba(0,0,0,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x, y, ww, hh); });
+      c.restore();
+      c.fillStyle = "#b9ae98"; c.fillRect(a - 6, b - 6, w + 12, 6); c.fillRect(a - 6, b2, w + 12, 6); c.fillRect(a - 6, b, 6, h); c.fillRect(a2, b, 6, h);   // orilla
+    });
+    barandal(pc[0], pc[1], pc[2], pc[1]); barandal(pc[0], pc[3], pc[2], pc[3]); barandal(pc[0], pc[1], pc[0], pc[3]); barandal(pc[2], pc[1], pc[2], pc[3]);
     // Escaleras: abajo bajan al piso anterior; arriba (solo en el segundo) suben al tercero
     escaleras(24.2, y0 + 42.3, 19.7, 2.6, { cartel: num === 2 ? "Primer piso" : "Segundo piso" });
     if (conSubida) escaleras(22.8, y0 + 0.3, 19.7, 2.6, { cartel: "Tercer piso", flecha: "▲", baja: "norte" });
@@ -9909,9 +10644,20 @@ function montar(raiz, opciones = {}) {
       cil(x, y, r, 0, 0.14, tono(col, 0.78)); cil(x, y, r * 0.93, 0.1, 0.2, col); cil(x, y, r * 0.66, 0.28, 0.06, tono(col, 1.12));
     });
   }
-  function sofa(id, x, y, w, col) {
+  // dibujo (opcional): { url, piezas } para pintarlo con una imagen; si no carga, se ve el sofá de siempre
+  function sofa(id, x, y, w, col, dibujo = null) {
     const seats = [0, 1, 2].map(i => [x + (i + 0.5) * w / 3, y + 0.62, "S"]);
+    let img = null;
+    if (dibujo) { img = new Image(); img.src = new URL(dibujo.url, document.baseURI).href; }
     agregar(x + w / 2, y + 0.5, 1.1, () => {
+      if (img && img.complete && img.naturalWidth) {                       // sin deformar, apoyada en el borde sur
+        const n = dibujo.piezas || 1, [x0, y1] = P(x, y + 1.4), ancho = w * S2 / n, alto = ancho * img.naturalHeight / img.naturalWidth;
+        for (let i = 0; i < n; i++) {
+          c.fillStyle = "rgba(0,0,0,.22)"; c.beginPath(); c.ellipse(x0 + (i + 0.5) * ancho, y1 - 3, ancho * 0.42, 7, 0, 0, TAU); c.fill();   // sombra
+          c.drawImage(img, x0 + i * ancho, y1 - alto, ancho, alto);
+        }
+        return;
+      }
       caja(x, y, w, 0.3, 0.1, 0.9, col);
       caja(x, y + 0.3, w, 0.7, 0, 0.42, tono(col, 0.92));
       for (let i = 0; i < 3; i++) caja(x + 0.28 + i * (w - 0.56) / 3, y + 0.34, (w - 0.56) / 3 - 0.04, 0.62, 0.42, 0.12, tono(col, 1.12));
@@ -10131,12 +10877,13 @@ function montar(raiz, opciones = {}) {
     // Piso
     decals.push(() => {
       const HB = mundo.alturaBase || H;                  // el suelo del mundo original; el primer piso pone su propio suelo
-      c.fillStyle = PAL.piso; c.fillRect(0, 0, W * S2, HB * S2);
+      c.fillStyle = (ESTILO.activo && PAL.piso === ESTILO.piso && patronPiso("mosaico", c)) || PAL.piso; c.fillRect(0, 0, W * S2, HB * S2);
       c.strokeStyle = PAL.junta; c.lineWidth = 1; c.beginPath();
       const paso = ESTILO.activo ? 1 : 2;
+      if (!(ESTILO.activo && PAL.piso === ESTILO.piso)) {
       for (let i = 0; i <= W; i += paso) { const [x1, y1] = P(i, 0), [x2, y2] = P(i, HB); c.moveTo(x1, y1); c.lineTo(x2, y2); }
       for (let j = 0; j <= HB; j += paso) { const [x1, y1] = P(0, j), [x2, y2] = P(W, j); c.moveTo(x1, y1); c.lineTo(x2, y2); }
-      c.stroke();
+      c.stroke(); }
       // Zócalos verdes y área de cuartos
       rectPiso(0, 0, W, 6, PAL.pisoCuartos, null);
       if (ESTILO.activo) mundo.cuartos.forEach(q => { const [a, b] = P(q.x0, q.y0), [a2, b2] = P(q.x1, q.y1); c.fillStyle = patronMadera(c); c.fillRect(a, b, a2 - a, b2 - b); });   // salones de madera
@@ -10172,6 +10919,65 @@ function montar(raiz, opciones = {}) {
       else if (d.t === "mural") mural(d.y0, d.y1); else if (d.t === "tapete") { if (d.color && !(mundo.bancas.some(b => b.x === d.x && b.y === d.y && b.tapete))) tapete(d.x, d.y, d.r, d.color); }
       else if (d.t === "extintor") extintor(d.x, d.y);
     });
+    // ---------- Patio: pasto, caminitos de piedra, árboles, arbustos y flores ----------
+    { const Y0 = (mundo.limiteLobby || 22) + 0.08, Y1 = (mundo.separador ? mundo.separador.y : 34) - 0.08, gx = mundo.separador ? mundo.separador.gapX : 27;
+      const rnd = rngTex(4242);
+      // caminos: de la puerta hacia el coliseo y uno de lado a lado
+      const caminos = [[14.6, Y0, 17.4, 26.4], [3.0, 26.4, 29.4, 28.6], [gx - 0.4, 28.6, gx + 2.4, Y1], [14.6, 28.6, 17.4, Y1]];
+      const flores = Array.from({ length: 140 }, (_, k) => [0.4 + rnd() * 31.2, Y0 + 0.3 + rnd() * (Y1 - Y0 - 0.6), ["#f472b6", "#facc15", "#fff", "#f87171", "#a78bfa"][k % 5]])
+        .filter(([x, y]) => !caminos.some(([a, b, a2, b2]) => x > a - 0.3 && x < a2 + 0.3 && y > b - 0.3 && y < b2 + 0.3) && Math.hypot(x - 16, y - 27.5) > 3);
+      decals.push(() => {
+        const [a, b] = P(0, Y0), [a2, b2] = P(W, Y1);
+        c.fillStyle = patronPiso("pasto", c); c.fillRect(a, b, a2 - a, b2 - b);
+        c.fillStyle = "rgba(30,60,20,.18)"; c.fillRect(a, b, a2 - a, 10);                        // sombrita de la pared
+        caminos.forEach(([x0, y0, x1, y1]) => { const [p0, q0] = P(x0, y0), [p1, q1] = P(x1, y1);
+          c.fillStyle = patronPiso("concreto", c); c.fillRect(p0, q0, p1 - p0, q1 - q0);
+          c.strokeStyle = "rgba(90,80,60,.45)"; c.lineWidth = 2; c.strokeRect(p0, q0, p1 - p0, q1 - q0); });
+        const [fx, fy] = P(16, 27.5);                                                            // glorieta de flores al centro
+        c.fillStyle = patronPiso("concreto", c); c.beginPath(); c.arc(fx, fy, 3.0 * S2, 0, TAU); c.fill(); c.strokeStyle = "rgba(90,80,60,.45)"; c.lineWidth = 2; c.stroke();
+        c.fillStyle = "#6b4226"; c.beginPath(); c.arc(fx, fy, 1.7 * S2, 0, TAU); c.fill();
+        c.fillStyle = patronPiso("pasto", c); c.beginPath(); c.arc(fx, fy, 1.5 * S2, 0, TAU); c.fill();
+        for (let k = 0; k < 28; k++) { const an = k / 28 * TAU, r = (0.5 + (k % 3) * 0.33) * S2; c.fillStyle = ["#f472b6", "#facc15", "#f87171", "#fff"][k % 4];
+          c.beginPath(); c.arc(fx + Math.cos(an) * r, fy + Math.sin(an) * r, 4, 0, TAU); c.fill(); c.fillStyle = "#fde047"; c.fillRect(fx + Math.cos(an) * r - 1, fy + Math.sin(an) * r - 1, 2, 2); }
+        flores.forEach(([x, y, col]) => { const [px, py] = P(x, y); c.fillStyle = col; c.beginPath(); c.arc(px, py, 2.4, 0, TAU); c.fill(); });
+      });
+      // árboles: tronco sólido chiquito y copa grande (se transparenta si estás debajo)
+      const arbol = (x, y, r, tono2 = 0) => {
+        solidos.push([x - 0.25, y - 0.2, x + 0.25, y + 0.25]);
+        const hojas = [["#2f7d3b", "#3f9a49", "#5bb85a", "#86d46f"], ["#2a6e4a", "#3a8a5c", "#52a873", "#7cc78f"]][tono2];
+        const bolas = Array.from({ length: 7 }, (_, k) => { const an = k / 7 * TAU + rnd(); return [Math.cos(an) * r * 0.5, Math.sin(an) * r * 0.45 - r * 0.25, r * (0.5 + rnd() * 0.15)]; });
+        agregar(x, y, 4, () => {
+          const [px, py] = P(x, y), R = r * S2;
+          c.fillStyle = "rgba(20,45,15,.28)"; c.beginPath(); c.ellipse(px + 10, py + 6, R * 1.0, R * 0.55, 0, 0, TAU); c.fill();
+          c.fillStyle = "#6b4226"; c.fillRect(px - 5, py - R * 0.5, 10, R * 0.55); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.strokeRect(px - 5, py - R * 0.5, 10, R * 0.55);
+          const debajo = Math.abs(jug.x - x) < r * 1.1 && jug.y < y + 0.2 && jug.y > y - r * 2.2;
+          c.save(); c.globalAlpha = debajo ? 0.5 : 1;
+          const cy = py - R * 0.9;
+          c.fillStyle = hojas[0]; c.beginPath(); bolas.forEach(([dx, dy, rr2]) => { c.moveTo(px + dx * S2 + rr2 * S2, cy + dy * S2); c.arc(px + dx * S2, cy + dy * S2, rr2 * S2, 0, TAU); }); c.fill();
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.stroke();
+          c.fillStyle = hojas[0]; bolas.forEach(([dx, dy, rr2]) => { c.beginPath(); c.arc(px + dx * S2, cy + dy * S2, rr2 * S2 - 1.5, 0, TAU); c.fill(); });
+          bolas.forEach(([dx, dy, rr2], k) => { c.fillStyle = hojas[1 + (k % 2)]; c.beginPath(); c.arc(px + dx * S2 - rr2 * S2 * 0.2, cy + dy * S2 - rr2 * S2 * 0.25, rr2 * S2 * 0.62, 0, TAU); c.fill(); });
+          c.fillStyle = hojas[3]; bolas.slice(0, 4).forEach(([dx, dy, rr2]) => { c.beginPath(); c.arc(px + dx * S2 - rr2 * S2 * 0.35, cy + dy * S2 - rr2 * S2 * 0.4, rr2 * S2 * 0.25, 0, TAU); c.fill(); });
+          c.restore();
+        });
+      };
+      [[1.6, 23.6, 1.3, 0], [6.0, 23.4, 1.1, 1], [25.6, 23.5, 1.2, 1], [30.4, 23.7, 1.3, 0],
+       [1.4, 30.8, 1.4, 1], [5.4, 33.2, 1.2, 0], [10.2, 33.3, 1.1, 1], [21.6, 33.3, 1.2, 0], [31.0, 31.2, 1.3, 1], [31.0, 27.0, 1.0, 0], [1.0, 27.0, 1.0, 0]]
+        .forEach(([x, y, r, t]) => arbol(x, y, r, t));
+      // arbustos redonditos a lo largo de las orillas
+      [[3.6, 22.7], [8.4, 22.7], [10.6, 22.7], [21.2, 22.7], [23.4, 22.7], [28.2, 22.7], [3.2, 33.4], [7.8, 33.5], [12.6, 33.5], [19.4, 33.5], [24.2, 33.4]].forEach(([x, y]) => {
+        const r = 0.45 + rnd() * 0.2; solidos.push([x - r * 0.7, y - r * 0.6, x + r * 0.7, y + r * 0.6]);
+        agregar(x, y, 0.9, () => { const [px, py] = P(x, y), R = r * S2;
+          c.fillStyle = "rgba(30,50,20,.25)"; c.beginPath(); c.arc(px + 4, py + 5, R, 0, TAU); c.fill();
+          [[0, 0, 1, "#2f7d3b"], [-0.35, -0.2, 0.62, "#3f9a49"], [0.3, -0.3, 0.55, "#4fae55"], [-0.05, -0.45, 0.45, "#6cc46a"]].forEach(([dx, dy, k, col]) => { c.fillStyle = col; c.beginPath(); c.arc(px + dx * R, py + dy * R, R * k, 0, TAU); c.fill(); });
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke();
+          c.fillStyle = "#f472b6"; c.beginPath(); c.arc(px - R * 0.3, py - R * 0.2, 2.5, 0, TAU); c.arc(px + R * 0.25, py + R * 0.1, 2.5, 0, TAU); c.fill(); }); });
+      // bancas de jardín junto al camino
+      [[8.0, 25.7], [23.5, 25.7], [8.0, 29.3], [23.5, 29.3]].forEach(([x, y]) => { solidos.push([x - 1.0, y - 0.25, x + 1.0, y + 0.25]);
+        agregar(x, y, 0.8, () => { caja(x - 1.0, y - 0.25, 2.0, 0.5, 0, 0.5, "#a16207"); const [a, b] = P(x - 1.0, y - 0.25), [a2, b2] = P(x + 1.0, y + 0.25);
+          c.strokeStyle = "rgba(60,30,10,.5)"; c.lineWidth = 1; for (let k = 1; k < 3; k++) { c.beginPath(); c.moveTo(a, b + (b2 - b) * k / 3); c.lineTo(a2, b + (b2 - b) * k / 3); c.stroke(); }
+          c.fillStyle = "#1f2937"; c.fillRect(a + 3, b - 2, 4, b2 - b + 4); c.fillRect(a2 - 7, b - 2, 4, b2 - b + 4); }); });
+    }
     // Entrada
     decals.push(() => { rectPiso(mundo.inicio.x - 1.6, (mundo.limiteLobby || H) - 1.0, 3.2, 0.8, "rgba(40,70,55,.35)", "rgba(40,70,55,.6)", 1); });
 
@@ -10196,17 +11002,38 @@ function montar(raiz, opciones = {}) {
       marcaMision(NPC_JP.id, px, py);
     });
 
-    // Mesita de "Merma de JP" (solo visible tras derrotar al Centinela)
-    agregar(TIENDA_MERMA.x, TIENDA_MERMA.y, 1.0, () => {
+    // Stand de "Merma de JP" (solo visible tras derrotar al Centinela)
+    agregar(TIENDA_MERMA.x, TIENDA_MERMA.y + 0.4, 2.6, () => {
       if (!jefeDerrotado) return;
-      const x0 = TIENDA_MERMA.x, y0 = TIENDA_MERMA.y;
-      caja(x0 - 0.7, y0 - 0.5, 1.4, 1.0, 0, 0.9, "#8d6e4f");
-      caja(x0 - 0.75, y0 - 0.55, 1.5, 1.1, 0.9, 0.1, "#c94f6d");
-      cil(x0 - 0.3, y0 - 0.1, 0.12, 1.0, 0.35, "#7fd1b9"); cil(x0 + 0.3, y0 + 0.1, 0.12, 1.0, 0.35, "#e0b25a");
-      const [px, py] = P(x0, y0 - 0.6, 0);
-      c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      const w = c.measureText("Merma de JP").width + 12; rr(c, px - w / 2, py - 14, w, 16, 8, "rgba(60,30,80,.86)");
-      c.fillStyle = "#f3e9fb"; c.fillText("Merma de JP", px, py - 5.5);
+      const x0 = TIENDA_MERMA.x, y0 = TIENDA_MERMA.y, t = performance.now() / 1000;
+      const [a, b] = P(x0 - 1.7, y0 - 0.9), [a2, b2] = P(x0 + 1.7, y0 + 0.45), w = a2 - a;
+      c.save();
+      c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(a + 6, b + 8, w, b2 - b);                                  // sombra
+      c.fillStyle = "#2e1065"; c.fillRect(a + 4, b - 6, 5, b2 - b + 4); c.fillRect(a2 - 9, b - 6, 5, b2 - b + 4);   // postes
+      rr(c, a, b + 22, w, b2 - b - 20, 4, "#6d3a8a");                                                          // mostrador
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(a, b + 22, w, b2 - b - 20);
+      c.fillStyle = "#f3e8ff"; c.fillRect(a + 4, b + 26, w - 8, 3);
+      const items = ["🧤", "🦮", "🕶️", "💍", "🧢", "🎒"], paso = (w - 16) / items.length;                          // mercancía con precios
+      items.forEach((ic, k) => { const ix = a + 8 + paso * (k + 0.5), iy = b + 40 + Math.sin(t * 2 + k) * 1.2;
+        rr(c, ix - paso * 0.42, b + 30, paso * 0.84, 22, 4, "rgba(255,255,255,.18)");
+        c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ic, ix, iy);
+        rr(c, ix - 10, b + 52, 20, 9, 3, "#facc15"); c.fillStyle = "#422006"; c.font = "800 6.5px system-ui"; c.fillText("$" + (50 + k * 25), ix, b + 56.5); });
+      // toldo de rayas
+      const tw = w + 20, tx = a - 10, ty = b - 22, n = 8;
+      for (let k = 0; k < n; k++) { c.fillStyle = k % 2 ? "#f9a8d4" : "#7c3aed"; c.beginPath(); c.moveTo(tx + tw * k / n, ty); c.lineTo(tx + tw * (k + 1) / n, ty);
+        c.lineTo(tx + tw * (k + 1) / n, ty + 22); c.arc(tx + tw * (k + 0.5) / n, ty + 22, tw / n / 2, 0, Math.PI); c.closePath(); c.fill(); }
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(tx, ty, tw, 22);
+      for (let k = 0; k < 12; k++) { const on = Math.floor(t * 3 + k) % 3 === 0;                                // foquitos
+        c.fillStyle = on ? "#fde047" : ["#f472b6", "#60a5fa", "#4ade80"][k % 3]; c.beginPath(); c.arc(tx + 6 + (tw - 12) * k / 11, ty - 3 + Math.sin(k * 0.9) * 1.5, on ? 3.2 : 2.4, 0, TAU); c.fill(); }
+      // letrero con neón
+      const lx = (a + a2) / 2, ly = ty - 22, gl = 0.6 + 0.4 * Math.sin(t * 4);
+      c.shadowColor = "#e879f9"; c.shadowBlur = 12 * gl; rr(c, lx - 62, ly - 13, 124, 26, 8, "#1e1b4b"); c.shadowBlur = 0;
+      c.strokeStyle = `rgba(232,121,249,${0.6 + 0.4 * gl})`; c.lineWidth = 2.5; c.strokeRect(lx - 60, ly - 11, 120, 22);
+      c.fillStyle = "#fdf4ff"; c.font = "900 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✦ MERMA DE JP ✦", lx, ly + 0.5);
+      // caja de cartón de un lado y cartelito de "OFERTA"
+      rr(c, a2 + 4, b2 - 20, 22, 18, 2, "#c08a52"); c.strokeStyle = "#7c5530"; c.lineWidth = 1.5; c.strokeRect(a2 + 4, b2 - 20, 22, 18); c.beginPath(); c.moveTo(a2 + 4, b2 - 14); c.lineTo(a2 + 26, b2 - 14); c.stroke();
+      c.save(); c.translate(a - 14, b + 30); c.rotate(-0.2); rr(c, -16, -8, 32, 16, 3, "#ef4444"); c.fillStyle = "#fff"; c.font = "900 7px system-ui"; c.fillText("OFERTA", 0, 0.5); c.restore();
+      c.restore();
     });
 
     // Blancos de práctica: discos concéntricos en el piso que la pistola puede golpear
@@ -10278,10 +11105,12 @@ function montar(raiz, opciones = {}) {
   construir();
   setTimeout(revisarRegresoPlano, 700);                              // ¿vienes de regreso del plano espiritual?
   setTimeout(revisarRegresoJP, 700);                                 // ¿vienes de regreso de la pelea contra JP?
+  setTimeout(revisarRegresoBaile, 700);                              // ¿vienes de regreso del duelo de baile?
 
   /* ---------- 5.8 Colisión y rutas ---------- */
   // Nombre del lugar donde está el jugador: se muestra arriba, en el encabezado del mapa
   function nombreZona(x, y) {
+    if (y >= DISCO.y0 - 1) return "Salón de baile";
     if (mundo.gimnasio && y < mundo.limiteLobby && x >= mundo.gimnasio.x0) return "Gimnasio";
     if (y >= HV_ARENA.y0 - 1) return "Cuarto de admisiones (Hora Vive)";
     if (y >= MARIO_ARENA.y0 - 1) return "El salón apestoso";
@@ -10303,6 +11132,7 @@ function montar(raiz, opciones = {}) {
   const RJ = 0.26;
   // Límites de caminar según la zona: lobby/patio/coliseo, primer piso o sótano
   function limitesEn(y) {
+    if (y >= DISCO.y0 - 1) return [DISCO.x0, DISCO.y0, DISCO.x1, DISCO.y1];
     if (y >= HV_ARENA.y0 - 1) return [HV_ARENA.x0, HV_ARENA.y0, HV_ARENA.x1, HV_ARENA.y1];
     if (y >= MARIO_ARENA.y0 - 1) return [MARIO_ARENA.x0, MARIO_ARENA.y0, MARIO_ARENA.x1, MARIO_ARENA.y1];
     if (y >= LIDERES.y0 - 1) return [LIDERES.x0, LIDERES.y0, LIDERES.x1, LIDERES.y1];
@@ -10396,13 +11226,14 @@ function montar(raiz, opciones = {}) {
     ["Tercer piso", LLEGADA_PISO3.x, LLEGADA_PISO3.y],
     ["LIONS BARBER SHOP", LLEGADA_BARBERIA.x, LLEGADA_BARBERIA.y],
     ["Sala de los líderes", (LIDERES.x0 + LIDERES.x1) / 2, LIDERES.y1 - 2],
-    ["El salón apestoso (Mario)", MARIO_ARENA.x0 + 8, MARIO_ARENA.y1 - 3],
+    ["El salón apestoso (Luigi)", MARIO_ARENA.x0 + 8, MARIO_ARENA.y1 - 3],
     ["Cuarto de admisiones (HV)", HV_ARENA.x0 + 8, HV_ARENA.y1 - 3],
+    ["Salón de baile 🪩", (DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3],
   ];
   const ADMIN_JEFES = [
     ["Centinela del patio", () => { if (!enemigos.some(e => e.esJefe)) generarJefe(); }],
     ["Rexi, el Hombre Lobo", () => { if (!enemigos.some(e => e.esRexi)) iniciarPeleaRexi(); }],
-    ["Mario, el Doctor de la Pestilencia", () => { if (!enemigos.some(e => e.esMario)) arrancarMario(); }],
+    ["Luigi, el Doctor de la Pestilencia", () => { if (!enemigos.some(e => e.esMario)) arrancarMario(); }],
     ["JP, el Barbero Enfurecido (otra página)", () => entrarBarberiaJP()],
     ["Líderes de Hora Vive", () => arrancarHV()],
   ];
@@ -10542,6 +11373,36 @@ function montar(raiz, opciones = {}) {
     const sx = (px - r.left - r.width / 2) / zoom + cam.px, sy = (py - r.top - r.height / 2) / zoom + cam.py;
     return [sx / S2, sy / S2];
   }
+  // Para mando.js: dónde estás en la pantalla (inverso de aMundo), si hay que pintar la mira y cuánto sube (el visor dispara desde la cabeza)
+  window.mandoOrigen = () => {
+    const r = lienzo.getBoundingClientRect();
+    return [r.left + r.width / 2 + (jug.x * S2 - (cam.px || 0)) * zoom, r.top + r.height / 2 + (jug.y * S2 - (cam.py || 0)) * zoom,
+      (tienePistola || tieneTP()) && !panelId, armaActual && armaActual.esRayo ? -40 * zoom : 0];
+  };
+  // Para mando.js: los botones que sirven AHORA MISMO, según lo que esté haciendo el jugador
+  window.mandoEstado = () => {
+    const ahora = performance.now(), lista = [];
+    const poner = (b, t, listoEn = 0, alerta = false) => {
+      const s = Math.ceil((listoEn - ahora) / 1000);
+      lista.push(s > 0 ? { b, t: `${t} (${s} s)`, apagado: true } : { b, t, alerta });
+    };
+    if (ritmo) { poner("A", "¡Al ritmo!", 0, true); if (armaActual && armaActual.esRayo) poner("Y", "Cancelar rayo"); }
+    if (cercano && !panelId) poner("X", cercanoEsNPC ? `${cercano.etiquetaAccion || "Hablar con"} ${cercano.nombre}` : `Ver ${cercano.nombre}`, 0, true);
+    if (panelId) poner("B", "Cerrar detalle");
+    else if (armaActual) {
+      poner("RT", "Disparar");
+      if (armaActual.esRayo && !ritmo) { poner("LT", "Rayo cargado (mantén)"); poner("Y", "Rayo definitivo", rayoPListoEn); }
+    }
+    if (!ritmo) poner("A", "Dash");
+    poner("LB", "Correr");
+    if (!panelId && tieneTP()) { const listo = tpPuede(ahora); poner("RB", tpMax() > 1 ? `Teletransporte ×${tpCargas}` : "Teletransporte", listo ? 0 : tpListoEn); }
+    if (!panelId && accEquipado("raqueta")) poner("B", "Parry (raqueta)", raquetaListoEn);
+    if (!panelId && accEquipado("cuerno")) poner("R3", "Cuerno", cuernoListoEn);
+    if (!panelId && tieneTorta()) poner("L3", "Torta (cura todo)", tortaListaEn);
+    poner("SELECT", "Elegir botones");
+    poner("START", "Cursor");
+    return lista;
+  };
   const etiquetasPantalla = [];
   let arrastre = null;
   lienzo.addEventListener("pointerdown", ev => {
@@ -10655,7 +11516,7 @@ function montar(raiz, opciones = {}) {
     const k = 1 - Math.exp(-dt * 7); cam.px += (px - cam.px) * k; cam.py += (py - cam.py) * k;
     // Pequeña sacudida de cámara mientras dura el rayo definitivo (tecla P)
     if (rayoUltra) { cam.px += (Math.random() - 0.5) * 9; cam.py += (Math.random() - 0.5) * 9; }
-    { const tb = temblorActual(); if (tb > 0.05) { cam.px += (Math.random() - 0.5) * tb; cam.py += (Math.random() - 0.5) * tb; } }   // pasos de Mayte, pisotones, invocación
+    { const tb = temblorActual(); if (tb > 0.05) { cam.px += (Math.random() - 0.5) * tb; cam.py += (Math.random() - 0.5) * tb; } }   // pasos de Mayrrano, pisotones, invocación
     // Interacción cercana (espacios reservables y el NPC de la pistola)
     let mejor = null, md = 1e9, esNPC = false;
     for (const e of espacios) {
@@ -10976,7 +11837,7 @@ function montar(raiz, opciones = {}) {
     const hvL = enemigos.filter(e => e.esLiderHV);
     if (hvL.length) { barraJefe.hidden = false; const hp = hvL.reduce((a, e) => a + Math.max(0, e.hp), 0), mx = hvL.reduce((a, e) => a + e.hpMax, 0), pie = hvL.filter(e => !e.caido).length;
       const tm = `LOS LÍDERES DE HORA VIVE · ${pie} de ${hvL.length} en pie`; if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(hp / mx, 0, 1) * 100).toFixed(1) + "%"; return; }
-    if (mario) { barraJefe.hidden = false; const tm = "MARIO · El Doctor de la Pestilencia" + (mario.fase === 2 ? " · ¡DESPIERTO!" : "") + ` · ${Math.max(0, Math.ceil(mario.hp))} / ${mario.hpMax}`;
+    if (mario) { barraJefe.hidden = false; const tm = "LUIGI · El Doctor de la Pestilencia" + (mario.fase === 2 ? " · ¡DESPIERTO!" : "") + ` · ${Math.max(0, Math.ceil(mario.hp))} / ${mario.hpMax}`;
       if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(mario.hp / mario.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     const j = guardian || rexi || (bossCol && bossCol.mecha && enemigos.includes(bossCol) ? bossCol : null);
     barraJefe.hidden = !j;
@@ -11140,9 +12001,9 @@ function montar(raiz, opciones = {}) {
     }
     else if (a === "mayteFuria") {
       temblorDialogo = 7;
-      dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayte", apariencia: AP_MAYTE, idTitulo: "eePersTit",
-        paginas: ["*Mayte empieza a enojarse. La escuela empieza a temblar cada vez más fuerte.*", "Mayte: «¡YA ME TIENES HARTA!»", "Mayte: «¡NO TE VOY A AYUDAR A ENTRAR A NINGÚN LADO!»"],
-        botones: [{ texto: "💥 ¡Mayte, NO!", accion: "mayteAplasta" }] });
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayrrano", apariencia: AP_MAYTE, idTitulo: "eePersTit",
+        paginas: ["*Mayrrano empieza a enojarse. La escuela empieza a temblar cada vez más fuerte.*", "Mayrrano: «¡YA ME TIENES HARTA!»", "Mayrrano: «¡NO TE VOY A AYUDAR A ENTRAR A NINGÚN LADO!»"],
+        botones: [{ texto: "💥 ¡Mayrrano, NO!", accion: "mayteAplasta" }] });
     }
     else if (a === "mayteAplasta") mayteAplasta();
     else if (a === "mayteEntrar") { cerrarDlg(el.dlgPersonaje); avisar("Usas la Llave del Coliseo… ¡se abre!"); empezarTransicion("coliseo"); }
@@ -11168,6 +12029,7 @@ function montar(raiz, opciones = {}) {
     else if (a === "marioDespertar") despertarMario();
     else if (a === "davidDistraido") { cerrarDlg(el.dlgPersonaje); iniciarCineDavid(); }
     else if (a === "davidEntrar") { cerrarDlg(el.dlgPersonaje); entrarPlano(); }
+    else if (a === "dueloBaile") { cerrarDlg(el.dlgPersonaje); entrarDueloBaile(); }
     else if (a === "marioOp") opcionMario(b.dataset.id);
     else if (a === "marioPelear") iniciarPeleaMario();
     else if (a === "marioSalir") { cerrarDlg(el.dlgPersonaje); empezarTransicion("marioSalon"); }
@@ -11176,12 +12038,12 @@ function montar(raiz, opciones = {}) {
     else if (a === "rataTurno") abrirCreamioSim();
     else if (a === "rataPreg") respuestaRata(+b.dataset.id);
     else if (a === "hvSalir") { cerrarDlg(el.dlgPersonaje); empezarTransicion("hvSalir"); }
-    else if (a === "marioSeguro") dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit",
-      paginas: ["*Le enseñas el seguro de carro. Mario abre los ojos de golpe.*", "Mario: «...mi seguro.»", "Mario: «Pérdida total... y el seguro no cubría... 𓆣𓅓... daños por Mario Kart.»",
-        "Mario: «Le di vuelta en la curva del arcoíris, ¿sabes? En la vida real.»", "Mario: «Quédatelo. Ya no sirve. Como yo antes de mi turno del OXXO.»", "*Se vuelve a dormir con una lagrimita.*"] });
-    else if (a === "marioCraneo") dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit",
-      paginas: ["*Le enseñas el Cráneo de un wey bangladesh.*", "Mario: «¡¿UN TROFEO DE MARIO ODYSSEY?!»", "Mario: «𓀀𓂀... ¿de qué reino es? ¿Del Reino Hueso?»",
-        "Mario: «Me faltaba ese para el 100%.»", "*Intenta morderlo como si fuera una luna. Lo apartas.*"] });
+    else if (a === "marioSeguro") dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
+      paginas: ["*Le enseñas el seguro de carro. Luigi abre los ojos de golpe.*", "Luigi: «...mi seguro.»", "Luigi: «Pérdida total... y el seguro no cubría... 𓆣𓅓... daños por Mario Kart.»",
+        "Luigi: «Le di vuelta en la curva del arcoíris, ¿sabes? En la vida real.»", "Luigi: «Quédatelo. Ya no sirve. Como yo antes de mi turno del Loxo.»", "*Se vuelve a dormir con una lagrimita.*"] });
+    else if (a === "marioCraneo") dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
+      paginas: ["*Le enseñas el Cráneo de un wey bangladesh.*", "Luigi: «¡¿UN TROFEO DE MARIO ODYSSEY?!»", "Luigi: «𓀀𓂀... ¿de qué reino es? ¿Del Reino Hueso?»",
+        "Luigi: «Me faltaba ese para el 100%.»", "*Intenta morderlo como si fuera una luna. Lo apartas.*"] });
     else if (a === "marshLema") {
       const base = { nombre: "El Profeta", apariencia: NPC_PROFETA.apariencia, idTitulo: "eePersTit" };
       if (b.dataset.id === "ok") { Misiones.hablo("lema-culto"); const p = Misiones._pendiente || []; Misiones._pendiente = null; dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p }); }
@@ -11477,7 +12339,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-dlg-cab"><h2 id="eeInvTit">Inventario</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <p class="ee-nota">Saldo: <b>$${saldo}</b> · ganas dinero completando misiones.</p>
       <h3 class="ee-inv-sub">Comida y bebidas</h3>
-      ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op"><div><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">Recupera ${PRODUCTOS[id].energia} de vida.</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el OXXO o en el Creamio del primer piso.</p>'}
+      ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op"><div><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">Recupera ${PRODUCTOS[id].energia} de vida.</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el Loxo o en El Cremas del primer piso.</p>'}
       <h3 class="ee-inv-sub">Pesca 🎣</h3>
       ${(() => { const lista = PESCA.filter(it => pescados[it.id] > 0);
         return lista.length || pescaVista.length ? `<ul class="ee-arma-lista">${lista.map(it => `<li class="ee-arma-op">${iconoPescaURL(it.id) ? `<img class="ee-pesca-ico" src="${iconoPescaURL(it.id)}" alt="">` : ""}<div style="flex:1"><b>${esc(it.nombre)}</b> × ${pescados[it.id]} <span class="ee-precio" style="color:${RAREZAS_PESCA[it.r].col}">${RAREZAS_PESCA[it.r].nombre}</span><br><span class="ee-nota">${esc(it.desc)}</span></div></li>`).join("")}</ul>
@@ -11713,9 +12575,14 @@ function inyectarEstilos() {
   .ee-moral--cero .ee-moral-num { color:#f87171; }
   .ee-moral--cuerno { box-shadow:0 0 0 2px rgba(250,204,21,.7), 0 6px 20px rgba(0,0,0,.22); } .ee-moral--cuerno .ee-moral-num { color:#fde047; }
   .ee-moral--cuerno .ee-moral-barra i { background:linear-gradient(90deg,#f59e0b,#fde047); }
-  .ee-piano-difs { grid-template-columns:repeat(3,1fr) !important; }
+  .ee-piano-menu { display:grid; gap:8px; }
+  .ee-piano-menu[hidden] { display:none !important; }
+  .ee-piano-modos, .ee-piano-rolas { grid-template-columns:repeat(2,1fr) !important; }
+  .ee-piano-rolas[hidden] { display:none !important; }
+  .ee-piano-modos .ee-ed-op, .ee-piano-rolas .ee-ed-op { border-width:2px; line-height:1.25; }
+  .ee-piano-menu .ee-ed-op[aria-pressed="true"] { border-color:#7c3aed; background:#ede9fe; color:#1e1b4b; }
+  .ee-piano-difs { grid-template-columns:repeat(auto-fit,minmax(110px,1fr)) !important; }
   .ee-piano-difs .ee-ed-op { border-width:2px; line-height:1.25; }
-  .ee-piano-difs[hidden] { display:none !important; }
   .ee-piano-lienzo { display:block; width:100%; height:auto; aspect-ratio:440/520; border:4px solid #08200f; border-radius:8px; touch-action:none; background:#0b1020; }
   @media (max-width:720px){ .ee-moral { padding:8px 10px; min-width:58px; } }
   .ee-dinero { pointer-events:auto; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:74px; background:rgba(7,48,31,.9); color:var(--ee-on); border-radius:14px; padding:10px 16px; backdrop-filter:blur(6px); box-shadow:0 6px 20px rgba(0,0,0,.22); }
