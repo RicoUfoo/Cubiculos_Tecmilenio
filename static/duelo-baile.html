@@ -72,7 +72,7 @@
     if (ac) { if (ac.state === "suspended") ac.resume(); return ac; }
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = 0.55; master.connect(comp).connect(ac.destination);
-    musica = ac.createGain(); efectos = ac.createGain(); musica.connect(efectos); efectos.connect(efectos); aplicarVol();
+    musica = ac.createGain(); efectos = ac.createGain(); musica.connect(master); efectos.connect(master); aplicarVol();
     ruidoBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     decodificar(); return ac;
   }
