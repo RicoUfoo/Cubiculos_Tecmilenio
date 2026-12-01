@@ -63,11 +63,16 @@
   const azar = (a, b) => a + Math.random() * (b - a), acot = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 
   /* ---------------- AUDIO ---------------- */
-  let ac = null, master = null, ruidoBuf = null;
+  let ac = null, master = null, ruidoBuf = null, musica = null, efectos = null;
+  // Volúmenes (se guardan): la música empieza en 1/4
+  const CLAVE_VOL = "espacio.dueloBaile.vol";
+  const VOL = (() => { try { return Object.assign({ musica: 0.25, efectos: 0.8 }, JSON.parse(localStorage.getItem(CLAVE_VOL) || "{}")); } catch (e) { return { musica: 0.25, efectos: 0.8 }; } })();
+  function aplicarVol() { if (musica) musica.gain.value = VOL.musica; if (efectos) efectos.gain.value = VOL.efectos; try { localStorage.setItem(CLAVE_VOL, JSON.stringify(VOL)); } catch (e) {} }
   function audio() {
     if (ac) { if (ac.state === "suspended") ac.resume(); return ac; }
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = 0.55; master.connect(comp).connect(ac.destination);
+    musica = ac.createGain(); efectos = ac.createGain(); musica.connect(efectos); efectos.connect(efectos); aplicarVol();
     ruidoBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     decodificar(); return ac;
   }
@@ -83,10 +88,10 @@
   const video = document.createElement("video"); video.src = CFG.video; video.muted = true; video.loop = true; video.playsInline = true; video.preload = "auto";
   video.play().catch(() => {});
   const env = (gn, t, a, pico, dur) => { gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(pico, t + a); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
-  function ruido(t, dur, tipo, frec, vol, q = 1) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = ruidoBuf; f.type = tipo; f.frequency.value = frec; f.Q.value = q; env(v, t, 0.002, vol, dur); s.connect(f).connect(v).connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); }
+  function ruido(t, dur, tipo, frec, vol, q = 1) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = ruidoBuf; f.type = tipo; f.frequency.value = frec; f.Q.value = q; env(v, t, 0.002, vol, dur); s.connect(f).connect(v).connect(efectos); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05); }
   function tono(t, frec, dur, tipo, vol, filtro = 0) { const o = ac.createOscillator(), v = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(frec, t); env(v, t, 0.005, vol, dur);
-    if (filtro) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filtro; o.connect(f).connect(v); } else o.connect(v); v.connect(master); o.start(t); o.stop(t + dur + 0.05); }
-  const kick = t => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13); env(v, t, 0.002, 0.95, 0.22); o.connect(v).connect(master); o.start(t); o.stop(t + 0.3); };
+    if (filtro) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filtro; o.connect(f).connect(v); } else o.connect(v); v.connect(efectos); o.start(t); o.stop(t + dur + 0.05); }
+  const kick = t => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13); env(v, t, 0.002, 0.95, 0.22); o.connect(v).connect(efectos); o.start(t); o.stop(t + 0.3); };
   const snare = t => { ruido(t, 0.16, "bandpass", 1900, 0.5, 0.8); tono(t, 190, 0.08, "triangle", 0.25); };
   const hat = (t, abierto) => ruido(t, abierto ? 0.12 : 0.035, "highpass", 7500, abierto ? 0.16 : 0.12);
   const midi = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -96,8 +101,8 @@
   const sonClick = (t, fuerte) => tono(t, fuerte ? 1760 : 1320, 0.03, "sine", fuerte ? 0.07 : 0.035);
   const porras = (t, vol = 0.35) => { ruido(t, 1.1, "bandpass", 1300, vol, 0.6); ruido(t + 0.05, 0.9, "bandpass", 2600, vol * 0.5, 0.8); };
   const abucheo = t => { const o = ac.createOscillator(), v = ac.createGain(), f = ac.createBiquadFilter(); o.type = "sawtooth"; o.frequency.setValueAtTime(140, t); o.frequency.linearRampToValueAtTime(95, t + 0.9); f.type = "lowpass"; f.frequency.value = 500;
-    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.22, t + 0.15); v.gain.linearRampToValueAtTime(0.0001, t + 1); o.connect(f).connect(v).connect(master); o.start(t); o.stop(t + 1.1); ruido(t, 0.9, "lowpass", 600, 0.18); };
-  const boom = t => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.4); env(v, t, 0.005, 0.9, 1.6); o.connect(v).connect(master); o.start(t); o.stop(t + 1.7); ruido(t, 1.4, "lowpass", 900, 0.5); };
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.22, t + 0.15); v.gain.linearRampToValueAtTime(0.0001, t + 1); o.connect(f).connect(v).connect(efectos); o.start(t); o.stop(t + 1.1); ruido(t, 0.9, "lowpass", 600, 0.18); };
+  const boom = t => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.4); env(v, t, 0.005, 0.9, 1.6); o.connect(v).connect(efectos); o.start(t); o.stop(t + 1.7); ruido(t, 1.4, "lowpass", 900, 0.5); };
 
   /* ---------------- TIEMPO: segmentos de tempo (siempre sobre la rejilla de beats) ---------------- */
   let tempos = [];
@@ -394,7 +399,7 @@
     tempos = []; const ts = ac.currentTime + 0.15, b = PER;
     fuente = ac.createBufferSource(); fuente.buffer = rola; fuente.loop = true;
     fuente.loopStart = CFG.offset + 8 * PER; fuente.loopEnd = fuente.loopStart + Math.floor((rola.duration - 1 - fuente.loopStart) / PER / 32) * 32 * PER;   // el loop cae justo en los beats
-    const vol = ac.createGain(); vol.gain.value = 0.9; fuente.connect(vol).connect(master); fuente.start(ts);
+    const vol = ac.createGain(); vol.gain.value = 0.9; fuente.connect(vol).connect(musica); fuente.start(ts);
     const t0 = ts + CFG.offset; ponTempo(t0, b); paso16 = 0; musicaViva = true; master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0.55, ac.currentTime);
     ronda = null; estado = "jugando"; inicioT = t0 + 8 * b;
     ["4", "3", "2", "1"].forEach((x, i) => banner(t0 + (4 + i) * b, b * 0.95, x, i === 0 ? "¡DUELO DE ESTILO!" : "", "#fde047"));
@@ -424,7 +429,7 @@
     const ahora = ac.currentTime, Ts = ahora + 0.08;
     if (fuente) { try { fuente.stop(ahora + 0.06); } catch (e) {} }
     master.gain.cancelScheduledValues(ahora); master.gain.setValueAtTime(0.55, ahora);
-    fuente = ac.createBufferSource(); fuente.buffer = rolaFin; const vol = ac.createGain(); vol.gain.value = 0.95; fuente.connect(vol).connect(master); fuente.start(Ts, CFG.finalDesde);
+    fuente = ac.createBufferSource(); fuente.buffer = rolaFin; const vol = ac.createGain(); vol.gain.value = 0.95; fuente.connect(vol).connect(musica); fuente.start(Ts, CFG.finalDesde);
     const S = x => Ts + (x - CFG.finalDesde), b1 = 60 / CFG.finalBpm1, b2 = 60 / CFG.finalBpm2;
     tempos = [{ t: S(CFG.finalBeat1), b: b1, beat0: 0 }, { t: S(CFG.finalBeat2), b: b2, beat0: Math.round((CFG.finalBeat2 - CFG.finalBeat1) / b1) }];
     // la proeza: primer tiempo después de que llega al centro
@@ -443,7 +448,7 @@
       bPasos: pasos.map(p => ({ ...p, t: ini + p.off * b2, hecho: false })), pPasos: tuyos.map(p => ({ ...p, t: pIni + p.off * b2, juicio: null })), aciertos: 0, hechos: 0 };
     FIN.bPasos.forEach((p, i) => { if (i % 2 === 0 || sub <= 4) sonPaso(p.t, p.dir, 0.07); });
     // ⏸ se detiene el tiempo (solo Axel se mueve)
-    tono(ini - b2 * 0.5, 1200, 0.6, "sine", 0.15); { const o = ac.createOscillator(), v = ac.createGain(), tt = ini - b2 * 0.6; o.type = "sawtooth"; o.frequency.setValueAtTime(900, tt); o.frequency.exponentialRampToValueAtTime(60, tt + 0.9); env(v, tt, 0.01, 0.18, 1.0); o.connect(v).connect(master); o.start(tt); o.stop(tt + 1.1); }
+    tono(ini - b2 * 0.5, 1200, 0.6, "sine", 0.15); { const o = ac.createOscillator(), v = ac.createGain(), tt = ini - b2 * 0.6; o.type = "sawtooth"; o.frequency.setValueAtTime(900, tt); o.frequency.exponentialRampToValueAtTime(60, tt + 0.9); env(v, tt, 0.01, 0.18, 1.0); o.connect(v).connect(efectos); o.start(tt); o.stop(tt + 1.1); }
     ruido(FIN.finBoss, 0.8, "highpass", 2000, 0.25); boom(FIN.finBoss);
     for (let k = 0; k < 3; k++) tono(pIni - (3 - k) * b2 * 0.999, k === 2 ? 1568 : 1175, 0.09, "square", 0.07, 3000); tono(pIni, 2093, 0.14, "square", 0.08, 4000);
     // escena: derrotado
@@ -983,6 +988,18 @@
     g.fillStyle = "#9ca3af"; g.fillText(VOLVER ? "R = revancha · Enter = volver al salón de baile" : "Enter / R = otra vez · Esc = menú", 640, 420); g.restore();
     if (finGano && Math.random() < 0.4) chispas(azar(200, 1080), azar(0, 200), 3);
   }
+
+  /* ---------------- SLIDERS DE VOLUMEN ---------------- */
+  { const pan = document.createElement("div");
+    pan.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:8;display:flex;gap:14px;align-items:center;background:rgba(10,5,16,.78);border:2px solid #7c3aed;border-radius:14px;padding:8px 14px;color:#fff;font:800 13px system-ui";
+    pan.innerHTML = `<label style="display:flex;align-items:center;gap:6px">🎵 Música <input type="range" min="0" max="100" data-v="musica" style="width:110px;accent-color:#a78bfa"></label>
+      <label style="display:flex;align-items:center;gap:6px">🔊 Efectos <input type="range" min="0" max="100" data-v="efectos" style="width:110px;accent-color:#22d3ee"></label>`;
+    document.body.appendChild(pan);
+    pan.querySelectorAll("input").forEach(inp => { inp.value = Math.round(VOL[inp.dataset.v] * 100);
+      inp.addEventListener("input", () => { VOL[inp.dataset.v] = inp.value / 100; aplicarVol(); });
+      ["change", "pointerup"].forEach(ev => inp.addEventListener(ev, () => inp.blur()));          // que las flechas sigan siendo para bailar
+      inp.addEventListener("keydown", e => e.preventDefault()); });
+    pan.addEventListener("pointerdown", e => e.stopPropagation()); }
 
   /* ---------------- MENÚ DE DEBUG (F2) ---------------- */
   let dbgForzar = null, dbgBot = false;
