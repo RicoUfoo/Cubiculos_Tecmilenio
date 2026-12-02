@@ -343,6 +343,15 @@
 
   /* ---------------- ENTRADA ---------------- */
   const TECLA_DIR = { ArrowLeft: 0, KeyA: 0, ArrowDown: 1, KeyS: 1, ArrowUp: 2, KeyW: 2, ArrowRight: 3, KeyD: 3 };
+  // Para mando.js (se carga después de este script): en qué pantalla estás y qué botones sirven ahora.
+  window.mandoModoBaile = () => estado;
+  window.mandoEstado = () => {
+    const flechas = [{ b: "CRUZ", t: "Flechas (o X A Y B)", alerta: true }, { b: "RB", t: "Pose (LB RB LT RT)" }];
+    if (estado === "menu") return [{ b: "A", t: "Empezar", alerta: true }, { b: "Y", t: `Práctica: ${practica ? "sí" : "no"}` }];
+    if (estado === "fin") return [{ b: "A", t: VOLVER ? "Volver al salón" : "Otra vez", alerta: true }, { b: "X", t: "Revancha" }, { b: "B", t: VOLVER ? "Volver" : "Menú" }];
+    if (estado === "jugando" || estado === "finale") return flechas;
+    return [];
+  };
   addEventListener("keydown", e => {
     if (e.repeat) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
@@ -1043,5 +1052,6 @@
   requestAnimationFrame(cuadro);
 })();
 </script>
+<script src="mando.js?v=2026-12-01c"></script>   <!-- soporte para mando (ver mando.js) -->
 </body>
 </html>

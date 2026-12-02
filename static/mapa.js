@@ -946,10 +946,11 @@ function montar(raiz, opciones = {}) {
     if (adminDios) return;                         // modo admin: invencible
     if (t < jug.dashHasta) return;                 // durante el dash no recibes daño
     if (t - ultimoGolpe < 450 || t < ninjaInvulHasta) return;   // breve invulnerabilidad tras cada golpe (y 1 s después del Ninja)
-    if (accEquipado("raqueta") && t < raquetaHasta) { ultimoGolpe = t; parryAccT = t; avisar("🏓 ¡PARRY!"); sonidoParryAcc(); return; }   // Raqueta: parry a cualquier ataque
+    if (accEquipado("raqueta") && t < raquetaHasta) { ultimoGolpe = t; parryAccT = t; avisar("🏓 ¡PARRY!"); sonidoParryAcc(); window.mandoVibrar?.(140, 0.5, 0.8); return; }   // Raqueta: parry a cualquier ataque
     if (accEquipado("ninja") && t >= ninjaListoEn) { ultimoGolpe = t; ninjaInvulHasta = t + 1000; ninjaListoEn = t + ACC_EFECTO.NINJA_CD; ninjaT = t; avisar("🥷 ¡El accesorio ninja te protegió!"); return; }   // Ninja: un golpe gratis cada 30 s
     cant *= 1 - defensaAcc();                      // Tinte / Suéter: menos daño
     ultimoGolpe = t;
+    window.mandoVibrar?.(200, 0.9, 0.5);           // mando: sacudida al recibir un golpe
     moral = 0; moralMostrada = -1;                 // te pegaron: se te baja la moral
     vida = acotar(vida - cant, 0, cfg.vidaMax);
     actualizarVida();
@@ -1727,7 +1728,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-personaje-cab"><h2 id="eePersTit">${esc(titulo)}</h2><span class="ee-ed-reloj" data-marcador>0 - 0</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <div class="ee-dg-cuerpo">
         <p class="ee-ed-paso">${esc(intro || `Reta contra ${rival}. Primero en llegar a ${meta}. Mouse / dedo o ← → para moverte.`)}</p>
-        <div class="ee-cc-marco" style="display:flex;justify-content:center"><canvas class="ee-cc-lienzo" width="${W}" height="${H}" style="max-width:100%;height:auto;touch-action:none;cursor:none" aria-label="Mesa de ping pong"></canvas></div>
+        <div class="ee-cc-marco" style="display:flex;justify-content:center"><canvas class="ee-cc-lienzo ee-pp-lienzo" width="${W}" height="${H}" style="max-width:100%;height:auto;touch-action:none;cursor:none" aria-label="Mesa de ping pong"></canvas></div>
         <p class="ee-juego-msj" data-msj role="status" aria-live="polite">Haz clic o pulsa Espacio para sacar.</p>
       </div>
     </div>`;
@@ -2938,6 +2939,7 @@ function montar(raiz, opciones = {}) {
     if (ahora - ultimoDisparo < armaActual.cadencia) return;        // cadencia de tiro: propia de cada arma
     ultimoDisparo = ahora;
     sonidoDisparo(armaActual.sonido);
+    window.mandoVibrar?.(45, 0.15, 0.35);
     if (armaActual.esRayo) { dispararRayo(); return; }
     const baseAng = Math.atan2(jug.apY, jug.apX);
     const n = armaActual.proyectiles;
@@ -12217,6 +12219,16 @@ function montar(raiz, opciones = {}) {
     const r = lienzo.getBoundingClientRect();
     return [r.left + r.width / 2 + (jug.x * S2 - (cam.px || 0)) * zoom, r.top + r.height / 2 + (jug.y * S2 - (cam.py || 0)) * zoom,
       (tienePistola || tieneTP()) && !panelId, armaActual && armaActual.esRayo ? -40 * zoom : 0];
+  };
+  // Para mando.js (asistencia de mira): dónde se ven en pantalla los enemigos vivos
+  window.mandoObjetivos = () => {
+    const r = lienzo.getBoundingClientRect(), pts = [];
+    for (const e of enemigos) {
+      if (!e || !(e.hp > 0) || e.caido || e.x === undefined || e.y === undefined) continue;
+      const sx = r.left + r.width / 2 + (e.x * S2 - (cam.px || 0)) * zoom, sy = r.top + r.height / 2 + (e.y * S2 - (cam.py || 0)) * zoom;
+      if (sx > r.left && sx < r.right && sy > r.top && sy < r.bottom) pts.push([sx, sy]);
+    }
+    return pts;
   };
   // Para mando.js: los botones que sirven AHORA MISMO, según lo que esté haciendo el jugador
   window.mandoEstado = () => {

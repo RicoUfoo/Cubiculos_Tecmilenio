@@ -23,6 +23,7 @@
      L3 (clic stick izq.)  Torta de La Aglomeración (F)
      Barbería de JP        X = hackear; durante el hackeo X, Y, B = 1, 2, 3
      Start                 mostrar el cursor (mapa) / ajustes (pelea final)
+     Duelo de baile        cruceta / stick izq. / X A Y B = ← ↓ ↑ →  ·  LB RB LT RT = pose (Espacio)
 
    Mientras usas el mando se muestran en pantalla los botones que sirven en ese momento
    (cada pantalla los informa con window.mandoEstado; los menús y minijuegos, en ayudaMenu).
@@ -31,6 +32,10 @@
      Cruceta / stick izq.  moverse entre botones (izq./der. cambia los deslizantes)
      A                     pulsar el botón marcado
      B o Select            volver al juego
+     Y                     guía en pantalla: automática → completa → compacta → oculta
+     X                     asistencia de mira (se pega suave al enemigo más cercano a donde apuntas)
+     RB                    vibración sí / no
+   Los ajustes se guardan en este navegador (localStorage "mando.ajustes").
    ===================================================================================== */
 (() => {
 "use strict";
@@ -41,9 +46,19 @@ const ZONA_MUERTA = 0.35;
 const ZONA_MUERTA_MIRA = 0.25;          // el stick derecho es más sensible para apuntar fino
 const RADIO_MIRA = 220;                 // px entre tu personaje y la mira
 const VEL_CURSOR = 900;                 // px por segundo con el stick a fondo
+const VEL_CURSOR_MIN = 130;             // px por segundo con el stick apenas inclinado (curva: precisión fina + rapidez a fondo)
+const AYUDA_CONO = 0.42, AYUDA_ALCANCE = 640;   // asistencia de mira: ±24° y hasta 640 px
+const MIN_NOVATO = 8;                   // minutos con mando antes de que la guía "auto" pase a compacta
 const REPETIR_PRIMERA = 380, REPETIR = 140;   // ms: repetición al mantener una dirección en menús
 const enBarberia = !!document.getElementById("dlgSig");                      // barberia-jp.html
 const enPelea = !!document.getElementById("lienzo") && !enBarberia;          // plano-espiritual.html
+const enBaile = typeof window.mandoModoBaile === "function";                 // duelo-baile.html (la página define mandoModoBaile antes de cargar este archivo)
+
+/* ---------- Ajustes del jugador (se guardan en el navegador) ---------- */
+const AJ = Object.assign({ guia: "auto", asistencia: true, vibrar: true, minutos: 0 }, (() => { try { return JSON.parse(localStorage.getItem("mando.ajustes") || "{}") || {}; } catch (e) { return {}; } })());
+const guardarAj = () => { try { localStorage.setItem("mando.ajustes", JSON.stringify(AJ)); } catch (e) { /* sin almacenamiento: se queda en esta sesión */ } };
+const MODOS_GUIA = ["auto", "completa", "compacta", "oculta"];
+const guiaEfectiva = () => AJ.guia === "auto" ? (AJ.minutos >= MIN_NOVATO ? "compacta" : "completa") : AJ.guia;
 
 const abajo = new Map();                // id del control -> función que lo suelta
 let antes = [];                         // botones del cuadro anterior
@@ -166,6 +181,8 @@ estilo.textContent = `
   .mando-ayuda li { display:flex; align-items:center; gap:8px; padding:4px 6px 4px 12px; border-radius:999px; background:rgba(7,48,31,.92); color:#eaf6ef; border:2px solid transparent; box-shadow:0 6px 18px rgba(0,0,0,.25); white-space:nowrap; }
   .mando-ayuda li.alerta { border-color:#ffd84a; box-shadow:0 0 12px #ffd84a; }
   .mando-ayuda li.apagado { opacity:.5; }
+  .mando-ayuda--compacta li { padding:3px 5px; }
+  .mando-ayuda--compacta li:not(.alerta) { background:rgba(7,48,31,.78); }
   .mando-ayuda b { display:inline-grid; place-items:center; min-width:24px; height:24px; padding:0 6px; box-sizing:border-box; border-radius:12px; background:#454b5c; color:#fff; font:800 12px system-ui,sans-serif; border:2px solid rgba(255,255,255,.75); }
   .mando-icono { display:block; height:30px; width:auto; filter:invert(.94); }   /* los dibujos en negro se ven claros sobre el verde */
   .mando-icono--color { filter:brightness(1.4); }
@@ -183,11 +200,18 @@ let firmaAyuda = "";
 // El juego pregunta qué texto poner en sus avisos: el botón del mando, o null si se está usando teclado.
 window.mandoTexto = b => usandoMando ? botonera[b] : null;
 
+// El juego pide vibración en golpes, disparos y parrys: window.mandoVibrar(milisegundos, fuerte 0-1, débil 0-1).
+window.mandoVibrar = (ms = 100, fuerte = 0.6, debil = 0.6) => {
+  if (!usandoMando || !AJ.vibrar) return;
+  const m = leerMando(), a = m && m.vibrationActuator;
+  if (a && a.playEffect) a.playEffect("dual-rumble", { duration: ms, strongMagnitude: fuerte, weakMagnitude: debil }).catch(() => {});
+};
 const h = (b, t, alerta = false) => ({ b, t, alerta });
 function ayudaMenu(dlg) {
   const hay = sel => !!dlg.querySelector(sel);
   const salir = h("B", "Cerrar");
   if (hay("[data-dif]")) return [h("LT", "Nota D"), h("LB", "Nota F"), h("RB", "Nota J"), h("RT", "Nota K"), h("CRUZ", "Elegir"), h("A", "Aceptar"), salir];
+  if (hay(".ee-pp-lienzo")) return [h("CRUZ", "Mover la pala"), h("A", "Sacar", true), salir];
   if (hay(".ee-pesca-lienzo")) return [h("A", "Lanzar / jalar (mantén o repite)", true), salir];
   if (hay(".ee-aim-lienzo")) return [h("RS", "Apuntar"), h("RT", "Disparar", true), h("A", "Aceptar"), salir];
   if (hay(".ee-cc-lienzo")) return [h("CRUZ", "Cruzar"), h("A", "Aceptar"), salir];
@@ -203,22 +227,27 @@ function ayudaMenu(dlg) {
 function ayudaActual(dlg) {
   if (dlg) return ayudaMenu(dlg);
   if (capaAbierta() && !ajustesAbiertos()) return [h("CRUZ", "Elegir"), h("A", "Pulsar", true), h("START", "Ajustes")];
-  if (seleccion) return [h("CRUZ", "Mover"), h("A", "Pulsar", true), h("B", "Volver al juego")];
+  if (seleccion) return [h("CRUZ", "Mover"), h("A", "Pulsar", true), h("B", "Volver al juego"),
+    h("Y", `Guía: ${AJ.guia}`), h("X", `Asistencia de mira: ${AJ.asistencia ? "sí" : "no"}`), h("RB", `Vibración: ${AJ.vibrar ? "sí" : "no"}`)];
   if (cursorForzado) return [h("RS", "Mover cursor"), h("RT", "Clic", true), h("START", "Ocultar cursor")];
+  if (enBaile) return window.mandoEstado ? window.mandoEstado() : [];
   const juegoDice = window.mandoEstado ? window.mandoEstado() : [];
   const conMira = window.mandoOrigen && window.mandoOrigen()[2];
   return [...juegoDice.slice(0, -2), ...(conMira ? [h("RS", "Apuntar")] : []), ...juegoDice.slice(-2)];
 }
 function pintarAyuda(dlg) {
   if (!usandoMando) { colocar(ayuda, null, null); return; }
+  const modoGuia = dlg || seleccion || (capaAbierta() && !ajustesAbiertos()) ? "completa" : guiaEfectiva();   // en menús siempre completa
+  if (modoGuia === "oculta") { colocar(ayuda, null, null); return; }
   const lista = ayudaActual(dlg);
-  const firma = JSON.stringify([botonera.id, lista]);
+  const firma = JSON.stringify([botonera.id, modoGuia, lista]);
   if (firma !== firmaAyuda) {
     firmaAyuda = firma;
     listaAyuda.replaceChildren(...lista.map(({ b, t, alerta, apagado }) => {
       const li = document.createElement("li");
       li.className = (alerta ? "alerta " : "") + (apagado ? "apagado" : "");
-      li.append(t, icono(b));
+      if (modoGuia === "compacta" && !alerta) li.title = t; else li.append(t);   // compacta: solo iconos (el texto sale al pasar el cursor) salvo lo importante
+      li.append(icono(b));
       return li;
     }));
   }
@@ -228,6 +257,7 @@ function pintarAyuda(dlg) {
   // En el juego va a la derecha, encima de los botones de abajo. En menús va a un lado de la ventana;
   // si no cabe, en una fila hasta abajo.
   ayuda.classList.remove("mando-ayuda--fila");
+  ayuda.classList.toggle("mando-ayuda--compacta", modoGuia === "compacta");
   let w = listaAyuda.offsetWidth;
   const caja = dlg && (dlg.firstElementChild || dlg).getBoundingClientRect();
   const fila = !!dlg && caja.right + w + 24 > innerWidth;
@@ -336,14 +366,16 @@ function leerMando() {
 function stick(m, i, zona = ZONA_MUERTA) {
   const x = m.axes[i] || 0, y = m.axes[i + 1] || 0, l = Math.hypot(x, y);
   if (l < zona) return { x: 0, y: 0, l: 0 };
-  return { x, y, l: Math.min(1, l) };
+  return { x, y, l: Math.min(1, (l - zona) / (1 - zona)) };   // 0 en el borde de la zona muerta, 1 a fondo
 }
 
 function moverCursor(der, dt) {
   if (!der.l) return;
   cursorVisible = true;
-  cursor.x = Math.max(0, Math.min(innerWidth - 1, cursor.x + der.x * VEL_CURSOR * dt));
-  cursor.y = Math.max(0, Math.min(innerHeight - 1, cursor.y + der.y * VEL_CURSOR * dt));
+  const vel = VEL_CURSOR_MIN + (VEL_CURSOR - VEL_CURSOR_MIN) * der.l * der.l;   // curva cuadrática: suave para afinar, veloz a fondo
+  const norma = Math.hypot(der.x, der.y) || 1;
+  cursor.x = Math.max(0, Math.min(innerWidth - 1, cursor.x + der.x / norma * vel * dt));
+  cursor.y = Math.max(0, Math.min(innerHeight - 1, cursor.y + der.y / norma * vel * dt));
   puntero("pointermove", arrastrando || elementoEn(cursor.x, cursor.y), cursor.x, cursor.y);
 }
 
@@ -358,6 +390,21 @@ function mantenerDisparo(activo) {
   } else if (!activo) soltar("disparo");
 }
 
+// Asistencia de mira: si hay un enemigo casi en la dirección que señalas, la mira se pega a él (el juego informa dónde están con window.mandoObjetivos).
+function imantar(vx, vy, ox, oy, x, y) {
+  if (!AJ.asistencia || !window.mandoObjetivos) return [x, y];
+  const ang0 = Math.atan2(vy, vx);
+  let mejor = null, costo = Infinity;
+  for (const [tx, ty] of window.mandoObjetivos()) {
+    const dx = tx - ox, dy = ty - oy, d = Math.hypot(dx, dy);
+    if (d < 24 || d > AYUDA_ALCANCE) continue;
+    let da = Math.abs(Math.atan2(dy, dx) - ang0); if (da > Math.PI) da = 2 * Math.PI - da;
+    if (da > AYUDA_CONO) continue;
+    const c = da * 400 + d * 0.25;                        // pesa más estar bien alineado que estar cerca
+    if (c < costo) { costo = c; mejor = [tx, ty]; }
+  }
+  return mejor || [x, y];
+}
 // Apunta moviendo un "mouse virtual" alrededor del personaje, hacia donde señala el stick derecho.
 function apuntar(der) {
   if (der.l) mirando = { x: der.x, y: der.y };
@@ -366,7 +413,8 @@ function apuntar(der) {
   if (!lienzo) return;
   if (!window.mandoOrigen) return;
   const [ox, oy, visible, alto] = window.mandoOrigen();             // la cámara no siempre te centra
-  const x = ox + v.x / l * RADIO_MIRA, y = oy + v.y / l * RADIO_MIRA;
+  let x = ox + v.x / l * RADIO_MIRA, y = oy + v.y / l * RADIO_MIRA;
+  [x, y] = imantar(v.x, v.y, ox, oy, x, y);
   puntoApuntado = [x, y];
   puntero("pointermove", lienzo, x, y, { buttons: abajo.has("disparo") ? 1 : 0 });
   puntoMira = visible ? [x, y + alto] : null;
@@ -386,7 +434,13 @@ function direccion(pulsado, izq, ahora) {
 
 function menu(m, dlg, pulsado, nuevo, izq, der, dt, ahora) {
   const piano = !!dlg.querySelector("[data-dif]");
-  const dir = direccion(pulsado, izq, ahora);
+  const pingpong = !!dlg.querySelector(".ee-pp-lienzo");     // la pala se mueve MIENTRAS la tecla siga abajo (no a toques)
+  const dir = pingpong ? null : direccion(pulsado, izq, ahora);
+  if (pingpong) {
+    mantener("ppizq", pulsado(B.IZQ) || izq.x < -0.25 || der.x < -0.25, "ArrowLeft");
+    mantener("ppder", pulsado(B.DER) || izq.x > 0.25 || der.x > 0.25, "ArrowRight");
+    cursorVisible = false;
+  }
   if (dir) {
     cursorVisible = false;
     const usada = tecla("keydown", dir);
@@ -399,7 +453,7 @@ function menu(m, dlg, pulsado, nuevo, izq, der, dt, ahora) {
     if (nuevo(B.RT)) { cursorVisible = true; pulsarClic(); }
     if (!pulsado(B.RT)) soltarClic();
   }
-  moverCursor(der, dt);
+  if (!pingpong) moverCursor(der, dt);
   if (!cursorVisible) acomodarFoco(dlg);
   if (nuevo(B.A)) aceptar(dlg);
   if (!pulsado(B.A)) soltar("aceptar");
@@ -436,9 +490,37 @@ function elegir(pulsado, nuevo, izq, ahora) {
   const dir = direccion(pulsado, izq, ahora);
   if (dir) moverFoco(capa || document.body, dir);
   if (nuevo(B.A)) document.activeElement?.click();
+  if (seleccion && !capa) {             // ajustes del mando (solo en "elegir botones", para no estorbar al jugar)
+    if (nuevo(B.Y)) { AJ.guia = MODOS_GUIA[(MODOS_GUIA.indexOf(AJ.guia) + 1) % MODOS_GUIA.length]; guardarAj(); }
+    if (nuevo(B.X)) { AJ.asistencia = !AJ.asistencia; guardarAj(); }
+    if (nuevo(B.RB)) { AJ.vibrar = !AJ.vibrar; guardarAj(); window.mandoVibrar(120, 0.5, 0.5); }
+  }
+}
+
+// Duelo de baile: las flechas van en la cruceta, en el stick (un solo eje a la vez) y en los botones en rombo (X ← · A ↓ · Y ↑ · B →).
+function juegoBaile(pulsado, nuevo, izq) {
+  const est = window.mandoModoBaile();
+  const toque = k => { tecla("keydown", k); tecla("keyup", k); };
+  if (est === "jugando" || est === "finale") {
+    const horiz = Math.abs(izq.x) >= Math.abs(izq.y);
+    mantener("bIzq", pulsado(B.IZQ) || pulsado(B.X) || (horiz && izq.x < -0.55), "ArrowLeft");
+    mantener("bAba", pulsado(B.ABAJO) || pulsado(B.A) || (!horiz && izq.y > 0.55), "ArrowDown");
+    mantener("bArr", pulsado(B.ARRIBA) || pulsado(B.Y) || (!horiz && izq.y < -0.55), "ArrowUp");
+    mantener("bDer", pulsado(B.DER) || pulsado(B.B) || (horiz && izq.x > 0.55), "ArrowRight");
+    mantener("bPose", pulsado(B.LB) || pulsado(B.RB) || pulsado(B.LT) || pulsado(B.RT), " ");
+  } else {
+    ["bIzq", "bAba", "bArr", "bDer", "bPose"].forEach(soltar);
+    if (est === "menu") { if (nuevo(B.A) || nuevo(B.START)) toque("Enter"); if (nuevo(B.Y)) toque("p"); }
+    if (est === "fin") {
+      if (nuevo(B.A)) toque("Enter");
+      if (nuevo(B.X)) toque("r");
+      if (nuevo(B.B)) toque("Escape");
+    }
+  }
 }
 
 function juego(m, pulsado, nuevo, izq, der, dt) {
+  if (enBaile) { juegoBaile(pulsado, nuevo, izq); return; }
   if (nuevo(B.SELECT)) { entrarSeleccion(); return; }
   mantener("arriba", pulsado(B.ARRIBA) || izq.y < -0.4, "w");
   mantener("abajo", pulsado(B.ABAJO) || izq.y > 0.4, "s");
@@ -488,7 +570,7 @@ function juego(m, pulsado, nuevo, izq, der, dt) {
   } else if (nuevo(B.START)) { cursorForzado = !cursorForzado; cursorVisible = cursorForzado; }
 }
 
-let modoAntes = "juego";
+let modoAntes = "juego", cuentaGuardado = 0;
 let esperarSoltar = new Set();          // botones ya presionados al abrir o cerrar un menú: se ignoran hasta soltarlos
 
 function cuadro(ahora) {
@@ -519,6 +601,7 @@ function cuadro(ahora) {
   }
   esperarSoltar.forEach(i => { if (!botones[i]) esperarSoltar.delete(i); });
 
+  if (modo === "juego" || dlg) { AJ.minutos += dt / 60; if (++cuentaGuardado >= 900) { cuentaGuardado = 0; guardarAj(); } }   // guarda cada ~15 s
   const pulsado = i => !!botones[i] && !esperarSoltar.has(i);
   const nuevo = i => pulsado(i) && !antes[i];
   if (dlg) menu(m, dlg, pulsado, nuevo, izq, der, dt, ahora);
@@ -538,6 +621,14 @@ function cederControl(ev) {
 ["pointermove", "pointerdown", "keydown"].forEach(t => addEventListener(t, cederControl, true));
 addEventListener("blur", soltarTodo);
 addEventListener("gamepaddisconnected", soltarTodo);
+
+// Aviso para quien edite el juego: si una página perdió sus ganchos tras un merge, se nota en la consola en vez de fallar en silencio.
+addEventListener("load", () => setTimeout(() => {
+  const falta = [];
+  if (!enBaile && !window.mandoEstado) falta.push("mandoEstado");
+  if (!enBaile && !window.mandoOrigen) falta.push("mandoOrigen");
+  if (falta.length) console.warn(`[mando.js] Esta página no define window.${falta.join(" ni window.")}: la guía de botones y la mira no van a funcionar. ¿Se perdió en un merge?`);
+}, 1500));
 
 requestAnimationFrame(cuadro);
 })();
