@@ -48,11 +48,14 @@ const BASE = {
   musicaPisosAltos: "Musica/color-your-night.mp3",                                          // segundo y tercer piso
   musicaPlantaBaja: ["Musica/sans.mp3", "Musica/joy.mp3"],   // se turnan: al acabar una sigue la otra          // lobby y patio (cubículos y JP)
   musicaMecha: "Musica/exo-mechs.mp3",          // Gran Hocico mecánico (segunda fase del coliseo)
-  musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Vive
+  musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Simen
   musicaRexi: "Musica/stains-of-time.mp3",      // pelea contra Rexi en la sala de estudio
-  musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Mario (Stream Meme Messiah)
-  musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Vive (misión «El Mata Bebés»; cámbiala por la que quieras)
+  musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Luigi (Stream Meme Messiah)
+  musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Simen (misión «El Mata Bebés»; cámbiala por la que quieras)
   urlBarberia: "barberia-jp.html",             // la pelea contra JP vive en otro archivo, junto a la página del juego
+  urlBaile: "duelo-baile.html",                 // post-game: el duelo de estilo contra Axel Hurtado Nicolás (la Paloma 12) (otro archivo, junto a la página del juego)
+  musicaBaile: "Musica/invincible.mp3",          // salón de baile (abajo del gimnasio) · DEAF KEV - Invincible
+  videoBaile: "Videos/vato-bailando.mp4",        // las pantallas del salón de baile
   urlPlano: "plano-espiritual.html",            // misión final: el plano espiritual de David Pro (otro archivo, junto a la página del juego)
   // Videos de la tele gigante de la explanada (primer piso): se repiten en bucle y cambian cada que regresas al piso
   videosTele: ["Videos/tele-1.mp4", "Videos/tele-2.mp4", "Videos/tele-3.mp4", "Videos/tele-4.mp4", "Videos/tele-5.mp4", "Videos/tele-6.mp4", "Videos/tele-7.mp4", "Videos/tele-8.mp4"],
@@ -67,13 +70,13 @@ const BASE = {
   // Texturas del piso: imagen que se repite y cuántas unidades del mundo mide cada repetición (sombra: 0 a 1, la oscurece)
   texturas: {
     cuarzo: { url: "Texturas/cuarzo.jpg", mide: 1.5 },   // explanada, balcón, cafetería y baños
-    cuarzoOscuro: { url: "Texturas/cuarzo.jpg", mide: 1.5, sombra: 0.22 },   // OXXO
+    cuarzoOscuro: { url: "Texturas/cuarzo.jpg", mide: 1.5, sombra: 0.22 },   // Loxo
     madera: { url: "Texturas/madera.jpg", mide: 3.5 },   // salones
     asfalto: { url: "Texturas/asfalto.jpg", mide: 5 },   // exterior: estacionamiento y frente de la escuela
   },
   // Banca de herrería del estacionamiento (silla de guardado): imagen con fondo transparente y cuántas se ponen en fila
   bancaVerde: { url: "Texturas/banca-verde.png", piezas: 2 },
-  // Logotipo en el piso del OXXO: centro y ancho en coordenadas del plano del primer piso
+  // Logotipo en el piso del Loxo: centro y ancho en coordenadas del plano del primer piso
   logoOxxo: { url: "Texturas/oxxo-logo.png", x: 16.45, y: 21.45, ancho: 2.2 },
   claveColiseo: "espacio.coliseo.v1",
   claveDispositivo: "espacio.dispositivo.v1",
@@ -158,9 +161,7 @@ const MUNDO_TECMILENIO = {
     { t: "tapete", x: 16.2, y: 12.2, r: 1.9, color: "#cfc3a4", solo2d: false },
     { t: "extintor", x: 31.2, y: 6.6 },
     // Patio nuevo, al cruzar la puerta de la entrada
-    { t: "planta", x: 3.0, y: 24.4, s: 1.2 },
-    { t: "planta", x: 29.0, y: 24.4, s: 1.2 },
-    { t: "planta", x: 16.0, y: 33.0, s: 1.5 },
+    // (el patio ahora tiene pasto, árboles y arbustos: se construyen en construir())
   ],
 };
 
@@ -168,7 +169,7 @@ const MUNDO_TECMILENIO = {
    3. UTILIDADES
    =================================================================================== */
 const S2 = 40, TAU = Math.PI * 2;
-const NOMBRE_HOCICO = "La Aglomeracion De Mayte Y Don Carlos";      // nombre del jefe final del coliseo (cámbialo aquí)
+const NOMBRE_HOCICO = "La Aglomeracion De Mayrrano Y Don Carlos";      // nombre del jefe final del coliseo (cámbialo aquí)
 
 const cacheTono = new Map();
 function tono(hex, f) {
@@ -192,7 +193,115 @@ const hh = h => String(h).padStart(2, "0") + ":00";
 const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
 function leer(clave, defecto) { try { const t = localStorage.getItem(clave); return t === null ? defecto : JSON.parse(t); } catch (e) { return defecto; } }
 function escribir(clave, valor) { try { localStorage.setItem(clave, JSON.stringify(valor)); return true; } catch (e) { return false; } }
-function rr(g, x, y, w, h, r, col) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fillStyle = col; g.fill(); }
+/* ►► ESTILO CARICATURA: contornos gruesos oscuros, sombritas, piso blanco de mosaico y salones de madera.
+   Pon activo: false para regresar al estilo de antes. */
+const ESTILO = { activo: true, linea: "#2b1f18", grosor: 2.2, grosorPersonaje: 1.5, pared: "#9a8573", silla: "#9b5d32", mesa: "#c98f52", pupitre: "#b7773f", sombra: "rgba(40,25,15,.18)",
+  piso: "#f7f6f2", junta: "rgba(70,60,55,.20)", fondo: "#1c1612", madera: ["#b8783f", "#c4834a", "#ad6f39", "#bf7d44"], juntaMadera: "#7b4a24" };
+function rr(g, x, y, w, h, r, col) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fillStyle = col; g.fill();
+  if (g._linea && w >= 3.5 && h >= 3.5) { g.strokeStyle = ESTILO.linea; g.lineWidth = g._linea; g.stroke(); } }
+let PATRON_MADERA = null;
+function patronMadera(g) {                                     // tablones de madera (se repite)
+  if (PATRON_MADERA) return PATRON_MADERA;
+  const cv = document.createElement("canvas"); cv.width = 160; cv.height = 64; const x = cv.getContext("2d");
+  for (let f = 0; f < 4; f++) { let px = -(f % 2) * 40;
+    while (px < 160) { const w = 80, col = ESTILO.madera[(f * 3 + Math.floor(px / 80 + 4)) % ESTILO.madera.length];
+      x.fillStyle = col; x.fillRect(px, f * 16, w, 16);
+      x.fillStyle = "rgba(255,255,255,.06)"; x.fillRect(px, f * 16, w, 3);
+      x.strokeStyle = "rgba(90,50,20,.18)"; x.lineWidth = 1; for (let k = 0; k < 2; k++) { const yy = f * 16 + 5 + k * 5; x.beginPath(); x.moveTo(px + 6, yy); x.bezierCurveTo(px + 30, yy - 2, px + 50, yy + 2, px + w - 6, yy); x.stroke(); }
+      x.fillStyle = ESTILO.juntaMadera; x.fillRect(px, f * 16, 1.5, 16); px += w; }
+    x.fillStyle = ESTILO.juntaMadera; x.fillRect(0, f * 16 + 15, 160, 1.5); }
+  PATRON_MADERA = g.createPattern(cv, "repeat"); return PATRON_MADERA;
+}
+
+/* ---------- Texturas de piso generadas en código (estilo caricatura; no dependen de imágenes) ---------- */
+const PATRONES_PISO = {};
+function rngTex(sem) { let s = sem >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function varia(h, k) { const [r, g, b] = hexRgb(h); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+// pinta algo que puede cruzar el borde del mosaico en sus 9 copias, para que la textura no tenga costuras
+function envuelto(N, fn) { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) fn(dx, dy); }
+const RECETAS_PISO = {
+  // Mosaico de terrazo: losas de 1 m con tonos apenas distintos, granitos de colores y junta
+  mosaico: (x, N, r, o) => {
+    const t = N / 4;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      x.fillStyle = varia(o.base, 0.975 + r() * 0.04); x.fillRect(i * t, j * t, t, t);
+      x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(i * t + 2, j * t + 2, t - 4, 2);
+    }
+    const motas = o.motas || ["#b9ab98", "#9fa7ad", "#c8b59c", "#d8cdbd"];
+    for (let k = 0; k < N * N / 55; k++) { x.fillStyle = motas[k % motas.length]; x.globalAlpha = 0.35 + r() * 0.4; const s = 0.8 + r() * 1.6; x.fillRect(r() * N, r() * N, s, s); }
+    x.globalAlpha = 1; x.fillStyle = o.junta;
+    for (let i = 0; i < 4; i++) { x.fillRect(i * t, 0, 1.4, N); x.fillRect(0, i * t, N, 1.4); }
+  },
+  // Asfalto: gris con grano, manchas de aceite y grietitas
+  asfalto: (x, N, r) => {
+    x.fillStyle = "#6c7177"; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < 7; k++) { const cx = r() * N, cy = r() * N, R = 18 + r() * 40, osc = r() < 0.5;
+      envuelto(N, (dx, dy) => { const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, R); g.addColorStop(0, osc ? "rgba(40,42,46,.13)" : "rgba(150,155,160,.10)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(cx + dx - R, cy + dy - R, R * 2, R * 2); }); }
+    for (let k = 0; k < N * N / 9; k++) { const v = r(); x.fillStyle = v < 0.45 ? "rgba(40,42,46,.55)" : v < 0.9 ? "rgba(160,165,170,.5)" : "rgba(220,220,215,.6)"; const s = r() < 0.85 ? 1 : 2; x.fillRect(Math.floor(r() * N), Math.floor(r() * N), s, s); }
+    x.strokeStyle = "rgba(35,36,40,.5)"; x.lineWidth = 1.2; x.lineCap = "round";
+    for (let k = 0; k < 3; k++) { let px = r() * N, py = r() * N; const pts = [[px, py]]; for (let s = 0; s < 6; s++) { px += (r() - 0.3) * 22; py += (r() - 0.5) * 22; pts.push([px, py]); }
+      envuelto(N, (dx, dy) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a + dx, b + dy) : x.moveTo(a + dx, b + dy)); x.stroke(); }); }
+  },
+  // Banqueta de concreto: losas grandes con juntas y grano fino
+  concreto: (x, N, r, o) => {
+    x.fillStyle = o.base; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < N * N / 14; k++) { x.fillStyle = r() < 0.5 ? "rgba(0,0,0,.10)" : "rgba(255,255,255,.22)"; x.fillRect(Math.floor(r() * N), Math.floor(r() * N), 1, 1); }
+    const t = N / 2; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.05})`; x.fillRect(i * t, j * t, t, t); }
+    x.fillStyle = o.junta; for (let i = 0; i < 2; i++) { x.fillRect(i * t, 0, 2, N); x.fillRect(0, i * t, N, 2); }
+    x.fillStyle = "rgba(255,255,255,.25)"; for (let i = 0; i < 2; i++) { x.fillRect(i * t + 2, 0, 1, N); x.fillRect(0, i * t + 2, N, 1); }
+  },
+  // Azulejo de baño: cuadritos brillosos con junta blanca
+  azulejo: (x, N, r, o) => {
+    const n = 8, t = N / n;
+    x.fillStyle = o.junta; x.fillRect(0, 0, N, N);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const col = (i + j) % 2 ? o.a : o.b; x.fillStyle = varia(col, 0.97 + r() * 0.05); x.fillRect(i * t + 1, j * t + 1, t - 2, t - 2);
+      x.fillStyle = "rgba(255,255,255,.45)"; x.fillRect(i * t + 2, j * t + 2, t - 6, 1.5); x.fillRect(i * t + 2, j * t + 2, 1.5, t - 6);
+    }
+  },
+  // Pasto: verde con brizna
+  pasto: (x, N, r) => {
+    x.fillStyle = "#5aa64f"; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < 10; k++) { const cx = r() * N, cy = r() * N, R = 14 + r() * 26; envuelto(N, (dx, dy) => { const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, R); g.addColorStop(0, r() < 0.5 ? "rgba(40,110,45,.35)" : "rgba(150,205,95,.3)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(cx + dx - R, cy + dy - R, R * 2, R * 2); }); }
+    x.lineWidth = 1.3; x.lineCap = "round";
+    for (let k = 0; k < N * N / 40; k++) { const px = r() * N, py = r() * N, h = 3 + r() * 4, v = r(); x.strokeStyle = v < 0.5 ? "#3f8a3a" : v < 0.85 ? "#77c060" : "#a6dc7c";
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 3, py - h); x.stroke(); }
+  },
+  // Hule de gimnasio: negro/gris con motitas de colores
+  hule: (x, N, r, o) => {
+    x.fillStyle = o.base; x.fillRect(0, 0, N, N);
+    const cs = ["rgba(255,255,255,.35)", "rgba(96,165,250,.55)", "rgba(250,204,21,.45)", "rgba(0,0,0,.25)"];
+    for (let k = 0; k < N * N / 30; k++) { x.fillStyle = cs[k % 4]; x.fillRect(r() * N, r() * N, 1.5, 1.5); }
+    x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(0, 0, N, 1.5); x.fillRect(0, 0, 1.5, N);
+  },
+};
+// nombre → [receta, tamaño en px del mosaico (40 px = 1 m), opciones]
+const PISOS_PROC = {
+  mosaico: ["mosaico", 160, { base: "#f7f6f2", junta: "rgba(70,60,55,.22)" }],
+  mosaicoCrema: ["mosaico", 160, { base: "#ece4d0", junta: "rgba(90,70,50,.22)" }],
+  marmol: ["mosaico", 120, { base: "#dfe3e4", junta: "rgba(60,70,80,.25)", motas: ["#9aa5ab", "#b8c0c4", "#c9cfd2", "#8d969b"] }],
+  marmolOscuro: ["mosaico", 120, { base: "#a9a6a2", junta: "rgba(40,35,30,.3)" }],
+  asfalto: ["asfalto", 256, {}],
+  concreto: ["concreto", 160, { base: "#cfc9bd", junta: "rgba(90,80,65,.4)" }],
+  concretoGris: ["concreto", 160, { base: "#8f8c86", junta: "rgba(40,38,35,.4)" }],
+  concretoOscuro: ["concreto", 160, { base: "#5c5a57", junta: "rgba(20,18,16,.45)" }],
+  azulejoAzul: ["azulejo", 160, { a: "#cfe6f3", b: "#e9f4fa", junta: "#f8fbfc" }],
+  azulejoGris: ["azulejo", 80, { a: "#cbd5e1", b: "#e2e8f0", junta: "#f8fafc" }],
+  azulejoRosa: ["azulejo", 160, { a: "#f6d4df", b: "#fcebf1", junta: "#fdf7f9" }],
+  pasto: ["pasto", 200, {}],
+  hule: ["hule", 80, { base: "#8b95a1" }],
+};
+function patronPiso(nombre, g = null) {
+  if (PATRONES_PISO[nombre]) return PATRONES_PISO[nombre];
+  const def = PISOS_PROC[nombre]; if (!def) return null;
+  const [receta, N, o] = def, cv = document.createElement("canvas"); cv.width = cv.height = N;
+  const x = cv.getContext("2d"); RECETAS_PISO[receta](x, N, rngTex(nombre.length * 977 + N), o);
+  PATRONES_PISO[nombre] = (g || cv.getContext("2d")).createPattern(cv, "repeat");
+  return PATRONES_PISO[nombre];
+}
+// colores lisos de piso que, con el estilo caricatura, se cambian por textura
+const COLOR_A_PISO = { "#f7f6f2": "mosaico", "#e8e1cf": "mosaicoCrema", "#8f8c86": "concretoGris", "#5c5a57": "concretoOscuro", "#d9dfd8": "hule", "#7d8389": "asfalto" };
 
 /* ===================================================================================
    4. AVATAR (dibujo chibi en pantalla; se usa en el mundo, en sillas y en la vista previa)
@@ -248,7 +357,11 @@ function avatarAleatorio(sem) {
 const IMG_JP = new Image();
 IMG_JP.src = "data:image/webp;base64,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";
 const jpListo = () => IMG_JP.complete && IMG_JP.naturalWidth > 0;
-function dibujarAvatar(g, ap, o) {
+function dibujarAvatar(g, ap, o) {                     // (envoltura: contorno de caricatura)
+  const antes = g._linea; if (ESTILO.activo) g._linea = ESTILO.grosorPersonaje;
+  try { dibujarAvatar0(g, ap, o); } finally { g._linea = antes; }
+}
+function dibujarAvatar0(g, ap, o) {
   if (ap.gordo && !o._capa) {                           // personaje gordo: cuerpo ensanchado + panza, cabeza normal
     const e = o.esc || 1, cuello = o.y - ((o.sentado ? 5 : 13) + 17) * e + 1.5 * e, k = typeof ap.gordo === "number" ? ap.gordo : 1.5;
     if (ap.peinado === "largo" && o.dir !== "up") dibujarAvatar(g, ap, { ...o, _capa: true, _soloPeloAtras: true });   // el pelo largo, sin estirar, detrás del cuerpo
@@ -272,15 +385,15 @@ function dibujarAvatar(g, ap, o) {
     g.drawImage(IMG_JP, o.x - ancho / 2, o.y + 2 * e - alto, ancho, alto); g.restore();
     return;
   }
-  const dir = o.dir || "down", sent = !!o.sentado;
-  const tq = !!ap.tresCuartos && dir === "down";
+  let dir = o.dir || "down"; const sent = !!o.sentado;
+  let tq = (!!ap.tresCuartos || !!o.tq) && dir === "down";
   const sw = o.mov ? Math.sin(o.paso) * 3.4 : 0;
-  g.save(); g.translate(o.x, o.y); g.scale(o.esc || 1, o.esc || 1);
+  g.save(); g.translate(o.x, o.y); g.scale(o.esc || 1, o.esc || 1); if (o.espejo) g.scale(-1, 1);   // espejo: para las diagonales hacia la izquierda
   if (!o._soloPeloAtras) { g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(0, 0, 11, 4.5, 0, 0, TAU); g.fill(); }
 
   const pierna = sent ? 5 : 13, cad = -pierna, torsoH = 17, top = cad - torsoH;
-  const lado = dir === "left" || dir === "right";
-  const sgn = dir === "left" ? -1 : 1;
+  let lado = dir === "left" || dir === "right";
+  let sgn = dir === "left" ? -1 : 1;
   const mochCol = "#3b3f46";
 
   // Pelo largo: la parte de atrás va DETRÁS del cuerpo (de frente o de lado); de espaldas sí cae sobre la espalda
@@ -327,8 +440,10 @@ function dibujarAvatar(g, ap, o) {
   }
   if (ap.mochila && dir === "up") rr(g, -7.5, top + 3, 15, 13, 4, mochCol);
 
-  // Cabeza
+  // Cabeza (puede ver hacia otro lado que el cuerpo: p. ej. hacia donde apuntas)
+  if (o.dirCabeza && o.dirCabeza !== dir) { dir = o.dirCabeza; lado = dir === "left" || dir === "right"; sgn = dir === "left" ? -1 : 1; tq = !!ap.tresCuartos && dir === "down"; }
   const cy = top - 8.2, R = 9;
+  if (o.giroCabeza) { g.translate(0, cy + R * 0.8); g.rotate(o.giroCabeza); g.translate(0, -(cy + R * 0.8)); }   // la cabeza se ladea hacia donde apuntas
   const peinado = ap.peinado;
   if (peinado === "largo") {
     if (o._sinPeloAtras) { /* gordo: el pelo va en su propia pasada, sin estirar */ }
@@ -339,7 +454,7 @@ function dibujarAvatar(g, ap, o) {
     const px = dir === "left" ? 10 : dir === "right" ? -10 : (dir === "up" ? 0 : 9);
     g.beginPath(); g.ellipse(px, cy + (dir === "up" ? 6 : 4), 3.4, 6.5, 0, 0, TAU); g.fillStyle = ap.pelo; g.fill();
   }
-  g.beginPath(); g.arc(0, cy, R, 0, TAU); g.fillStyle = ap.piel; g.fill();
+  g.beginPath(); g.arc(0, cy, R, 0, TAU); g.fillStyle = ap.piel; g.fill(); if (g._linea) { g.strokeStyle = ESTILO.linea; g.lineWidth = g._linea; g.stroke(); }
   g.fillStyle = "rgba(0,0,0,.07)"; g.beginPath(); g.arc(0, cy, R, -0.6, 1.5); g.lineTo(0, cy); g.fill();
 
   // Pelo (parte superior)
@@ -409,7 +524,15 @@ function dibujarAvatar(g, ap, o) {
     const mx = lado ? sgn * 3.8 : tq ? 3.8 : 0, mw = lado ? 6.5 : 9, my = cy + 6.2;          // abajo: tapa boca y barbilla, no los ojos
     g.fillStyle = "#f1f5f9"; g.beginPath(); g.ellipse(mx, my, mw / 2, 2.4, 0, 0, TAU); g.fill();
     g.strokeStyle = "#94a3b8"; g.lineWidth = 0.7; g.stroke();
-    g.fillStyle = "#92400e"; [[-1.6, -0.6], [1.9, 0.7], [0.3, -0.1]].forEach(([ox, oy]) => { g.beginPath(); g.arc(mx + ox, my + oy, 0.7, 0, TAU); g.fill(); });
+    // la mancha de popó: aureola, embarrado y una popocita con su brillito
+    g.fillStyle = "rgba(146,64,14,.28)"; g.beginPath(); g.ellipse(mx + 0.4, my + 0.2, mw * 0.42, 1.9, -0.15, 0, TAU); g.fill();
+    g.strokeStyle = "#7c2d12"; g.lineWidth = 0.9; g.lineCap = "round"; g.beginPath(); g.moveTo(mx - 2.6, my + 0.9); g.quadraticCurveTo(mx - 1, my - 0.4, mx + 2.4, my + 0.6); g.stroke();
+    const px2 = mx + (lado ? 0 : 1.2), py2 = my - 0.2;
+    [[0, 0.9, 1.6, 0.75], [0.1, 0.1, 1.15, 0.6], [0.2, -0.65, 0.7, 0.45]].forEach(([ox, oy, rx, ry]) => { g.fillStyle = "#78350f"; g.beginPath(); g.ellipse(px2 + ox, py2 + oy, rx, ry, 0, 0, TAU); g.fill();
+      g.strokeStyle = "#451a03"; g.lineWidth = 0.35; g.stroke(); });
+    g.fillStyle = "#a16207"; g.beginPath(); g.ellipse(px2 - 0.5, py2 + 0.6, 0.45, 0.22, -0.3, 0, TAU); g.fill();
+    g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.arc(px2 - 0.35, py2 - 0.75, 0.22, 0, TAU); g.fill();
+    g.fillStyle = "#92400e"; [[-3.2, 0.4], [3.0, -0.3], [-2.1, 1.3]].forEach(([ox, oy]) => { g.beginPath(); g.arc(mx + ox, my + oy, 0.4, 0, TAU); g.fill(); });
     if (!lado) { g.strokeStyle = "#e2e8f0"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(mx - mw / 2, my - 0.8); g.lineTo(-R + 0.6, cy + 3); g.moveTo(mx + mw / 2, my - 0.8); g.lineTo(R - 0.6, cy + 3); g.stroke(); }
   }
   // Visor de energía equipado: franja roja brillante sobre los ojos, encima de cualquier otro accesorio
@@ -434,24 +557,34 @@ function montar(raiz, opciones = {}) {
   const ac = new AbortController();           // para quitar todos los listeners al destruir
   const sig = { signal: ac.signal };
 
-  /* ---------- 5.1 Reloj ---------- */
-  let desfase = 0;
-  (function leerHoraUrl() {
-    try {
-      const m = /[?&]hora=(\d{1,2}):(\d{2})/.exec(location.search);
-      if (!m) return;
-      const partes = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona }).formatToParts(new Date());
-      const act = Number(partes.find(p => p.type === "hour").value) * 60 + Number(partes.find(p => p.type === "minute").value);
-      desfase = (Number(m[1]) * 60 + Number(m[2]) - act) * 60000;
-    } catch (e) {}
+  /* ---------- 5.1 Reloj del JUEGO: ya no usa la hora de tu compu. Un día entero dura 20 minutos reales ---------- */
+  const CLAVE_RELOJ = "espacio.relojJuego.v1", VEL_RELOJ = 72;          // ►► 72 = 24 h de juego en 20 min reales (súbelo para que pase más rápido)
+  const minZona = d => { const p = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona }).formatToParts(d);
+    return Number(p.find(x => x.type === "hour").value) * 60 + Number(p.find(x => x.type === "minute").value); };
+  let relojJuego0 = (leer(CLAVE_RELOJ, null) || {}).juego;
+  if (typeof relojJuego0 !== "number") { const d = new Date(); relojJuego0 = d.getTime() + (7 * 60 - minZona(d)) * 60000; }   // la primera vez empieza a las 7:00 a. m.
+  (function leerHoraUrl() {                                             // ?hora=18:35 pone el reloj del juego a esa hora (para probar)
+    try { const m = /[?&]hora=(\d{1,2}):(\d{2})/.exec(location.search); if (!m) return;
+      relojJuego0 += ((Number(m[1]) * 60 + Number(m[2])) - minZona(new Date(relojJuego0))) * 60000; } catch (e) {}
   })();
-  const ahoraFn = () => (cfg.ahora ? cfg.ahora() : new Date(Date.now() + desfase));
+  let relojReal0 = Date.now();
+  let velReloj = VEL_RELOJ;
+  const ahoraFn = () => (cfg.ahora ? cfg.ahora() : new Date(relojJuego0 + (Date.now() - relojReal0) * velReloj));
+  const ponerHoraJuego = (h, m = 0) => { const a = ahoraFn().getTime(); relojJuego0 = a + ((h * 60 + m) - minZona(new Date(a))) * 60000; relojReal0 = Date.now(); escribir(CLAVE_RELOJ, { juego: relojJuego0 }); };
+  const ponerVelReloj = v => { relojJuego0 = ahoraFn().getTime(); relojReal0 = Date.now(); velReloj = v; };
+  window.__horaJuego = ponerHoraJuego;                                  // (para probar desde la consola: __horaJuego(18, 35))
+  setInterval(() => escribir(CLAVE_RELOJ, { juego: ahoraFn().getTime() }), 3000);
   const fmtHM = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona });
   const fmtISO = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: cfg.zona });
   const fmtReloj = new Intl.DateTimeFormat(cfg.locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: cfg.zona });
   const fmtFecha = new Intl.DateTimeFormat(cfg.locale, { weekday: "long", day: "numeric", month: "long", timeZone: cfg.zona });
   const horaDec = (d = ahoraFn()) => { const p = fmtHM.formatToParts(d); const v = t => Number(p.find(x => x.type === t).value); return v("hour") + v("minute") / 60; };
   const hoyISO = (d = ahoraFn()) => fmtISO.format(d);
+  // ¿Es de noche? (de 9 p. m. a 6:30 a. m. los alumnos que no importan se van a su casa)
+  const esNoche = (() => { let t = 0, v = false; return () => { const n = performance.now(); if (n - t > 400) { t = n; const h = horaDec(); v = h >= 21 || h < 6.5; } return v; }; })();
+  // Qué tan oscuro está: 0 de día, 1 de noche (atardece de 6 a 8 p. m. y amanece de 5 a 7 a. m.)
+  const nivelNoche = (() => { let t = 0, v = 0; return () => { const n = performance.now(); if (n - t > 250) { t = n; const h = horaDec();
+    v = h >= 20 || h < 5 ? 1 : h >= 18 ? (h - 18) / 2 : h < 7 ? 1 - (h - 5) / 2 : 0; } return v; }; })();
 
   /* ---------- 5.2 Espacios (derivados del mundo) ---------- */
   const espacios = [
@@ -604,7 +737,7 @@ function montar(raiz, opciones = {}) {
 
   /* ---------- 5.4 Estado de UI y entrada ---------- */
   const modo = "2d";                                 // solo vista 2D en planta
-  const zoomBase = () => 1.35;                       // vista inicial un poco más grande que antes (1)
+  const zoomBase = () => ESTILO.activo ? 1.0 : 1.35;                       // vista inicial un poco más grande que antes (1)
   let zoom = zoomBase();
   let avatar = sanearAvatar(leer(cfg.claveAvatar, null));
   /* ----- Sistema de vida: empieza siempre con el máximo (100) al abrir el mapa ----- */
@@ -665,7 +798,7 @@ function montar(raiz, opciones = {}) {
   raiz.innerHTML = `
     <canvas class="ee-lienzo" tabindex="0" role="application" aria-label="Mapa de la sala. Muévete con las flechas o WASD. Pulsa E para ver el espacio cercano. También puedes usar la lista de espacios."></canvas>
     <header class="ee-hud">
-      <div class="ee-marca"><p class="ee-eyebrow" data-r="zona">${esc(cfg.titulo)}</p><h1>${esc(cfg.subtitulo)}</h1></div>
+      <div class="ee-marca"><h1 data-r="zona">${esc(cfg.titulo)}</h1></div>
       <div class="ee-vida-fila">
       <div class="ee-tp" data-r="tpCaja" data-tecla="R" hidden title="Teletransporte (R)"><span class="ee-tp-num" data-r="tpNum"></span></div><div class="ee-tp" data-r="ninjaCaja" hidden title="Accesorio Ninja: te protege de un golpe cada 30 s"><span class="ee-tp-num" data-r="ninjaNum"></span></div><div class="ee-tp" data-r="raquetaCaja" data-tecla="V" hidden title="Raqueta de pádel (V): parry"><span class="ee-tp-num" data-r="raquetaNum"></span></div><div class="ee-tp" data-r="tortaCaja" data-tecla="F" hidden title="Torta de La Aglomeración (F): te cura toda la vida"><span class="ee-tp-num" data-r="tortaNum"></span></div>
       <div class="ee-vida" data-r="vidaCaja" role="group" aria-label="Vida del personaje">
@@ -792,6 +925,7 @@ function montar(raiz, opciones = {}) {
     sonidoCuerno();
     avisar("📯 ¡BWOOOOOM! +100 % de Moral por 20 segundos.");
     anunciar("Cuerno de guerra: moral aumentada.");
+    if (window.__hordaBano) window.__hordaBano();                  // en el baño: llega una horda de alumnos a ver quién fue
   }
   function sonidoCuerno() {
     const ctx = getAudioCtx(); if (!ctx) return;
@@ -874,7 +1008,7 @@ function montar(raiz, opciones = {}) {
   NPC_JP.hit = [NPC_JP.x - 1.2, NPC_JP.y - 1.2, NPC_JP.x + 1.2, NPC_JP.y + 1.2];
   NPC_JP.alHablar = () => abrirJP();
   // Mesita de la tienda "Merma de JP": aparece cuando derrotas al Centinela del patio
-  const TIENDA_MERMA = { id: "tienda-merma", nombre: "Merma de JP", etiquetaAccion: "Ver tienda", x: NPC_JP.x - 2.2, y: NPC_JP.y + 0.8 };
+  const TIENDA_MERMA = { id: "tienda-merma", nombre: "Merma de JP", etiquetaAccion: "Ver tienda", x: NPC_JP.x - 3.0, y: NPC_JP.y + 0.8 };
   TIENDA_MERMA.zona = [TIENDA_MERMA.x - 1.4, TIENDA_MERMA.y - 1.2, TIENDA_MERMA.x + 1.4, TIENDA_MERMA.y + 1.4];
   TIENDA_MERMA.ancla = [TIENDA_MERMA.x, TIENDA_MERMA.y + 1.0];
   TIENDA_MERMA.hit = [TIENDA_MERMA.x - 0.9, TIENDA_MERMA.y - 0.8, TIENDA_MERMA.x + 0.9, TIENDA_MERMA.y + 0.8];
@@ -935,6 +1069,11 @@ function montar(raiz, opciones = {}) {
     cv.className = "ee-retrato";
     cv.style.width = "142px"; cv.style.height = "142px";
     const g = cv.getContext("2d");
+    if (ap.spriteAxel && IMG_AXEL.complete && IMG_AXEL.naturalWidth) {     // Axel: busto de la botarga (cuadro del saludo)
+      const k = 5 + Math.floor(performance.now() / 300) % 4;
+      g.drawImage(IMG_AXEL, k * 400 + 80, 50, 240, 240, 0, 0, cv.width, cv.height);
+      return cv;
+    }
     if (ap.spriteJP && jpListo()) {                        // JP: busto recortado de su dibujo (cabeza y torso)
       const sw = IMG_JP.naturalWidth, sh = sw * 1.3, dw = cv.height * sw / sh;   // cabeza y torso, sin deformar
       g.drawImage(IMG_JP, 0, 0, sw, sh, (cv.width - dw) / 2, 0, dw, cv.height);
@@ -984,7 +1123,7 @@ function montar(raiz, opciones = {}) {
       Misiones.hablo(opciones.npcId);
       const base = opciones;   // copia fija: "Hablar de otra cosa" debe abrir el diálogo normal, no el de la misión
       const m = Misiones.dialogo(opciones.npcId, () => dialogoPersonaje(dlg, { ...base, sinMision: true }));
-      const lm = lineasConMayte(opciones.npcId);                         // con Mayte al lado, todos reaccionan
+      const lm = lineasConMayte(opciones.npcId);                         // con Mayrrano al lado, todos reaccionan
       if (m) opciones = { ...opciones, ...m, paginas: lm && LINEAS_CON_MAYTE[opciones.npcId] && !Misiones.completa("mayte2x1") ? [...lm, ...m.paginas] : m.paginas };
       else if (lm) opciones = { ...opciones, paginas: lm };
     }
@@ -1211,8 +1350,8 @@ function montar(raiz, opciones = {}) {
         opciones: ["Ruido de licuadora", "Lo-fi de calculadora (de Tavo)", "Audio de Hormiga gritando"] },
       { titulo: "Ponle título al video", tipo: "elegir", etiqueta: "T Título", correcta: "POR QUÉ NINTENDO ES OBJETIVAMENTE SUPERIOR",
         opciones: ["Video sin título (1)", "asdfghjk", "POR QUÉ NINTENDO ES OBJETIVAMENTE SUPERIOR"] },
-      { titulo: "Elige la miniatura", tipo: "elegir", etiqueta: "▣ Miniatura", correcta: "Gabo mamadísimo",
-        opciones: ["Pantalla negra", "Gabo mamadísimo", "Foto borrosa del techo"] },
+      { titulo: "Elige la miniatura", tipo: "elegir", etiqueta: "▣ Miniatura", correcta: "Gaby mamadísima",
+        opciones: ["Pantalla negra", "Gaby mamadísima", "Foto borrosa del techo"] },
     ];
     const barajar = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
     let paso = 0, restante = TOTAL, fin = false, ultimo = performance.now(), opcionesPaso = barajar(CLIPS.slice());
@@ -1576,6 +1715,85 @@ function montar(raiz, opciones = {}) {
     };
     abrirDlg(dlg);
     q("[data-mov]").focus();
+    anim = requestAnimationFrame(dibujar);
+  }
+
+  /* ---------- Minijuego: PING PONG (contra un alumno). Tú abajo, él arriba. Gana el primero en llegar a 5 ----------
+     Mueve la raqueta con el mouse / el dedo o con ← → (A D). El efecto depende de dónde le pegues a la pelota. */
+  function abrirPingPong({ rival = "Rival", dificultad = 1, meta = 5, titulo = "🏓 Ping pong", intro = "", alTerminar = () => {} } = {}) {
+    const dlg = el.dlgPersonaje, W = 340, H = 500, PW = 64, PH = 10, BR = 6;
+    dlg.classList.add("ee-dlg--personaje");
+    dlg.innerHTML = `<div class="ee-personaje">
+      <div class="ee-personaje-cab"><h2 id="eePersTit">${esc(titulo)}</h2><span class="ee-ed-reloj" data-marcador>0 - 0</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
+      <div class="ee-dg-cuerpo">
+        <p class="ee-ed-paso">${esc(intro || `Reta contra ${rival}. Primero en llegar a ${meta}. Mouse / dedo o ← → para moverte.`)}</p>
+        <div class="ee-cc-marco" style="display:flex;justify-content:center"><canvas class="ee-cc-lienzo" width="${W}" height="${H}" style="max-width:100%;height:auto;touch-action:none;cursor:none" aria-label="Mesa de ping pong"></canvas></div>
+        <p class="ee-juego-msj" data-msj role="status" aria-live="polite">Haz clic o pulsa Espacio para sacar.</p>
+      </div>
+    </div>`;
+    const q = s => dlg.querySelector(s), lienzo = q("canvas"), g = lienzo.getContext("2d"), msj = q("[data-msj]");
+    const mensaje = (t, cl) => { msj.textContent = t; msj.className = "ee-juego-msj " + (cl || ""); };
+    const corte = new AbortController(), sig = { signal: corte.signal };
+    let yo = W / 2, el2 = W / 2, pts = [0, 0], fin = false, saque = true, quienSaca = 0, anim = 0, tAnt = performance.now(), teclas = { l: false, r: false }, rally = 0;
+    let b = { x: W / 2, y: H - 60, vx: 0, vy: 0, z: 0 };
+    const velBase = 260 + dificultad * 40, velCpu = 170 + dificultad * 70, errorCpu = Math.max(4, 30 - dificultad * 7);
+    const colocar = () => { saque = true; rally = 0; b = quienSaca === 0 ? { x: yo, y: H - 46, vx: 0, vy: 0 } : { x: el2, y: 46, vx: 0, vy: 0 };
+      mensaje(quienSaca === 0 ? "Tu saque: clic o Espacio." : `Saca ${rival}…`); if (quienSaca === 1) setTimeout(() => { if (saque && !fin) sacar(); }, 900); };
+    const sacar = () => { if (!saque || fin) return; saque = false; const dir = quienSaca === 0 ? -1 : 1; b.vy = dir * velBase; b.vx = (Math.random() - 0.5) * 160; mensaje(""); };
+    const punto = gano => { pts[gano]++; q("[data-marcador]").textContent = `${pts[0]} - ${pts[1]}`; quienSaca = gano === 0 ? 1 : 0;
+      if (pts[gano] >= meta) { fin = true; const ok = gano === 0; mensaje(ok ? `¡Le ganaste a ${rival}! ${pts[0]} - ${pts[1]}` : `${rival} te ganó ${pts[1]} - ${pts[0]}.`, ok ? "ee-juego-msj--ok" : "ee-juego-msj--fallo");
+        setTimeout(() => { if (!dlg.open) return; corte.abort(); cancelAnimationFrame(anim); alTerminar(ok, pts.slice()); }, 1600); return; }
+      mensaje(gano === 0 ? "¡Punto para ti!" : `Punto para ${rival}.`, gano === 0 ? "ee-juego-msj--ok" : "ee-juego-msj--fallo"); setTimeout(() => { if (!fin) colocar(); }, 700); };
+    const xDe = ev => { const r = lienzo.getBoundingClientRect(); return (ev.clientX - r.left) / r.width * W; };
+    lienzo.addEventListener("pointermove", ev => { yo = Math.max(PW / 2, Math.min(W - PW / 2, xDe(ev))); }, sig);
+    lienzo.addEventListener("pointerdown", ev => { yo = Math.max(PW / 2, Math.min(W - PW / 2, xDe(ev))); if (quienSaca === 0) sacar(); }, sig);
+    dlg.addEventListener("keydown", ev => { const k = ev.key;
+      if (k === "ArrowLeft" || k === "a" || k === "A") { teclas.l = true; ev.preventDefault(); ev.stopPropagation(); }
+      if (k === "ArrowRight" || k === "d" || k === "D") { teclas.r = true; ev.preventDefault(); ev.stopPropagation(); }
+      if (k === " " || k === "Enter") { ev.preventDefault(); ev.stopPropagation(); if (quienSaca === 0) sacar(); } }, sig);
+    dlg.addEventListener("keyup", ev => { const k = ev.key; if (k === "ArrowLeft" || k === "a" || k === "A") teclas.l = false; if (k === "ArrowRight" || k === "d" || k === "D") teclas.r = false; }, sig);
+    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    const golpe = (yPala, xPala, haciaArriba) => {                                  // rebote en una raqueta: el ángulo depende de dónde pegó
+      const off = (b.x - xPala) / (PW / 2); rally++;
+      const v = Math.min(620, Math.hypot(b.vx, b.vy) * 1.06 + 8);
+      const ang = off * 1.0; b.vx = Math.sin(ang) * v; b.vy = (haciaArriba ? -1 : 1) * Math.cos(ang) * v; b.y = yPala + (haciaArriba ? -BR - 1 : BR + 1);
+      sonido(haciaArriba ? 880 : 660);
+    };
+    let actx = null; const sonido = f => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), v = actx.createGain();
+      o.type = "square"; o.frequency.value = f; v.gain.setValueAtTime(0.06 * (typeof volEfectosMapa === "function" ? volEfectosMapa() : 1), actx.currentTime); v.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.08);
+      o.connect(v).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.09); } catch (e) {} };
+    const dibujar = ahora => {
+      if (!dlg.open) return;
+      const dt = Math.min(0.033, (ahora - tAnt) / 1000); tAnt = ahora;
+      if (teclas.l) yo = Math.max(PW / 2, yo - 380 * dt); if (teclas.r) yo = Math.min(W - PW / 2, yo + 380 * dt);
+      // la compu sigue la pelota (con su chiste de error)
+      const meta2 = (b.vy < 0 ? b.x + Math.sin(ahora / 300) * errorCpu : W / 2);
+      el2 += Math.max(-velCpu * dt, Math.min(velCpu * dt, meta2 - el2)); el2 = Math.max(PW / 2, Math.min(W - PW / 2, el2));
+      if (saque) { b.x = quienSaca === 0 ? yo : el2; }
+      else if (!fin) {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx); } if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx); }
+        const yYo = H - 34, yEl = 34;
+        if (b.vy > 0 && b.y + BR >= yYo - PH / 2 && b.y < yYo + PH && Math.abs(b.x - yo) <= PW / 2 + BR) golpe(yYo - PH / 2, yo, true);
+        if (b.vy < 0 && b.y - BR <= yEl + PH / 2 && b.y > yEl - PH && Math.abs(b.x - el2) <= PW / 2 + BR) golpe(yEl + PH / 2, el2, false);
+        if (b.y > H + 10) punto(1); else if (b.y < -10) punto(0);
+      }
+      // mesa
+      g.fillStyle = "#0f172a"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#1d6fb8"; g.fillRect(14, 20, W - 28, H - 40); g.strokeStyle = "#f8fafc"; g.lineWidth = 3; g.strokeRect(14, 20, W - 28, H - 40);
+      g.lineWidth = 1.5; g.beginPath(); g.moveTo(W / 2, 20); g.lineTo(W / 2, H - 20); g.stroke();
+      g.fillStyle = "#e5e7eb"; g.fillRect(4, H / 2 - 3, W - 8, 6); g.fillStyle = "#111827"; g.fillRect(0, H / 2 - 5, 6, 10); g.fillRect(W - 6, H / 2 - 5, 6, 10);
+      g.font = "800 13px system-ui"; g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,.55)"; g.fillText(rival, W / 2, 14); g.fillText("Tú", W / 2, H - 6);
+      // raquetas
+      [[el2, 34, "#111827"], [yo, H - 34, "#b91c1c"]].forEach(([x, y, col]) => { g.fillStyle = col; g.beginPath(); if (g.roundRect) g.roundRect(x - PW / 2, y - PH / 2, PW, PH, 5); else g.rect(x - PW / 2, y - PH / 2, PW, PH); g.fill();
+        g.strokeStyle = "#f8fafc"; g.lineWidth = 1.5; g.stroke(); });
+      // pelota (con sombrita)
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(b.x + 3, b.y + 5, BR, BR * 0.6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fff7ed"; g.beginPath(); g.arc(b.x, b.y, BR, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#f97316"; g.lineWidth = 1.5; g.stroke();
+      if (rally >= 6) { g.fillStyle = "#facc15"; g.font = "900 14px system-ui"; g.fillText(`¡Rally de ${rally}!`, W / 2, H / 2 - 14); }
+      anim = requestAnimationFrame(dibujar);
+    };
+    abrirDlg(dlg); lienzo.focus && lienzo.focus(); colocar();
     anim = requestAnimationFrame(dibujar);
   }
 
@@ -2313,7 +2531,7 @@ function montar(raiz, opciones = {}) {
     vuelta.searchParams.set("jpx", jug.x.toFixed(2)); vuelta.searchParams.set("jpy", jug.y.toFixed(2));   // tu lugar viaja en el enlace de regreso
     destino.searchParams.set("volver", vuelta.href);
     try { destino.searchParams.set("av", JSON.stringify(avatar)); if (armaId) destino.searchParams.set("arma", armaId); } catch (e) {}   // el mismo personaje del mapa (y su arma)
-    try {                                                            // ►► tus ACCESORIOS y la TORTA de Mayte viajan a la pelea (la comida no: en la pelea de JP no cura)
+    try {                                                            // ►► tus ACCESORIOS y la TORTA de Mayrrano viajan a la pelea (la comida no: en la pelea de JP no cura)
       if (accesorios.equipados.length) destino.searchParams.set("acc", accesorios.equipados.join(","));
       if (tieneTorta()) destino.searchParams.set("torta", String(Math.max(0, Math.round(tortaListaEn - performance.now()))));
     } catch (e) {}
@@ -2618,28 +2836,99 @@ function montar(raiz, opciones = {}) {
       paginas: NPC_GYM.dialogo,
     });
   }
-  function abrirMerma() {
-    const dlg = el.dlgNPC;
-    const fila = id => {
+  // Tienda de JP: JP animado detrás del mostrador (catálogo estilo pixel). Cuadros de la hoja: 0 sonrisita, 1 saluda,
+  // 2 señala, 3 señala emocionado, 4 emocionado, 5 saluda al otro lado, 6 puño (no se puede), 7 tranqui.
+  const IMG_JP_TIENDA = new Image(); IMG_JP_TIENDA.src = "data:image/webp;base64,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";
+  const JPT = { W: 310, H: 163, modo: "abre", desde: 0, hasta: 0, sel: null, txt: "" };
+  const FRASES_MERMA = {
+    pantalones: "Esos pantalones me los encontré en el gym. Corres más rápido, no preguntes por qué.",
+    sticker: "Sticker con caca mía. Edición limitada… literal.",
+    mascara: "Máscara de Enderman. Te teletransportas. No mires a nadie a los ojos.",
+    modem: "Un modem FiberHome HG6145F. Alguien lo anda buscando, bro.",
+    correaVerity: "La correa de Verity. Ella pega el triple, tú la mitad. Trato justo.",
+    guantes: "Guantes del Coach. Pegas más… pero también te pegan más." };
+  function comprarMerma(id) {                                  // regresa { ok, motivo }
+    const pr = PRECIO_ACC[id], ya = accesorios.obtenidos.includes(id) || inventario.misiones.includes(id);
+    if (ya) return { ok: false, motivo: "ya" };
+    if (pr) { const rev = revisarPrecio(pr); if (!rev.ok) return { ok: false, motivo: rev.falta };
+      if (pr.dinero) { saldo -= pr.dinero; guardarSaldo(); }
+      if (pr.item) { entregarObj(pr.item); avisar(`Le diste a JP: ${nombreObj(pr.item)}.`); } }
+    if (ACCESORIOS_TIENDA[id] && !accesorios.obtenidos.includes(id)) { accesorios.obtenidos.push(id); guardarAccesorios(); avisar(`Obtuviste: ${ACCESORIOS_TIENDA[id].nombre}.`); }
+    else if (ITEMS_MISION[id] && !inventario.misiones.includes(id)) { inventario.misiones.push(id); guardarInventario(); avisar(`Guardaste en el inventario: ${ITEMS_MISION[id].nombre}.`); }
+    return { ok: true };
+  }
+  function abrirMerma(reaccion = null) {
+    const dlg = el.dlgNPC, IDS = ["pantalones", "sticker", "mascara", "modem", "correaVerity", "guantes"];
+    if (!document.getElementById("estiloMerma2")) { const st = document.createElement("style"); st.id = "estiloMerma2"; st.textContent = `
+      .ee-merma-dlg{background:linear-gradient(160deg,#4c1d95,#2e1065 60%,#1e1b4b)!important;border:3px solid #1a1026!important;box-shadow:0 0 0 3px #c084fc,0 24px 60px rgba(0,0,0,.6)!important;padding:14px!important;width:min(680px,96vw)!important}
+      .mt-cab{display:grid;grid-template-columns:300px 1fr;align-items:end;gap:8px;position:relative}
+      .mt-jp{width:300px;height:158px;image-rendering:pixelated;display:block;margin-bottom:-6px;position:relative;z-index:2;cursor:pointer}
+      .mt-der{display:flex;flex-direction:column;gap:8px;align-items:stretch;padding-bottom:10px}
+      .mt-caja{background:#fffdf8;border:3px solid #1a1026;border-radius:10px;box-shadow:0 4px 0 #1a1026;color:#1a1026;font-family:system-ui,sans-serif}
+      .mt-titulo{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font:900 22px system-ui;letter-spacing:.5px}
+      .mt-titulo button{background:#1a1026;color:#fff;border:0;border-radius:7px;width:30px;height:30px;font-size:18px;cursor:pointer}
+      .mt-globo{position:relative;padding:8px 12px;font:700 13px system-ui;min-height:44px;background:#fff}
+      .mt-globo:before{content:"";position:absolute;left:-12px;bottom:14px;border:6px solid transparent;border-right:8px solid #1a1026}
+      .mt-saldo{font:800 12px system-ui;color:#f5d0fe;text-align:right}
+      .mt-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1}
+      .mt-fila{display:grid;grid-template-columns:150px 1fr 110px;background:#fffdf8;border:3px solid #1a1026;border-radius:10px;box-shadow:0 4px 0 #1a1026;overflow:hidden;cursor:pointer;transition:transform .08s}
+      .mt-fila:hover,.mt-fila.sel{transform:translateY(-2px);box-shadow:0 6px 0 #7c3aed;border-color:#7c3aed}
+      .mt-fila > div{padding:8px 10px;color:#1a1026}
+      .mt-item{font:900 13px system-ui;border-right:3px solid #1a1026;display:flex;align-items:center}
+      .mt-desc{font:600 12px system-ui;border-right:3px solid #1a1026}
+      .mt-desc small{display:block;margin-top:4px;font-weight:800;color:#7c3aed}
+      .mt-comp{display:flex;flex-direction:column;padding:0!important}
+      .mt-comp span{font:900 11px system-ui;text-align:center;padding:4px 0;border-bottom:3px solid #1a1026}
+      .mt-comp button{flex:1;border:0;font:900 14px system-ui;cursor:pointer;background:#a855f7;color:#fff}
+      .mt-comp button.no{background:#e5e1ea;color:#6b6475}
+      .mt-comp button.ya{background:#dcfce7;color:#166534}
+      .mt-pie{display:flex;justify-content:flex-end;margin-top:10px}
+      .mt-pie button{background:#fffdf8;border:3px solid #1a1026;border-radius:9px;box-shadow:0 3px 0 #1a1026;padding:6px 18px;font:900 14px system-ui;cursor:pointer;color:#1a1026}`;
+      document.head.appendChild(st); }
+    const filaHTML = id => {
       const esAcc = !!ACCESORIOS_TIENDA[id], info = esAcc ? ACCESORIOS_TIENDA[id] : ITEMS_MISION[id];
-      const tiene = esAcc ? accesorios.obtenidos.includes(id) : inventario.misiones.includes(id);
-      const pr = PRECIO_ACC[id], rev = tiene ? { ok: true } : revisarPrecio(pr);
-      const texto = tiene ? "Ya lo tienes" : !rev.ok ? "Bloqueado" : pr && pr.dinero ? `Comprar $${pr.dinero}` : "Obtener";
-      return `<li class="ee-arma-op"><div><b>${esc(info.nombre)}</b><br><span class="ee-nota">${esc(info.desc)}</span>${tiene ? "" : `<br><span class="ee-precio${rev.ok ? "" : " ee-precio--falta"}">${esc(etiquetaPrecio(pr))}${rev.ok || (pr && pr.item) ? "" : " · " + esc(rev.falta)}</span>`}</div>
-        <button type="button" class="ee-btn ee-btn--chico${tiene || !rev.ok ? " ee-btn--sec" : ""}" data-a="obtenerAcc" data-id="${id}" ${tiene || !rev.ok ? "disabled" : ""}>${texto}</button></li>`;
+      const tiene = esAcc ? accesorios.obtenidos.includes(id) : inventario.misiones.includes(id), pr = PRECIO_ACC[id], rev = tiene ? { ok: true } : revisarPrecio(pr);
+      const estado = tiene ? "✓ Tuyo" : pr && pr.dinero ? `$${pr.dinero}` : pr && pr.item ? "Trueque" : "Gratis";
+      return `<li class="mt-fila${JPT.sel === id ? " sel" : ""}" data-mt="${id}">
+        <div class="mt-item">${esc(info.nombre)}</div>
+        <div class="mt-desc">${esc(info.desc)}${tiene ? "" : `<small>${esc(etiquetaPrecio(pr))}</small>`}</div>
+        <div class="mt-comp"><span>${estado}</span><button type="button" data-mtc="${id}" class="${tiene ? "ya" : rev.ok ? "" : "no"}">${tiene ? "Ya" : rev.ok ? "Comprar" : "no"}</button></div></li>`;
     };
-    const placeholders = [5].map(i => `
-      <li class="ee-arma-op">
-        <div><b>Accesorio ${i}</b><br><span class="ee-nota">Placeholder: aquí irá el diseño del accesorio.</span></div>
-        <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" disabled>Próximamente</button>
-      </li>`).join("");
-    dlg.innerHTML = `<div class="ee-dlg-caja">
-      <div class="ee-dlg-cab"><h2 id="eeNpcTit">${esc(TIENDA_MERMA.nombre)}</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
-      <p class="ee-nota">La mesita de JP. Algunos accesorios se pagan y otros solo te los da si le traes algo especial. Equípalos desde "Personaje". Tu saldo: <b>$${saldo}</b></p>
-      <ul class="ee-arma-lista">${fila("pantalones")}${fila("sticker")}${fila("mascara")}${fila("modem")}${fila("correaVerity")}${fila("guantes")}</ul>
-      <div class="ee-fila-botones"><button type="button" class="ee-btn" data-a="cerrarDlg">Cerrar</button></div>
-    </div>`;
-    abrirDlg(dlg);
+    if (!dlg.open) { JPT.modo = "abre"; JPT.desde = performance.now(); JPT.hasta = JPT.desde + 1500; JPT.sel = null; JPT.txt = "¡Qué onda! Pásale a ver la merma. Todo original… casi."; }
+    if (reaccion) Object.assign(JPT, reaccion, { desde: performance.now(), hasta: performance.now() + 2200 });
+    dlg.classList.add("ee-merma-dlg");
+    dlg.innerHTML = `<div class="mt-cab"><canvas class="mt-jp" width="${JPT.W}" height="${JPT.H}" aria-label="JP"></canvas>
+        <div class="mt-der"><div class="mt-caja mt-titulo"><span id="eeNpcTit">Catálogo</span><button type="button" data-a="cerrarDlg" aria-label="Cerrar">×</button></div>
+          <div class="mt-caja mt-globo" data-mtg>${esc(JPT.txt)}</div><div class="mt-saldo">Tu saldo: $${saldo}</div></div></div>
+      <ul class="mt-lista">${IDS.map(filaHTML).join("")}</ul>
+      <div class="mt-pie"><button type="button" data-a="cerrarDlg">Cerrar</button></div>`;
+    const cv = dlg.querySelector(".mt-jp"), g2 = cv.getContext("2d"), globo = dlg.querySelector("[data-mtg]");
+    const decir = (txt, modo, ms = 2200) => { JPT.txt = txt; globo.textContent = txt; JPT.modo = modo; JPT.desde = performance.now(); JPT.hasta = JPT.desde + ms; };
+    dlg.querySelectorAll("[data-mt]").forEach(li => {
+      const id = li.dataset.mt;
+      li.addEventListener("mouseenter", () => { if (JPT.modo === "si" || JPT.modo === "no") return; JPT.sel = id; decir(FRASES_MERMA[id] || "Ese está bueno.", "senala", 1e9); });
+      li.addEventListener("click", ev => { if (ev.target.closest("[data-mtc]")) return; dlg.querySelectorAll(".mt-fila").forEach(f => f.classList.toggle("sel", f === li)); JPT.sel = id; decir(FRASES_MERMA[id] || "Ese está bueno.", "senala", 1e9); });
+    });
+    dlg.querySelectorAll("[data-mtc]").forEach(bt => bt.addEventListener("click", ev => { ev.stopPropagation(); const id = bt.dataset.mtc, r = comprarMerma(id); JPT.sel = id;
+      if (r.ok) abrirMerma({ modo: "si", txt: "¡Buena elección, bro! Ya es tuyo. Equípalo desde «Personaje»." });
+      else if (r.motivo === "ya") decir("Ese ya lo tienes, bro. ¿Quieres otro? No hay.", "saluda");
+      else decir(`Nel. ${r.motivo}. Vuelve cuando lo tengas.`, "no"); }));
+    cv.addEventListener("click", () => decir(["¡Ey! No me piques.", "Todo es original. Bueno… casi todo.", "¿Vas a comprar o nomás vienes a verme?", "JP Merma: calidad garantizada (no hay garantía)."][Math.floor(Math.random() * 4)], "saluda"));
+    const SEC = { abre: [1, 5], senala: [2, 3], si: [3, 4], no: [6, 6], saluda: [1, 5] };
+    const anim = () => {
+      if (!dlg.open || !dlg.contains(cv)) return;
+      const ahora = performance.now();
+      if (JPT.modo !== "idle" && ahora > JPT.hasta) { JPT.modo = "idle"; if (!JPT.sel) { /* se queda con su sonrisita */ } }
+      let k;
+      if (JPT.modo === "idle") { const t = (ahora / 1000) % 4.2; k = t < 3.2 ? 0 : 7; }
+      else { const s = SEC[JPT.modo] || [0], vel = JPT.modo === "si" ? 160 : JPT.modo === "senala" ? 520 : 300; k = s[Math.floor((ahora - JPT.desde) / vel) % s.length]; }
+      const bob = JPT.modo === "si" ? Math.abs(Math.sin(ahora / 90)) * 5 : JPT.modo === "no" ? Math.sin(ahora / 40) * 2 : Math.sin(ahora / 600) * 1.5;
+      g2.clearRect(0, 0, cv.width, cv.height);
+      if (IMG_JP_TIENDA.complete && IMG_JP_TIENDA.naturalWidth) g2.drawImage(IMG_JP_TIENDA, k * JPT.W, 0, JPT.W, JPT.H, JPT.modo === "no" ? bob : 0, JPT.modo === "si" ? -bob : bob, JPT.W, JPT.H);
+      requestAnimationFrame(anim);
+    };
+    if (!dlg.open) { abrirDlg(dlg); dlg.addEventListener("close", () => dlg.classList.remove("ee-merma-dlg"), { once: true }); }
+    requestAnimationFrame(anim);
   }
   function disparar() {
     if (!armaActual) { avisar("Primero elige un arma con el encargado de objetos perdidos."); return; }
@@ -2702,7 +2991,7 @@ function montar(raiz, opciones = {}) {
   function aplicarVolumen() {
     if (sfxGain) sfxGain.gain.value = volumen.sfx;
     if (musicaJefe) musicaJefe.volume = volumen.musica;
-    if (audioUltra) audioUltra.volume = acotar(0.85 * volumen.sfx, 0, 1);
+    if (audioUltra) audioUltra.volume = acotar(0.35 * volumen.sfx, 0, 1);
   }
   /* ---- Baños: cada intento suena a pedo; 10 % de probabilidad de tirar una popocita ---- */
   const CLAVE_POPO = "espacio.popos.v1";
@@ -2754,9 +3043,9 @@ function montar(raiz, opciones = {}) {
       const osc = ctx.createOscillator(); osc.type = "sawtooth";
       osc.frequency.setValueAtTime(1900, ahora);
       osc.frequency.exponentialRampToValueAtTime(220, ahora + 0.18);
-      const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 2600;
+      const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 1400;
       const ganancia = ctx.createGain();
-      ganancia.gain.setValueAtTime(0.3, ahora); ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.2);
+      ganancia.gain.setValueAtTime(0.07, ahora); ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.2);   // (más bajito)
       osc.connect(filtro); filtro.connect(ganancia); ganancia.connect(salidaSfx(ctx));
       osc.start(ahora); osc.stop(ahora + 0.2);
       return;
@@ -2789,9 +3078,9 @@ function montar(raiz, opciones = {}) {
     const lfo = ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.setValueAtTime(14, ahora);
     const lfoGan = ctx.createGain(); lfoGan.gain.setValueAtTime(40, ahora);
     lfo.connect(lfoGan); lfoGan.connect(osc.frequency);
-    const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 2200;
+    const filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 1100;
     const ganancia = ctx.createGain();
-    ganancia.gain.setValueAtTime(0, ahora); ganancia.gain.linearRampToValueAtTime(0.22, ahora + 0.06);
+    ganancia.gain.setValueAtTime(0, ahora); ganancia.gain.linearRampToValueAtTime(0.05, ahora + 0.06);   // zumbido del rayo cargado (más bajito)
     osc.connect(filtro); filtro.connect(ganancia); ganancia.connect(salidaSfx(ctx));
     osc.start(ahora); lfo.start(ahora);
     nodoCarga = { osc, lfo, ganancia, ctx };
@@ -2863,7 +3152,7 @@ function montar(raiz, opciones = {}) {
     try {
       if (audioUltra) { audioUltra.pause(); }
       audioUltra = new Audio(AUDIO_RAYO_P);
-      audioUltra.volume = acotar(0.85 * volumen.sfx, 0, 1);
+      audioUltra.volume = acotar(0.35 * volumen.sfx, 0, 1);
       audioUltra.play().catch(() => {});
     } catch (e) { /* si el navegador bloquea el audio, el rayo sigue funcionando igual */ }
     avisar(`¡Rayo de energía al máximo! Pulsa ${window.mandoTexto?.("A") || "ESPACIO"} justo cuando las barras toquen la línea.`);
@@ -3219,7 +3508,7 @@ function montar(raiz, opciones = {}) {
       return;
     }
     if (en.esColiseo) return;
-    if (en.esMario) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; limpiarMario(); avisar("¡Mario cae de rodillas!"); } return; }
+    if (en.esMario) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; limpiarMario(); avisar("¡Luigi cae de rodillas!"); } return; }
     if (en.esJPJefe) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; avisosJP = []; proyJP = []; trastosJP = []; erroresJP = []; segurosJP = []; pantallaAzul = 0;
       avisar("JP cae sentado en una de las sillas."); } return; }
     if (en.esLiderHV) { if (!en.caido) { en.caido = ahora; en.hp = 0; en.radio = 0.001; en.estado = "caido"; avisar(`¡${en.nombreJefe.split(" ·")[0]} cae!`); temblorEvento = Math.max(temblorEvento, 10); } return; }
@@ -3376,32 +3665,55 @@ function montar(raiz, opciones = {}) {
     const cs = typeof col === "string" ? { top: tono(col, 1.14), borde: tono(col, 0.52) } : col;
     const prev = c.globalAlpha; c.globalAlpha = prev * (o.alfa ?? 1);
     const [x0, y0] = P(x, y), [x1, y1] = P(x + w, y + d);
+    if (ESTILO.activo && Math.min(w, d) <= 0.25 && h >= 1) {           // paredes delgadas: muro grueso color tierra con orillas oscuras
+      const horiz = x1 - x0 >= y1 - y0, t = Math.max(8, Math.min(x1 - x0, y1 - y0)), vidrio = typeof col !== "string" && String(cs.top).startsWith("rgba");
+      const ax = horiz ? x0 : (x0 + x1) / 2 - t / 2, ay = horiz ? (y0 + y1) / 2 - t / 2 : y0, aw = horiz ? x1 - x0 : t, ah = horiz ? t : y1 - y0;
+      c.fillStyle = vidrio ? "rgba(154,133,115,.55)" : ESTILO.pared; c.fillRect(ax, ay, aw, ah);
+      c.fillStyle = "rgba(255,255,255,.18)"; if (horiz) c.fillRect(ax, ay, aw, 2); else c.fillRect(ax, ay, 2, ah);
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.beginPath();
+      if (horiz) { c.moveTo(ax, ay); c.lineTo(ax + aw, ay); c.moveTo(ax, ay + ah); c.lineTo(ax + aw, ay + ah); }
+      else { c.moveTo(ax, ay); c.lineTo(ax, ay + ah); c.moveTo(ax + aw, ay); c.lineTo(ax + aw, ay + ah); }
+      c.stroke();
+    } else if (ESTILO.activo) {
+      if (h > 0.25 && !o.sinSombra) { c.fillStyle = ESTILO.sombra; c.fillRect(x0 + S2 * 0.08, y0 + S2 * 0.12, x1 - x0, y1 - y0); }
+      c.fillStyle = cs.top; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+      c.fillStyle = "rgba(255,255,255,.14)"; c.fillRect(x0, y0, x1 - x0, Math.min(4, (y1 - y0) * 0.25));
+      c.strokeStyle = ESTILO.linea; c.lineWidth = ESTILO.grosor; c.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    } else {
     c.fillStyle = cs.top; c.fillRect(x0, y0, x1 - x0, y1 - y0);
     c.strokeStyle = cs.borde; c.lineWidth = 1; c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+    }
     c.globalAlpha = prev;
   }
   function cil(cx, cy, r, z0, h, col, o = {}) {
     const cs = typeof col === "string" ? { top: tono(col, 1.14), borde: tono(col, 0.52) } : col;
     const prev = c.globalAlpha; c.globalAlpha = prev * (o.alfa ?? 1);
     const [x, y] = P(cx, cy);
-    c.beginPath(); c.arc(x, y, r * S2, 0, TAU); c.fillStyle = cs.top; c.fill(); c.strokeStyle = cs.borde; c.lineWidth = 1; c.stroke();
+    if (ESTILO.activo && h > 0.25) { c.beginPath(); c.arc(x + S2 * 0.08, y + S2 * 0.12, r * S2, 0, TAU); c.fillStyle = ESTILO.sombra; c.fill(); }
+    c.beginPath(); c.arc(x, y, r * S2, 0, TAU); c.fillStyle = cs.top; c.fill();
+    if (ESTILO.activo) { c.save(); c.clip(); c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.arc(x - r * S2 * 0.25, y - r * S2 * 0.3, r * S2 * 0.7, 0, TAU); c.fill(); c.restore();
+      c.beginPath(); c.arc(x, y, r * S2, 0, TAU); c.strokeStyle = ESTILO.linea; c.lineWidth = ESTILO.grosor; } else { c.strokeStyle = cs.borde; c.lineWidth = 1; }
+    c.stroke();
     c.globalAlpha = prev;
   }
   function esfera(cx, cy, z, r, col) {
     const [x, y] = P(cx, cy), pr = r * S2;
     const gr = c.createRadialGradient(x - pr * 0.3, y - pr * 0.35, pr * 0.1, x, y, pr);
     gr.addColorStop(0, tono(col, 1.35)); gr.addColorStop(1, tono(col, 0.74));
+    if (ESTILO.activo) { c.beginPath(); c.arc(x + S2 * 0.08, y + S2 * 0.12, pr, 0, TAU); c.fillStyle = ESTILO.sombra; c.fill(); }
     c.beginPath(); c.arc(x, y, pr, 0, TAU); c.fillStyle = gr; c.fill();
+    if (ESTILO.activo) { c.strokeStyle = ESTILO.linea; c.lineWidth = ESTILO.grosor; c.stroke(); }
   }
   function discoPiso(cx, cy, r, fill, stroke, lw = 1.5) {
     const pts = []; for (let i = 0; i < 40; i++) pts.push(P(cx + Math.cos(i / 40 * TAU) * r, cy + Math.sin(i / 40 * TAU) * r));
     poli(pts, fill, stroke, lw);
   }
-  function rectPiso(x, y, w, d, fill, stroke, lw = 1.5) { poli([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], fill, stroke, lw); }
+  function rectPiso(x, y, w, d, fill, stroke, lw = 1.5) { if (ESTILO.activo && typeof fill === "string" && COLOR_A_PISO[fill]) fill = patronPiso(COLOR_A_PISO[fill], c) || fill; poli([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], fill, stroke, lw); }
   /* ---------- 5.7 Construcción del mundo ---------- */
   // Piso con textura (cfg.texturas). Mientras la imagen no cargue (o si falta) se pinta el color de respaldo
   const texturas = {};
   function textura(nombre, respaldo) {
+    if (ESTILO.activo) { const proc = { cuarzo: "marmol", cuarzoOscuro: "marmolOscuro", asfalto: "asfalto", concreto: "concreto" }[nombre]; if (proc) return patronPiso(proc, c); if (nombre === "madera") return patronMadera(c); }
     const def = cfg.texturas && cfg.texturas[nombre];
     if (!def) return respaldo;
     let t = texturas[nombre];
@@ -3419,7 +3731,8 @@ function montar(raiz, opciones = {}) {
     }
     return t.patron || respaldo;
   }
-  const solidos = [], estaticos = [], decals = [];
+  const solidos = [], estaticos = [], decals = [], HOOKS_DYN = [];
+  let EXPLANADA_OCUPADA = false; const SOLIDOS_EXPLANADA = [], SOLIDOS_EVENTO = [];   // eventos de Hora Simen: quitan la tele / el ping pong   // HOOKS_DYN: cosas que se mueven y se agregan cada cuadro
   const dentro = {};                                  // id de cuarto -> jugador dentro
   const agregar = (cx, cy, h, fn, extra = {}) => estaticos.push(Object.assign({ k: cx + cy, h, fn, cy }, extra));
   /* ===================================================================================
@@ -3452,13 +3765,13 @@ function montar(raiz, opciones = {}) {
     mascara: { nombre: "Máscara de Enderman", desc: "Pulsa R para teletransportarte hacia el mouse (cada 20 s)." },
     mascaraPopo: { nombre: "Máscara de Enderman manchada de popó", desc: "Pulsa R: puedes hacer 2 teletransportes seguidos (cada uno se recarga en 20 s).", donde: "Derrota a JP en la barbería." },
     cuerno: { nombre: "Cuerno de guerra", desc: "Pulsa C para tocarlo: +100 % de Moral por 20 s (hasta 200 %, te curas el doble de rápido). Recarga: 40 s." },
-    ninja: { nombre: "Accesorio Ninja del CAPI", desc: "Cada 20 s te protege de UN ataque: si te pegan no te quita vida y quedas invulnerable 1 s.", donde: "Estaba en el Tesla del CAPI… después de que Mayte lo aplastó." },
+    ninja: { nombre: "Accesorio Ninja del CAPI", desc: "Cada 20 s te protege de UN ataque: si te pegan no te quita vida y quedas invulnerable 1 s.", donde: "Estaba en el Tesla del CAPI… después de que Mayrrano lo aplastó." },
     raqueta: { nombre: "Raqueta de pádel", desc: "Pulsa V para hacer parry a CUALQUIER ataque (no te hace daño). Recarga: 30 s.", donde: "Alguien la dejó en el baño de la derecha (primer piso)." },
     tinte: { nombre: "Tinte de cabello", desc: "Te sube la defensa: recibes 20 % menos daño.", donde: "Te lo da Hormiga al terminar su misión." },
     verity: { nombre: "Accesorio Verity", desc: "Verity te ayuda: a veces dispara balitas a los enemigos (30 de daño cada una).", donde: "Derrota a la Aglomeración en el Coliseo." },
-    sueter: { nombre: "Suéter de Tecmilenio", desc: "Te sube la defensa: recibes 15 % menos daño.", donde: "Se vende en el OXXO." },
+    sueter: { nombre: "Suéter de TETAS DEL MILENIO", desc: "Te sube la defensa: recibes 15 % menos daño.", donde: "Se vende en el Loxo." },
     meados: { nombre: "Pantalones perdidos meados", desc: "Caminas y corres 50 % más rápido.", donde: "Derrota a JP en la barbería." },
-    boletos: { nombre: "Boletos de Victormierdivil", desc: "Caminas y corres 87 % más LENTO. ¿Para qué te los pones?", donde: "Derrota a la Aglomeración de Mayte y Don Carlos." },
+    boletos: { nombre: "Boletos de Victormierdivil", desc: "Caminas y corres 87 % más LENTO. ¿Para qué te los pones?", donde: "Derrota a la Aglomeración de Mayrrano y Don Carlos." },
     correaVerity: { nombre: "Correa de Verity", desc: "Verity hace el TRIPLE de daño… pero tú haces 50 % menos.", donde: "Se vende en la Merma de JP (patio)." },
     guantes: { nombre: "Guantes del Coach", desc: "Haces 15 % MÁS daño… pero recibes 15 % más daño (menos defensa).", donde: "Se vende en la Merma de JP (patio)." },
     papitas: { nombre: "Papitas y juguito", desc: "Te curas solo 30 % más rápido (regeneración).", donde: "Termina la misión de Don Carlos (el Cupón 2x1)." },
@@ -3468,19 +3781,19 @@ function montar(raiz, opciones = {}) {
   const ACC_EFECTO = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
   // Objetos de misiones: no se equipan, se guardan en el inventario
   const ITEMS_MISION = {
-    "paquete-hv": { nombre: "Paquete confidencial 📦", desc: "«PAQUETE CONFIDENCIAL · No abrir». Destinatario: F. / Hora Vive. Contenido desconocido." },
-    "tarjeta-hv": { nombre: "Tarjeta de contacto de Hora Vive", desc: "Una tarjeta negra con dos letras: HV. Atrás, escrito a mano: «De parte de F.». Hora Vive te reconoce como alguien de confianza." },
+    "paquete-hv": { nombre: "Paquete confidencial 📦", desc: "«PAQUETE CONFIDENCIAL · No abrir». Destinatario: F. / Hora Simen. Contenido desconocido." },
+    "tarjeta-hv": { nombre: "Tarjeta de contacto de Hora Simen", desc: "Una tarjeta negra con dos letras: HS. Atrás, escrito a mano: «De parte de F.». Hora Simen te reconoce como alguien de confianza." },
     "ropa-podrida": { nombre: "Ropa podrida 👕", desc: "Huele peor de lo que parece. Nadie sabe cuánto tiempo lleva sin lavarse. (Objeto común)" },
-    "seguro-carro": { nombre: "Seguro de carro 📄", desc: "Documento del vehículo que Mario perdió en el accidente. Enséñaselo a Mario. (Objeto especial)" },
-    "trozos-carro": { nombre: "Trozos de carro roto 🔩", desc: "Pedazos del antiguo automóvil de Mario. Todavía huelen a gasolina. Podrían servir para fabricar algo. (Material)" },
-    "miados-paciente": { nombre: "Miados de un paciente 🧪", desc: "Una muestra médica que Mario llevaba consigo por alguna razón. No preguntes. (Objeto extraño)" },
-    "libro-cuentas": { nombre: "Cuaderno de Franc 📒", desc: "Nombres de alumnos de primero, cantidades y fechas. Columnas «M.B.» y «HV». Al final: «Erick firma, nadie lee.»" },
-    "tarjeta-hv-adentro": { nombre: "Tarjeta de Hora Vive (de las de adentro)", desc: "Ya eres de los nuestros. Acceso a la sala de los líderes. Último encargo de Franc: vigilar a Erick." },
+    "seguro-carro": { nombre: "Seguro de carro 📄", desc: "Documento del vehículo que Luigi perdió en el accidente. Enséñaselo a Luigi. (Objeto especial)" },
+    "trozos-carro": { nombre: "Trozos de carro roto 🔩", desc: "Pedazos del antiguo automóvil de Luigi. Todavía huelen a gasolina. Podrían servir para fabricar algo. (Material)" },
+    "miados-paciente": { nombre: "Miados de un paciente 🧪", desc: "Una muestra médica que Luigi llevaba consigo por alguna razón. No preguntes. (Objeto extraño)" },
+    "libro-cuentas": { nombre: "Cuaderno de Franky 📒", desc: "Nombres de alumnos de primero, cantidades y fechas. Columnas «M.B.» y «HS». Al final: «Erick firma, nadie lee.»" },
+    "tarjeta-hv-adentro": { nombre: "Tarjeta de Hora Simen (de las de adentro)", desc: "Ya eres de los nuestros. Acceso a la sala de los líderes. Último encargo de Franky: vigilar a Erick." },
     "citatorio-direccion": { nombre: "Citatorio de la dirección", desc: "Investigación abierta por el cuaderno que Erick subió al foro. Primer sospechoso: tú." },
     modem: { nombre: "Modem FiberHome Modelo HG6145F", desc: "Objeto de misión. Llévalo a quien lo necesite." },
     "gameplay-zelda": { nombre: "Gameplay de Zelda", desc: "400 horas de gameplay del Glazer. Para el video de Hormiga." },
     "musica-lofi": { nombre: "Lo-fi de calculadora", desc: "Música de fondo de Tavo. Sin copyright… creo." },
-    "miniatura-gabo": { nombre: "Miniatura: Gabo mamadísimo", desc: "Gabo posando. Para el video de Hormiga." },
+    "miniatura-gabo": { nombre: "Miniatura: Gaby mamadísima", desc: "Gaby posando. Para el video de Hormiga." },
     "switch-chipeada": { nombre: "Nintendo Switch chipeada por JP 🎮", desc: "«No prende, no carga y probablemente ya no tiene garantía.» (Objeto legendario)" },
     "mouse-hercules": { nombre: "Mouse Gamer de Hércules", desc: "Regalo de Hormiga. RGB, 16 000 DPI y huele a Doritos. No digas que la ayudaste." },
     "reliquia-bebida": { nombre: "Bebida sagrada", desc: "«El recipiente que alguna vez sostuvo el líquido de los dioses.» (Es una lata vacía.)" },
@@ -3489,15 +3802,15 @@ function montar(raiz, opciones = {}) {
     "reliquia-guero": { nombre: "Reliquia del Güero", desc: "Un objeto misterioso que los Seguidores Fieles consideran sagrado." },
     "foto-antigua-guero": { nombre: "Fotografía antigua del Güero", desc: "Amarillenta, borrosa y de lado. Para el culto es la prueba definitiva." },
     "historias-culto": { nombre: "Historias del Culto 📱", desc: "Las publicaciones que Marshmello hace para el culto: «Nueva familia encontrada 🙏✨ #ElGüero #Bendecido». Ahora es su encargado de redes." },
-    "torta-aglomeracion": { nombre: "Torta de La Aglomeración", desc: "Pulsa F para comértela: te cura TODA la vida (recarga 1 min). Lo único que quedó de Mayte y Don Carlos: una torta de jamón a medio comer. Sigue caliente. Siempre." },
+    "torta-aglomeracion": { nombre: "Torta de La Aglomeración", desc: "Pulsa F para comértela: te cura TODA la vida (recarga 1 min). Lo único que quedó de Mayrrano y Don Carlos: una torta de jamón a medio comer. Sigue caliente. Siempre." },
     "llave-coliseo": { nombre: "Llave del Coliseo", desc: "Objeto clave. Permite abrir la entrada del Coliseo. Estaba debajo del CAPI." },
     "llave-antigua": { nombre: "Llave antigua del Coliseo", desc: "La dejó el Guardián del Banquete al caer. Nadie sabe qué abre." },
     "plato-banquete": { nombre: "Plato del Banquete Eterno", desc: "Vacío. Siempre vacío. Por más que lo llenes." },
     "cupon-vencido": { nombre: "Cupón 2x1 del Coliseo (caducado)", desc: "«Válido hasta ayer. No se aceptan reclamaciones. El buffet nunca existió.»" },
     "craneo-bangladesh": { nombre: "Cráneo de un wey bangladesh", desc: "Objeto legendario. Rareza: extremadamente cuestionable. Un cráneo de procedencia desconocida. El Viltrumita asegura que perteneció a un guerrero de una civilización antigua. Nadie ha confirmado esta historia." },
     "reliquia-suprema": { nombre: "La Reliquia Suprema del Dios Benevolente", desc: "Las reliquias del Güero, comprimidas en una sola. Dicen que despierta el poder del visor de energía." },
-    "frasco-mb": { nombre: "Frasco del «Lote M.B.» 🫙", desc: "Formol y algo chiquito flotando adentro. La prueba de lo que Hora Vive mandaba en sus paquetes." },
-    "expediente-hv": { nombre: "Expediente de Hora Vive", desc: "Lo último que quedó de Hora Vive. Cuentas, firmas de Erick y, en la última hoja, solo un sello morado con forma de aro: «para la casa. —el que llegó primero»." },
+    "frasco-mb": { nombre: "Frasco del «Lote M.B.» 🫙", desc: "Formol y algo chiquito flotando adentro. La prueba de lo que Hora Simen mandaba en sus paquetes." },
+    "expediente-hv": { nombre: "Expediente de Hora Simen", desc: "Lo último que quedó de Hora Simen. Cuentas, firmas de Erick y, en la última hoja, solo un sello morado con forma de aro: «para la casa. —el que llegó primero»." },
     "botella-brandon": { nombre: "Botella de agua del Güero 💧", desc: "La botella de agua de Brandon. Para el culto, el tercer artilugio. Para Brandon, una botella." },
     "ficha-david": { nombre: "Ficha de admisión de David P.", desc: "Sin fecha de ingreso. Sin foto: un aro dorado dibujado donde iba la cara. «Ya estaba aquí cuando llegamos.» Sigue tibia." },
     "peine-rexi": { nombre: "Peine de Rexi", desc: "Coleccionable. Rexi ya no lo necesita… casi." },
@@ -3508,7 +3821,9 @@ function montar(raiz, opciones = {}) {
     "prueba-chats": { nombre: "Capturas del Discord de Erick", desc: "Prueba: «bro el richie ni se va a dar cuenta, yo le muevo la lana del server»." },
     "prueba-plan": { nombre: "Plan «Operación Cubitos»", desc: "Prueba: el plan de Erick para quedarse con los fondos del servidor." },
     "acceso-minecraft": { nombre: "Acceso al servidor de Minecraft", desc: "Cortesía de Richie. Ya puedes entrar a su server." },
-    "nota-gabo": { nombre: "Nota de Gabo", desc: "Gabo sospecha de lo que preparan en Mensajería Hora Vive. Esto apenas empieza." },
+    "nota-gabo": { nombre: "Nota de Gaby", desc: "Gaby sospecha de lo que preparan en Mensajería Hora Simen. Esto apenas empieza." },
+    "llave-baile": { nombre: "Llave del salón de baile", desc: "Abre la reja de las escaleras del gimnasio. El Coach la tenía guardada desde que Axel, la Paloma 12, los humilló a todos." },
+    "trofeo-estilo": { nombre: "Trofeo de estilo 🪩", desc: "Le ganaste a Axel Hurtado Nicolás, la Paloma 12, en su terreno: la pista de baile." },
     "favor-coach": { nombre: "Favor del Coach", desc: "El Coach te debe una. Guárdalo: algún día te servirá." },
   };
   const fantasmasMapa = []; let ultFantasmaMapa = 0;   // afterimages del dash
@@ -3545,7 +3860,7 @@ function montar(raiz, opciones = {}) {
   function tpRecargar(ahora) { if (tpCargas === null) tpCargas = tpMax(); while (tpCargas < tpMax() && ahora >= tpListoEn) { tpCargas++; if (tpCargas < tpMax()) tpListoEn += TP_COOLDOWN_MS; } tpCargas = Math.min(tpCargas, tpMax()); }
   function tpPuede(ahora) { tpRecargar(ahora); return tpCargas > 0; }
   function tpGastar(ahora) { if (tpCargas >= tpMax()) tpListoEn = ahora + TP_COOLDOWN_MS; tpCargas--; }
-  /* Torta de La Aglomeración (objeto de la misión de Mayte y Don Carlos): T = te cura TODA la vida, recarga 1 minuto (igual que en la pelea de David Pro) */
+  /* Torta de La Aglomeración (objeto de la misión de Mayrrano y Don Carlos): T = te cura TODA la vida, recarga 1 minuto (igual que en la pelea de David Pro) */
   const TORTA = { recarga: 60000 };     // ►► ms de recarga
   let tortaListaEn = Number(leer("espacio.tortaListaEn.v1", 0)) - Date.now() + performance.now();   // (la recarga sigue aunque recargues la página)
   const tieneTorta = () => (inventario.misiones || []).includes("torta-aglomeracion");
@@ -3604,7 +3919,7 @@ function montar(raiz, opciones = {}) {
   function elegirPistaJefe() {
     cargarPistasJefe();
     const mecha = new URL(cfg.musicaMecha, document.baseURI).href;
-    const fuera = [mecha, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane, cfg.musicaPianoSoul, cfg.musicaPianoZelda, cfg.musicaPianoNhelv, cfg.musicaPianoDam]
+    const fuera = [mecha, cfg.musicaBaile, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane, cfg.musicaPianoSoul, cfg.musicaPianoZelda, cfg.musicaPianoNhelv, cfg.musicaPianoDam]
       .concat(cfg.musicaPrimerPiso, cfg.musicaPlantaBaja, cfg.musicaPesca).filter(Boolean).map(u => new URL(u, document.baseURI).href);   // estas no salen como música de jefe
     const lista = (pistasJefe || [new URL("Musica/CoryBoss.mp3", document.baseURI).href]).filter(u => !fuera.includes(u));
     return lista[Math.floor(Math.random() * lista.length)];
@@ -3952,14 +4267,16 @@ function montar(raiz, opciones = {}) {
       else if (transicion.destino === "hvArena") { jug.x = HV_ARENA.x0 + 20; jug.y = HV_ARENA.y1 - 2.6; jug.dir = "up"; if (!estMB.vencidos) setTimeout(escenaEntradaHV, 450); else avisar("Regresaste al Cuarto de admisiones. Tira el suministro."); }
       else if (transicion.destino === "hvSalir") { jug.x = PUERTA_ADM[0]; jug.y = PUERTA_ADM[1] - 1.4; jug.dir = "up"; avisar(estMB.destruido ? "Saliste del Cuarto de admisiones. Atrás de ti, todo arde." : "Saliste al lobby."); }
       else if (transicion.destino === "marioSalon") { jug.x = MARIO_SILLA[0] + 2.2; jug.y = MARIO_SILLA[1] + 1.4; jug.dir = "left"; avisar("Regresaste al Salón 202. Todavía huele…"); }
+      else if (transicion.destino === "salonBaile") { jug.x = (DISCO.x0 + DISCO.x1) / 2; jug.y = DISCO.y1 - 4.6; jug.dir = "up"; avisar("🪩 Bajaste al salón de baile. Se siente el flow."); }
+      else if (transicion.destino === "gymDesdeBaile") { jug.x = BAILE_GYM.x0 - 1.0; jug.y = BAILE_GYM.y0 + 1.6; jug.dir = "left"; avisar("Regresaste al gimnasio."); }
       else if (transicion.destino === "lideres") { jug.x = LIDERES.x0 + 15; jug.y = LIDERES.y0 + 2.8; jug.dir = "down"; avisar("Entraste a la sala de los líderes."); }
-      else if (transicion.destino === "mensajeriaFondo") { jug.x = PUERTA_HV[0]; jug.y = FYS2 + 18.2; jug.dir = "up"; avisar("Regresaste a Mensajería Hora Vive."); }
-      else if (transicion.destino === "sotano") { jug.x = LLEGADA_SOTANO.x; jug.y = LLEGADA_SOTANO.y; avisar("Bajaste a Mensajería Hora Vive."); }
+      else if (transicion.destino === "mensajeriaFondo") { jug.x = PUERTA_HV[0]; jug.y = FYS2 + 18.2; jug.dir = "up"; avisar("Regresaste a Mensajería Hora Simen."); }
+      else if (transicion.destino === "sotano") { jug.x = LLEGADA_SOTANO.x; jug.y = LLEGADA_SOTANO.y; avisar("Bajaste a Mensajería Hora Simen."); }
       else if (transicion.destino === "salonAbajo") { jug.x = LLEGADA_SALON_ABAJO.x; jug.y = LLEGADA_SALON_ABAJO.y; avisar("Subiste al salón de abajo."); }
       else if (transicion.destino === "piso2") { jug.x = LLEGADA_PISO2_ABAJO.x; jug.y = LLEGADA_PISO2_ABAJO.y; avisar("Subiste al segundo piso."); }
       else if (transicion.destino === "piso2Arriba") { jug.x = LLEGADA_PISO2_ARRIBA.x; jug.y = LLEGADA_PISO2_ARRIBA.y; avisar("Bajaste al segundo piso."); }
       else if (transicion.destino === "barberia") { jug.x = LLEGADA_BARBERIA.x; jug.y = LLEGADA_BARBERIA.y; avisar("Llegaste a LIONS BARBER SHOP."); }
-      else if (transicion.destino === "estacionamiento") { const [ex, ey] = PL(16, 2.9); jug.x = ex; jug.y = ey; avisar("Regresaste al estacionamiento de la escuela."); }
+      else if (transicion.destino === "estacionamiento") { const [ex, ey] = PL(16, -5.0); jug.x = ex; jug.y = ey; avisar("Regresaste al estacionamiento de la escuela."); }
       else if (transicion.destino === "piso3") { jug.x = LLEGADA_PISO3.x; jug.y = LLEGADA_PISO3.y; avisar("Subiste al tercer piso."); }
       else if (transicion.destino === "explanada") { const [ex, ey] = PL(18.6, 27.3); jug.x = ex; jug.y = ey; avisar("Bajaste al primer piso."); }
       else if (transicion.destino === "lobby") { jug.x = LLEGADA_LOBBY.x; jug.y = LLEGADA_LOBBY.y; avisar("Bajaste al lobby."); }
@@ -3997,12 +4314,14 @@ function montar(raiz, opciones = {}) {
     mensajeria: { url: new URL(cfg.musicaMensajeria, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     rexi: { url: new URL(cfg.musicaRexi, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     mario: { url: new URL(cfg.musicaMario, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
-    hv: { url: new URL(cfg.musicaHoraVive, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 }
+    hv: { url: new URL(cfg.musicaHoraVive, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
+    baile: { url: new URL(cfg.musicaBaile, document.baseURI).href, audio: null, nivel: 0, fallo: false }
   };
   function actualizarMusicaAmbiente(dt) {
+    actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 1 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando ? 1 : 0;
@@ -4341,7 +4660,7 @@ function montar(raiz, opciones = {}) {
   const FYS = FY + PH + 20;                               // el sótano va más abajo, lejos de todo lo demás
   const SOTANO = { x0: 0, y0: FYS, x1: 48, y1: FYS + 30 };          // sala de estudio (con la rola)
   const FYS2 = FYS + 40;
-  const SOTANO2 = { x0: 0, y0: FYS2, x1: 48, y1: FYS2 + 20 };      // Mensajería Hora Vive, bajando por las escaleras chicas del salón de abajo a la derecha
+  const SOTANO2 = { x0: 0, y0: FYS2, x1: 48, y1: FYS2 + 20 };      // Mensajería Hora Simen, bajando por las escaleras chicas del salón de abajo a la derecha
   // Segundo y tercer piso: salones a los lados, una pared grande al centro y el pasillo alrededor (64 x 48)
   const PISO2 = { x0: 0, y0: SOTANO2.y1 + 20, x1: 64, y1: SOTANO2.y1 + 68 };
   const PISO3 = { x0: 0, y0: PISO2.y1 + 20, x1: 64, y1: PISO2.y1 + 68 };
@@ -4352,7 +4671,8 @@ function montar(raiz, opciones = {}) {
   const BARBERIA = { x0: 0, y0: PISO3.y1 + 20, x1: 24, y1: PISO3.y1 + 31 };
   const LIDERES = { x0: 9, y0: BARBERIA.y1 + 45, x1: 39, y1: BARBERIA.y1 + 59 };
   const MARIO_ARENA = { x0: 0, y0: LIDERES.y1 + 45, x1: 34, y1: LIDERES.y1 + 69 };
-  const HV_ARENA = { x0: 0, y0: MARIO_ARENA.y1 + 45, x1: 40, y1: MARIO_ARENA.y1 + 70 };   // el Cuarto de admisiones por dentro (la base de Hora Vive)   // «El salón apestoso»: la arena del jefe Mario   // Sala de los líderes de Hora Vive: lejos de todo para que no se vea desde ningún piso
+  const HV_ARENA = { x0: 0, y0: MARIO_ARENA.y1 + 45, x1: 40, y1: MARIO_ARENA.y1 + 70 };
+  const DISCO = { x0: 0, y0: HV_ARENA.y1 + 45, x1: 34, y1: HV_ARENA.y1 + 75 };   // 🪩 el salón de baile (abajo del gimnasio; post-game)   // el Cuarto de admisiones por dentro (la base de Hora Simen)   // «El salón apestoso»: la arena del jefe Luigi   // Sala de los líderes de Hora Simen: lejos de todo para que no se vea desde ningún piso
   // Tele de la barbería: el video va metido en el archivo y se repite; el sonido solo se oye cerca de la tele
   const TELE_BARBERIA = { x: 21.6, y: BARBERIA.y0 + 5.6 };
   const videoTele = document.createElement("video");
@@ -4415,7 +4735,7 @@ function montar(raiz, opciones = {}) {
     zona: RECT(18.0, 15.5, 23.4, 16.5), ancla: PL(20.7, 16.0), alHablar: () => empezarTransicion("salaEstudio") };
   const SUBIR_SOTANO = { id: "subir-desde-sotano", nombre: "al primer piso", etiquetaAccion: "Subir",
     zona: [35, FYS + 6.5, 47, FYS + 11], ancla: [41, FYS + 8.6], alHablar: () => empezarTransicion("salaArriba") };
-  const BAJAR_MENSAJERIA = { id: "bajar-mensajeria", nombre: "a Mensajería Hora Vive", etiquetaAccion: "Bajar",
+  const BAJAR_MENSAJERIA = { id: "bajar-mensajeria", nombre: "a Mensajería Hora Simen", etiquetaAccion: "Bajar",
     zona: RECT(28.8, 31.4, 32.0, 34.0), ancla: PL(30.6, 32.3), alHablar: () => empezarTransicion("sotano") };
   const SUBIR_SOTANO2 = { id: "subir-desde-sotano2", nombre: "al primer piso", etiquetaAccion: "Subir",
     zona: [3, FYS2 + 6.5, 15, FYS2 + 11], ancla: [9, FYS2 + 8.6], alHablar: () => empezarTransicion("salonAbajo") };
@@ -4433,11 +4753,11 @@ function montar(raiz, opciones = {}) {
   // El botón de Subir/Bajar sale desde que te acercas a la escalera (no solo cuando estás encima)
   const CERCA_ESCALERA = 1.6;
   INTERACTIVOS_ESCALERA.forEach(it => { const z = it.zona; it.zonaCerca = [z[0] - CERCA_ESCALERA, z[1] - CERCA_ESCALERA, z[2] + CERCA_ESCALERA, z[3] + CERCA_ESCALERA]; });
-  // Vendedores del OXXO y del Creamio. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
+  // Vendedores del Loxo y de El Cremas. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
   // Para cambiar lo que venden, edita la lista `productos` (id único, nombre, precio y energía que recupera).
   const NPC_OXXO = {
-    id: "npc-oxxo", nombre: "Cajera del OXXO", tienda: "OXXO",
-    saludo: ["¡Bienvenido al OXXO! ¿Qué vas a llevar?"],
+    id: "npc-oxxo", nombre: "Cajera del Loxo", tienda: "Loxo",
+    saludo: ["¡Bienvenido al Loxo! ¿Qué vas a llevar?"],
     apariencia: { nombre: "Cajera", piel: PIEL[1], pelo: PELO[0], peinado: "largo", ropa: "#c0392b", pantalon: "#1f2937", accesorio: "ninguno", mochila: false },
     productos: [
       { id: "agua", nombre: "Botella de agua", precio: 12, energia: 10 },
@@ -4445,13 +4765,13 @@ function montar(raiz, opciones = {}) {
       { id: "galletas", nombre: "Paquete de galletas", precio: 20, energia: 20 },
       { id: "cafe", nombre: "Café americano", precio: 25, energia: 25 },
       { id: "torta", nombre: "Torta de jamón", precio: 35, energia: 40 },
-      { id: "sueter", nombre: "Suéter de Tecmilenio", precio: 350, accesorio: true },   // ►► accesorio: +15 % de defensa
+      { id: "sueter", nombre: "Suéter de TETAS DEL MILENIO", precio: 350, accesorio: true },   // ►► accesorio: +15 % de defensa
     ],
   };
   const NPC_CREAMIO = {
-    id: "npc-creamio", nombre: "Empleado del Creamio", tienda: "Creamio",
+    id: "npc-creamio", nombre: "Empleado de El Cremas", tienda: "El Cremas",
     saludo: ["¡Hola! Aquí tenemos las mejores malteadas del campus."],
-    apariencia: { nombre: "Creamio", piel: PIEL[2], pelo: PELO[1], peinado: "corto", ropa: "#e7a6c0", pantalon: "#3b2f4a", accesorio: "gorra", mochila: false },
+    apariencia: { nombre: "El Cremas", piel: PIEL[2], pelo: PELO[1], peinado: "corto", ropa: "#e7a6c0", pantalon: "#3b2f4a", accesorio: "gorra", mochila: false },
     productos: [
       { id: "cono", nombre: "Cono de helado", precio: 25, energia: 20 },
       { id: "malteada-vainilla", nombre: "Malteada de vainilla", precio: 45, energia: 40 },
@@ -4463,9 +4783,9 @@ function montar(raiz, opciones = {}) {
       { id: "cafe-helado", nombre: "Café helado", precio: 40, energia: 35 },
     ],
   };
-  [[NPC_OXXO, 16.45, 18.45, [14.5, 19.5, 18.4, 22.3]], [NPC_CREAMIO, 20.85, 18.45, [18.8, 19.5, 22.9, 22.3]]].forEach(([n, x, y, z]) => {
+  [[NPC_OXXO, 16.45, 19.3, [14.5, 20.1, 18.4, 22.3]], [NPC_CREAMIO, 21.3, 19.3, [18.8, 20.1, 22.9, 22.3]]].forEach(([n, x, y, z]) => {
     [n.x, n.y] = PL(x, y);
-    n.ancla = PL(x, y + 1.4);
+    n.ancla = PL(x, y + 1.1);
     n.zona = RECT(...z);
     n.hit = [n.x - 1.2, n.y - 1.2, n.x + 1.2, n.y + 1.2];
     n.alHablar = () => abrirTienda(n);
@@ -4490,11 +4810,105 @@ function montar(raiz, opciones = {}) {
     NPCS_EXTRA.push(n);
     return n;
   }
+  /* ---------------- PASEANTES: alumnos que nomás andan por la escuela ----------------
+     Cada uno tiene su personalidad (y su plática, que va avanzando cada vez que le hablas) y cambia de "modo" seguido:
+     camina, va con prisa, se regresa porque olvidó algo, se para a ver algo, ve el celular, se pone a bailar o se va
+     siguiendo a un compa. Si te acercas se paran y te voltean a ver; si se topan entre ellos, platican. De noche se van. */
+  { const TIPOS = {
+      chismoso: ["¿Ya supiste? Dicen que en el tercer piso hay un culto. Neta.", "Ayer vi a Franky hablando bien raro con unos de primero…", "Dicen que el Diseñer de afuera lleva TRES días ahí. Nadie lo despierta.", "No le digas a nadie, pero Ratatoskar y Óscar… ya sabes.", "Yo no dije nada, ¿eh? Yo nomás pasaba."],
+      nerd: ["¿Ya hiciste la tarea de estructuras de datos? Yo la hice dos veces.", "¿Sabías que el ping pong mejora los reflejos un 12 %? Me lo inventé, pero suena bien.", "Estoy estudiando para un examen que es en tres semanas.", "La biblioteca de la planta baja tiene wifi más rápido. Secreto.", "Si ves mis lentes, son estos que traigo puestos. Ya los encontré."],
+      deportista: ["¿Vas al gym? El Coach está de buenas hoy… creo.", "Hice 200 lagartijas en la mañana. Bueno, 20.", "¿Me echas una reta de ping pong? Bueno, luego.", "Dicen que en el coliseo hay un jefe bien mamado.", "Proteína, agua y dormir. Ese es el secreto."],
+      flojo: ["Zzz… ah, perdón. ¿Qué?", "Estoy dando vueltas para que se vea que hago algo.", "Ya me voy a mi casa. Bueno, en un rato.", "¿Ya es viernes? …¿No? Ah.", "La neta yo vine nomás por el café de Doña Chuy."],
+      fiestero: ["¿Viste a Axel bailando? Ese vato es otro nivel.", "Hoy hay 2x1 en El Cremas, aprovecha.", "Dicen que abajo del gym hay un salón de baile. ¿Será cierto?", "Ponle una rola, aunque sea en tu cel.", "¡Qué onda, qué onda! Ya me voy, me están esperando."],
+      dramatico: ["¿Por qué la vida es así? Se me acabó la batería.", "Reprobé el parcial… otra vez.", "Nadie me entiende. Bueno, tú tampoco.", "Hoy no es mi día. Ayer tampoco.", "Si me ves llorando en el baño, no fue en el baño."],
+    };
+    const NOMBRES = ["Kevin", "Fer", "Dani", "Valeria", "Sebas", "Ximena", "Emi", "Jessica", "Brayan", "Montse", "Iker", "Renata", "Chuy", "Paola", "Toño", "Andrea", "Beto", "Sofi", "Rodrigo", "Majo", "Uriel", "Karla"];
+    const CHARLAS = [["¿Ya hiciste la tarea?", "¿Cuál tarea?", "Ya valimos."], ["¿Vas al Loxo?", "Simón, ¿quieres algo?", "Unas papitas porfa."],
+      ["¿Viste a Axel bailando?", "Ese vato es otro nivel", "Dicen que nadie le ha ganado"], ["Wey, el parcial…", "Ni me digas", "Vamos a sacar 6 con suerte"],
+      ["¿Qué onda?", "Aquí nomás", "Va, nos vemos"], ["¿Ya comiste?", "No, ¿vamos a la cafe?", "Va, vámonos"], ["Oye, ¿tienes cargador?", "Nel, se me olvidó", "Ni modo"],
+      ["¿Viste el estanque del baño?", "¿El de pipí?", "Sí… ¿quién pesca ahí?"], ["¿Me pasas la tarea?", "¿A cambio de qué?", "Un café de Doña Chuy", "Trato hecho"],
+      ["Wey, te ves cansado", "Dormí 2 horas", "Igual que el Diseñer"], ["¿Ya viste el stand de JP?", "Sí, todo carísimo", "Pero se ve bien chido"],
+      ["¿Jugamos ping pong?", "Está ocupada la mesa", "Siempre está ocupada"], ["¿Y tu novia?", "¿Cuál novia?", "Ah… perdón"],
+      ["Hoy el profe no vino", "¡Nooo, me desvelé de a gratis!"], ["¿Escuchaste eso?", "¿Qué?", "Nada, creo que era el estómago del Diseñer"],
+      ["¿A qué hora sales?", "A las 8", "Uff, yo a las 9"], ["Me caí en la escalera", "¿Cuál?", "Todas"]];
+    const MIRAR = ["👀", "😮", "🤔", "🤩"], PRISA = ["¡Voy tarde!", "¡Se me hizo tarde!", "¡Ya empezó la clase!"], OLVIDO = ["¡Ay, mi mochila!", "Se me olvidó algo…", "¿Dónde dejé mi cel?"];
+    const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const verPiso3 = () => { try { return !nocheLDP(); } catch (e) { return true; } };
+    const RUTAS = [
+      { pts: rect(12.6, 16.0, 25.05, 27.05).map(p => PL(...p)), ciclo: true, n: 6 },          // pasillos del primer piso (alrededor de la explanada)
+      { pts: [[1.5, 10.7], [31.0, 10.7]].map(p => PL(...p)), ciclo: false, n: 3 },             // plaza de enfrente de la escuela
+      { pts: [[3.5, 27.5], [29.0, 27.5]], ciclo: false, n: 2 },                                  // patio (camino de lado a lado)
+      { pts: [[16.0, 23.4], [16.0, 32.8]], ciclo: false, n: 1 },                                 // patio (camino de la puerta al fondo)
+      { pts: rect(16, PISO2.y0 + 4.5, 49, PISO2.y0 + 46.3), ciclo: true, n: 4 },                 // segundo piso
+      { pts: rect(16, PISO3.y0 + 4.5, 49, PISO3.y0 + 46.3), ciclo: true, n: 4, visible: verPiso3 } ];   // tercer piso
+    RUTAS.forEach(r => { r.seg = r.pts.map((p, i) => { const q = r.pts[(i + 1) % r.pts.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }); if (!r.ciclo) r.seg.pop(); r.L = r.seg.reduce((a, b) => a + b, 0); });
+    const enRuta = (r, s) => {
+      if (r.ciclo) s = ((s % r.L) + r.L) % r.L; else { const m = ((s % (2 * r.L)) + 2 * r.L) % (2 * r.L); s = m > r.L ? 2 * r.L - m : m; }
+      for (let i = 0; i < r.seg.length; i++) { if (s <= r.seg[i] || i === r.seg.length - 1) { const p = r.pts[i], q = r.pts[(i + 1) % r.pts.length], k = r.seg[i] ? Math.min(1, s / r.seg[i]) : 0; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; } s -= r.seg[i]; }
+      return r.pts[0]; };
+    const dirDe = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    const azarDe = l => l[Math.floor(Math.random() * l.length)];
+    const PASEANTES = []; let num = 0;
+    const tiposL = Object.keys(TIPOS);
+    RUTAS.forEach(r => { for (let i = 0; i < r.n; i++) {
+      const nom = NOMBRES[num % NOMBRES.length], ap = avatarAleatorio(9100 + num * 13), tipo = tiposL[num % tiposL.length]; ap.nombre = nom; num++;
+      const p = { r, s: r.L * (i / r.n) + Math.random() * 2, base: 1.2 + Math.random() * 0.8, sent: r.ciclo && i % 2 ? -1 : 1, dir: "down", mov: false, modo: "camina", modoHasta: performance.now() + 4000 + Math.random() * 12000,
+        charla: null, cd: 0, burbuja: null, platica: 0, sigue: null, baila: false };
+      const n = npcHablante({ id: "paseante-" + num, nombre: nom, x: 0, y: 0, apariencia: ap,
+        paginas: () => { const L = TIPOS[tipo], t = L[p.platica % L.length]; p.platica++; return [t]; } });
+      n.visible = () => (!r.visible || r.visible()) && !esNoche(); n.dibujar = () => true;   // se dibuja aparte (caminando)
+      p.n = n; [n.x, n.y] = enRuta(r, p.s); PASEANTES.push(p); } });
+    function nuevoModo(p, ahora) {
+      const r = Math.random();
+      p.modo = r < 0.45 ? "camina" : r < 0.55 ? "prisa" : r < 0.63 ? "regresa" : r < 0.75 ? "mira" : r < 0.85 ? "celular" : r < 0.92 ? "baila" : "sigue";
+      p.modoHasta = ahora + (p.modo === "camina" ? 8000 + Math.random() * 14000 : p.modo === "prisa" ? 5000 + Math.random() * 4000 : 2500 + Math.random() * 3500);
+      if (p.modo === "prisa") p.burbuja = { txt: azarDe(PRISA), hasta: ahora + 1800 };
+      if (p.modo === "regresa") { p.sent *= -1; p.burbuja = { txt: azarDe(OLVIDO), hasta: ahora + 1800 }; p.modo = "camina"; }
+      if (p.modo === "mira") { p.burbuja = { txt: azarDe(MIRAR), hasta: p.modoHasta }; p.dirMira = azarDe(["up", "down", "left", "right"]); }
+      if (p.modo === "celular") p.burbuja = { txt: "📱", hasta: p.modoHasta };
+      if (p.modo === "baila") p.burbuja = { txt: "🎶", hasta: p.modoHasta };
+      if (p.modo === "sigue") { const o = PASEANTES.find(q => q !== p && q.r === p.r && !q.sigue && Math.abs(q.s - p.s) < 6); if (o) { p.sigue = o; p.modoHasta = ahora + 12000 + Math.random() * 8000; } else p.modo = "camina"; }
+    }
+    let tAnt = performance.now();
+    HOOKS_DYN.push(dyn => {
+      const ahora = performance.now(), dt = Math.min(0.05, (ahora - tAnt) / 1000); tAnt = ahora;
+      PASEANTES.forEach(p => {
+        const n = p.n; if (!n.visible()) { n.zona = [-99, -99, -98, -98]; return; }
+        const dj = Math.hypot(jug.x - n.x, jug.y - n.y);
+        p.mov = false; let salto = 0;
+        if (ahora > p.modoHasta && !p.charla) { if (p.modo === "sigue") p.sigue = null; nuevoModo(p, ahora); }
+        if (dj < 2.3) p.dir = dirDe(jug.x - n.x, jug.y - n.y);                                   // te ve y se para
+        else if (p.charla) { const c2 = p.charla; p.dir = dirDe(c2.con.n.x - n.x, c2.con.n.y - n.y);
+          if (ahora > c2.fin) { p.charla = null; p.cd = ahora + 14000 + Math.random() * 10000; } }
+        else if (p.modo === "mira") p.dir = p.dirMira;
+        else if (p.modo === "celular") p.dir = "down";
+        else if (p.modo === "baila") { const b2 = Math.floor(ahora / 280) % 4; p.dir = ["left", "down", "right", "down"][b2]; salto = Math.abs(Math.sin(ahora / 140)) * 0.12; p.mov = true; }
+        else {
+          let v = p.base * p.sent * (p.modo === "prisa" ? 2.1 : 1);
+          if (p.modo === "sigue" && p.sigue) { const d = p.sigue.s - p.s - p.sigue.sent * 1.1; v = Math.max(-3, Math.min(3, d * 1.5)); }   // camina junto a su compa
+          const [x0, y0] = [n.x, n.y]; p.s += v * dt; [n.x, n.y] = enRuta(p.r, p.s);
+          if (Math.hypot(n.x - x0, n.y - y0) > 0.0005) { p.dir = dirDe(n.x - x0, n.y - y0); p.mov = true; }
+          if (ahora > p.cd) { const o = PASEANTES.find(q => q !== p && q !== p.sigue && !q.charla && ahora > q.cd && q.n.visible() && Math.hypot(q.n.x - n.x, q.n.y - n.y) < 1.6);
+            if (o) { const lin = azarDe(CHARLAS), dur = lin.length * 2300, t0 = ahora + 300;
+              p.charla = { con: o, fin: t0 + dur }; o.charla = { con: p, fin: t0 + dur };
+              lin.forEach((txt, k) => { const quien = k % 2 ? o : p; setTimeout(() => { quien.burbuja = { txt, hasta: performance.now() + 2200 }; }, 300 + k * 2300); }); } }
+        }
+        n.zona = [n.x - 2.0, n.y - 2.0, n.x + 2.0, n.y + 2.2]; n.ancla = [n.x, n.y + 0.9]; n.hit = [n.x - 1, n.y - 1, n.x + 1, n.y + 1];
+        const bur = p.burbuja && ahora < p.burbuja.hasta ? p.burbuja.txt : null, dir = p.dir, mov = p.mov, x = n.x, y = n.y;
+        dyn.push({ k: x + y, h: 97, fn: () => { const [px, py0] = P(x, y), py = py0 - salto * S2; dibujarAvatar(c, n.apariencia, { x: px, y: py, dir, mov, paso: ahora / (p.modo === "prisa" ? 35 : 60) });
+          if (p.modo === "celular" && !p.charla) { rr(c, px + 6, py - 36, 7, 11, 2, "#111827"); c.fillStyle = "#60a5fa"; c.fillRect(px + 7, py - 35, 5, 8); }
+          c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+          const w = c.measureText(n.nombre).width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText(n.nombre, px, py - 57.5);
+          if (bur) { c.font = "700 10px system-ui"; const bw = c.measureText(bur).width + 14; rr(c, px - bw / 2, py - 92, bw, 18, 8, "#fff"); c.strokeStyle = "#1f2937"; c.lineWidth = 1.2; c.strokeRect(px - bw / 2 + 2, py - 92, bw - 4, 18);
+            c.fillStyle = "#fff"; c.beginPath(); c.moveTo(px - 4, py - 74.5); c.lineTo(px + 4, py - 74.5); c.lineTo(px, py - 69); c.fill(); c.fillStyle = "#111827"; c.fillText(bur, px, py - 83); } } });
+      });
+    });
+  }
   // NPC de los baños: cambia los textos de `paginas` para cambiar su diálogo (cada texto es una página)
   const NPC_BANOS = npcHablante({
-    id: "npc-banos", nombre: "Gabo",
+    id: "npc-banos", nombre: "Gaby (Trans)",
     x: 14.5 * K, y: FY + 35.3 * K,
-    apariencia: { nombre: "Gabo", ropa: "#2f6fb0", pantalon: "#263238", accesorio: "gorra" },
+    apariencia: { nombre: "Gaby (Trans)", ropa: "#2f6fb0", pantalon: "#263238", accesorio: "gorra" },
     paginas: [
       "¿Tú conoces a la gorda de industrial?",
       "No lo sé, siempre se me hizo raro que viniera aquí si solo es una escuela y no un buffet con promo 2x1.",
@@ -4516,9 +4930,9 @@ function montar(raiz, opciones = {}) {
   });
   // Contacto en la sala de estudio: sabe la contraseña del Glazer
   const NPC_SALA = npcHablante({
-    id: "npc-sala", nombre: "Franc",
+    id: "npc-sala", nombre: "Franky",
     x: 41, y: FYS + 14,
-    apariencia: { nombre: "Franc", piel: PIEL[0], pelo: PELO[2], peinado: "corto", ropa: "#2563eb", pantalon: "#1f2937", accesorio: "audifonos" },
+    apariencia: { nombre: "Franky", piel: PIEL[0], pelo: PELO[2], peinado: "corto", ropa: "#2563eb", pantalon: "#1f2937", accesorio: "audifonos" },
     paginas: ["Shh... aquí se estudia.", "Tengo examen mañana, no me distraigas."],
   });
   // Hormiga: pasillo izquierdo del segundo piso, con su compu en el suelo
@@ -4608,7 +5022,7 @@ function montar(raiz, opciones = {}) {
     }
   };
 
-  /* ---------------- OPERACIÓN CUBITOS: Erick Gaming, Richie y Hora Vive ---------------- */
+  /* ---------------- OPERACIÓN CUBITOS: Erick Gaming, Richie y Hora Simen ---------------- */
   // Richie: primer piso, salón de arriba a la izquierda (abajo a la derecha del salón, junto a su laptop)
   const NPC_RICHIE = npcHablante({
     id: "npc-richie", nombre: "Richie",
@@ -4642,14 +5056,14 @@ function montar(raiz, opciones = {}) {
       c.fillStyle = "#22c55e"; c.fillRect(a + w * 0.42, b - 3, w * 0.16, 6); },
   });
 
-  // Erick Gaming: rincón de Mensajería Hora Vive, jugando Minecraft
+  // Erick Gaming: rincón de Mensajería Hora Simen, jugando Minecraft
   const NPC_ERICK = npcHablante({
     id: "npc-erick", nombre: "Erick Gaming",
     x: 44.4, y: FYS2 + 16.6,
     apariencia: { nombre: "Erick Gaming", piel: PIEL[1], pelo: PELO[0], peinado: "rizado", ropa: "#111827", pantalon: "#374151", accesorio: "audifonos" },
     paginas: () => Misiones.estado.completadas.includes("operacionCubitos")
       ? ["...", "Tú. El traidor de los cubitos.", "Tranquilo. Erick Gaming no olvida… bueno, a veces sí. Pero esto no."]
-      : ["¿Sabías que soy uno de los líderes de Hora Vive? Encargado de TODA la división gamer.",
+      : ["¿Sabías que soy uno de los líderes de Hora Simen? Encargado de TODA la división gamer.",
          "Tengo contactos importantes en la comunidad gamer. Conozco a un streamer que una vez me dio like.",
          "Los otros líderes hacen fiestas. Yo hago lo verdaderamente importante: Minecraft."],
   });
@@ -4666,9 +5080,9 @@ function montar(raiz, opciones = {}) {
       const [ka, kb] = P(o.x - 0.6, o.y + 0.1, 0), [kc, kd] = P(o.x + 0.6, o.y + 0.35, 0); c.fillRect(ka, kb, kc - ka, kd - kb); },
   });
   objetoInteractivo({
-    id: "obj-tablero-hv", nombre: "Tablero de Hora Vive", icono: "📌",
+    id: "obj-tablero-hv", nombre: "Tablero de Hora Simen", icono: "📌",
     x: 27, y: FYS2 + 0.9, solido: [25.4, FYS2 + 0.4, 28.6, FYS2 + 1.1],
-    paginas: ["Tablero de Hora Vive: «Fiesta el viernes. Organizan: los líderes de verdad».",
+    paginas: ["Tablero de Hora Simen: «Fiesta el viernes. Organizan: los líderes de verdad».",
       "Abajo, en chiquito: «Erick: tú solo encárgate de la playlist del Minecraft»."],
     acertijo: { pregunta: "Entre los avisos hay un mensaje cifrado: «GPOEPT EF SJDIJF».",
       pista: "Al lado alguien escribió: «cada letra, una atrás en el abecedario»",
@@ -4730,6 +5144,16 @@ function montar(raiz, opciones = {}) {
     x: PL(7.5, 5.25)[0], y: PL(7.5, 5.25)[1], solido: [PL(6.3, 5.05)[0], PL(6.3, 5.05)[1], PL(8.7, 5.45)[0], PL(8.7, 5.45)[1]],
     dibujar: o => { rectMundo(PL(6.3, 5.05)[0], PL(6.3, 5.05)[1], PL(8.7, 5.45)[0], PL(8.7, 5.45)[1], "#b9b4aa", "#8a857b"); },
   });
+  // Estacionamiento grande: dos filas nuevas de coches arriba (la de hasta arriba, con hueco para la banqueta del paso de cebra)
+  { const COLS = ["#dc2626", "#2563eb", "#9ca3af", "#16a34a", "#f59e0b", "#111827", "#e5e7eb", "#7c3aed", "#0891b2", "#be185d", "#65a30d", "#78350f"];
+    const nuevos = [];
+    [1.2, 2.8, 4.4, 7.6, 9.2, 22.0, 23.6, 26.8, 28.4, 30.0].forEach((px, i) => nuevos.push([px, -7.5, -5.5, COLS[i % COLS.length]]));             // fila de hasta arriba
+    [1.2, 4.4, 6.0, 7.6, 10.8, 12.4, 15.6, 17.2, 20.4, 23.6, 25.2, 28.4, 30.0].forEach((px, i) => nuevos.push([px, -2.4, -0.4, COLS[(i * 5 + 3) % COLS.length]]));   // fila de en medio
+    nuevos.forEach(([px, ya, yb, col], i) => { const [x0, y0] = PL(px, ya), [x1, y1] = PL(px + 1.0, yb);
+      objetoInteractivo({ id: "obj-coche-n" + i, nombre: "Coche", decorativo: true, x: (x0 + x1) / 2, y: (y0 + y1) / 2, solido: [x0, y0, x1, y1],
+        dibujar: () => { const [a, b, w, h] = rectMundo(x0, y0, x1, y1, col, "#111");
+          c.fillStyle = "rgba(186,230,253,.85)"; c.fillRect(a + w * 0.15, b + h * 0.18, w * 0.7, h * 0.16); c.fillRect(a + w * 0.15, b + h * 0.68, w * 0.7, h * 0.12);
+          c.fillStyle = "#111"; [[0, 0.12], [0, 0.78], [1, 0.12], [1, 0.78]].forEach(([sx, sy]) => c.fillRect(a + sx * w - (sx ? 2 : 3), b + sy * h, 5, h * 0.12)); } }); }); }
   // Coches estacionados (decoración sólida)
   [[1.2, "#dc2626"], [2.8, "#9ca3af"], [4.4, "#2563eb"], [23.5, "#16a34a"], [25.1, "#f59e0b"], [26.7, "#111827"], [28.3, "#e5e7eb"], [29.9, "#7c3aed"]].forEach(([px, col], i) => {
     const [x0, y0] = PL(px, 0.5), [x1, y1] = PL(px + 1.0, 2.5);
@@ -4742,7 +5166,7 @@ function montar(raiz, opciones = {}) {
   });
   // Salida a la calle (arriba del estacionamiento): minijuego para cruzar a LIONS BARBER SHOP
   const CRUZAR_CALLE = { id: "cruzar-calle", nombre: "hacia LIONS BARBER SHOP", etiquetaAccion: "Cruzar la calle",
-    zona: RECT(11.5, 0.1, 20.5, 1.9), ancla: PL(16, 1.0),
+    zona: RECT(11.5, -7.9, 20.5, -6.1), ancla: PL(16, -7.0),
     alHablar: () => abrirCruzarCalle(ok => { if (ok) { cerrarDlg(el.dlgPersonaje); empezarTransicion("barberia"); } }) };
   const SALIR_BARBERIA = { id: "salir-barberia", nombre: "a la escuela (estacionamiento)", etiquetaAccion: "Regresar",
     zona: [9.5, BARBERIA.y1 - 2.6, 14.5, BARBERIA.y1], ancla: [12, BARBERIA.y1 - 1.2], alHablar: () => empezarTransicion("estacionamiento") };
@@ -4858,6 +5282,284 @@ function montar(raiz, opciones = {}) {
       normal();
     };
   }
+  /* ---------------- EVENTOS DE HORA SIMEN (por las mañanas, de 7 a 11 a. m. del juego) ----------------
+     Cada día toca uno: tianguis (pines, crochet, negocios de alumnos e impresiones de anime), kermés, torneo de
+     ping pong, lavado de coches o rifa. A veces en la explanada (ahí quitan la tele y las mesas de ping pong) y a
+     veces en el estacionamiento. */
+  const CLAVE_HS = "espacio.horaSimen.v1";
+  const HS = Object.assign({ compras: 0, rifa: "", lavado: "", torneo: "", avisado: "" }, leer(CLAVE_HS, {}) || {});
+  const guardarHS = () => escribir(CLAVE_HS, HS);
+  const PUESTOS_HS = {
+    tianguis: [
+      { titulo: "📌 Pines y stickers", vende: "Kevin", col: ["#7c3aed", "#f5f3ff"], icos: ["📌", "🏷️", "⭐"], items: [
+        ["Pin de Axel bailando", 15, "Lo pegas en tu mochila. Brilla cuando le da el sol."], ["Sticker del Diseñer dormido", 10, "Edición limitada. Huele un poquito a sopa."], ["Pin de TETAS DEL MILENIO", 20, "Mejor no lo enseñes en la dirección."]] },
+      { titulo: "🧶 Crochet de la Montse", vende: "Montse", col: ["#db2777", "#fdf2f8"], icos: ["🧶", "🐦", "🧸"], items: [
+        ["Llavero de paloma de crochet", 35, "Tiene el 12 en la panza. Es Axel, obvio."], ["Gorrito de crochet", 60, "Te queda un poco chico, pero es de amor."], ["Mini Luigi de crochet", 45, "Tiene cara de que ya perdió el seguro del carro."]] },
+      { titulo: "🍪 Negocios de alumnos", vende: "Brayan", col: ["#ca8a04", "#fefce8"], icos: ["🍪", "📿", "🧁"], items: [
+        ["Brownie «casero»", 25, "Está buenísimo. No preguntes la receta.", 20], ["Pulsera de hilo", 15, "Dice tu nombre. Mal escrito, pero lo dice."], ["Galleta de avena", 10, "Saludable. Eso dice el letrero.", 10]] },
+      { titulo: "🖼️ Impresiones de anime", vende: "Uriel", col: ["#0891b2", "#ecfeff"], icos: ["🖼️", "🎴", "✨"], items: [
+        ["Póster de anime tamaño carta", 30, "Impresión láser. Un poquito pixeleado, pero se ve chido."], ["Postal de waifu", 15, "Uriel te la da en una bolsita para que no se doble."], ["Impresión de Naoya Zen'in", 40, "24 cuadros por segundo de puro estilo."]] } ],
+    kermes: [
+      { titulo: "🌽 Elotes y esquites", vende: "Doña Lupe", col: ["#16a34a", "#f0fdf4"], icos: ["🌽", "🧀", "🌶️"], items: [["Elote con todo", 25, "Mayonesa, queso y chile. Te manchaste.", 30], ["Esquite chico", 20, "Calientito.", 25]] },
+      { titulo: "🍿 Tostilocos", vende: "Iker", col: ["#ea580c", "#fff7ed"], icos: ["🍿", "🥒", "🍋"], items: [["Tostilocos preparados", 35, "Pica bien rico.", 40], ["Dorilocos", 35, "Pica más que los tostilocos.", 40]] },
+      { titulo: "🥤 Aguas frescas", vende: "Karla", col: ["#0ea5e9", "#f0f9ff"], icos: ["🥤", "🍉", "🍋"], items: [["Agua de horchata", 15, "Bien fría.", 20], ["Agua de jamaica", 15, "Refrescante.", 20]] },
+      { titulo: "🥨 Churros", vende: "Beto", col: ["#a16207", "#fffbeb"], icos: ["🥨", "🍫", "☕"], items: [["Churros con azúcar", 20, "Crujientes.", 25], ["Churro relleno de cajeta", 25, "Te embarraste toda la mano.", 30]] } ] };
+  const LUGARES_HS = {
+    explanada: { slots: [[14.6, 24.9], [16.9, 24.9], [19.4, 24.9], [21.7, 24.9]].map(p => PL(...p)), banner: PL(18.15, 23.55), host: PL(18.15, 26.6), nombre: "la explanada del primer piso" },
+    estacionamiento: { slots: [[7.5, -3.9], [12.5, -3.9], [19.5, -3.9], [24.5, -3.9]].map(p => PL(...p)), banner: PL(16, -4.9), host: PL(16, -3.2), nombre: "el estacionamiento" } };
+  const diaJuego = () => Math.floor(ahoraFn().getTime() / 86400000);
+  let HS_FORZADO = null; window.__eventoHS = (tipo, lugar) => { HS_FORZADO = tipo ? { tipo, lugar, dia: "prueba" } : null; return EV_ACTUAL; };   // (para probar)
+  function eventoHS() {
+    if (HS_FORZADO) return HS_FORZADO;
+    const h = horaDec(); if (h < 7 || h >= 11) return null;
+    const d = diaJuego(), tipos = ["tianguis", "kermes", "torneo", "tianguis", "lavado", "rifa"], tipo = tipos[((d % tipos.length) + tipos.length) % tipos.length];
+    const lugar = tipo === "torneo" ? "explanada" : tipo === "lavado" || tipo === "rifa" ? "estacionamiento" : d % 2 ? "estacionamiento" : "explanada";
+    return { tipo, lugar, dia: String(d) };
+  }
+  const NOMBRE_EV = { tianguis: "🛍️ Tianguis de Hora Simen", kermes: "🌽 Kermés de Hora Simen", torneo: "🏓 Torneo de ping pong de Hora Simen", lavado: "🧽 Lavado de coches de Hora Simen", rifa: "🎟️ Rifa de Hora Simen" };
+  let EV_ACTUAL = null, HS_COMPRA = null;
+  const AP_HS = k => ({ nombre: "Hora Simen", piel: PIEL[[1, 2, 3, 0][k % 4]], pelo: PELO[k % 4], peinado: ["corto", "largo", "rapado", "cola"][k % 4], ropa: "#18181b", pantalon: "#3b0764", accesorio: k % 2 ? "lentes" : "ninguno", mochila: false });
+  // vendedores (uno por puesto y por lugar) y el organizador de cada lugar
+  Object.entries(LUGARES_HS).forEach(([lugar, L]) => {
+    L.slots.forEach(([sx, sy], k) => {
+      const n = npcHablante({ id: `hs-${lugar}-${k}`, nombre: "Vendedor", x: sx, y: sy - 0.75, apariencia: avatarAleatorio(7700 + k * 11 + (lugar === "explanada" ? 0 : 5)) });
+      n.visible = () => !!EV_ACTUAL && EV_ACTUAL.lugar === lugar && !!PUESTOS_HS[EV_ACTUAL.tipo];
+      n.zona = [sx - 1.6, sy - 1.6, sx + 1.6, sy + 1.9]; n.ancla = [sx, sy + 1.0];
+      n.alHablar = () => { const P2 = PUESTOS_HS[EV_ACTUAL.tipo][k]; HS_COMPRA = P2.items;
+        dialogoPersonaje(el.dlgPersonaje, { nombre: `${P2.vende} · ${P2.titulo}`, apariencia: n.apariencia, idTitulo: "eePersTit",
+          paginas: [EV_ACTUAL.tipo === "tianguis" ? `${P2.vende}: «¡Pásele, pásele! Todo hecho por alumnos. Apoye al negocio local.»` : `${P2.vende}: «¿Qué le doy? Todo lo de la kermés es para Hora Simen.»`],
+          botones: P2.items.map((it, i) => ({ texto: `${it[0]} — $${it[1]}`, accion: "hsComprar", id: String(i) })) }); };
+      Object.defineProperty(n.apariencia, "nombre", { get: () => EV_ACTUAL && PUESTOS_HS[EV_ACTUAL.tipo] ? PUESTOS_HS[EV_ACTUAL.tipo][k].vende : "Vendedor", configurable: true });
+    });
+    const host = npcHablante({ id: `hs-host-${lugar}`, nombre: "Organizadora de Hora Simen", x: L.host[0], y: L.host[1], apariencia: Object.assign(AP_HS(lugar === "explanada" ? 1 : 3), { nombre: "Hora Simen" }) });
+    host.visible = () => !!EV_ACTUAL && EV_ACTUAL.lugar === lugar;
+    host.alHablar = () => { const t = EV_ACTUAL.tipo, base = { nombre: "Organizadora de Hora Simen", apariencia: host.apariencia, idTitulo: "eePersTit" };
+      if (t === "torneo") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["«¡Torneo de ping pong! Si le ganas a nuestro campeón te llevas $120.»", HS.torneo === EV_ACTUAL.dia ? "«Ya le ganaste hoy. Vuelve mañana… o cuando haya torneo.»" : "«La inscripción cuesta $10.»"],
+        botones: HS.torneo === EV_ACTUAL.dia ? [] : [{ texto: "🏓 Retar al campeón ($10)", accion: "hsTorneo" }] });
+      if (t === "lavado") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["«Hoy hay lavado de coches para juntar fondos. Lo organiza el Glazer, es su negocio.»", "«Háblale a él si quieres chambear.»"] });
+      if (t === "rifa") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["«¡Rifa de Hora Simen! El boleto cuesta $20 y el premio es de $150.»", HS.rifa === EV_ACTUAL.dia ? "«Ya compraste tu boleto de hoy.»" : "«¿Le entras?»"],
+        botones: HS.rifa === EV_ACTUAL.dia ? [] : [{ texto: "🎟️ Comprar boleto ($20)", accion: "hsRifa" }] });
+      dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`«¡Bienvenido al ${NOMBRE_EV[t].slice(2).trim()}! Todo lo que compres apoya a Hora Simen.»`, "«Bueno… a nosotros. Somos Hora Simen.»"] });
+    };
+  });
+  { const [gx, gy] = PL(13.6, -3.3);
+    const G = npcHablante({ id: "glazer-lavado", nombre: "El Glazer", x: gx, y: gy, apariencia: Object.assign({}, NPC_GLAZER.apariencia, { ropa: "#1d4ed8" }) });
+    G.visible = () => !!EV_ACTUAL && EV_ACTUAL.tipo === "lavado";
+    G.alHablar = () => dialogoPersonaje(el.dlgPersonaje, { nombre: "El Glazer · Glazer's Car Wash", apariencia: G.apariencia, idTitulo: "eePersTit",
+      paginas: ["Glazer: «¡Bro! Bienvenido a Glazer's Car Wash. Es mi negocio, bro. Lo hago con Hora Simen porque ellos ponen el agua.»",
+        "Glazer: «Lavado premium: shampoo, cera y una capa de proteína para que el coche quede mamado.»",
+        HS.lavado === (EV_ACTUAL && EV_ACTUAL.dia) ? "Glazer: «Ya trabajaste hoy, bro. Descansa ese bíceps.»" : "Glazer: «¿Me echas la mano? Te pago $40. Nomás no toques el Tesla del CAPI sin guantes.»"],
+      botones: HS.lavado === (EV_ACTUAL && EV_ACTUAL.dia) ? [] : [{ texto: "🧽 Ayudarle al Glazer (+$40)", accion: "hsLavar" }] });
+    const vis = NPC_GLAZER.visible;                                     // mientras tanto, en el gym no está (salvo que una misión lo esté esperando)
+    NPC_GLAZER.visible = () => (!vis || vis()) && !(EV_ACTUAL && EV_ACTUAL.tipo === "lavado" && !Misiones.esperando("npc-glazer"));
+  }
+  window.__hsAccion = (a, id) => {                                       // (lo llama el manejador de botones de los diálogos)
+    const base = { nombre: "Hora Simen", icono: "🛍️", idTitulo: "eePersTit" };
+    if (a === "hsComprar") { const it = HS_COMPRA && HS_COMPRA[+id]; if (!it) return;
+      if (saldo < it[1]) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`No te alcanza: ${it[0]} cuesta $${it[1]} y traes $${saldo}.`] });
+      saldo -= it[1]; guardarSaldo(); HS.compras++; guardarHS(); if (it[3]) { moral = Math.min(200, moral + it[3]); moralMostrada = -1; }
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`🛍️ Compraste: ${it[0]} (−$${it[1]})`, it[2] + (it[3] ? ` (+${it[3]} de moral)` : "")] }); }
+    if (a === "hsRifa") { if (!EV_ACTUAL || HS.rifa === EV_ACTUAL.dia) return; if (saldo < 20) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["No te alcanza para el boleto."] });
+      saldo -= 20; HS.rifa = EV_ACTUAL.dia; guardarHS(); const gana = Math.random() < 0.25; if (gana) saldo += 150; guardarSaldo();
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, icono: "🎟️", paginas: ["*Sacan un papelito de una cubeta…*", gana ? "🎉 ¡GANASTE LA RIFA! +$150" : "No salió tu número. «Gracias por apoyar a Hora Simen.»"] }); }
+    if (a === "hsLavar") { if (!EV_ACTUAL || HS.lavado === EV_ACTUAL.dia) return; HS.lavado = EV_ACTUAL.dia; guardarHS(); saldo += 40; guardarSaldo();
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, icono: "🧽", paginas: ["*Lavas tres coches con el Glazer. Uno era el Tesla del CAPI.*", "Glazer: «¡Eso, bro! Así se lava. Toma lo tuyo.»", "*Terminas empapado.* +$40"] }); }
+    if (a === "hsTorneo") { if (!EV_ACTUAL || HS.torneo === EV_ACTUAL.dia) return; if (saldo < 10) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["No te alcanza para la inscripción."] });
+      saldo -= 10; guardarSaldo(); const dia = EV_ACTUAL.dia;
+      abrirPingPong({ rival: "Campeón de Hora Simen", dificultad: 3, titulo: "🏓 Torneo de Hora Simen", intro: "Final del torneo contra el campeón de Hora Simen. Primero en llegar a 5.",
+        alTerminar: ok => { if (ok) { HS.torneo = dia; guardarHS(); saldo += 120; guardarSaldo(); }
+          dialogoPersonaje(el.dlgPersonaje, { ...base, icono: "🏓", paginas: [ok ? "🏆 ¡Le ganaste al campeón de Hora Simen! +$120" : "El campeón te ganó. «Vuelve a intentar, la inscripción sigue en $10.»"] }); } }); }
+  };
+  // Dibujo: puestos, letrero, miembros de Hora Simen y espuma del lavado
+  Object.entries(LUGARES_HS).forEach(([lugar, L]) => {
+    L.slots.forEach(([sx, sy], k) => {
+      agregar(sx, sy, 2.2, () => { const ev = EV_ACTUAL; if (!ev || ev.lugar !== lugar || !PUESTOS_HS[ev.tipo]) return;
+        const P2 = PUESTOS_HS[ev.tipo][k], [a, b] = P(sx - 0.95, sy - 0.35), [a2, b2] = P(sx + 0.95, sy + 0.35), w = a2 - a, t = performance.now() / 1000;
+        c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(a + 5, b + 7, w, b2 - b);
+        rr(c, a, b, w, b2 - b, 3, P2.col[1]); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.strokeRect(a, b, w, b2 - b);   // mesa con mantel
+        c.fillStyle = P2.col[0]; c.fillRect(a, b2 - 6, w, 6);
+        P2.icos.forEach((ic, i) => { c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ic, a + w * (0.2 + i * 0.3), b + (b2 - b) * 0.45 + Math.sin(t * 2 + i + k) * 1); });
+        const ty = b - 46, n = 6;                                                                  // toldo de rayas
+        for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? P2.col[0] : "#fafafa"; c.beginPath(); c.moveTo(a - 4 + (w + 8) * i / n, ty); c.lineTo(a - 4 + (w + 8) * (i + 1) / n, ty); c.lineTo(a - 4 + (w + 8) * (i + 1) / n, ty + 14); c.arc(a - 4 + (w + 8) * (i + 0.5) / n, ty + 14, (w + 8) / n / 2, 0, Math.PI); c.closePath(); c.fill(); }
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 1.5; c.strokeRect(a - 4, ty, w + 8, 14);
+        c.fillStyle = "#57534e"; c.fillRect(a - 3, ty + 14, 3, b - ty - 14); c.fillRect(a2, ty + 14, 3, b - ty - 14);
+        c.font = "800 9px system-ui"; const tw = c.measureText(P2.titulo).width + 10; rr(c, (a + a2) / 2 - tw / 2, ty - 16, tw, 14, 5, "rgba(24,24,27,.88)"); c.fillStyle = "#fff"; c.fillText(P2.titulo, (a + a2) / 2, ty - 9);
+      });
+    });
+    agregar(L.banner[0], L.banner[1], 3.5, () => { const ev = EV_ACTUAL; if (!ev || ev.lugar !== lugar) return;
+      const [px, py] = P(...L.banner), t = performance.now() / 1000, txt = `✦ ${NOMBRE_EV[ev.tipo].toUpperCase()} ✦`;
+      c.font = "900 15px system-ui"; const w = c.measureText(txt).width + 36;
+      c.strokeStyle = "#a1a1aa"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - w / 2 - 30, py - 30); c.lineTo(px - w / 2, py - 18); c.moveTo(px + w / 2 + 30, py - 30); c.lineTo(px + w / 2, py - 18); c.stroke();
+      rr(c, px - w / 2, py - 30, w, 26, 8, "#18181b"); c.strokeStyle = `rgba(168,85,247,${0.7 + 0.3 * Math.sin(t * 3)})`; c.lineWidth = 2.5; c.strokeRect(px - w / 2 + 2, py - 28, w - 4, 22);
+      c.fillStyle = "#e9d5ff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, px, py - 16.5);
+      for (let k = 0; k < 10; k++) { c.fillStyle = ["#a855f7", "#facc15", "#22d3ee", "#f472b6"][k % 4]; c.beginPath(); c.moveTo(px - w / 2 - 30 + k * (w + 60) / 9, py - 32); c.lineTo(px - w / 2 - 24 + k * (w + 60) / 9, py - 32); c.lineTo(px - w / 2 - 27 + k * (w + 60) / 9, py - 24); c.fill(); }
+      // dos miembros de Hora Simen repartiendo volantes
+      [[-w / 2 - 20, 16], [w / 2 + 20, 16]].forEach(([dx, dy], k) => { const ap = AP_HS(k + (lugar === "explanada" ? 0 : 2)); dibujarAvatar(c, ap, { x: px + dx, y: py + dy + 30, dir: "down", mov: false });
+        c.save(); c.translate(px + dx + 9, py + dy + 8); c.rotate(Math.sin(t * 2 + k) * 0.3); c.fillStyle = "#fef3c7"; c.fillRect(-4, -5, 8, 10); c.fillStyle = "#7c3aed"; c.fillRect(-3, -3, 6, 2); c.restore(); });
+      if (ev.tipo === "lavado") {                                                                  // espuma y cubetas en los coches de enfrente
+        for (let k = 0; k < 30; k++) { const bx = px - 260 + (k * 53 % 520), by = py + 50 + Math.sin(k * 1.7) * 30 + Math.sin(t * 2 + k) * 3, r = 4 + (k % 4) * 2;
+          c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(bx, by, r, 0, TAU); c.fill(); c.strokeStyle = "rgba(125,211,252,.8)"; c.lineWidth = 1; c.stroke(); }
+        [[-120, 70], [140, 72]].forEach(([dx, dy]) => { rr(c, px + dx - 8, py + dy - 10, 16, 14, 3, "#2563eb"); c.fillStyle = "#e0f2fe"; c.fillRect(px + dx - 6, py + dy - 10, 12, 3); });
+        { const lx = px - 230, ly = py + 40, tx = "💪 GLAZER'S CAR WASH 🧽"; c.font = "900 12px system-ui"; const lw = c.measureText(tx).width + 24;   // letrero del negocio del Glazer
+          c.fillStyle = "#57534e"; c.fillRect(lx - 2, ly, 4, 26);
+          rr(c, lx - lw / 2, ly - 28, lw, 30, 7, "#1d4ed8"); c.strokeStyle = "#fde047"; c.lineWidth = 2; c.strokeRect(lx - lw / 2 + 2, ly - 26, lw - 4, 26);
+          c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tx, lx, ly - 13); }
+      }
+    });
+  });
+  // Cada cuadro: ¿hay evento? (quita la tele y el ping pong si se pone en la explanada) y el aviso una vez por día
+  HOOKS_DYN.push(() => {
+    EV_ACTUAL = eventoHS();
+    EXPLANADA_OCUPADA = !!EV_ACTUAL && EV_ACTUAL.lugar === "explanada" && !!PUESTOS_HS[EV_ACTUAL.tipo];
+    SOLIDOS_EXPLANADA.forEach(([r, orig]) => { const v = EXPLANADA_OCUPADA ? [-99, -99, -98, -98] : orig; r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3]; });
+    SOLIDOS_EVENTO.forEach(([r, orig, lugar]) => { const on = EV_ACTUAL && EV_ACTUAL.lugar === lugar && PUESTOS_HS[EV_ACTUAL.tipo]; const v = on ? orig : [-99, -99, -98, -98]; r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3]; });
+    if (EV_ACTUAL && HS.avisado !== EV_ACTUAL.dia) { HS.avisado = EV_ACTUAL.dia; guardarHS(); avisar(`📣 ${NOMBRE_EV[EV_ACTUAL.tipo]} en ${LUGARES_HS[EV_ACTUAL.lugar].nombre} (hasta las 11 a. m.)`); }
+  });
+  Object.entries(LUGARES_HS).forEach(([lugar, L]) => L.slots.forEach(([sx, sy]) => { const r = [sx - 0.95, sy - 0.35, sx + 0.95, sy + 0.35]; solidos.push(r); SOLIDOS_EVENTO.push([r, r.slice(), lugar]); }));
+  // Mesas de ping pong: con E juegas una reta (no aparecen si hay evento en la explanada)
+  [[15.3, 24.6, "Chuy", 1], [21.0, 24.6, "Montse", 2]].forEach(([mx, my, rival, dif], i) => { const [cx, cy] = PL(mx, my);
+    const o = objetoInteractivo({ id: "obj-pingpong-" + i, nombre: "Mesa de ping pong", icono: "🏓", etiquetaAccion: "Jugar ping pong en la", x: cx, y: cy, solido: [-99, -99, -98, -98], dibujar: () => {} });
+    o.zona = [cx - 1.6, cy - 2.4, cx + 1.6, cy + 2.6]; o.ancla = [cx + 1.3, cy];
+    o.visible = () => !EXPLANADA_OCUPADA;
+    o.alHablar = () => abrirPingPong({ rival, dificultad: dif, alTerminar: ok => { if (ok) { saldo += 15; guardarSaldo(); }
+      dialogoPersonaje(el.dlgPersonaje, { nombre: rival, icono: "🏓", idTitulo: "eePersTit", paginas: [ok ? `${rival}: «¡No manches, me ganaste! Toma, $15 de la apuesta.»` : `${rival}: «Jajaja, otra vez será. ¿La revancha?»`] }); } });
+  });
+  // Recepcionista del gym (en el cuarto de la izquierda del gimnasio)
+  { const FR = [["Recepcionista: «¡Bienvenido a TDM Gym! ¿Tienes membresía?»", "Recepcionista: «…Bueno, pásale. Nadie tiene membresía.»"],
+      ["Recepcionista: «El Coach está adentro. Hoy anda de buenas… creo.»"], ["Recepcionista: «No se permite entrenar en chanclas. Ni en pantuflas. Ni descalzo, Glazer.»"],
+      ["Recepcionista: «El agua es gratis. El Glazer dice que su proteína también, pero no le creas.»"], ["Recepcionista: «Abajo hay un salón de baile. Yo no he bajado. Dicen que hay una paloma.»"],
+      ["Recepcionista: «Firma aquí. …No, eso no es un contrato. Bueno, sí. Pero chiquito.»"]];
+    let i = 0;
+    npcHablante({ id: "npc-recepcion-gym", nombre: "Recepcionista", x: 32.2 + 2.45, y: 11.75,
+      apariencia: { nombre: "Recepcionista", piel: PIEL[1], pelo: PELO[3], peinado: "cola", ropa: "#7c3aed", pantalon: "#1f2937", accesorio: "audifonos", mochila: false },
+      paginas: () => FR[i++ % FR.length] });
+  }
+  // EL DIABLO: emo gótico recargado en el barandal del atrio del segundo piso (junto al Salón 205). Nonchalant. Misterioso.
+  { const FRASES = [["El Diablo: «…»", "*Ni te voltea a ver.*"], ["El Diablo: «No me hables. …Bueno, ya me hablaste.»"],
+      ["El Diablo: «Desde aquí se ve todo el primer piso. Nadie voltea para arriba.»"], ["El Diablo: «¿Que por qué me dicen El Diablo? …Pregúntale a tu mamá.»", "*Se acomoda el fleco.*"],
+      ["El Diablo: «Los vi a todos llegar. A ninguno lo he visto irse.»"], ["El Diablo: «El culto del tercer piso me invitó. Les dije que yo no sigo. A mí me siguen.»"],
+      ["El Diablo: «Tu sombra se mueve un poquito tarde. Nomás para que sepas.»"], ["El Diablo: «…Me gusta tu energía. Es mala. Pero me gusta.»"],
+      ["El Diablo: «A las 3:33 de la mañana este barandal está tibio. No preguntes cómo sé.»"], ["*Te mira por fin. Tiene los ojos rojos un segundo. Luego ya no.*", "El Diablo: «Vete.»"]];
+    let i = 0;
+    const AP_DIABLO = { nombre: "El Diablo", piel: "#f3e8e2", pelo: "#0a0a0a", peinado: "largo", ropa: "#0b0b0e", pantalon: "#141418", accesorio: "ninguno", mochila: false };
+    const n = npcHablante({ id: "npc-el-diablo", nombre: "El Diablo", x: 47.15, y: PISO2.y0 + 6.75, apariencia: AP_DIABLO, paginas: () => FRASES[i++ % FRASES.length] });
+    n.dibujar = (px, py) => {
+      const t = performance.now() / 1000;
+      c.save();
+      for (let k = 0; k < 7; k++) { const f = (t * 0.35 + k / 7) % 1; c.fillStyle = `rgba(20,6,24,${0.35 * (1 - f)})`;   // humito oscuro en los pies
+        c.beginPath(); c.arc(px + Math.sin(k * 2.1 + t) * 12, py - 2 - f * 22, 6 + f * 9, 0, TAU); c.fill(); }
+      c.restore();
+      dibujarAvatar(c, AP_DIABLO, { x: px, y: py, dir: "down" });
+      const cy = py - 38.2;
+      c.save();
+      c.fillStyle = "#0a0a0a"; c.beginPath(); c.moveTo(px - 10, cy - 4); c.quadraticCurveTo(px - 2, cy - 12, px + 10, cy - 6);   // fleco emo tapando un ojo
+      c.lineTo(px + 9.5, cy + 4); c.quadraticCurveTo(px + 4, cy + 7, px - 1, cy + 2.5); c.quadraticCurveTo(px - 4, cy - 1, px - 10, cy - 1); c.closePath(); c.fill();
+      c.fillStyle = "rgba(120,120,140,.45)"; c.beginPath(); c.moveTo(px + 2, cy - 7); c.lineTo(px + 7, cy + 2); c.lineTo(px + 5, cy + 2); c.closePath(); c.fill();   // brillo del pelo
+      const rojo = Math.sin(t * 0.7) > 0.96;                                                         // de vez en cuando le brilla el ojo
+      c.fillStyle = rojo ? "#ef4444" : "#111"; c.beginPath(); c.arc(px - 3.6, cy + 1, 1.5, 0, TAU); c.fill();
+      c.strokeStyle = "#111"; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 6.4, cy + 0.2); c.lineTo(px - 1.6, cy - 0.4); c.stroke();   // delineador
+      if (rojo) { c.fillStyle = "rgba(239,68,68,.35)"; c.beginPath(); c.arc(px - 3.6, cy + 1, 5, 0, TAU); c.fill(); }
+      c.strokeStyle = "#7f1d1d"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 2, cy + 6); c.lineTo(px + 1.5, cy + 6.2); c.stroke();   // boca seria
+      c.strokeStyle = "#cbd5e1"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 5, py - 14); c.quadraticCurveTo(px - 1, py - 8, px + 4, py - 13); c.stroke();   // cadena
+      c.fillStyle = "#e5e7eb"; c.font = "8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✝", px, py - 24);   // estampado de la playera
+      c.restore();
+      c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      const w = c.measureText(n.nombre).width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(40,6,12,.9)"); c.fillStyle = "#fecaca"; c.fillText(n.nombre, px, py - 57.5);
+      marcaMision(n.id, px, py);
+      return true;
+    };
+  }
+  /* ---------------- EVENTO RARO: RajaMaxX ----------------
+     De la nada llega corriendo hacia ti y te habla a fuerzas. Pasa de vez en cuando (no en peleas ni en diálogos). */
+  { const dirDeVec = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    const AP_RAJA = { nombre: "RajaMaxX", piel: PIEL[2], pelo: PELO[0], peinado: "rapado", ropa: "#dc2626", pantalon: "#111827", accesorio: "audifonos", mochila: true };
+    const R = { fase: null, x: 0, y: 0, x0: 0, y0: 0, dir: "down", proxima: performance.now() + 60000 + Math.random() * 120000 };
+    const aparecer = () => {
+      for (let k = 0; k < 16; k++) { const a = Math.random() * TAU, d = 8 + Math.random() * 3, x = jug.x + Math.cos(a) * d, y = jug.y + Math.sin(a) * d;
+        if (!fueraDeZona(x, y, 0.3) && !colisiona(x, y, 0.3)) { Object.assign(R, { fase: "viene", x, y, x0: x, y0: y }); return true; } }
+      return false; };
+    window.__rajamaxx = () => aparecer();                                // (para probar)
+    window.__rajaResp = i => {
+      const base = { nombre: "RajaMaxX", apariencia: AP_RAJA, idTitulo: "eePersTit" };
+      const r = [["RajaMaxX: «¿VERDAD QUE ESTÁ BIEN PERRONA?»", "RajaMaxX: «Bueno, bye.»", "*Se va corriendo igual que llegó.*"],
+        ["RajaMaxX: «¿CÓMO QUE NO?»", "RajaMaxX: «Ve a escucharla. Ahorita. Ya. YA.»", "*Se va corriendo, indignado.*"],
+        ["RajaMaxX: «…»", "*Te mira como si le hubieras dicho algo horrible.*", "RajaMaxX: «Olvídalo. Olvida que existo.»"]][i] || ["RajaMaxX: «…ok.»"];
+      dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: r }); R.fase = "seva";
+    };
+    HOOKS_DYN.push(dyn => {
+      const ahora = performance.now();
+      if (!R.fase) { if (ahora > R.proxima) { R.proxima = ahora + 90000 + Math.random() * 180000;
+          if (!hayDialogo() && !enemigos.length && Math.random() < 0.35 && !(jug.y >= DISCO.y0 - 1)) aparecer(); } return; }
+      const tx = R.fase === "seva" ? R.x0 : jug.x, ty = R.fase === "seva" ? R.y0 : jug.y, dx = tx - R.x, dy = ty - R.y, d = Math.hypot(dx, dy);
+      let mov = false;
+      if (R.fase === "viene") {
+        if (d > 1.2) { const v = 6.5 / 60; R.x += dx / d * v; R.y += dy / d * v; mov = true; }
+        else if (!hayDialogo()) { R.fase = "habla"; jug.dir = dirDeVec(R.x - jug.x, R.y - jug.y);
+          dialogoPersonaje(el.dlgPersonaje, { nombre: "RajaMaxX", apariencia: AP_RAJA, idTitulo: "eePersTit",
+            paginas: ["*Alguien llega corriendo directo hacia ti. No lo conoces.*", "*Huele horrible. Como a… mejor no pensarlo. Trae moscas.*", "RajaMaxX: «Oye, oye, OYE.»", "RajaMaxX: «¿Ya viste la nueva rola de NSQK?»"],
+            botones: [{ texto: "Sí", accion: "rajaResp", id: "0" }, { texto: "No", accion: "rajaResp", id: "1" }, { texto: "¿Quién es NSQK?", accion: "rajaResp", id: "2" }] }); }
+      } else if (R.fase === "habla") { if (!hayDialogo()) R.fase = "seva"; }
+      else if (R.fase === "seva") { if (d > 0.3) { const v = 7 / 60; R.x += dx / d * v; R.y += dy / d * v; mov = true; } else { R.fase = null; return; } }
+      R.dir = mov ? dirDeVec(dx, dy) : dirDeVec(jug.x - R.x, jug.y - R.y);
+      const x = R.x, y = R.y, dir = R.dir;
+      dyn.push({ k: x + y, h: 97, fn: () => { const [px, py] = P(x, y); dibujarAvatar(c, AP_RAJA, { x: px, y: py, dir, mov, paso: ahora / 35 });
+        c.font = "700 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        const w = c.measureText("RajaMaxX").width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(91,33,182,.92)"); c.fillStyle = "#f5f3ff"; c.fillText("RajaMaxX", px, py - 57.5);
+        // no se baña: rayitas de olor verdes y moscas dando vueltas
+        const tt = ahora / 1000; c.save(); c.lineWidth = 1.6; c.lineCap = "round";
+        for (let k = 0; k < 4; k++) { const f = (tt * 0.8 + k / 4) % 1, ox = px - 12 + k * 8; c.strokeStyle = `rgba(132,204,22,${0.75 * (1 - f)})`;
+          c.beginPath(); c.moveTo(ox, py - 30 - f * 22); c.quadraticCurveTo(ox + 5, py - 36 - f * 22, ox, py - 42 - f * 22); c.quadraticCurveTo(ox - 5, py - 48 - f * 22, ox, py - 54 - f * 22); c.stroke(); }
+        for (let k = 0; k < 5; k++) { const an = tt * (4 + k * 0.7) + k * 1.3, fx = px + Math.cos(an) * (14 + k * 3), fy = py - 26 + Math.sin(an * 1.4) * 12;
+          c.fillStyle = "#111"; c.beginPath(); c.arc(fx, fy, 1.7, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,.65)"; const ala = Math.sin(ahora / 20 + k) > 0 ? 1.4 : 0.6;
+          c.fillRect(fx - 2.6, fy - 1.6 - ala, 2, 1.2); c.fillRect(fx + 0.6, fy - 1.6 - ala, 2, 1.2); }
+        c.restore();
+        if (R.fase === "viene") { c.font = "900 16px system-ui"; c.fillStyle = "#facc15"; c.strokeStyle = "#111"; c.lineWidth = 3; c.strokeText("!!", px + 14, py - 74); c.fillText("!!", px + 14, py - 74); } } });
+    });
+  }
+  // Afuera del Salón de Diseñers: un vato dormido en el piso, en su cartón, con su sopita al lado
+  { const [dx, dy] = PL(25.95, 25.75), apDormido = Object.assign(avatarAleatorio(4106), { ropa: "#6b5a3e", pantalon: "#4a3f2c", piel: PIEL[0], pelo: PELO[0], peinado: "corto" });   // blanca, pelo negro, bien tierrosa
+    const DORMIDO = objetoInteractivo({ id: "obj-dormido-diseners", nombre: "Diseñer dormido", icono: "💤", etiquetaAccion: "Despertar",
+      x: dx, y: dy, solido: [dx - 0.95, dy - 0.38, dx + 0.95, dy + 0.38],
+      dibujar: o => {
+        const [px, py] = P(o.x, o.y, 0), t = performance.now() / 1000;
+        c.save();
+        c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(px - 33, py - 11, 72, 28);                        // cartón
+        c.fillStyle = "#a8794a"; c.fillRect(px - 36, py - 14, 72, 28); c.strokeStyle = "#7c5530"; c.lineWidth = 2; c.strokeRect(px - 36, py - 14, 72, 28);
+        c.strokeStyle = "rgba(124,85,48,.6)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px + 6, py - 14); c.lineTo(px + 6, py + 14); c.stroke();
+        c.fillStyle = "#7c5530"; c.font = "800 5.5px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("FRÁGIL ↑", px + 22, py + 9);
+        // el vato acostado de lado (cabeza a la izquierda), respirando
+        const resp = 1 + Math.sin(t * 1.6) * 0.03;
+        c.translate(px + 8, py + 2); c.rotate(-Math.PI / 2); c.scale(resp, 1);
+        dibujarAvatar(c, apDormido, { x: 0, y: 26, dir: "down", esc: 1.05 });
+        c.restore();
+        // mugre: manchas de tierra en el cartón y en él, y unas moscas
+        c.save(); [[-24, -6, 9], [-6, 6, 7], [14, -4, 8], [26, 7, 6], [-30, 8, 5], [4, -10, 5], [20, 2, 4], [-14, -2, 4]].forEach(([mx, my, r], k) => {
+          c.fillStyle = k % 2 ? "rgba(92,64,34,.42)" : "rgba(120,88,50,.35)"; c.beginPath(); c.ellipse(px + mx, py + my, r, r * 0.65, k, 0, TAU); c.fill(); });
+        c.fillStyle = "rgba(110,85,55,.5)"; for (let k = 0; k < 14; k++) c.fillRect(px - 34 + (k * 37 % 68), py - 12 + (k * 23 % 24), 2, 2);
+        c.strokeStyle = "rgba(120,100,70,.45)"; c.lineWidth = 1.2; for (let k = 0; k < 3; k++) { const ox = px - 10 + k * 10, f = (t * 0.6 + k / 3) % 1;   // olorcito
+          c.globalAlpha = 1 - f; c.beginPath(); c.moveTo(ox, py - 16 - f * 18); c.quadraticCurveTo(ox + 5, py - 22 - f * 18, ox, py - 28 - f * 18); c.stroke(); } c.globalAlpha = 1;
+        for (let k = 0; k < 3; k++) { const an = t * (3 + k) + k * 2, fx = px + Math.cos(an) * (16 + k * 5), fy = py - 14 + Math.sin(an * 1.3) * 8;
+          c.fillStyle = "#111"; c.beginPath(); c.arc(fx, fy, 1.6, 0, TAU); c.fill(); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(fx - 2.5, fy - 2, 2, 1.2); c.fillRect(fx + 0.5, fy - 2, 2, 1.2); }
+        c.restore();
+        // sopa instantánea humeando
+        const [sx, sy] = P(o.x - 1.25, o.y + 0.15, 0);
+        c.fillStyle = "rgba(0,0,0,.2)"; c.beginPath(); c.ellipse(sx + 2, sy + 6, 11, 4, 0, 0, TAU); c.fill();
+        c.fillStyle = "#f8fafc"; c.beginPath(); c.moveTo(sx - 9, sy - 10); c.lineTo(sx + 9, sy - 10); c.lineTo(sx + 7, sy + 6); c.lineTo(sx - 7, sy + 6); c.closePath(); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.4; c.stroke();
+        c.fillStyle = "#dc2626"; c.fillRect(sx - 8.4, sy - 6, 16.8, 5);
+        c.fillStyle = "#facc15"; c.beginPath(); c.ellipse(sx, sy - 10, 9, 3, 0, 0, TAU); c.fill(); c.stroke();
+        c.strokeStyle = "#a16207"; c.lineWidth = 1; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(sx + k * 3 - 2, sy - 10); c.quadraticCurveTo(sx + k * 3, sy - 12, sx + k * 3 + 2, sy - 10); c.stroke(); }
+        c.strokeStyle = "#9ca3af"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(sx + 4, sy - 11); c.lineTo(sx + 10, sy - 22); c.moveTo(sx + 6, sy - 11); c.lineTo(sx + 12, sy - 21); c.stroke();   // palitos
+        for (let k = 0; k < 3; k++) { const f = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(255,255,255,${0.55 * (1 - f)})`; c.beginPath(); c.arc(sx - 3 + Math.sin(t * 2 + k) * 3, sy - 14 - f * 24, 2.5 + f * 4, 0, TAU); c.fill(); }
+        // Zzz
+        c.fillStyle = "#e0e7ff"; c.strokeStyle = "#1e1b4b"; c.lineWidth = 3; c.font = "900 13px system-ui";
+        for (let k = 0; k < 3; k++) { const f = (t * 0.45 + k / 3) % 1, zx = px - 26 + f * 14 + k * 2, zy = py - 22 - f * 34; c.globalAlpha = 1 - f; c.strokeText("z", zx, zy); c.fillText("z", zx, zy); }
+        c.globalAlpha = 1;
+      } });
+    const FRASES = [["*Está bien dormido sobre un cartón. Tiene una sopa instantánea a medio comer al lado.*", "Diseñer: «Zzz… nomás le muevo el kerning y ya… zzz…»"],
+      ["*Le picas el hombro.*", "Diseñer: «…¿ya es la entrega? …no… cinco minutos más…»", "*Se voltea y sigue roncando.*"],
+      ["Diseñer: «Zzz… ese azul no es el del manual de marca… zzz…»"],
+      ["*Abre un ojo.*", "Diseñer: «No me despiertes, llevo tres días sin dormir por el portafolio.»", "Diseñer: «Y no te comas mi sopa.»", "*Se vuelve a dormir.*"]];
+    Object.defineProperty(DORMIDO, "paginas", { get: () => FRASES[Math.floor(Math.random() * FRASES.length)] }); }
   // Reliquias (objetos que se revisan con E)
   objetoInteractivo({
     id: "obj-bebida-sagrada", nombre: "Bebida sagrada", icono: "🥤",
@@ -4975,7 +5677,7 @@ function montar(raiz, opciones = {}) {
   const fugitivos = [];
   const FRASES_EVACUACION = ["¡NO MAMES, SE VOLVIÓ LOCO!", "¡EVACÚEN EL SÓTANO!", "¡YO NO ME METÍ A LA ESCUELA PARA ESTO!"];
   let aturdidoHasta = 0, anillosAullido = [];
-  // Durante la pelea con Rexi, Franc también evacúa; después recuerda el incidente
+  // Durante la pelea con Rexi, Franky también evacúa; después recuerda el incidente
   NPC_SALA.visible = () => !salaEvacuada();
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => Misiones.estado.completadas.includes("rexiCorte")
@@ -4986,15 +5688,15 @@ function montar(raiz, opciones = {}) {
     NPC_JP_BARBERO.paginas = () => Misiones.estado.completadas.includes("rexiCorte")
       ? ["¿QUÉ HICISTE CON MIS TIJERAS, HERMANO? ¿RASURASTE A UN LOBO?", "JAJAJA, ya me contaron. Eres leyenda, hermano."]
       : (typeof prev === "function" ? prev() : prev); }
-  // Otros miembros de Hora Vive: nadie toma en serio a Erick
+  // Otros miembros de Hora Simen: nadie toma en serio a Erick
   npcHablante({
-    id: "npc-pau-hv", nombre: "Pau (Hora Vive)", x: 30, y: FYS2 + 10.5,
+    id: "npc-pau-hv", nombre: "Pau (Hora Simen)", x: 30, y: FYS2 + 10.5,
     apariencia: { nombre: "Pau", piel: PIEL[2], pelo: PELO[2], peinado: "largo", ropa: "#f59e0b", pantalon: "#1f2937", accesorio: "ninguno" },
     paginas: ["¿Erick? Ah, sí, el de Minecraft. No le hagas mucho caso.",
       "Los demás líderes organizamos las fiestas y los negocios importantes. A él lo dejamos con los videojuegos para que no estorbe."],
   });
   npcHablante({
-    id: "npc-checo-hv", nombre: "Checo (Hora Vive)", x: 15, y: FYS2 + 13,
+    id: "npc-checo-hv", nombre: "Checo (Hora Simen)", x: 15, y: FYS2 + 13,
     apariencia: { nombre: "Checo", piel: PIEL[1], pelo: PELO[0], peinado: "rapado", ropa: "#be123c", pantalon: "#111827", accesorio: "gorra" },
     paginas: ["No sé por qué sigue siendo líder. La última vez intentó organizar una Diddy Party en un servidor de Roblox.",
       "Dice que tiene contactos en la comunidad gamer. Su contacto es un bot de Discord."],
@@ -5026,7 +5728,7 @@ function montar(raiz, opciones = {}) {
        { tipo: "derrotar", cantidad: 3 }                       enemigos normales
        { tipo: "jefe" }                                        derrotar a cualquier jefe
        { tipo: "visitar",  zona: "Segundo piso" }              el nombre de zona que sale arriba a la izquierda
-       { tipo: "comprar",  producto: "agua", cantidad: 1 }     comprar en el OXXO o el Creamio
+       { tipo: "comprar",  producto: "agua", cantidad: 1 }     comprar en el Loxo o El Cremas
        { tipo: "entregar", producto: "agua", cantidad: 1 }     llevarle comida al NPC (se descuenta al entregar)
        { tipo: "entregar", item: "modem" }                     llevarle un objeto de misión (se descuenta al entregar)
        { tipo: "tener", item: "tijeras-barbero" }              tener un objeto (no se descuenta)
@@ -5697,7 +6399,7 @@ function montar(raiz, opciones = {}) {
     { id: "usb-linux", nombre: "USB con Linux instalado", r: "raro", ico: "💾", desc: "Tiene una distro que nadie conoce. Bootea a la primera." },
     { id: "feto-frank", nombre: "Feto de Frank", r: "legendario", ico: "🫙", desc: "Flotando en un frasco. Frank dice que no es suyo." },
     { id: "boletos-bjork", nombre: "Boletos para Björk", r: "legendario", ico: "🎟️", desc: "Primera fila. Mojados, pero válidos." },
-    { id: "termo-tecmilenio", nombre: "Termo de Tecmilenio", r: "legendario", ico: "🥤", desc: "Edición oficial. Todavía huele a café de la cafetería." },
+    { id: "termo-tecmilenio", nombre: "Termo de TETAS DEL MILENIO", r: "legendario", ico: "🥤", desc: "Edición oficial. Todavía huele a café de la cafetería." },
     { id: "balatas-pinter", nombre: "Balatas de Pinter 2007", r: "legendario", ico: "🛞", desc: "Originales de agencia. Nadie sabe qué es un Pinter." },
     { id: "termo-tec", nombre: "Termo del Tec de Monterrey", r: "mitico", ico: "🏆", desc: "El objeto más codiciado. Brilla con luz propia." },
   ];
@@ -5751,12 +6453,12 @@ function montar(raiz, opciones = {}) {
         c.fillStyle = "rgba(255,255,255,.45)"; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(-4 + (k % 3) * 4, -8 + Math.floor(k / 3) * 7, 1.1, 0, TAU); c.fill(); } c.restore(); } });
     o.alHablar = () => { darAccesorio("raqueta", true); dialogoPersonaje(el.dlgPersonaje, { nombre: "Raqueta de pádel", icono: "🏓", idTitulo: "eePersTit",
       paginas: ["*Hay una raqueta de pádel tirada junto al estanque. Huele a… mejor no pensarlo.*", ["🎁 Nuevo accesorio: Raqueta de pádel", "Póntela en «Personaje» → Accesorios y pulsa V para hacer parry (cada 30 s)."]] }); }; }
-  { const tx = (PL(5.8, 0.5)[0] + PL(6.9, 2.6)[0]) / 2, ty = PL(6.9, 2.6)[1] + 0.9;   // el Accesorio Ninja, en la cajuela del Tesla del CAPI (después de que Mayte lo aplastó)
+  { const tx = (PL(5.8, 0.5)[0] + PL(6.9, 2.6)[0]) / 2, ty = PL(6.9, 2.6)[1] + 0.9;   // el Accesorio Ninja, en la cajuela del Tesla del CAPI (después de que Mayrrano lo aplastó)
     const o = objetoInteractivo({ id: "obj-ninja-capi", nombre: "cajuela del Tesla", icono: "🥷", etiquetaAccion: "Revisar la", x: tx, y: ty, solido: [0, 0, 0, 0],
       visible: () => capiAplastado() && !accesorios.obtenidos.includes("ninja"),
       dibujar: o => { if (!o.visible()) return; const [px, py] = P(o.x, o.y - 0.5, 0.4), b = Math.sin(performance.now() / 250) * 2; c.font = "18px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✨", px, py + b); } });
     o.alHablar = () => { darAccesorio("ninja", true); dialogoPersonaje(el.dlgPersonaje, { nombre: "Tesla del CAPI", icono: "🥷", idTitulo: "eePersTit",
-      paginas: ["*La cajuela del Tesla quedó abierta después del aplastón de Mayte.*", "*Entre cables y un cupón vencido hay una banda negra de ninja…*", "CAPI (desde el suelo): «…compare… eso es mío…»",
+      paginas: ["*La cajuela del Tesla quedó abierta después del aplastón de Mayrrano.*", "*Entre cables y un cupón vencido hay una banda negra de ninja…*", "CAPI (desde el suelo): «…compare… eso es mío…»",
         ["🎁 Nuevo accesorio: Accesorio Ninja del CAPI", "Cada 20 s te protege de un ataque (no te quita vida) y te da 1 s de invulnerabilidad."]] }); }; }
 
   // Pececitos en pixel art (cuadrícula de colores); se dibujan en el lienzo chico del minijuego
@@ -5938,7 +6640,7 @@ function montar(raiz, opciones = {}) {
     anim = requestAnimationFrame(cuadro);
   }
   /* ---------------- LA BÚSQUEDA DEL CUPÓN 2x1 LEGENDARIO (Don Carlos) ----------------
-     Don Carlos está sentado en una banca del patio. Le compras una torta de jamón (OXXO) y luego te manda a buscar
+     Don Carlos está sentado en una banca del patio. Le compras una torta de jamón (Loxo) y luego te manda a buscar
      una promoción de buffet 2x1 por toda la escuela: cada lugar da una pista inútil hasta llegar al Coliseo.
      Al final se queda para siempre afuera del Coliseo, comiendo otra torta. */
   const carlosHecha = () => Misiones.estado.completadas.includes("cupon2x1");
@@ -5948,7 +6650,7 @@ function montar(raiz, opciones = {}) {
     id: "npc-carlos", nombre: "Don Carlos", apariencia: AP_CARLOS,
     paginas: () => carlosHecha()
       ? ["*Don Carlos le da una mordida a otra torta de jamón*", "Oye, creo que bajé otros 0.2 gramos.", "Hoy sí voy a hacer ejercicio. Bueno, mañana.",
-         "¿No has visto a Mayte? Creo que está comiendo demasiado.", "(Esta torta no cuenta, estoy en déficit calórico.)"]
+         "¿No has visto a Mayrrano? Creo que está comiendo demasiado.", "(Esta torta no cuenta, estoy en déficit calórico.)"]
       : ["*revisa su celular*", "Uff, qué calor. Ni ganas de caminar."],
   };
   const NPC_CARLOS = npcHablante({ ...DEF_CARLOS, x: 20.8, y: 30.4 });                 // patio, en su banca
@@ -5973,7 +6675,7 @@ function montar(raiz, opciones = {}) {
   const NPC_EST_SALA = npcHablante({ id: "npc-est-sala", nombre: "Estudiante", x: 20, y: FYS + 14, apariencia: avatarAleatorio(612),
     paginas: ["Estoy repasando para el examen.", "Bueno, estoy viendo memes. Pero con el cuaderno abierto."] });
   // Sentado en el primer inodoro del baño de la derecha (junto al estanque de pipí), con la puerta abierta
-  const INODORO_EST = [PL(19.7 + (32 - 19.7) / 10, 41.5)[0] + 0.3, PL(0, 41.5)[1]];
+  const INODORO_EST = [PL(19.7 + (32 - 19.7) / 10, 41.5)[0], PL(0, 41.55)[1]];   // sentado justo en medio de la taza
   const NPC_EST_BANOS = npcHablante({ id: "npc-est-banos", nombre: "Estudiante", x: INODORO_EST[0], y: INODORO_EST[1], apariencia: avatarAleatorio(613),
     paginas: ["*está sentado en el inodoro con la puerta abierta*", "¡OCUPADO!", "…bueno, ya que estás aquí: no pesques en ese estanque. Hazme caso."] });
   NPC_EST_BANOS.ancla = [INODORO_EST[0], INODORO_EST[1] - 1.6];          // le hablas desde la puerta del cubículo
@@ -6004,7 +6706,7 @@ function montar(raiz, opciones = {}) {
     NPC_CARLOS.alHablar = () => {
       if (!Misiones.esperando("carlos-torta")) return normal();
       const base = { nombre: "Don Carlos", apariencia: AP_CARLOS, idTitulo: "eePersTit" };
-      if (!(inventario.comida.torta > 0)) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["¿Y mi torta?", "(Cómprala en el OXXO del primer piso.)"] });
+      if (!(inventario.comida.torta > 0)) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["¿Y mi torta?", "(Cómprala en el Loxo del primer piso.)"] });
       inventario.comida.torta--; if (inventario.comida.torta <= 0) delete inventario.comida.torta; guardarInventario();
       Misiones.hablo("carlos-torta"); const p = Misiones._pendiente || []; Misiones._pendiente = null;
       dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p });
@@ -6016,9 +6718,9 @@ function montar(raiz, opciones = {}) {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Don Carlos", apariencia: AP_CARLOS, idTitulo: "eePersTit", npcId: "npc-carlos" });   // ya se puede entregar
     };
   }
-  /* ---------------- EL 2x1 QUE HIZO TEMBLAR LA ESCUELA (Mayte) ----------------
-     Mayte te sigue por la escuela (cada paso hace temblar la cámara, deja ondas en el piso y suena pesado; los
-     NPC cercanos comentan). El CAPI pide ayuda para entrar al Tecmi, Mayte lo aplasta y suelta la Llave del
+  /* ---------------- EL 2x1 QUE HIZO TEMBLAR LA ESCUELA (Mayrrano) ----------------
+     Mayrrano te sigue por la escuela (cada paso hace temblar la cámara, deja ondas en el piso y suena pesado; los
+     NPC cercanos comentan). El CAPI pide ayuda para entrar al Tecmi, Mayrrano lo aplasta y suelta la Llave del
      Coliseo. Don Carlos se une en la entrada; en la arena tocan la estatua y despierta el Guardián del Banquete. */
   const mayteActiva = () => !!Misiones.estado.activas.mayte2x1;
   const mayteHecha = () => Misiones.estado.completadas.includes("mayte2x1");
@@ -6027,10 +6729,10 @@ function montar(raiz, opciones = {}) {
   const carlosAcompana = () => mayteActiva() && Misiones.objetivoListo("mayte2x1", 4) && !Misiones.completa("mayte2x1");
   // "casa" (pasillo del primer piso) · "sigue" (te acompaña) · "arena" (al final, en el Coliseo con Don Carlos)
   const mayteFase = () => mayteHecha() || mayteListaParaEntregar() ? "arena" : mayteActiva() ? "sigue" : "casa";
-  const AP_MAYTE = { nombre: "Mayte", piel: PIEL[2], pelo: "#3b2416", peinado: "largo", ropa: "#ec4899", pantalon: "#1f2937", accesorio: "ninguno", gordo: 1.8 };
+  const AP_MAYTE = { nombre: "Mayrrano", piel: PIEL[2], pelo: "#3b2416", peinado: "largo", ropa: "#ec4899", pantalon: "#1f2937", accesorio: "ninguno", gordo: 1.8 };
   const MAYTE_CASA = PL(12.4, 27.6), MAYTE_ARENA = [COL_CX - 2.2, PF.y1 - 4.2], CARLOS_ARENA = [COL_CX + 2.2, PF.y1 - 4.2];
   const DEF_MAYTE = {
-    id: "npc-mayte", nombre: "Mayte", apariencia: AP_MAYTE,
+    id: "npc-mayte", nombre: "Mayrrano", apariencia: AP_MAYTE,
     paginas: () => mayteHecha()
       ? ["El sábado vamos al buffet con mis abuelos. Don Carlos dice que se apunta.", "Oye, ¿y si el Guardián tenía un 2x1 escondido?", "¡Ay, ya sé! Vamos a Costco y luego a Plaza Cumbres."]
       : ["*habla por teléfono*", "…sí, abue, el domingo vamos al buffet. Sí. Sí. Te quiero. Bye."],
@@ -6038,7 +6740,7 @@ function montar(raiz, opciones = {}) {
   const NPC_MAYTE = npcHablante({ ...DEF_MAYTE, x: MAYTE_CASA[0], y: MAYTE_CASA[1] });
   const NPC_MAYTE_ARENA = npcHablante({ ...DEF_MAYTE, x: MAYTE_ARENA[0], y: MAYTE_ARENA[1] });
   const NPC_CARLOS_ARENA = npcHablante({ ...DEF_CARLOS, x: CARLOS_ARENA[0], y: CARLOS_ARENA[1],
-    paginas: ["Mayte y yo ya tenemos plan: buffet el sábado, Costco el domingo.", "Pero caminando, ¿eh? Por el ejercicio.", "*saca otra torta de jamón*"] });
+    paginas: ["Mayrrano y yo ya tenemos plan: buffet el sábado, Costco el domingo.", "Pero caminando, ¿eh? Por el ejercicio.", "*saca otra torta de jamón*"] });
   NPC_MAYTE.visible = () => mayteFase() === "casa";
   NPC_MAYTE_ARENA.visible = () => mayteFase() === "arena";
   NPC_CARLOS_ARENA.visible = mayteHecha;
@@ -6048,11 +6750,11 @@ function montar(raiz, opciones = {}) {
     dibujarAvatar(c, AP_MAYTE, { x: px, y: py, dir: "down" });
     rr(c, px + 9, py - 44, 5, 9, 1.5, "#111827");
     c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    const w = c.measureText("Mayte").width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Mayte", px, py - 57.5);
+    const w = c.measureText("Mayrrano").width + 12; rr(c, px - w / 2, py - 66, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Mayrrano", px, py - 57.5);
     marcaMision("npc-mayte", px, py);
     return true;
   };
-  // --- Acompañantes: Mayte (y Don Carlos) te siguen; sus pasos hacen temblar la escuela
+  // --- Acompañantes: Mayrrano (y Don Carlos) te siguen; sus pasos hacen temblar la escuela
   const seguidor = (x, y) => ({ x, y, dir: "down", mov: false, paso: 0, pasoT: 0 });
   const segMayte = seguidor(MAYTE_CASA[0], MAYTE_CASA[1]), segCarlos = seguidor(MAYTE_CASA[0], MAYTE_CASA[1]);
   let temblorEvento = 0, temblorDialogo = 0, salto = null, polvo = [];
@@ -6090,7 +6792,7 @@ function montar(raiz, opciones = {}) {
     for (let i = burbujas.length - 1; i >= 0; i--) if (ahora > burbujas[i].hasta) burbujas.splice(i, 1);
     for (let i = polvo.length - 1; i >= 0; i--) if (ahora - polvo[i].t0 > 1400) polvo.splice(i, 1);
     if (mayteFase() !== "sigue") return;
-    if (salto) {                                                        // Mayte salta sobre el CAPI
+    if (salto) {                                                        // Mayrrano salta sobre el CAPI
       const p = Math.min(1, (ahora - salto.t0) / 650);
       segMayte.x = salto.x0 + (salto.x1 - salto.x0) * p; segMayte.y = salto.y0 + (salto.y1 - salto.y0) * p; segMayte.alto = Math.sin(p * Math.PI) * 2.6;
       if (p >= 1) { segMayte.alto = 0; const fin = salto.fin; salto = null; fin(); }
@@ -6101,13 +6803,13 @@ function montar(raiz, opciones = {}) {
     else { segCarlos.x = segMayte.x; segCarlos.y = segMayte.y; }
     // comentarios: al cambiar de zona y de etapa, y de vez en cuando mientras caminan
     const zona = nombreZona(jug.x, jug.y);
-    if (zona !== zonaMayte) { if (zonaMayte !== null && ZONAS_MAYTE[zona]) avisar(`Mayte: «${ZONAS_MAYTE[zona]}»`); zonaMayte = zona; }
+    if (zona !== zonaMayte) { if (zonaMayte !== null && ZONAS_MAYTE[zona]) avisar(`Mayrrano: «${ZONAS_MAYTE[zona]}»`); zonaMayte = zona; }
     const m = MISIONES.mayte2x1, etapa = m.objetivos.findIndex((_, i) => !Misiones.objetivoListo("mayte2x1", i));
     if (etapa !== etapaMayte) {
-      if (etapaMayte !== -1 && etapa === 3) setTimeout(() => avisar("Mayte: «¡OYE! Creo que el CAPI sabe dónde está la promoción. Vamos al estacionamiento.»"), 1500);
+      if (etapaMayte !== -1 && etapa === 3) setTimeout(() => avisar("Mayrrano: «¡OYE! Creo que el CAPI sabe dónde está la promoción. Vamos al estacionamiento.»"), 1500);
       etapaMayte = etapa;
     }
-    if (segMayte.mov && ahora > charlaEn) { charlaEn = ahora + 22000 + Math.random() * 10000; if (charlaEn > 0 && ahora > 5000) avisar(`Mayte: «${CHARLA_MAYTE[Math.floor(Math.random() * CHARLA_MAYTE.length)]}»`); }
+    if (segMayte.mov && ahora > charlaEn) { charlaEn = ahora + 22000 + Math.random() * 10000; if (charlaEn > 0 && ahora > 5000) avisar(`Mayrrano: «${CHARLA_MAYTE[Math.floor(Math.random() * CHARLA_MAYTE.length)]}»`); }
     if (segMayte.mov && ahora > burbujaEn) {                            // los NPC cercanos voltean y comentan
       burbujaEn = ahora + 4500 + Math.random() * 3500;
       const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && !["npc-mayte", "npc-carlos"].includes(n.id) && Math.hypot(n.x - segMayte.x, n.y - segMayte.y) < 7);
@@ -6146,7 +6848,7 @@ function montar(raiz, opciones = {}) {
       const w = c.measureText(nombre).width + 12; rr(c, px - w / 2, py - 66 - alto, w, 16, 8, color); c.fillStyle = "#fff"; c.fillText(nombre, px, py - 57.5 - alto);
     } });
     if (carlosAcompana()) dibujaSeg(segCarlos, AP_CARLOS, "Don Carlos", "rgba(7,48,31,.86)");
-    dibujaSeg(segMayte, AP_MAYTE, "Mayte", "rgba(157,23,77,.9)");
+    dibujaSeg(segMayte, AP_MAYTE, "Mayrrano", "rgba(157,23,77,.9)");
   }
   // --- El CAPI: queda aplastado después del evento
   const dibujarCapiAntes = NPC_CAPI.dibujar;
@@ -6162,11 +6864,11 @@ function montar(raiz, opciones = {}) {
     NPC_CAPI.alHablar = () => {
       const base = { nombre: "El CAPI", apariencia: NPC_CAPI.apariencia, idTitulo: "eePersTit" };
       if (Misiones.esperando("capi-mayte")) return dialogoPersonaje(el.dlgPersonaje, { ...base,
-        paginas: ["*El CAPI está recargado en su Tesla*", "CAPI: «¡COMPARE! ¿Qué hacen por acá?»", "Mayte: «Oye, ¿no has visto una promoción de buffet 2x1?»",
-          "CAPI: «¡CLARO QUE SÍ, COMPARE!»", "CAPI: «De hecho, tengo algo relacionado con eso en la cajuela de mi Tesla.»", "Mayte: «¡¿EN SERIO?! ¡DÁMELO!»",
-          "CAPI: «Tranquila, compare. Primero necesito un favor.»", "CAPI: «Mira, compare, necesito que me ayudes a entrar al Tecmi.»",
+        paginas: ["*El CAPI está recargado en su Tesla*", "CAPI: «¡COMPARE! ¿Qué hacen por acá?»", "Mayrrano: «Oye, ¿no has visto una promoción de buffet 2x1?»",
+          "CAPI: «¡CLARO QUE SÍ, COMPARE!»", "CAPI: «De hecho, tengo algo relacionado con eso en la cajuela de mi Tesla.»", "Mayrrano: «¡¿EN SERIO?! ¡DÁMELO!»",
+          "CAPI: «Tranquila, compare. Primero necesito un favor.»", "CAPI: «Mira, compare, necesito que me ayudes a entrar a TETAS DEL MILENIO.»",
           "CAPI: «Me expulsaron por andar acosando chavas de prepa.»", "CAPI: «¡Pero yo ya cambié, COMPARE!»", "CAPI: «Nomás necesito que me ayudes a conseguir una oportunidad.»",
-          "Mayte: «¿QUÉ?»", "Mayte: «¿Todavía quieres que te ayudemos después de lo que acabas de decir?»", "CAPI: «¡COMPARE, ESPERA!»"],
+          "Mayrrano: «¿QUÉ?»", "Mayrrano: «¿Todavía quieres que te ayudemos después de lo que acabas de decir?»", "CAPI: «¡COMPARE, ESPERA!»"],
         botones: [{ texto: "…uh oh", accion: "mayteFuria" }] });
       if (capiAplastado() && !Misiones.esperando("foto-capi") && !Misiones.esperando("capi-promo") && !Misiones.estadoNpc("npc-capi"))
         return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*sigue en el suelo, con la forma de una lonja*", "…compare."] });
@@ -6180,10 +6882,10 @@ function montar(raiz, opciones = {}) {
       flashFoto(); temblorEvento = 30; polvo.push({ x: NPC_CAPI.x, y: NPC_CAPI.y, t0: performance.now() });
       sonidoPisada(true); setTimeout(() => sonidoPisada(true), 90); sonidoTono(60, 0.5);
       Misiones.hablo("capi-mayte"); Misiones._pendiente = null;
-      setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayte", apariencia: AP_MAYTE, idTitulo: "eePersTit",
+      setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayrrano", apariencia: AP_MAYTE, idTitulo: "eePersTit",
         paginas: ["*La pantalla se pone blanca. Una nube de polvo. Un golpe enorme.*", "CAPI: «C-COMPA... RE...»", "*El CAPI queda aplastado en el suelo.*",
-          "Mayte: «Ay, perdón. Se me pasó la mano.»", ["*Encuentras algo en el suelo, junto al CAPI*", "🔑 Objeto conseguido: Llave del Coliseo", "Objeto clave · Permite abrir la entrada del Coliseo."],
-          "Mayte: «¡MIRA! ¡Una llave!»", "Mayte: «Debe ser del Coliseo. ¡Vamos a ver qué hay ahí!»"] }), 900);
+          "Mayrrano: «Ay, perdón. Se me pasó la mano.»", ["*Encuentras algo en el suelo, junto al CAPI*", "🔑 Objeto conseguido: Llave del Coliseo", "Objeto clave · Permite abrir la entrada del Coliseo."],
+          "Mayrrano: «¡MIRA! ¡Una llave!»", "Mayrrano: «Debe ser del Coliseo. ¡Vamos a ver qué hay ahí!»"] }), 900);
     } };
   }
   // --- Don Carlos en la entrada del Coliseo se une al grupo
@@ -6194,10 +6896,10 @@ function montar(raiz, opciones = {}) {
       Misiones.hablo("carlos-mayte"); Misiones._pendiente = null;
       segCarlos.x = NPC_CARLOS_COLISEO.x; segCarlos.y = NPC_CARLOS_COLISEO.y;
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Don Carlos", apariencia: AP_CARLOS, idTitulo: "eePersTit",
-        paginas: ["*Don Carlos está sentada en su banca de siempre*", "Don Carlos: «¡Mayte! ¡Qué gusto verte!»", "Mayte: «¡Don Carlos! ¿Qué haces aquí?»",
-          "Don Carlos: «Pues aquí, caminando un poquito. Ya bajé otros 0.2 gramos.»", "Mayte: «¡Ay, qué bueno! Yo también estoy intentando cuidarme.»",
-          "Don Carlos: «¿Y cómo van tus visitas al buffet con tus abuelos?»", "Mayte: «¡Muy bien! Todas las semanas vamos. Aunque ahora andamos buscando una promoción 2x1.»",
-          "Don Carlos: «¡¿UNA PROMOCIÓN 2X1?!»", "Mayte: «¡SÍ! ¡Y creemos que está adentro del Coliseo!»", "Don Carlos: «¡PUES VAMOS!»",
+        paginas: ["*Don Carlos está sentada en su banca de siempre*", "Don Carlos: «¡Mayrrano! ¡Qué gusto verte!»", "Mayrrano: «¡Don Carlos! ¿Qué haces aquí?»",
+          "Don Carlos: «Pues aquí, caminando un poquito. Ya bajé otros 0.2 gramos.»", "Mayrrano: «¡Ay, qué bueno! Yo también estoy intentando cuidarme.»",
+          "Don Carlos: «¿Y cómo van tus visitas al buffet con tus abuelos?»", "Mayrrano: «¡Muy bien! Todas las semanas vamos. Aunque ahora andamos buscando una promoción 2x1.»",
+          "Don Carlos: «¡¿UNA PROMOCIÓN 2X1?!»", "Mayrrano: «¡SÍ! ¡Y creemos que está adentro del Coliseo!»", "Don Carlos: «¡PUES VAMOS!»",
           ["*Don Carlos se une al grupo. Ahora tienes dos acompañantes.*", "(La escuela tiembla todavía más cuando caminan juntos.)"]],
         botones: [{ texto: "🔑 Abrir el Coliseo", accion: "mayteEntrar" }] });
     };
@@ -6212,7 +6914,7 @@ function montar(raiz, opciones = {}) {
       if (enemigos.some(e => e.esGuardian)) return;
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Estatua de invocación", icono: "🗿", idTitulo: "eePersTit",
         paginas: [["*Una enorme estatua con símbolos extraños. Tiene una inscripción:*", "«AQUELLOS QUE BUSQUEN EL BANQUETE ETERNO DESPERTARÁN AL GUARDIÁN.»"],
-          "Mayte: «Oigan, ¿y esa estatua?»", "Don Carlos: «Parece que tiene algo escrito.»", "Mayte: «¿Y si la tocamos?»", "Don Carlos: «¡Pues dale!»"],
+          "Mayrrano: «Oigan, ¿y esa estatua?»", "Don Carlos: «Parece que tiene algo escrito.»", "Mayrrano: «¿Y si la tocamos?»", "Don Carlos: «¡Pues dale!»"],
         botones: [{ texto: "✋ Tocar la estatua", accion: "mayteInvocar" }] });
     };
   }
@@ -6227,9 +6929,9 @@ function montar(raiz, opciones = {}) {
     setTimeout(() => {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "El Guardián del Banquete", icono: "🍽️", idTitulo: "eePersTit",
         paginas: ["*La estatua comienza a agrietarse. El suelo tiembla tanto que todos pierden el equilibrio.*",
-          "Don Carlos: «Oye... creo que esto no era una promoción.»", "Mayte: «¡¿QUÉ ESTÁ PASANDO?!»", "Don Carlos: «¡MAYTE, CREO QUE DESPERTAMOS ALGO!»",
+          "Don Carlos: «Oye... creo que esto no era una promoción.»", "Mayrrano: «¡¿QUÉ ESTÁ PASANDO?!»", "Don Carlos: «¡MAYRRANO, CREO QUE DESPERTAMOS ALGO!»",
           ["JEFE DESPERTADO", "EL GUARDIÁN DEL BANQUETE"],
-          "Guardián: «¿QUIÉNES SON LOS INSOLENTES QUE HAN INTERRUMPIDO MI DESCANSO?»", "Mayte: «Nosotros nada más veníamos por una promoción...»",
+          "Guardián: «¿QUIÉNES SON LOS INSOLENTES QUE HAN INTERRUMPIDO MI DESCANSO?»", "Mayrrano: «Nosotros nada más veníamos por una promoción...»",
           "Don Carlos: «¿No tendrá un 2x1?»", "Guardián: «¡¡¡AHORA PAGARÁN POR DESPERTARME!!!»"],
         botones: [{ texto: "⚔️ ¡Combate!", accion: "guardianPelear" }] });
       oscuro.classList.remove("ee-oscuro--on");
@@ -6344,46 +7046,46 @@ function montar(raiz, opciones = {}) {
       }
     } }));
   }
-  // --- Diálogos nuevos de los NPC mientras Mayte te acompaña (la escuela retumba)
+  // --- Diálogos nuevos de los NPC mientras Mayrrano te acompaña (la escuela retumba)
   const LINEAS_CON_MAYTE = {
-    "npc-banos": ["¡MAYTE! ¿Qué onda? Ya decía yo que estaba retumbando mi salón.", "Mayte: «¡Gabo! ¿Todavía vas a la promo 2x1 de los martes?»",
-      "Gabo: «Obvio, si ahí nos vemos cada semana. Somos compas.»", "*Gabo se acerca a ti y te susurra*", "Gabo: «¿Ves? Te dije que la conocía.»"],
-    "npc-carlos": ["*Don Carlos mira a Mayte de arriba abajo*", "Don Carlos: «Mira nada más quién viene haciendo temblar el patio…»",
-      "Mayte: «Hola, Don Carlos. ¿Ya bajó sus 0.5 gramos?»", "Don Carlos: «0.7, para que sepas. Yo me estoy inyectando, ¿y tú qué?»",
-      "Don Carlos: «Aquí la más grande de la escuela soy yo, ¿eh? No me vengas a quitar el puesto.»", "Mayte: «Ay, ni compito. Yo ya gané.»",
-      "Don Carlos: «¡¿PERDÓN?! ¡Yo me como dos tortas en lo que tú abres el refri!»", "Mayte: «Yo me como el refri.»", "*Las dos se quedan viendo fijamente. El piso tiembla un poquito.*"],
-    "npc-glazer": ["Bro… ¿sentiste eso? Se movieron todos los discos de la Smith.", "Mayte: «Hola. ¿Aquí regalan proteína?»", "Glazer: «Se vende, bro. Y no te la recomiendo… por razones legales.»"],
-    "npc-gimnasio": ["¡ALTO! ¿Quién está haciendo sentadillas sin permiso? ¡Todo el gimnasio está temblando!", "Mayte: «Nomás vine a ver, profe.»",
-      "Coach: «Pues ya que viniste: tres series de doce. ¡ARRIBA!»", "Mayte: «Mejor mañana.»", "Coach: «…eso dicen todos.»"],
-    "npc-hormiga": ["*la laptop de Hormiga brinca del piso*", "¡OYE! Se me movió el render. Voy a tener que empezar de nuevo.", "Mayte: «¿Eres youtuber? ¡Mi abuelito ve YouTube!»", "Hormiga: «…gracias, supongo.»"],
-    "npc-sala": ["Shh… aquí se estudia. Y se estudia SIN TEMBLOR.", "Mayte: «Perdón, perdón, camino de puntitas.»", "*BUM. BUM. BUM.*", "Franc: «…¿eso fue de puntitas?»"],
-    "npc-tavo": ["¡Ese beat! ¿Quién está marcando el bombo? Boom… boom…", "Mayte: «Soy yo caminando.»", "Tavo: «Te voy a samplear. Vas a salir en mi álbum de lo-fi.»"],
-    "npc-capi": ["¡COMPARE! ¿Fue un temblor? ¡Mi Tesla tiene alarma de sismos, compare!", "Mayte: «Hola. Bonito carro.»", "CAPI: «¡GRACIAS, COMPARE! Nomás no te recargues en él, por favor.»"],
-    "npc-jp-barbero": ["Hermano, aguas, que se me mueve la navaja… ¿quién viene contigo?", "Mayte: «Hola, ¿cortan pelo de mujer?»", "JP: «Claro, pero quieta, ¿eh? Con tantito que tiembles te hago un fade sin querer.»"],
-    "npc-jp": ["¿Qué fue eso, hermano? Pensé que se había despertado el Centinela.", "Mayte: «Hola, JP.»", "JP: «Ah, eras tú. Todo bien, todo bien.»"],
-    "npc-rexi": ["*Rexi se esconde detrás de una bolsa de basura*", "¿Y ese temblor? ¿Ya vienen por mí otra vez?", "Mayte: «Huele raro aquí.»", "Rexi: «…sí, perdón.»"],
-    "npc-chinchin": ["¡Ay! Se me salió la línea del dibujo. ¿Quién está saltando?", "Mayte: «¿Lees manhwas? ¡A mí me gustan los de cocina!»",
+    "npc-banos": ["¡MAYRRANO! ¿Qué onda? Ya decía yo que estaba retumbando mi salón.", "Mayrrano: «¡Gaby! ¿Todavía vas a la promo 2x1 de los martes?»",
+      "Gaby: «Obvio, si ahí nos vemos cada semana. Somos compas.»", "*Gaby se acerca a ti y te susurra*", "Gaby: «¿Ves? Te dije que la conocía.»"],
+    "npc-carlos": ["*Don Carlos mira a Mayrrano de arriba abajo*", "Don Carlos: «Mira nada más quién viene haciendo temblar el patio…»",
+      "Mayrrano: «Hola, Don Carlos. ¿Ya bajó sus 0.5 gramos?»", "Don Carlos: «0.7, para que sepas. Yo me estoy inyectando, ¿y tú qué?»",
+      "Don Carlos: «Aquí la más grande de la escuela soy yo, ¿eh? No me vengas a quitar el puesto.»", "Mayrrano: «Ay, ni compito. Yo ya gané.»",
+      "Don Carlos: «¡¿PERDÓN?! ¡Yo me como dos tortas en lo que tú abres el refri!»", "Mayrrano: «Yo me como el refri.»", "*Las dos se quedan viendo fijamente. El piso tiembla un poquito.*"],
+    "npc-glazer": ["Bro… ¿sentiste eso? Se movieron todos los discos de la Smith.", "Mayrrano: «Hola. ¿Aquí regalan proteína?»", "Glazer: «Se vende, bro. Y no te la recomiendo… por razones legales.»"],
+    "npc-gimnasio": ["¡ALTO! ¿Quién está haciendo sentadillas sin permiso? ¡Todo el gimnasio está temblando!", "Mayrrano: «Nomás vine a ver, profe.»",
+      "Coach: «Pues ya que viniste: tres series de doce. ¡ARRIBA!»", "Mayrrano: «Mejor mañana.»", "Coach: «…eso dicen todos.»"],
+    "npc-hormiga": ["*la laptop de Hormiga brinca del piso*", "¡OYE! Se me movió el render. Voy a tener que empezar de nuevo.", "Mayrrano: «¿Eres youtuber? ¡Mi abuelito ve YouTube!»", "Hormiga: «…gracias, supongo.»"],
+    "npc-sala": ["Shh… aquí se estudia. Y se estudia SIN TEMBLOR.", "Mayrrano: «Perdón, perdón, camino de puntitas.»", "*BUM. BUM. BUM.*", "Franky: «…¿eso fue de puntitas?»"],
+    "npc-tavo": ["¡Ese beat! ¿Quién está marcando el bombo? Boom… boom…", "Mayrrano: «Soy yo caminando.»", "Tavo: «Te voy a samplear. Vas a salir en mi álbum de lo-fi.»"],
+    "npc-capi": ["¡COMPARE! ¿Fue un temblor? ¡Mi Tesla tiene alarma de sismos, compare!", "Mayrrano: «Hola. Bonito carro.»", "CAPI: «¡GRACIAS, COMPARE! Nomás no te recargues en él, por favor.»"],
+    "npc-jp-barbero": ["Hermano, aguas, que se me mueve la navaja… ¿quién viene contigo?", "Mayrrano: «Hola, ¿cortan pelo de mujer?»", "JP: «Claro, pero quieta, ¿eh? Con tantito que tiembles te hago un fade sin querer.»"],
+    "npc-jp": ["¿Qué fue eso, hermano? Pensé que se había despertado el Centinela.", "Mayrrano: «Hola, JP.»", "JP: «Ah, eras tú. Todo bien, todo bien.»"],
+    "npc-rexi": ["*Rexi se esconde detrás de una bolsa de basura*", "¿Y ese temblor? ¿Ya vienen por mí otra vez?", "Mayrrano: «Huele raro aquí.»", "Rexi: «…sí, perdón.»"],
+    "npc-chinchin": ["¡Ay! Se me salió la línea del dibujo. ¿Quién está saltando?", "Mayrrano: «¿Lees manhwas? ¡A mí me gustan los de cocina!»",
       "Chin-Chin: «¿De comida? Te recomiendo uno buenísimo. Pero no me tiembles cerca de la tablet, porfa.»"],
-    "npc-brandon": ["*Brandon sigue estirando, de lado, sin darse cuenta de nada*", "¿Qué onda? ¿Está temblando o soy yo?", "Mayte: «¡Hola! Qué güero estás.»",
+    "npc-brandon": ["*Brandon sigue estirando, de lado, sin darse cuenta de nada*", "¿Qué onda? ¿Está temblando o soy yo?", "Mayrrano: «¡Hola! Qué güero estás.»",
       "Brandon: «Eso me dicen. Hay unos vatos bien raros que también me lo dicen.»"],
-    "npc-marshmello": ["¡ESPERA! ¿Esto es un sismo? ¡Voy a hacer un live!", "Mayte: «¿Me sacas en tu historia?»", "Marshmello: «Obvio: “Sobreviviendo al terremoto con mi compa 🫨 #Fuerza”.»"],
-    "npc-buscador": ["¿Sientes eso, hermano? La tierra tiembla… el Güero se acerca.", "Mayte: «No, soy yo.»", "El Buscador: «…anotado. El Güero se manifiesta a través de ella.»"],
-    "npc-profeta": ["¡LA TIERRA TIEMBLA! ¡ES UNA SEÑAL! ¡LO VI EN MIS SUEÑOS!", "Mayte: «¿Soñaste conmigo?»", "El Profeta: «…soñé con una botella de agua. Pero tú también cuentas.»"],
-    "npc-iluminado": ["¡Lo sabía! ¡El Güero llega con terremotos!", "Mayte: «Hola. ¿Quién es el Güero?»", "El Iluminado: «Shhh. Aún no eres digna.»"],
-    "npc-david": ["*se le cae el control*", "¡IIIIIEEEEEUUUU! ¡ME TIRASTE DE LA PISTA! Iba en primer lugar…", "Mayte: «¿Juegas Mario Kart? Yo siempre agarro a Bowser.»", "David Pro: «…obvio.»"],
-    "npc-richie": ["¡Qué onda, hermano! ¿Quién es tu amiga? ¿Y por qué se está moviendo el piso?", "Mayte: «Hola, soy Mayte.»",
-      "Richie: «¡Mucho gusto, Mayte! Cualquier amiga de mi compa es amiga mía. Cuídense del temblor, ¿eh?»"],
-    "npc-erick": ["*Erick se quita los audífonos*", "¿Fue un creeper? Sonó como explosión.", "Mayte: «No, fui yo.»", "Erick: «…pues casi me explota la base.»"],
-    "npc-checo-hv": ["Shhh… nos van a descubrir con tanto ruido.", "Mayte: «¿Descubrir qué?»", "Checo: «Nada. Aquí no pasa nada. Váyanse.»"],
-    "npc-pau-hv": ["¿Quién trae tanto escándalo? Esto es Mensajería, no un antro.", "Mayte: «Perdón, ¿aquí venden algo?»", "Pau: «No. Bueno… depende.»"],
+    "npc-marshmello": ["¡ESPERA! ¿Esto es un sismo? ¡Voy a hacer un live!", "Mayrrano: «¿Me sacas en tu historia?»", "Marshmello: «Obvio: “Sobreviviendo al terremoto con mi compa 🫨 #Fuerza”.»"],
+    "npc-buscador": ["¿Sientes eso, hermano? La tierra tiembla… el Güero se acerca.", "Mayrrano: «No, soy yo.»", "El Buscador: «…anotado. El Güero se manifiesta a través de ella.»"],
+    "npc-profeta": ["¡LA TIERRA TIEMBLA! ¡ES UNA SEÑAL! ¡LO VI EN MIS SUEÑOS!", "Mayrrano: «¿Soñaste conmigo?»", "El Profeta: «…soñé con una botella de agua. Pero tú también cuentas.»"],
+    "npc-iluminado": ["¡Lo sabía! ¡El Güero llega con terremotos!", "Mayrrano: «Hola. ¿Quién es el Güero?»", "El Iluminado: «Shhh. Aún no eres digna.»"],
+    "npc-david": ["*se le cae el control*", "¡IIIIIEEEEEUUUU! ¡ME TIRASTE DE LA PISTA! Iba en primer lugar…", "Mayrrano: «¿Juegas Mario Kart? Yo siempre agarro a Bowser.»", "David Pro: «…obvio.»"],
+    "npc-richie": ["¡Qué onda, hermano! ¿Quién es tu amiga? ¿Y por qué se está moviendo el piso?", "Mayrrano: «Hola, soy Mayrrano.»",
+      "Richie: «¡Mucho gusto, Mayrrano! Cualquier amiga de mi compa es amiga mía. Cuídense del temblor, ¿eh?»"],
+    "npc-erick": ["*Erick se quita los audífonos*", "¿Fue un creeper? Sonó como explosión.", "Mayrrano: «No, fui yo.»", "Erick: «…pues casi me explota la base.»"],
+    "npc-checo-hv": ["Shhh… nos van a descubrir con tanto ruido.", "Mayrrano: «¿Descubrir qué?»", "Checo: «Nada. Aquí no pasa nada. Váyanse.»"],
+    "npc-pau-hv": ["¿Quién trae tanto escándalo? Esto es Mensajería, no un antro.", "Mayrrano: «Perdón, ¿aquí venden algo?»", "Pau: «No. Bueno… depende.»"],
     "npc-victima": ["¡AAAH! ¿¡REXI OTRA VEZ!?", "*voltea*", "Ah, no… es tu amiga. Perdón. Es que sonó igualito."],
-    "npc-viltrum": ["*El Viltrumita voltea por primera vez*", "Interesante. En Viltrum los terremotos se anuncian con anticipación.", "Mayte: «¿Y tú quién eres?»", "Viltrumita: «Alguien que no va a responder esa pregunta.»"],
-    "npc-trio": ["*los tres se agarran entre ellos*", "¿¡FUE UN TEMBLOR!?", "Mayte: «No, fui yo. Hola.»", "Estudiante: «…ah. Hola.»"],
+    "npc-viltrum": ["*El Viltrumita voltea por primera vez*", "Interesante. En Viltrum los terremotos se anuncian con anticipación.", "Mayrrano: «¿Y tú quién eres?»", "Viltrumita: «Alguien que no va a responder esa pregunta.»"],
+    "npc-trio": ["*los tres se agarran entre ellos*", "¿¡FUE UN TEMBLOR!?", "Mayrrano: «No, fui yo. Hola.»", "Estudiante: «…ah. Hola.»"],
   };
   function lineasConMayte(npcId) {
     if (!npcId || npcId === "npc-mayte" || mayteFase() !== "sigue") return null;
     if (LINEAS_CON_MAYTE[npcId]) return LINEAS_CON_MAYTE[npcId];
-    return ["*El piso tiembla a cada paso de Mayte*", FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], "Mayte: «Hola. ¿No has visto una promoción de buffet 2x1?»", "…no."];
+    return ["*El piso tiembla a cada paso de Mayrrano*", FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], "Mayrrano: «Hola. ¿No has visto una promoción de buffet 2x1?»", "…no."];
   }
   function guardianVencido() {
     avisosGuardian = []; empuje = null; flashFoto(); temblorEvento = 18;
@@ -6391,12 +7093,12 @@ function montar(raiz, opciones = {}) {
     avisar("¡Derrotaste al Guardián del Banquete!");
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "El Guardián del Banquete", icono: "🍽️", idTitulo: "eePersTit",
       paginas: ["*El Guardián desaparece en una explosión de luz.*", "Guardián: «HAN DEMOSTRADO SER DIGNOS...»", "Guardián: «EL BANQUETE ETERNO... LES PERTENECE...»",
-        ["*Donde estaba el Guardián quedan unas monedas, una llave vieja y un plato que brilla.*", "(Habla con Mayte.)"]] }), 700);
+        ["*Donde estaba el Guardián quedan unas monedas, una llave vieja y un plato que brilla.*", "(Habla con Mayrrano.)"]] }), 700);
   }
   /* ---------------- EL BANQUETE ETERNO: el origen de La Aglomeración ----------------
-     Después de vencer al Guardián, Mayte y Don Carlos quieren volver a tocar la estatua. La placa de atrás explica
+     Después de vencer al Guardián, Mayrrano y Don Carlos quieren volver a tocar la estatua. La placa de atrás explica
      por qué no deberían: el Guardián eran dos comensales que encontraron un 2x1 eterno y se fundieron en uno; cuando
-     un Guardián cae, el Banquete elige nuevos dueños. Al tocar el altar, Mayte y Don Carlos se funden para siempre en
+     un Guardián cae, el Banquete elige nuevos dueños. Al tocar el altar, Mayrrano y Don Carlos se funden para siempre en
      el jefe del Coliseo (NOMBRE_HOCICO). Antes de eso la estatua no invoca a nadie: todavía no existe. */
   const agloActiva = () => !!Misiones.estado.activas.aglomeracion;
   const agloHecha = () => Misiones.estado.completadas.includes("aglomeracion");
@@ -6428,11 +7130,11 @@ function montar(raiz, opciones = {}) {
             "«El Banquete los convirtió en su GUARDIÁN, para que nadie más reclamara la promoción.»",
             "«Cuando un Guardián cae, el Banquete busca nuevos dueños: los que lo vencieron… y todavía tienen hambre.»",
             "«QUIEN VUELVA A TOCAR ESTE ALTAR CON HAMBRE EN EL CORAZÓN SERÁ EL BANQUETE PARA SIEMPRE. NO HAY VUELTA ATRÁS.»",
-            "Mayte: «…¿O sea que sí hay 2x1?»", "Don Carlos: «¡Y NUNCA SE ACABA!»", "Tú: «No, esperen, eso no es lo que dice—»",
-            "Mayte y Don Carlos: «¡TÓCALA!»", "(Toca el altar… si te atreves.)"] });
+            "Mayrrano: «…¿O sea que sí hay 2x1?»", "Don Carlos: «¡Y NUNCA SE ACABA!»", "Tú: «No, esperen, eso no es lo que dice—»",
+            "Mayrrano y Don Carlos: «¡TÓCALA!»", "(Toca el altar… si te atreves.)"] });
       }
       if (Misiones.esperando("altar-fusion")) return dialogoPersonaje(el.dlgPersonaje, { ...baseAltar(),
-        paginas: ["*Mayte y Don Carlos te miran con los ojos brillosos.*", "Mayte: «Ándale, tócalo. Por el 2x1.»", "Don Carlos: «¿Qué es lo peor que puede pasar?»"],
+        paginas: ["*Mayrrano y Don Carlos te miran con los ojos brillosos.*", "Mayrrano: «Ándale, tócalo. Por el 2x1.»", "Don Carlos: «¿Qué es lo peor que puede pasar?»"],
         botones: [{ texto: "✋ Tocar el altar", accion: "agloFusion" }] });
       if (Misiones.esperando("aglo-vencida")) return dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
         paginas: ["*Del altar sale un ruido de tripas gigantescas.*", `${NOMBRE_HOCICO}: «¿¡VOLVISTE!? ¡¡¡TENEMOS HAMBRE!!!»`],
@@ -6450,14 +7152,14 @@ function montar(raiz, opciones = {}) {
     let n = 0; const sube = setInterval(() => { temblorEvento = 12 + n * 4; n++; if (n > 12) clearInterval(sube); }, 220);
     flashFoto();
     setTimeout(() => {
-      Misiones.hablo("altar-fusion"); Misiones._pendiente = null;                 // desde aquí Mayte y Don Carlos ya no existen por separado
+      Misiones.hablo("altar-fusion"); Misiones._pendiente = null;                 // desde aquí Mayrrano y Don Carlos ya no existen por separado
       oscuro.classList.remove("ee-oscuro--on");
       dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
-        paginas: ["*Tocas el altar. Mayte y Don Carlos ponen sus manos encima de la tuya.*", "*El altar brilla. Huele a buffet. A muchos buffets.*",
-          "Don Carlos: «¿Sienten eso? Huele a pozole… y a sushi… y a pizza…»", "Mayte: «¡ES EL 2x1! ¡POR FIN!»",
-          "*Una luz roja las envuelve. Sus cuerpos empiezan a acercarse… y a juntarse.*", "Mayte: «Oye… Don Carlos… ¿por qué estás tan cerca?»",
+        paginas: ["*Tocas el altar. Mayrrano y Don Carlos ponen sus manos encima de la tuya.*", "*El altar brilla. Huele a buffet. A muchos buffets.*",
+          "Don Carlos: «¿Sienten eso? Huele a pozole… y a sushi… y a pizza…»", "Mayrrano: «¡ES EL 2x1! ¡POR FIN!»",
+          "*Una luz roja las envuelve. Sus cuerpos empiezan a acercarse… y a juntarse.*", "Mayrrano: «Oye… Don Carlos… ¿por qué estás tan cerca?»",
           "Don Carlos: «¡NO ME PUEDO SEPARAR! ¡ME ESTOY PEGANDO A TI!»", "*BUM. BUM. BUM. El Coliseo entero tiembla.*",
-          ["JEFE DEL COLISEO", NOMBRE_HOCICO.toUpperCase(), "Mayte + Don Carlos · Para siempre"],
+          ["JEFE DEL COLISEO", NOMBRE_HOCICO.toUpperCase(), "Mayrrano + Don Carlos · Para siempre"],
           `${NOMBRE_HOCICO}: «¡¡¡TENEMOS… HAMBRE!!!»`, `${NOMBRE_HOCICO}: «¡¡¡EL BANQUETE ES NUESTRO!!! ¡¡¡Y TÚ ERES EL POSTRE!!!»`],
         botones: [{ texto: "⚔️ ¡Combate!", accion: "invocarHocico" }] });
     }, 2800);
@@ -6467,7 +7169,7 @@ function montar(raiz, opciones = {}) {
     if (!Misiones.esperando("aglo-vencida")) return;
     Misiones.hablo("aglo-vencida"); Misiones._pendiente = null;
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
-      paginas: [`*${NOMBRE_HOCICO} cae al suelo con un estruendo.*`, "Mayte: «Ay… ¿ya podemos… separarnos?»",
+      paginas: [`*${NOMBRE_HOCICO} cae al suelo con un estruendo.*`, "Mayrrano: «Ay… ¿ya podemos… separarnos?»",
         "Don Carlos: «No… no puedo… sentir mis piernas… ¿o son las tuyas?»", "*Por más que lo intentan, ya no pueden volver a su cuerpo normal.*",
         "*El altar las jala de vuelta. Ahora son parte del Coliseo.*", "«Vuelve cuando quieras… siempre vamos a tener hambre…»", "(Habla con el altar.)"] }), 1200);
   }
@@ -6559,31 +7261,31 @@ function montar(raiz, opciones = {}) {
         "¡MUCHAS GRACIAS! De verdad, muchas gracias.", "Lo extrañaba. Ya me había acostumbrado a él.", ["Toma, por tu silencio.", "💰 +$80"],
         "Y si alguien pregunta, este cubrebocas siempre ha sido así, ¿eh?"] });
   }
-  /* ---------------- EL TRABAJO DE FRANC (misión secreta de Hora Vive) ----------------
-     Franc, el de la sala de estudio, en realidad hace trabajitos para Hora Vive. Nunca lo admite.
-     Idea futura: Franc es el que recluta estudiantes para Hora Vive (no es líder, pero mueve gente). */
+  /* ---------------- EL TRABAJO DE FRANKY (misión secreta de Hora Simen) ----------------
+     Franky, el de la sala de estudio, en realidad hace trabajitos para Hora Simen. Nunca lo admite.
+     Idea futura: Franky es el que recluta estudiantes para Hora Simen (no es líder, pero mueve gente). */
   const francHecha = () => Misiones.estado.completadas.includes("trabajoFranc");
   const francActiva = () => !!Misiones.estado.activas.trabajoFranc;
-  const MENSAJES_HV = [["*A Franc le vibra el celular. Alcanzas a ver el contacto: «HV».*", "«¿Ya?»", "*Franc voltea el celular boca abajo.*"],
-    ["*Le llega otro mensaje. Contacto: «HV».*", "«No olvides lo de hoy.»", "Franc: «Es mi mamá.»"],
-    ["*El celular de Franc vibra tres veces seguidas. «HV», «HV», «HV».*", "Franc: «Spam.»"]];
+  const MENSAJES_HV = [["*A Franky le vibra el celular. Alcanzas a ver el contacto: «HS».*", "«¿Ya?»", "*Franky voltea el celular boca abajo.*"],
+    ["*Le llega otro mensaje. Contacto: «HS».*", "«No olvides lo de hoy.»", "Franky: «Es mi mamá.»"],
+    ["*El celular de Franky vibra tres veces seguidas. «HS», «HS», «HS».*", "Franky: «Spam.»"]];
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => {
-      if (francHecha()) return [["Franc: «Qué onda, hermano.»", "*Te mira más tiempo del normal.*"],
-        ["*Le llega un mensaje de «HV». Esta vez no lo esconde.*", "Franc: «Tranquilo. Ya eres de confianza.»"],
-        "Franc: «Si alguien te pregunta por un paquete, tú nunca viste nada.»",
-        "Franc: «Y si algún día quieres ganar un dinerito extra… ya sabes dónde estudio.»",
-        "Franc: «Bueno, \"estudio\".»"];
+      if (francHecha()) return [["Franky: «Qué onda, hermano.»", "*Te mira más tiempo del normal.*"],
+        ["*Le llega un mensaje de «HS». Esta vez no lo esconde.*", "Franky: «Tranquilo. Ya eres de confianza.»"],
+        "Franky: «Si alguien te pregunta por un paquete, tú nunca viste nada.»",
+        "Franky: «Y si algún día quieres ganar un dinerito extra… ya sabes dónde estudio.»",
+        "Franky: «Bueno, \"estudio\".»"];
       const p = typeof prev === "function" ? prev() : prev;
       return Math.random() < 0.45 ? [...p, MENSAJES_HV[Math.floor(Math.random() * MENSAJES_HV.length)]] : p;
     };
   }
   // Su escritorio: libros abiertos (que no está leyendo) y una nota
   objetoInteractivo({
-    id: "obj-escritorio-franc", nombre: "Escritorio de Franc", icono: "📚",
+    id: "obj-escritorio-franc", nombre: "Escritorio de Franky", icono: "📚",
     x: 42.8, y: FYS + 13.3,
     paginas: () => [["*Varios libros abiertos. Ninguno está subrayado. Uno está al revés.*"],
-      ["Hay una nota pegada en la portada de Cálculo:", "«Reunión después de clases.»", "Abajo, en letra chiquita: «HV»"]],
+      ["Hay una nota pegada en la portada de Cálculo:", "«Reunión después de clases.»", "Abajo, en letra chiquita: «HS»"]],
     dibujar: o => {
       const [a, b, w, h] = rectMundo(o.x - 0.55, o.y - 0.35, o.x + 0.55, o.y + 0.35, "#f8fafc", "#64748b");
       c.fillStyle = "#1d4ed8"; c.fillRect(a + w * 0.08, b + h * 0.15, w * 0.38, h * 0.7);
@@ -6611,10 +7313,10 @@ function montar(raiz, opciones = {}) {
   OBJ_PAQUETE.alHablar = () => {
     if (!Misiones.esperando("obj-paquete-franc")) return dialogoPersonaje(el.dlgPersonaje, { nombre: OBJ_PAQUETE.nombre, icono: "📦", idTitulo: "eePersTit", paginas: OBJ_PAQUETE.paginas });
     dialogoPersonaje(el.dlgPersonaje, { nombre: "Paquete confidencial", icono: "📦", idTitulo: "eePersTit",
-      paginas: [["PAQUETE CONFIDENCIAL", "No abrir"], ["Destinatario: F. / Hora Vive", "Contenido desconocido."]],
+      paginas: [["PAQUETE CONFIDENCIAL", "No abrir"], ["Destinatario: F. / Hora Simen", "Contenido desconocido."]],
       botones: [{ texto: "Recoger el paquete", accion: "francRecoger" }, { texto: "Abrirlo", accion: "francAbrir" }] });
   };
-  // Hora Vive te reconoce después del trabajo
+  // Hora Simen te reconoce después del trabajo
   [["npc-pau-hv", () => francHecha()
       ? ["Ah, eres tú. El del paquete de… bueno, ya sabes de quién.", "Aquí ya eres de confianza. No lo arruines."]
       : null],
@@ -6625,12 +7327,12 @@ function montar(raiz, opciones = {}) {
     n.paginas = () => extra() || [...(typeof prev === "function" ? prev() : prev),
       id === "npc-pau-hv" ? "Oye, si ves al de la sala de estudio… el de los libros… dile que lo estamos esperando. Él sabe." : "Uno de los nuestros estudia en la sala de estudio. Bueno, «estudia». No te diré quién."];
   });
-  /* ---------------- MENSAJERÍA HORA VIVE: máquinas raras que nadie sabe qué son ---------------- */
+  /* ---------------- MENSAJERÍA HORA SIMEN: máquinas raras que nadie sabe qué son ---------------- */
   const luzParpadeo = (fase, vel = 400) => (Math.sin(performance.now() / vel + fase) > 0.2);
   objetoInteractivo({
     id: "obj-maquina-tanque", nombre: "Máquina rara", icono: "⚗️",
     x: 46.4, y: FYS2 + 8.6, solido: [45.4, FYS2 + 7.0, 47.6, FYS2 + 10.2],
-    paginas: ["*Hace un zumbido grave. Tiene un tanque con un líquido verde que burbujea solo.*", "Una etiqueta escrita a mano dice: «NO TOCAR · HV».",
+    paginas: ["*Hace un zumbido grave. Tiene un tanque con un líquido verde que burbujea solo.*", "Una etiqueta escrita a mano dice: «NO TOCAR · HS».",
       "No tienes la menor idea de qué es."],
     dibujar: o => {
       const [a, b, w, h] = rectMundo(45.4, FYS2 + 7.0, 47.6, FYS2 + 10.2, "#334155", "#0f172a");
@@ -6672,7 +7374,7 @@ function montar(raiz, opciones = {}) {
   objetoInteractivo({
     id: "obj-maquina-antena", nombre: "Caja con antena", icono: "📡",
     x: 3.4, y: FYS2 + 12.4, solido: [2.4, FYS2 + 11.6, 4.4, FYS2 + 13.2],
-    paginas: ["*Una caja con una antena que gira sola.*", "Recibe algo. No sabes qué. Ni de dónde.", "Si te acercas mucho, se escucha alguien susurrando «Hora Vive»."],
+    paginas: ["*Una caja con una antena que gira sola.*", "Recibe algo. No sabes qué. Ni de dónde.", "Si te acercas mucho, se escucha alguien susurrando «Hora Simen»."],
     dibujar: o => {
       const [a, b, w, h] = rectMundo(2.4, FYS2 + 11.6, 4.4, FYS2 + 13.2, "#475569", "#0f172a");
       const cx = a + w / 2, cy = b + h / 2, ang = performance.now() / 350;
@@ -6686,7 +7388,7 @@ function montar(raiz, opciones = {}) {
   const PUFFS_HV = Array.from({ length: 14 }, (_, i) => ({ sx: (i * 0.618) % 1, sy: (i * 0.377 + 0.13) % 1, r: 170 + (i * 53) % 160, v: 8 + (i * 7) % 14, f: i * 1.7 }));
   function dibujarNieblaHV() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - nieblaT) / 1000); nieblaT = ahora;
-    if (nombreZona(jug.x, jug.y) !== "Mensajería Hora Vive") { nieblaHV = 0; return; }
+    if (nombreZona(jug.x, jug.y) !== "Mensajería Hora Simen") { nieblaHV = 0; return; }
     nieblaHV = Math.min(1, nieblaHV + dt / 6);                      // tarda ~6 s en llenarse el cuarto
     const n = nieblaHV, t = ahora / 1000, W = ancho + 600, Hh = alto + 600;
     c.save();
@@ -6704,7 +7406,7 @@ function montar(raiz, opciones = {}) {
     c.restore();
   }
   /* ---------------- LOS DE PRIMERO (misión larga, una sola noche: 6:40 p. m. – 11:58 p. m.) ----------------
-     Franc dirige a los «Mata Bebés», que cobran cuotas a los de primero; Hora Vive se queda con una parte.
+     Franky dirige a los «Mata Bebés», que cobran cuotas a los de primero; Hora Simen se queda con una parte.
      Lugares (tercer piso): aula 304 (izquierda, abajo), pasillo izquierdo, laboratorio de computación (Salón 305,
      derecha arriba) y las escaleras. La ruta (A: aceptas la oferta de Valeria · B: la rechazas) se guarda en st.ruta
      mientras dura y en CLAVE_LDP al terminar. */
@@ -6758,52 +7460,57 @@ function montar(raiz, opciones = {}) {
   const AP_RUBEN = { nombre: "Rubén", piel: PIEL[1], pelo: PELO[2], peinado: "rapado", ropa: "#16a34a", pantalon: "#1e3a8a", accesorio: "gorra", mochila: true };
   const apFranc = () => NPC_SALA.apariencia, apErick = () => NPC_ERICK.apariencia;
 
-  // Acto 1 (6:40 p. m.): Franc recoge sus libros en la sala de estudio
+  // Acto 1 (6:40 p. m.): Franky recoge sus libros en la sala de estudio
   { const normal = NPC_SALA.alHablar;
-    NPC_SALA.alHablar = () => !Misiones.esperando("ldp-franc") ? normal() : escenaLDP("ldp-franc", NPC_SALA, {
-      paginas: ["*Franc está recogiendo sus libros. Ni te mira.*", "Franc: «Aquí no. Sube al aula 304. Yo llego después, para que no nos vean juntos.»"],
+    NPC_SALA.alHablar = () => { if (!Misiones.esperando("ldp-franc")) return normal();
+      const h = horaDec();
+      if (h < 18 + 40 / 60 || h >= 20) return dialogoPersonaje(el.dlgPersonaje, { nombre: NPC_SALA.nombre, apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
+        paginas: h < 18 + 40 / 60 && h >= 6 ? ["Franky: «Todavía no, hermano. Aquí nos vemos a las 6:40 p. m. en punto.»", `(Son las ${fmtReloj.format(ahoraFn())}. Regresa a la sala de estudio a las 6:40 p. m.)`]
+          : ["Franky: «Ya se hizo bien tarde, hermano. Mañana, 6:40 p. m. No me falles.»", "(Regresa a la sala de estudio a las 6:40 p. m.)"] });
+      return escenaLDP("ldp-franc", NPC_SALA, {
+      paginas: ["*Franky está recogiendo sus libros. Ni te mira.*", "Franky: «Aquí no. Sube al aula 304. Yo llego después, para que no nos vean juntos.»"],
       opciones: [
-        { texto: "¿De qué es la reunión?", resp: ["Franc: «De negocios, hermano. Sube y escucha. Hoy no hablas mucho.»"] },
-        { texto: "¿Y Sofía?", resp: ["Franc: «¿La de primero? Ya pagó. Hoy ya no es tu problema. Hoy es el de todos.»"] },
-        { texto: "Voy.", resp: ["Franc: «Así me gusta.»"] }] });
+        { texto: "¿De qué es la reunión?", resp: ["Franky: «De negocios, hermano. Sube y escucha. Hoy no hablas mucho.»"] },
+        { texto: "¿Y Sofía?", resp: ["Franky: «¿La de primero? Ya pagó. Hoy ya no es tu problema. Hoy es el de todos.»"] },
+        { texto: "Voy.", resp: ["Franky: «Así me gusta.»"] }] }); };
     const vis = NPC_SALA.visible;
-    NPC_SALA.visible = () => (!vis || vis()) && !(ldpActiva() && etapaLDP() >= 1);   // esa noche Franc anda en el tercer piso
+    NPC_SALA.visible = () => (!vis || vis()) && !(ldpActiva() && etapaLDP() >= 1);   // esa noche Franky anda en el tercer piso
   }
   // Acto 2 (7:00 p. m.): la reunión en el aula 304, con las luces apagadas
   const C304 = [6.5, Y3 + 42];
   const NPC_VALERIA_304 = npcLDP({ id: "ldp-reunion", nombre: "Valeria", x: C304[0], y: C304[1] - 1.7, apariencia: AP_VALERIA,
       paginas: ["Valeria: «Siéntate. Ya casi empezamos.»"] }, [1], () => ({
       paginas: ["*Aula 304. Las luces están apagadas. Hay tres personas sentadas en círculo.*",
-        "Valeria: «Este es el nuevo. El que recogió el paquete de Franc. Siéntate.»",
+        "Valeria: «Este es el nuevo. El que recogió el paquete de Franky. Siéntate.»",
         "Tomás: *sin levantar la vista de su libreta* «Hay que hablar de los de primero. La cuota del mes no llegó completa.»",
         "Erick Gaming: *en una esquina, alejado* «Llegó completa. Lo que no llegó es la parte que se quedó la diferencia.»",
         "Valeria: «Erick, otra vez no. Nadie te pidió opinar.»", "Erick: «Nunca me piden. Solo me ponen a firmar.»",
-        "Franc: *entra y cierra la puerta* «Ya estoy aquí. Hablemos de lo importante: los Mata Bebés no tienen por qué pagar a nadie que no sea de la casa.»"],
+        "Franky: *entra y cierra la puerta* «Ya estoy aquí. Hablemos de lo importante: los Mata Bebés no tienen por qué pagar a nadie que no sea de la casa.»"],
       opciones: [
-        { texto: "¿Qué son los Mata Bebés?", resp: ["Tomás: «Los de tercero que se encargan de los de primero. Franc los dirige.»", "Franc: «Los coordino. Es diferente.»"] },
+        { texto: "¿Qué son los Mata Bebés?", resp: ["Tomás: «Los de tercero que se encargan de los de primero. Franky los dirige.»", "Franky: «Los coordino. Es diferente.»"] },
         { texto: "¿Qué le hacen a los de primero?", resp: ["Valeria: «Los asustan. Les quitan el celular, les piden dinero de la comida, les hacen firmar deudas. Como son de primero, nadie los escucha.»",
-          "Franc: «El apodo es de ellos, no mío. Los de primero dicen que nos los \"comemos\". Es una broma.»", "Erick: «Ya no es una broma.»"] },
+          "Franky: «El apodo es de ellos, no mío. Los de primero dicen que nos los \"comemos\". Es una broma.»", "Erick: «Ya no es una broma.»"] },
         { texto: "Yo no cobro nada.", resp: ["Valeria: «Todavía.»", "Tomás: *apunta algo en su libreta*"] }] }), { sentado: true });
   npcLDP({ id: "ldp-tomas", nombre: "Tomás", x: C304[0] - 1.8, y: C304[1], apariencia: AP_TOMAS,
     paginas: ["*Tomás no levanta la vista de su libreta.*", "Tomás: «Habla con Valeria. Yo solo llevo las cuentas.»"] }, [1], null, { sentado: true, dir: "right" });
-  npcLDP({ id: "ldp-franc-304", nombre: "Franc", x: 11.2, y: C304[1], apariencia: apFranc(),
-    paginas: ["Franc: «Aquí no me hables como si fuéramos compas. Habla con Valeria.»"] }, [1], null, { dir: "left" });
+  npcLDP({ id: "ldp-franc-304", nombre: "Franky", x: 11.2, y: C304[1], apariencia: apFranc(),
+    paginas: ["Franky: «Aquí no me hables como si fuéramos compas. Habla con Valeria.»"] }, [1], null, { dir: "left" });
   npcLDP({ id: "ldp-erick-304", nombre: "Erick Gaming", x: 1.7, y: Y3 + 46.3, apariencia: apErick(),
-    paginas: () => etapaLDP() === 2 ? ["Erick: *en voz baja* «La mochila de Franc. Ahí está todo. Tú decides.»"] : ["*Erick está en una esquina, lejos de todos, viendo el piso.*"] }, [1, 2], null, { dir: "right" });
-  // Acto 3 (7:30 p. m.): la mochila de Franc, olvidada en una silla
+    paginas: () => etapaLDP() === 2 ? ["Erick: *en voz baja* «La mochila de Franky. Ahí está todo. Tú decides.»"] : ["*Erick está en una esquina, lejos de todos, viendo el piso.*"] }, [1, 2], null, { dir: "right" });
+  // Acto 3 (7:30 p. m.): la mochila de Franky, olvidada en una silla
   const OBJ_MOCHILA_FRANC = objetoInteractivo({
-    id: "ldp-mochila", nombre: "Mochila de Franc", icono: "🎒", x: C304[0], y: C304[1] + 1.8, solido: [-99, -99, -99, -99],
+    id: "ldp-mochila", nombre: "Mochila de Franky", icono: "🎒", x: C304[0], y: C304[1] + 1.8, solido: [-99, -99, -99, -99],
     paginas: ["Una silla vacía."],
     visible: () => etapaLDP() === 2,
     dibujar: o => { if (!o.visible()) return; const [a, b, w, h] = rectMundo(o.x - 0.3, o.y - 0.26, o.x + 0.3, o.y + 0.26, "#1e3a8a", "#0f172a");
       c.fillStyle = "#3b82f6"; c.fillRect(a + w * 0.2, b + h * 0.55, w * 0.6, h * 0.3); },
   });
-  const PAGINAS_LIBRO = [["📒 El cuaderno de Franc", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
-    ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HV» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"]];
+  const PAGINAS_LIBRO = [["📒 El cuaderno de Franky", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
+    ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HS» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"]];
   OBJ_MOCHILA_FRANC.alHablar = () => !Misiones.esperando("ldp-mochila")
-    ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Mochila de Franc", icono: "🎒", idTitulo: "eePersTit", paginas: ["Ya no hay nada."] })
-    : escenaLDP("ldp-mochila", { nombre: "Mochila de Franc", icono: "🎒" }, {
-      paginas: ["*Todos se fueron. Franc dejó su mochila en una silla del aula 304.*", "*Asoma un cuaderno.*"],
+    ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Mochila de Franky", icono: "🎒", idTitulo: "eePersTit", paginas: ["Ya no hay nada."] })
+    : escenaLDP("ldp-mochila", { nombre: "Mochila de Franky", icono: "🎒" }, {
+      paginas: ["*Todos se fueron. Franky dejó su mochila en una silla del aula 304.*", "*Asoma un cuaderno.*"],
       opciones: [
         { texto: "Tomar el cuaderno", resp: [] },
         { texto: "Dejarlo", avanza: false, resp: ["*Lo dejas donde estaba.*", "(Sin ese cuaderno nadie va a saber qué pasa con los de primero. Puedes volver a revisar la mochila.)"] },
@@ -6816,15 +7523,15 @@ function montar(raiz, opciones = {}) {
     opciones: [
       { texto: "¿Por qué no hablaste antes?", resp: ["Erick: «¿Y quién me iba a creer? Soy el de Minecraft. El raro.»"] },
       { texto: "¿Me vas a ayudar?", resp: ["Erick: «Si me ayudas tú, sí. Pero si nos ven juntos, a mí me culpan primero. Yo soy el raro, ¿recuerdas? Nadie le cree al raro.»"] }] });
-  npcLDP({ id: "ldp-franc-pasillo", nombre: "Franc", x: 15.4, y: Y3 + 46.4, apariencia: apFranc(),
-    paginas: ["Franc: «…»"] }, [4], {
-    paginas: ["*Unos minutos después, Franc aparece en la esquina del pasillo.*",
-      "Franc: «Sé que lo tienes. Escucha, hermano: si lo llevas a la dirección, a ti no te pasa nada. A los de primero, sí.»",
-      "Franc: «Yo empecé igual que tú. Me quitaron todo en primero. Nadie me ayudó. Por eso lo hago, para que los de primero tengan a alguien.»"],
+  npcLDP({ id: "ldp-franc-pasillo", nombre: "Franky", x: 15.4, y: Y3 + 46.4, apariencia: apFranc(),
+    paginas: ["Franky: «…»"] }, [4], {
+    paginas: ["*Unos minutos después, Franky aparece en la esquina del pasillo.*",
+      "Franky: «Sé que lo tienes. Escucha, hermano: si lo llevas a la dirección, a ti no te pasa nada. A los de primero, sí.»",
+      "Franky: «Yo empecé igual que tú. Me quitaron todo en primero. Nadie me ayudó. Por eso lo hago, para que los de primero tengan a alguien.»"],
     opciones: [
-      { texto: "Eso no justifica lo que les haces.", resp: ["Franc: *se ríe, sin humor* «Tú también firmaste el paquete, hermano. Eso también era un crimen.»"] },
-      { texto: "Entonces ayúdalos, Franc.", resp: ["Franc: «Eso hago, hermano. A mi manera.»"] },
-      { texto: "Dame el libro.", resp: ["Franc: «El libro ya lo tienes tú. Por eso estoy aquí.»", "*Se va sin decir nada más.*"] }] });
+      { texto: "Eso no justifica lo que les haces.", resp: ["Franky: *se ríe, sin humor* «Tú también firmaste el paquete, hermano. Eso también era un crimen.»"] },
+      { texto: "Entonces ayúdalos, Franky.", resp: ["Franky: «Eso hago, hermano. A mi manera.»"] },
+      { texto: "Dame el libro.", resp: ["Franky: «El libro ya lo tienes tú. Por eso estoy aquí.»", "*Se va sin decir nada más.*"] }] });
   // Acto 5 (9:00 p. m.) y Acto 7 (10:40 p. m.): el laboratorio de computación (Salón 305)
   const LAB = { x0: 51.8, y0: Y3 + 0.2, x1: 63.8, y1: Y3 + 11.8 };
   const ERICK_LAB = [61.4, Y3 + 10.9];
@@ -6843,7 +7550,7 @@ function montar(raiz, opciones = {}) {
     paginas: ["*Erick no te voltea a ver.*"] }, [7], {
     paginas: ["*Laboratorio de computación. Erick espera con la memoria USB en la mano.*", "Erick: «¿Lo entregaste?»"],
     opciones: [
-      { texto: "Sí, lo entregué.", resp: ["Erick: *baja la memoria despacio* «Sabía que eras de los que se quedan con la tarjeta. Franc siempre dice que a los nuevos hay que vigilarlos. Yo no le hice caso.»"] },
+      { texto: "Sí, lo entregué.", resp: ["Erick: *baja la memoria despacio* «Sabía que eras de los que se quedan con la tarjeta. Franky siempre dice que a los nuevos hay que vigilarlos. Yo no le hice caso.»"] },
       { texto: "Erick, tenemos que hablar.", resp: ["Erick: «Ya no hay nada que hablar. Ya viste el libro. Ya sabes que todo lo que hice fue firmar.»"] },
       { texto: "No, todavía no.", resp: ["Erick: «No me mientas. Valeria ya lo anda contando por todo el pasillo.»"] }] }, { dir: "up" });
   objetoInteractivo({ id: "ldp-consola", nombre: "Consola vieja", icono: "🖥️", decorativo: true, x: ERICK_LAB[0] + 1.4, y: ERICK_LAB[1],
@@ -6858,22 +7565,22 @@ function montar(raiz, opciones = {}) {
       rr(c, px - w / 2, py - 8, w, 16, 6, "rgba(30,41,59,.85)"); c.fillStyle = "#e2e8f0"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, px, py); } });
   // Acto 6 (10:10 p. m.): Valeria, apoyada en la puerta del aula 304
   const quitarDe = ids => { inventario.misiones = inventario.misiones.filter(q => !ids.includes(q)); guardarInventario(); };
-  const OFERTA_VALERIA = { paginas: ["Valeria: «Entregas el libro. Cuando llegue la dirección, Erick es el que aparece en todas las firmas. Tú sales limpio. Y Hora Vive te da su tarjeta, de las de adentro.»"],
+  const OFERTA_VALERIA = { paginas: ["Valeria: «Entregas el libro. Cuando llegue la dirección, Erick es el que aparece en todas las firmas. Tú sales limpio. Y Hora Simen te da su tarjeta, de las de adentro.»"],
       opciones: [
         { texto: "Aceptar la oferta", efecto: () => { Misiones.estado.activas.losDePrimero.ruta = "A"; quitarDe(["libro-cuentas"]); },
           resp: ["*Le das el cuaderno.*", "Valeria: «Sabía que eras listo. Bienvenido adentro.»", "(10:40 p. m. · Erick te espera en el laboratorio de computación.)"] },
         { texto: "Rechazarla", efecto: () => { const st = Misiones.estado.activas.losDePrimero; st.ruta = "B"; st.p = st.p || []; st.p[7] = 1; st.p[8] = 1; },
           resp: ["Valeria: «Entonces suerte, nuevo. La vas a necesitar.»", "*Se va sin hacer ruido.*",
-            "(Le mandas mensaje a Erick. No contesta. Algo va mal… Ve con Franc, a las escaleras del tercer piso.)"] }] };
+            "(Le mandas mensaje a Erick. No contesta. Algo va mal… Ve con Franky, a las escaleras del tercer piso.)"] }] };
   npcLDP({ id: "ldp-valeria", nombre: "Valeria", x: 14.3, y: Y3 + 42, apariencia: AP_VALERIA, paginas: ["Valeria: «…»"] }, [6], {
     paginas: ["*Pasillo del tercer piso. Valeria espera sola, apoyada contra la puerta del aula 304.*",
-      "Valeria: «Franc me dijo que tienes algo que me pertenece. Creo que te equivocaste de bando.»",
-      "Valeria: «Yo sé quién firmó todo en el libro, ¿sabes? No fue Franc. No fue Tomás. Fue Erick. Su firma está en cada página.»"],
+      "Valeria: «Franky me dijo que tienes algo que me pertenece. Creo que te equivocaste de bando.»",
+      "Valeria: «Yo sé quién firmó todo en el libro, ¿sabes? No fue Franky. No fue Tomás. Fue Erick. Su firma está en cada página.»"],
     opciones: [
       { texto: "Erick firmó porque lo obligaron.", resp: ["Valeria: «Y aun así firmó. A la dirección no le importa el porqué.»"], siguiente: OFERTA_VALERIA },
       { texto: "¿Y tú qué ganas con eso, Valeria?", resp: ["Valeria: «Que el raro desaparezca y el negocio siga. Así de simple.»"], siguiente: OFERTA_VALERIA },
       { texto: "Dame la oferta.", resp: [], siguiente: OFERTA_VALERIA }] });
-  // Acto 8 (11:30 p. m.): Sofía y Rubén, junto a las escaleras. Después aparece Franc (y con él se cierra la misión)
+  // Acto 8 (11:30 p. m.): Sofía y Rubén, junto a las escaleras. Después aparece Franky (y con él se cierra la misión)
   npcLDP({ id: "ldp-escaleras", nombre: "Sofía", x: 21.6, y: Y3 + 45.6, apariencia: AP_SOFIA, paginas: ["Sofía: «Ya cierran la escuela…»"] }, [8, 9], {
     paginas: ["*Ya casi cierran la escuela. Sofía y Rubén esperan junto a las escaleras.*",
       "Sofía: *en voz baja* «Te vi con Erick hace rato. Y ahora Valeria te saluda. ¿Qué hiciste?»",
@@ -6885,14 +7592,14 @@ function montar(raiz, opciones = {}) {
   { const s = npcsDelMundo().find(n => n.id === "ldp-escaleras"), v = s.visible; s.visible = () => v() && rutaLDP() === "A"; }
   npcLDP({ id: "ldp-ruben", nombre: "Rubén", x: 20.2, y: Y3 + 45.9, apariencia: AP_RUBEN, paginas: ["*Rubén te mira con los brazos cruzados.*"] }, [8, 9]);
   { const r = npcsDelMundo().find(n => n.id === "ldp-ruben"), v = r.visible; r.visible = () => v() && rutaLDP() === "A"; }
-  // Franc en la esquina de las escaleras: comparte id con el Franc de siempre para cerrar la misión ahí mismo
-  npcLDP({ id: "npc-sala", nombre: "Franc", x: 17.2, y: Y3 + 45.4, apariencia: apFranc(), paginas: ["Franc: «…»"] }, [9], null, { dir: "right" });
+  // Franky en la esquina de las escaleras: comparte id con el Franky de siempre para cerrar la misión ahí mismo
+  npcLDP({ id: "npc-sala", nombre: "Franky", x: 17.2, y: Y3 + 45.4, apariencia: apFranc(), paginas: ["Franky: «…»"] }, [9], null, { dir: "right" });
   // Después de la noche
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => {
-      if (!ldpActiva() && rutaLDP() === "A") return ["Franc: «Qué onda, socio.»", "Franc: «¿Ya fuiste a la sala de los líderes? Tienes acceso, úsalo.»",
-        "Franc: «Y no se te olvide tu encargo: vigila a Erick. Si se mueve, me avisas.»"];
-      if (!ldpActiva() && rutaLDP() === "B") return ["*Franc ni te voltea a ver.*", "Franc: «No te conozco, hermano.»"];
+      if (!ldpActiva() && rutaLDP() === "A") return ["Franky: «Qué onda, socio.»", "Franky: «¿Ya fuiste a la sala de los líderes? Tienes acceso, úsalo.»",
+        "Franky: «Y no se te olvide tu encargo: vigila a Erick. Si se mueve, me avisas.»"];
+      if (!ldpActiva() && rutaLDP() === "B") return ["*Franky ni te voltea a ver.*", "Franky: «No te conozco, hermano.»"];
       return typeof prev === "function" ? prev() : prev;
     };
   }
@@ -6911,6 +7618,17 @@ function montar(raiz, opciones = {}) {
     };
   });
   // Noche: el reloj de arriba marca la hora de la misión y todo se ve más oscuro (el aula 304, con las luces apagadas)
+  function dibujarDiaNoche() {
+    if (nocheLDP()) return;                                    // esa noche ya tiene su propia oscuridad
+    const v = nivelNoche(); if (v <= 0) return;
+    c.save();
+    const atard = Math.sin(Math.min(1, v) * Math.PI);           // tono naranja al atardecer / amanecer
+    if (atard > 0.05) { c.fillStyle = `rgba(255,120,40,${0.13 * atard})`; c.fillRect(0, 0, ancho, alto); }
+    const [jx0, jy0] = P(jug.x, jug.y, 0.9), jx = ancho / 2 + (jx0 - cam.px) * zoom, jy = alto / 2 + (jy0 - cam.py) * zoom;
+    const g = c.createRadialGradient(jx, jy, 60, jx, jy, Math.max(ancho, alto) * 0.7);
+    g.addColorStop(0, `rgba(10,16,48,${0.28 * v})`); g.addColorStop(1, `rgba(6,10,32,${0.62 * v})`); c.fillStyle = g; c.fillRect(0, 0, ancho, alto);
+    c.restore();
+  }
   function dibujarNocheLDP() {
     if (!nocheLDP()) return;
     c.save();
@@ -6923,8 +7641,8 @@ function montar(raiz, opciones = {}) {
     }
     c.restore();
   }
-  /* ---------------- SALA DE LOS LÍDERES (Hora Vive) ----------------
-     Detrás de una puerta con lector de tarjeta, al fondo de Mensajería Hora Vive. Solo entra quien tiene
+  /* ---------------- SALA DE LOS LÍDERES (Hora Simen) ----------------
+     Detrás de una puerta con lector de tarjeta, al fondo de Mensajería Hora Simen. Solo entra quien tiene
      la tarjeta «de las de adentro» (final A de «Los de primero»). */
   const CLAVE_LIDERES = "espacio.lideres.v1";
   const tarjetaAdentro = () => inventario.misiones.includes("tarjeta-hv-adentro");
@@ -6935,11 +7653,11 @@ function montar(raiz, opciones = {}) {
       if (tarjetaAdentro()) { avisar("*bip* Tarjeta aceptada."); return empezarTransicion("lideres"); }
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Puerta del fondo", icono: "🚪", idTitulo: "eePersTit",
         paginas: rutaLDP() === "B"
-          ? ["*Pasas tu tarjeta. El lector se pone rojo.*", "«TARJETA DESACTIVADA»", "(Te sacaron de Hora Vive. Esta puerta ya no es para ti.)"]
-          : ["*Una puerta negra con un lector de tarjetas. Tiene pintado «HV» en rojo.*", "«SOLO PERSONAL DE ADENTRO»",
+          ? ["*Pasas tu tarjeta. El lector se pone rojo.*", "«TARJETA DESACTIVADA»", "(Te sacaron de Hora Simen. Esta puerta ya no es para ti.)"]
+          : ["*Una puerta negra con un lector de tarjetas. Tiene pintado «HS» en rojo.*", "«SOLO PERSONAL DE ADENTRO»",
              inventario.misiones.includes("tarjeta-hv") ? "(Pasas tu tarjeta de contacto. El lector ni se inmuta. Necesitas una de las de adentro.)" : "(No tienes cómo abrirla.)"] });
     } };
-  const SALIR_LIDERES = { id: "salir-lideres", nombre: "a Mensajería Hora Vive", etiquetaAccion: "Salir",
+  const SALIR_LIDERES = { id: "salir-lideres", nombre: "a Mensajería Hora Simen", etiquetaAccion: "Salir",
     zona: [LIDERES.x0 + 13.2, LIDERES.y0, LIDERES.x0 + 16.8, LIDERES.y0 + 2.2], ancla: [LIDERES.x0 + 15, LIDERES.y0 + 1.2],
     alHablar: () => empezarTransicion("mensajeriaFondo") };
   INTERACTIVOS_ESCALERA.push(PUERTA_LIDERES, SALIR_LIDERES);
@@ -6955,18 +7673,18 @@ function montar(raiz, opciones = {}) {
       const w = c.measureText("Valeria").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Valeria", px, py - 51.5); return true; }; }
   npcHablante({ id: "lid-tomas", nombre: "Tomás", x: L(10.5, 9.0)[0], y: L(10.5, 9.0)[1], apariencia: AP_TOMAS,
     paginas: ["*Tomás cuenta billetes y los apunta en una libreta nueva.*", "Tomás: «Tu parte está en la caja fuerte. Una vez al día. No seas avaricioso.»",
-      "Tomás: «El cuaderno viejo de Franc ya está archivado. Con una página nueva.»"] });
+      "Tomás: «El cuaderno viejo de Franky ya está archivado. Con una página nueva.»"] });
   { const t = npcsDelMundo().find(n => n.id === "lid-tomas");
     t.dibujar = (px, py) => { dibujarAvatar(c, t.apariencia, { x: px, y: py + 6, dir: "up", sentado: true, esc: 0.92 });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       const w = c.measureText("Tomás").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Tomás", px, py - 51.5); return true; }; }
-  npcHablante({ id: "lid-franc", nombre: "Franc", x: L(24.3, 9.9)[0], y: L(24.3, 9.9)[1], apariencia: NPC_SALA.apariencia,
-    paginas: ["Franc: *echado en el sillón* «¿Qué tal la vista desde arriba, socio?»", "Franc: «Revisa las cámaras de vez en cuando. Erick sigue en el laboratorio.»",
-      "Franc: «Mañana empezamos a reclutar a los nuevos de primero. Tú me vas a ayudar.»"] });
+  npcHablante({ id: "lid-franc", nombre: "Franky", x: L(24.3, 9.9)[0], y: L(24.3, 9.9)[1], apariencia: NPC_SALA.apariencia,
+    paginas: ["Franky: *echado en el sillón* «¿Qué tal la vista desde arriba, socio?»", "Franky: «Revisa las cámaras de vez en cuando. Erick sigue en el laboratorio.»",
+      "Franky: «Mañana empezamos a reclutar a los nuevos de primero. Tú me vas a ayudar.»"] });
   { const f = npcsDelMundo().find(n => n.id === "lid-franc");
     f.dibujar = (px, py) => { dibujarAvatar(c, f.apariencia, { x: px, y: py + 6, dir: "right", sentado: true, esc: 0.92 });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      const w = c.measureText("Franc").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Franc", px, py - 51.5); return true; }; }
+      const w = c.measureText("Franky").width + 12; rr(c, px - w / 2, py - 60, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Franky", px, py - 51.5); return true; }; }
   // Caja fuerte: tu parte, una vez al día
   objetoInteractivo({ id: "lid-caja", nombre: "Caja fuerte", icono: "🔐", x: L(2.0, 12.2)[0], y: L(2.0, 12.2)[1],
     solido: [L(1.2, 11.5)[0], L(1.2, 11.5)[1], L(2.8, 12.9)[0], L(2.8, 12.9)[1]],
@@ -6998,23 +7716,23 @@ function montar(raiz, opciones = {}) {
         ["📹 Cámara 4 · Pasillo del tercer piso", "Dos de primero caminan pegados a la pared, sin levantar la vista."],
         ["📹 Cámara 5 · Baños", "…mejor ni ver."], "(Tu encargo: vigilar a Erick. Por ahora, nada que reportar.)"] }); }
   // Organigrama
-  objetoInteractivo({ id: "lid-organigrama", nombre: "Organigrama de Hora Vive", icono: "📌", x: L(7, 0.9)[0], y: L(7, 0.9)[1],
+  objetoInteractivo({ id: "lid-organigrama", nombre: "Organigrama de Hora Simen", icono: "📌", x: L(7, 0.9)[0], y: L(7, 0.9)[1],
     solido: [L(4.6, 0.3)[0], L(4.6, 0.3)[1], L(9.4, 1.0)[0], L(9.4, 1.0)[1]],
-    paginas: [["HORA VIVE · ORGANIGRAMA", "👑 Valeria — Líder", "📒 Tomás — Cuentas"],
-      ["🍼 Franc — Mata Bebés y reclutamiento", "🎉 Pau y Checo — Fiestas y negocios"],
+    paginas: [["HORA SIMEN · ORGANIGRAMA", "👑 Valeria — Líder", "📒 Tomás — Cuentas"],
+      ["🍼 Franky — Mata Bebés y reclutamiento", "🎉 Pau y Checo — Fiestas y negocios"],
       ["🎮 Erick Gaming — División gamer", "(Alguien escribió abajo con plumón: «el que firma»)"],
       ["🆕 Tú — Nuevo de adentro", "(Tu foto está pegada con un clip. Es la de tu credencial. No sabes cómo la consiguieron.)"]],
     dibujar: o => { const [a, b, w, h] = rectMundo(L(4.6, 0.3)[0], L(4.6, 0.3)[1], L(9.4, 1.0)[0], L(9.4, 1.0)[1], "#f5f5f4", "#78716c");
       c.strokeStyle = "#b91c1c"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(a + w / 2, b + 4); c.lineTo(a + w * 0.2, b + h - 4); c.moveTo(a + w / 2, b + 4); c.lineTo(a + w * 0.8, b + h - 4); c.moveTo(a + w / 2, b + 4); c.lineTo(a + w / 2, b + h - 4); c.stroke(); } });
-  // El cuaderno de Franc (el que entregaste) y el paquete misterioso, de trofeos
-  objetoInteractivo({ id: "lid-cuaderno", nombre: "Cuaderno de Franc", icono: "📒", x: L(12.4, 7.4)[0], y: L(12.4, 7.4)[1], solido: [-99, -99, -99, -99],
+  // El cuaderno de Franky (el que entregaste) y el paquete misterioso, de trofeos
+  objetoInteractivo({ id: "lid-cuaderno", nombre: "Cuaderno de Franky", icono: "📒", x: L(12.4, 7.4)[0], y: L(12.4, 7.4)[1], solido: [-99, -99, -99, -99],
     paginas: ["*El cuaderno que le entregaste a Valeria. Está sobre la mesa, abierto.*", "Ahora tiene una página nueva al final.",
-      ["Columna «HV»:", "Tu nombre. Con una cantidad fija cada mes."]],
+      ["Columna «HS»:", "Tu nombre. Con una cantidad fija cada mes."]],
     dibujar: o => { rectMundo(o.x - 0.3, o.y - 0.2, o.x + 0.3, o.y + 0.2, "#fef3c7", "#92400e"); } });
   objetoInteractivo({ id: "lid-vitrina", nombre: "Vitrina", icono: "🏆", x: L(2.0, 4.5)[0], y: L(2.0, 4.5)[1],
     solido: [L(1.2, 2.6)[0], L(1.2, 2.6)[1], L(2.8, 6.4)[0], L(2.8, 6.4)[1]],
-    paginas: ["*Una vitrina con «trofeos» de Hora Vive.*", "Una caja con la etiqueta «PAQUETE CONFIDENCIAL · No abrir». La reconoces: es la que le llevaste a Franc.",
-      "Sigue sin abrir.", "Al lado: un control de Xbox firmado por «un streamer» (es la firma de Erick) y un vaso de Creamio con la fecha de la primera fiesta."],
+    paginas: ["*Una vitrina con «trofeos» de Hora Simen.*", "Una caja con la etiqueta «PAQUETE CONFIDENCIAL · No abrir». La reconoces: es la que le llevaste a Franky.",
+      "Sigue sin abrir.", "Al lado: un control de Xbox firmado por «un streamer» (es la firma de Erick) y un vaso de El Cremas con la fecha de la primera fiesta."],
     dibujar: o => { const [a, b, w, h] = rectMundo(L(1.2, 2.6)[0], L(1.2, 2.6)[1], L(2.8, 6.4)[0], L(2.8, 6.4)[1], "rgba(186,230,253,.55)", "#475569");
       c.fillStyle = "#c08a4b"; c.fillRect(a + w * 0.2, b + h * 0.12, w * 0.6, h * 0.18);
       c.fillStyle = "#111827"; c.fillRect(a + w * 0.25, b + h * 0.45, w * 0.5, h * 0.12); c.fillStyle = "#f9a8d4"; c.fillRect(a + w * 0.38, b + h * 0.72, w * 0.24, h * 0.16); } });
@@ -7057,8 +7775,202 @@ function montar(raiz, opciones = {}) {
       ["#22c55e", "#f59e0b", "#3b82f6", "#ef4444"].forEach((col, i) => { c.fillStyle = col; c.fillRect(a + (a2 - a) * (0.12 + i * 0.22), b, 5, 14); }); });
     [[x0 + 3.8, y1 - 1.6], [x1 - 3.8, y1 - 1.6]].forEach(([x, y]) => planta(x, y));
   }
-  /* ===================== JEFE SECRETO: MARIO, EL DOCTOR DE LA PESTILENCIA =====================
-     Mario duerme en el Salón 202 (segundo piso). Si lo despiertas y le preguntas por la tarea, se enoja y
+  /* ===================== 🪩 SALÓN DE BAILE (post-game) =====================
+     Escaleras en la esquina de abajo del gimnasio, cerradas con candado. La llave te la da el Coach en
+     «Los viejos pasos del Coach» (se desbloquea al terminar «El archivo de David Pro»). Abajo está la disco:
+     pista de LED, muro de pantallas, bola disco, público bailando… y Axel Hurtado Nicolás (la botarga de la Paloma 12) esperándote para el DUELO DE ESTILO
+     (vive en otro archivo: cfg.urlBaile; guarda el resultado en CLAVE_BAILE y te regresa aquí). */
+  const CLAVE_BAILE = "espacio.dueloBaile.v1";
+  const BAILE_GYM = { x0: 59.9, y0: 17.5, x1: 62.6, y1: 21.5 };           // las escaleras del gimnasio (coordenadas del lobby)
+  const tieneLlaveBaile = () => inventario.misiones.includes("llave-baile");
+  const BAJAR_BAILE = { id: "bajar-baile", nombre: "al salón de baile", etiquetaAccion: "Bajar",
+    zona: [BAILE_GYM.x0 - 0.6, BAILE_GYM.y0 - 0.6, BAILE_GYM.x1, BAILE_GYM.y1], ancla: [(BAILE_GYM.x0 + BAILE_GYM.x1) / 2, BAILE_GYM.y0 + 0.4],
+    alHablar: () => {
+      if (tieneLlaveBaile()) return empezarTransicion("salonBaile");
+      const vencio = Misiones.estado.completadas.includes("archivoDavid");
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Reja con candado", icono: "🔒", idTitulo: "eePersTit",
+        paginas: ["*Una reja con un candado enorme. Abajo se alcanza a ver una bola disco llena de polvo.*", "Letrero: «SALÓN DE BAILE · CERRADO POR HUMILLACIÓN (de una paloma)»",
+          vencio ? "(El Coach seguro sabe algo de esto…)" : "(No tienes la llave.)"] });
+    } };
+  const SALIR_BAILE = { id: "salir-baile", nombre: "al gimnasio", etiquetaAccion: "Subir",
+    zona: [(DISCO.x0 + DISCO.x1) / 2 - 2.6, DISCO.y1 - 4.4, (DISCO.x0 + DISCO.x1) / 2 + 2.6, DISCO.y1], ancla: [(DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3.4],
+    alHablar: () => empezarTransicion("gymDesdeBaile") };
+  INTERACTIVOS_ESCALERA.push(BAJAR_BAILE, SALIR_BAILE);
+  const DB = (x, y) => [DISCO.x0 + x, DISCO.y0 + y];
+  // 🪩 el salón es REDONDO: centro, radio de la pared, de la pista de LED y del público
+  const DC = { x: (DISCO.x0 + DISCO.x1) / 2, y: DISCO.y0 + 14.4, R: 13.6, pista: 6.6, publico: 8.9, BPM: 100 };
+  const PISTA = { x0: DC.x - DC.pista, y0: DC.y - DC.pista, x1: DC.x + DC.pista, y1: DC.y + DC.pista };
+  // Axel Hurtado Nicolás, la botarga de la Paloma 12, en medio de la pista
+  const NPC_DAVID_BAILE = npcHablante({ id: "david-baile", nombre: "Axel Hurtado Nicolás", x: DC.x, y: DC.y - 2.4,
+    apariencia: { nombre: "Axel Hurtado Nicolás", piel: PIEL[2], pelo: PELO[0], peinado: "rizado", ropa: "#15803d", pantalon: "#9ca3af", accesorio: "gorra", spriteAxel: true },
+    visible: () => true, paginas: ["…"] });
+  NPC_DAVID_BAILE.alHablar = () => {
+    const st = leer(CLAVE_BAILE, {}) || {};
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Axel Hurtado Nicolás", apariencia: NPC_DAVID_BAILE.apariencia, idTitulo: "eePersTit",
+      paginas: st.ganadas ? ["Axel: «¡Rrrú! Otra vez tú.»", "Axel: «Esa vez fue suerte. Aquí abajo la paloma que manda soy yo.»", "Axel: «¿Revancha?»"]
+        : ["*Una botarga de paloma con jersey verde baila sola en medio de la pista. El número 12 brilla con las luces.*", "Axel: «¡Rrrú! ¿Tú eres el que le ganó a David Pro?»",
+          "Axel: «Soy Axel Hurtado Nicolás. La Paloma 12. Fui yo el que humilló al Coach en esta misma pista.»", "Axel: «Allá arriba habrá lásers y planos espirituales… aquí solo hay ESTILO.»",
+          "Axel: «Y si me haces sudar… me quito la cabeza. Nadie ha visto eso y sigue de pie.»", "Axel: «¿Duelo?»"],
+      botones: [{ texto: "💃 Duelo de estilo", accion: "dueloBaile" }, { texto: "Todavía no", accion: "cerrarDlg" }] });
+  };
+  const IMG_AXEL = new Image(); IMG_AXEL.src = new URL("Sprites/axel/axel-paloma.webp", document.baseURI).href;   // sprites de la botarga (los mismos del duelo)
+  NPC_DAVID_BAILE.dibujar = (px, py) => {                               // saluda / baila sin parar (cuadros 5-8 = saludo · 0-4 = pasos)
+    const t = performance.now() / 1000, beat = t * 142 / 60, b = Math.abs(Math.sin(beat * Math.PI)) * 4;
+    const k = Math.floor(beat / 4) % 2 === 0 ? 5 + [0, 1, 2, 3, 3, 2, 1, 0][Math.floor(t / 0.14) % 8] : [0, 1, 3, 2][Math.floor(beat) % 4];
+    c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(px, py + 2, 22, 6, 0, 0, TAU); c.fill();
+    if (IMG_AXEL.complete && IMG_AXEL.naturalWidth) { const H = 96; c.drawImage(IMG_AXEL, k * 400, 0, 400, 400, px - H / 2, py - H * 392 / 400 - b, H, H); }
+    else dibujarAvatar(c, NPC_DAVID_BAILE.apariencia, { x: px, y: py - b, dir: "down" });
+    c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    const n = "🐦 Axel Hurtado Nicolás", w = c.measureText(n).width + 12; rr(c, px - w / 2, py - 112, w, 16, 8, "rgba(21,128,61,.92)"); c.fillStyle = "#f0fdf4"; c.fillText(n, px, py - 103.5);
+    marcaMision(NPC_DAVID_BAILE.id, px, py - 46); return true;
+  };
+  const videoBaile = document.createElement("video"); videoBaile.muted = true; videoBaile.loop = true; videoBaile.playsInline = true; videoBaile.preload = "none";
+  function actualizarVideoBaile() {
+    const aqui = jug.y >= DISCO.y0 - 1;
+    if (aqui && !videoBaile.src) videoBaile.src = new URL(cfg.videoBaile, document.baseURI).href;
+    if (aqui && videoBaile.paused) videoBaile.play().catch(() => {}); else if (!aqui && !videoBaile.paused) videoBaile.pause();
+  }
+  function entrarDueloBaile() {
+    const st = leer(CLAVE_BAILE, {}) || {};
+    escribir(CLAVE_BAILE, Object.assign(st, { pendiente: true, resultado: null, regreso: [NPC_DAVID_BAILE.x, NPC_DAVID_BAILE.y + 2.2], t: Date.now() }));
+    const destino = new URL(cfg.urlBaile, document.baseURI);
+    destino.searchParams.set("volver", location.href.split("#")[0]);
+    try { destino.searchParams.set("av", JSON.stringify(avatar)); } catch (e) {}
+    avisar("💃 ¡A la pista con la Paloma 12!");
+    setTimeout(() => { location.href = destino.href; }, 400);
+  }
+  function revisarRegresoBaile() {
+    const st = leer(CLAVE_BAILE, null);
+    if (!st || !st.pendiente || !st.resultado) return;
+    st.pendiente = false;
+    if (Array.isArray(st.regreso)) { jug.x = st.regreso[0]; jug.y = st.regreso[1]; cam.px = undefined; }
+    const ap = NPC_DAVID_BAILE.apariencia;
+    if (st.resultado === "ganado") {
+      const primera = !st.ganadas; st.ganadas = (st.ganadas || 0) + 1; escribir(CLAVE_BAILE, st);
+      saldo += primera ? 1000 : 150; guardarSaldo();
+      if (primera && !inventario.misiones.includes("trofeo-estilo")) { inventario.misiones.push("trofeo-estilo"); guardarInventario(); }
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Axel Hurtado Nicolás", apariencia: ap, idTitulo: "eePersTit",
+        paginas: primera ? ["*Axel se queda quieto por primera vez en años. Tiene la cabeza de la botarga bajo el brazo.*", "Axel: «…»", "Axel: «Ok. Tienes estilo. Rrrú.»",
+          "*El público se vuelve loco. El Coach, desde la cabina del DJ, llora.*", "Ganaste el Trofeo de estilo 🪩 y $1000."] : ["Axel: «Otra vez… ¿cómo?»", "Ganaste $150."] });
+    } else {
+      escribir(CLAVE_BAILE, st);
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Axel Hurtado Nicolás", apariencia: ap, idTitulo: "eePersTit",
+        paginas: ["Axel: «Ni la paloma más chafa baila tan mal, compa.»", "*Axel se vuelve a poner la cabeza de la botarga y sigue bailando.*", "(Puedes volver a retarlo cuando quieras.)"] });
+    }
+  }
+  function construirSalonBaile() {
+    const { x0, y0, x1, y1 } = DISCO, cx = DC.x, cy = DC.y, R = DC.R;
+    // --- escaleras en el gimnasio (con reja si no tienes la llave) ---
+    escaleras(BAILE_GYM.x0, BAILE_GYM.y0, BAILE_GYM.x1 - BAILE_GYM.x0, BAILE_GYM.y1 - BAILE_GYM.y0, { cartel: "Salón de baile" });
+    solidos.push([BAILE_GYM.x0 + 0.2, BAILE_GYM.y0 + 1.4, BAILE_GYM.x1, BAILE_GYM.y1]);
+    agregar((BAILE_GYM.x0 + BAILE_GYM.x1) / 2, BAILE_GYM.y0 + 0.2, 3.4, () => {
+      const [a, b] = P(BAILE_GYM.x0, BAILE_GYM.y0 + 0.15, 0), [a2] = P(BAILE_GYM.x1, BAILE_GYM.y0 + 0.15, 0), t = performance.now() / 1000;
+      if (!tieneLlaveBaile()) {
+        c.strokeStyle = "#374151"; c.lineWidth = 3; for (let x = a + 4; x < a2; x += 9) { c.beginPath(); c.moveTo(x, b - 26); c.lineTo(x, b + 4); c.stroke(); }
+        c.beginPath(); c.moveTo(a, b - 26); c.lineTo(a2, b - 26); c.moveTo(a, b - 4); c.lineTo(a2, b - 4); c.stroke();
+        c.font = "16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🔒", (a + a2) / 2, b - 14);
+      } else { c.save(); c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6); c.shadowColor = "#e879f9"; c.shadowBlur = 14; c.font = "900 15px system-ui"; c.textAlign = "center"; c.fillStyle = "#f5d0fe"; c.fillText("🪩 DISCO", (a + a2) / 2, b - 16); c.restore(); }
+    });
+    // ===================== LA DISCO REDONDA =====================
+    const pc = () => { const [sx, sy] = P(cx, cy, 0), [ex] = P(cx + 1, cy, 0); return [sx, sy, ex - sx]; };   // centro en pantalla y pixeles por unidad
+    const puerta = a => Math.abs(((a - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.2;   // hueco de la puerta (abajo)
+    // la pared: un anillo de bloques sólidos (con el hueco de la salida abajo)
+    for (let k = 0; k < 140; k++) { const a = k / 140 * Math.PI * 2; if (puerta(a)) continue; const x = cx + Math.cos(a) * (R + 0.35), y = cy + Math.sin(a) * (R + 0.35); solidos.push([x - 0.4, y - 0.4, x + 0.4, y + 0.4]); }
+    solidos.push([x0, cy + R + 0.3, cx - 2.3, y1], [cx + 2.3, cy + R + 0.3, x1, y1]);   // a los lados de la salida
+    decals.push(() => {
+      const t = performance.now() / 1000, beat = t * DC.BPM / 60, B = Math.floor(beat), golpe = Math.pow(1 - (beat % 1), 3), [sx, sy, u] = pc();
+      // fuera del círculo: negro
+      rectPiso(x0, y0, x1 - x0, y1 - y0, "#05020a", null, 0);
+      // piso del salón: alfombra oscura con anillos
+      c.save(); c.beginPath(); c.arc(sx, sy, R * u, 0, TAU); c.clip();
+      const gr = c.createRadialGradient(sx, sy, 0, sx, sy, R * u); gr.addColorStop(0, "#2a1146"); gr.addColorStop(0.6, "#160a26"); gr.addColorStop(1, "#0b0614"); c.fillStyle = gr; c.fillRect(sx - R * u, sy - R * u, R * u * 2, R * u * 2);
+      for (let r = DC.pista + 0.8; r < R; r += 1.1) { c.strokeStyle = "rgba(168,85,247,.10)"; c.lineWidth = u * 0.08; c.beginPath(); c.arc(sx, sy, r * u, 0, TAU); c.stroke(); }
+      // manchas de reflector que se mueven por el piso
+      c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 4; k++) { const a = t * (0.4 + k * 0.13) + k * 1.7, rr = (4 + 4 * Math.sin(t * 0.7 + k)) * u, x = sx + Math.cos(a) * rr * 1.4, y = sy + Math.sin(a * 1.3) * rr, hue = (k * 90 + t * 30) % 360;
+        const sp = c.createRadialGradient(x, y, 0, x, y, 2.6 * u); sp.addColorStop(0, `hsla(${hue},100%,65%,.35)`); sp.addColorStop(1, `hsla(${hue},100%,60%,0)`); c.fillStyle = sp; c.beginPath(); c.arc(x, y, 2.6 * u, 0, TAU); c.fill(); }
+      c.globalCompositeOperation = "source-over";
+      // 🟪 PISTA DE LED REDONDA (anillos y gajos que giran)
+      const anillos = [0, 1.3, 2.7, 4.1, 5.4, DC.pista], gajos = 16, giro = t * 0.25;
+      for (let i = 0; i < anillos.length - 1; i++) for (let j = 0; j < gajos; j++) {
+        const a0 = giro * (i % 2 ? -1 : 1) + j / gajos * TAU, a1 = a0 + TAU / gajos, on = (i + j + B) % 3 === 0 || (i === 0 && B % 2 === 0), hue = (j * 22 + i * 50 + B * 25) % 360;
+        c.beginPath(); c.arc(sx, sy, anillos[i + 1] * u, a0, a1); c.arc(sx, sy, anillos[i] * u, a1, a0, true); c.closePath();
+        c.fillStyle = on ? `hsl(${hue},85%,${45 + golpe * 20}%)` : (i % 2 ? "#24123a" : "#1c0e2e"); c.fill(); c.strokeStyle = "#0a0412"; c.lineWidth = Math.max(1.5, u * 0.07); c.stroke();
+      }
+      c.strokeStyle = `hsla(${(t * 60) % 360},100%,70%,.9)`; c.lineWidth = u * 0.18; c.beginPath(); c.arc(sx, sy, DC.pista * u, 0, TAU); c.stroke();   // orilla de neón de la pista
+      // rayos de luz de la bola disco barriendo el salón
+      c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 8; k++) { const a = t * 0.6 + k * TAU / 8, hue = (k * 45 + t * 40) % 360, L = R * u;
+        const rg = c.createLinearGradient(sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L); rg.addColorStop(0, `hsla(${hue},100%,70%,.28)`); rg.addColorStop(1, `hsla(${hue},100%,60%,0)`);
+        c.fillStyle = rg; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(a - 0.09) * L, sy + Math.sin(a - 0.09) * L); c.lineTo(sx + Math.cos(a + 0.09) * L, sy + Math.sin(a + 0.09) * L); c.closePath(); c.fill(); }
+      // puntitos de luz de la bola disco
+      for (let k = 0; k < 40; k++) { const a = k * 2.4 + t * 0.5, r = (1.5 + (k * 53 % 110) / 10) * u; c.fillStyle = `hsla(${(k * 37) % 360},100%,80%,.45)`; c.beginPath(); c.arc(sx + Math.cos(a) * r, sy + Math.sin(a) * r, Math.max(2, u * 0.12), 0, TAU); c.fill(); }
+      // humo
+      for (let k = 0; k < 5; k++) { const x = sx + Math.sin(t * 0.13 + k * 2) * R * u * 0.6, y = sy + Math.cos(t * 0.11 + k * 1.3) * R * u * 0.55, hm = c.createRadialGradient(x, y, 0, x, y, 4 * u);
+        hm.addColorStop(0, "rgba(192,132,252,.10)"); hm.addColorStop(1, "rgba(192,132,252,0)"); c.fillStyle = hm; c.beginPath(); c.arc(x, y, 4 * u, 0, TAU); c.fill(); }
+      c.restore();
+      // la pared redonda: anillo grueso con neón por dentro (con la puerta abajo)
+      const ab = Math.PI / 2 + 0.2, ae = Math.PI / 2 - 0.2 + TAU;
+      c.save(); c.lineCap = "butt";
+      c.strokeStyle = "#1a1025"; c.lineWidth = u * 0.9; c.beginPath(); c.arc(sx, sy, (R + 0.45) * u, ab, ae); c.stroke();
+      c.strokeStyle = "#0a0510"; c.lineWidth = u * 0.12; c.beginPath(); c.arc(sx, sy, (R + 0.9) * u, ab, ae); c.stroke();
+      c.shadowBlur = 16; for (let k = 0; k < 2; k++) { const hue = k ? 190 : 300; c.shadowColor = `hsl(${hue},100%,60%)`; c.strokeStyle = `hsla(${hue},100%,${65 + golpe * 15}%,.95)`; c.lineWidth = u * 0.1;
+        c.setLineDash([u * 1.2, u * 0.6]); c.lineDashOffset = (k ? -1 : 1) * t * u * 2; c.beginPath(); c.arc(sx, sy, (R + (k ? 0.08 : 0.2)) * u, ab, ae); c.stroke(); }
+      c.restore();
+      // láseres que cruzan el salón
+      c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+      for (let k = 0; k < 6; k++) { const a0 = k / 6 * TAU + 0.3, ox = sx + Math.cos(a0) * R * u, oy = sy + Math.sin(a0) * R * u, a = a0 + Math.PI + Math.sin(t * 0.8 + k) * 0.6, hue = k % 2 ? 140 : 320;
+        c.strokeStyle = `hsla(${hue},100%,60%,${0.35 + golpe * 0.3})`; c.lineWidth = Math.max(1.5, u * 0.07); c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + Math.cos(a) * R * u * 1.9, oy + Math.sin(a) * R * u * 1.9); c.stroke(); }
+      c.restore();
+    });
+    // salida: escaleras abajo, en el hueco de la pared
+    escaleras(cx - 2.2, cy + R - 1.6, 4.4, 2.2, { cartel: "Gimnasio", flecha: "▲" });
+    // 📺 teles paradas sobre la pared de arriba (siguen la curva y pasan el video)
+    for (let i = 0; i < 7; i++) { const a = Math.PI + 0.32 + i * (Math.PI - 0.64) / 6, tx = cx + Math.cos(a) * (R - 0.2), ty = cy + Math.sin(a) * (R - 0.2);
+      agregar(tx, ty, 3, () => {
+        const [px, py] = P(tx, ty, 0), [, , u] = pc(), w = 3.1 * u, h = 1.9 * u, rot = (a + Math.PI / 2) * 0.55, t = performance.now() / 1000, B = Math.floor(t * DC.BPM / 60), on = (i + B) % 2 === 0;
+        c.save(); c.translate(px, py); c.rotate(rot);
+        rr(c, -w / 2 - 6, -h - 14, w + 12, h + 12, 6, "#1f2937"); c.fillStyle = "#111827"; c.fillRect(-4, -8, 8, 10);
+        c.beginPath(); c.rect(-w / 2, -h - 8, w, h); c.clip(); c.fillStyle = "#000"; c.fillRect(-w / 2, -h - 8, w, h);
+        if (videoBaile.readyState >= 2 && videoBaile.videoWidth) { const vw = videoBaile.videoWidth, vh = videoBaile.videoHeight, k = Math.max(w / vw, h / vh); c.drawImage(videoBaile, -vw * k / 2, -h - 8 + (h - vh * k) / 2, vw * k, vh * k); }
+        c.globalCompositeOperation = "color"; c.fillStyle = `hsla(${(i * 50 + B * 20) % 360},90%,55%,${on ? 0.3 : 0.65})`; c.fillRect(-w / 2, -h - 8, w, h);
+        c.globalCompositeOperation = "source-over"; if (!on) { c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(-w / 2, -h - 8, w, h); }
+        c.fillStyle = "rgba(0,0,0,.2)"; for (let y = -h - 8; y < -8; y += 3) c.fillRect(-w / 2, y, w, 1);
+        c.restore(); });
+    }
+    // 🔊 bocinas en diagonal
+    [Math.PI * 0.75, Math.PI * 0.25, Math.PI * 1.25, Math.PI * 1.75].forEach(a => { const x = cx + Math.cos(a) * (R - 1.4) - 0.7, y = cy + Math.sin(a) * (R - 1.4) - 0.8;
+      solidos.push([x, y, x + 1.4, y + 1.6]);
+      agregar(x + 0.7, y + 0.8, 2.6, () => { caja(x, y, 1.4, 1.6, 0, 2.4, "#18181b"); const [px, py] = P(x + 0.7, y + 0.8, 2.4), t = performance.now() / 1000, golpe = Math.pow(1 - ((t * DC.BPM / 60) % 1), 3);
+        [9, -9].forEach(oy => { c.beginPath(); c.arc(px, py + oy, 6 + golpe * 3, 0, TAU); c.fillStyle = "#3f3f46"; c.fill(); c.strokeStyle = "#a1a1aa"; c.lineWidth = 1.5; c.stroke(); }); }); });
+    // 🎧 cabina del DJ (arriba, adentro del círculo)
+    const dj = [cx, cy - R + 3.6]; solidos.push([dj[0] - 2.6, dj[1] - 0.7, dj[0] + 2.6, dj[1] + 0.7]);
+    agregar(dj[0], dj[1], 1.6, () => { caja(dj[0] - 2.6, dj[1] - 0.7, 5.2, 1.4, 0, 1.1, "#1e1b4b"); const [px, py] = P(dj[0], dj[1], 1.1), t = performance.now() / 1000;
+      c.save(); c.shadowColor = "#22d3ee"; c.shadowBlur = 12; c.fillStyle = "#a5f3fc"; c.font = "900 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("DJ COACH FIEBRE", px, py); c.restore();
+      [-30, 30].forEach(dx => { c.save(); c.translate(px + dx, py + 12); c.rotate(t * 5); c.fillStyle = "#111"; c.beginPath(); c.arc(0, 0, 8, 0, TAU); c.fill(); c.fillStyle = "#f43f5e"; c.fillRect(-1, -8, 2, 6); c.restore(); }); });
+    // letrero de neón (arriba de la pista)
+    agregar(cx, cy - DC.pista - 1.2, 0.1, () => { const [px, py] = P(cx, cy - DC.pista - 1.3, 0), t = performance.now() / 1000, parpadeo = Math.sin(t * 11) > 0.95 ? 0.4 : 1;
+      c.save(); c.globalAlpha = parpadeo; c.shadowColor = "#e879f9"; c.shadowBlur = 20; c.fillStyle = "#fae8ff"; c.font = "900 26px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✦ SALÓN DE BAILE ✦", px, py); c.restore(); });
+    // 🪩 bola disco colgando sobre el centro
+    agregar(cx, cy + 3, 8, () => { const [px, py] = P(cx, cy, 6), t = performance.now() / 1000;
+      c.strokeStyle = "#71717a"; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py - 240); c.lineTo(px, py - 22); c.stroke();
+      c.save(); c.globalCompositeOperation = "lighter"; const hl = c.createRadialGradient(px, py, 0, px, py, 60); hl.addColorStop(0, "rgba(255,255,255,.35)"); hl.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = hl; c.beginPath(); c.arc(px, py, 60, 0, TAU); c.fill(); c.restore();
+      c.save(); c.beginPath(); c.arc(px, py, 22, 0, TAU); c.clip(); c.fillStyle = "#9ca3af"; c.fillRect(px - 22, py - 22, 44, 44);
+      for (let yy = -22; yy < 22; yy += 5) for (let xx = -22; xx < 22; xx += 5) { c.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * Math.max(0, Math.sin(xx * 0.8 + yy * 1.2 + t * 7))})`; c.fillRect(px + xx + 0.5, py + yy + 0.5, 4, 4); }
+      c.restore(); c.strokeStyle = "#27272a"; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 22, 0, TAU); c.stroke(); });
+    // 👯 el público en círculo alrededor de la pista (con un pasillo abajo para que llegues con Axel)
+    let k = 0;
+    [[DC.publico, 30, 0], [DC.publico + 1.6, 36, 0.09], [DC.publico + 3.1, 42, 0.04]].forEach(([rad, n, off]) => {
+      for (let i = 0; i < n; i++) { const a = i / n * TAU + off; if (Math.abs(((a - Math.PI / 2 + Math.PI * 3) % TAU) - Math.PI) < 0.36) continue;
+        const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad, ap = avatarAleatorio(900 + k), fase = (k * 0.37) % 1, dir = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? "left" : "right") : (Math.sin(a) > 0 ? "up" : "down"); k++;
+        solidos.push([x - 0.3, y - 0.3, x + 0.3, y + 0.3]);
+        agregar(x, y, 1.5, () => { const t = performance.now() / 1000, bt = t * DC.BPM / 60 + fase, b = Math.abs(Math.sin(bt * Math.PI)) * 7, [px, py] = P(x, y);
+          dibujarAvatar(c, ap, { x: px, y: py - b, dir: Math.floor(bt) % 4 === 3 ? "down" : dir });
+          if (Math.floor(bt + fase * 4) % 8 === 0) { c.strokeStyle = ap.ropa || "#fff"; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(px - 7, py - 30 - b); c.lineTo(px - 12, py - 46 - b); c.moveTo(px + 7, py - 30 - b); c.lineTo(px + 12, py - 46 - b); c.stroke(); } }); }
+    });
+  }
+  /* ===================== JEFE SECRETO: LUIGI, EL DOCTOR DE LA PESTILENCIA =====================
+     Luigi duerme en el Salón 202 (segundo piso). Si lo despiertas y le preguntas por la tarea, se enoja y
      te lleva a «El salón apestoso» (una arena aparte) a pelear. 5000 de vida; a la mitad se despierta de verdad.
      Ataques: lluvia de automóviles, pedo radioactivo (te frena), bombardeo fecal (deja charcos) y el
      TRACTOCAMIÓN DEL APOCALIPSIS (escóndete detrás de un pupitre). */
@@ -7066,15 +7978,15 @@ function montar(raiz, opciones = {}) {
   let estMario = Object.assign({ vencido: false, despertadas: 0 }, leer(CLAVE_MARIO, {}) || {});
   const guardarMario = () => escribir(CLAVE_MARIO, estMario);
   const MARIO_HP = 3000, MARIO_RADIO = 1.15;
-  const AP_MARIO = { nombre: "Mario", piel: PIEL[2], pelo: "#3b2a1a", peinado: "rizado", ropa: "#7c8a3a", pantalon: "#4b4a3a", accesorio: "ninguno", gordo: 1.25 };
+  const AP_MARIO = { nombre: "Luigi", piel: PIEL[2], pelo: "#3b2a1a", peinado: "rizado", ropa: "#7c8a3a", pantalon: "#4b4a3a", accesorio: "ninguno", gordo: 1.25 };
   const JERO = ["𓀀𓂀𓃰𓆣𓅓𓇳...", "𓆑𓂋𓃭𓅱𓇋...", "𓃠𓂀𓆣...", "𓂀𓃭𓆑...", "𓇳𓃰...", "𓀀𓂀..."];
   const SALON_MARIO = { x0: 0.2, y0: PISO2.y0 + 12.2, x1: 12.8, y1: PISO2.y0 + 23.8 };
   const MARIO_SILLA = [6.5, SALON_MARIO.y0 + 8.9];
   let humoSalonHasta = 0;                                            // humo verde en el salón después de ganarle
   let lentoHasta = 0;                                                // el pedo radioactivo te frena
   const factorLento = () => (performance.now() < lentoHasta ? 0.5 : 1);
-  // --- Mario dormido en su escritorio
-  const NPC_MARIO = npcHablante({ id: "npc-mario", nombre: "Mario", x: MARIO_SILLA[0], y: MARIO_SILLA[1], apariencia: AP_MARIO, paginas: ["𓀀𓂀𓃰..."] });
+  // --- Luigi dormido en su escritorio
+  const NPC_MARIO = npcHablante({ id: "npc-mario", nombre: "Luigi", x: MARIO_SILLA[0], y: MARIO_SILLA[1], apariencia: AP_MARIO, paginas: ["𓀀𓂀𓃰..."] });
   NPC_MARIO.visible = () => !enemigos.some(e => e.esMario);
   NPC_MARIO.zona = [MARIO_SILLA[0] - 2.6, MARIO_SILLA[1] - 2.2, MARIO_SILLA[0] + 2.6, MARIO_SILLA[1] + 2.4];
   NPC_MARIO.dibujar = (px, py) => {
@@ -7092,39 +8004,39 @@ function montar(raiz, opciones = {}) {
     // moscas y Zzz
     c.fillStyle = "#111"; for (let k = 0; k < 3; k++) { const an = t * (2 + k) + k * 2; c.beginPath(); c.arc(px + Math.cos(an) * (16 + k * 4), py - 34 + Math.sin(an * 1.3) * 8, 1.5, 0, TAU); c.fill(); }
     c.font = "700 13px system-ui"; c.textAlign = "center"; c.fillStyle = "#475569"; c.fillText("z".repeat(1 + Math.floor(t * 1.5) % 3).toUpperCase(), px + 18, py - 46 - (t * 8) % 8);
-    c.font = "600 11px system-ui, sans-serif"; c.textBaseline = "middle"; const w = c.measureText("Mario").width + 12;
-    rr(c, px - w / 2, py - 72, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Mario", px, py - 63.5);
+    c.font = "600 11px system-ui, sans-serif"; c.textBaseline = "middle"; const w = c.measureText("Luigi").width + 12;
+    rr(c, px - w / 2, py - 72, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText("Luigi", px, py - 63.5);
     return true;
   };
   const tieneObjM = id => inventario.misiones.includes(id);
   function hablarMario() {
-    const dormido = ["*Mario está completamente dormido sobre su escritorio.*", "*Hay ropa tirada, envolturas de comida y un olor insoportable alrededor de su asiento.*"];
-    if (Math.random() < 0.1) dormido.push("Mario: «¿Ya salió el nuevo Mario?»", "Mario: «𓀀𓂀𓃰𓆣𓅓𓇳...»");   // por un segundo habló normal
-    if (estMario.vencido) dormido.splice(0, 2, "*Mario está otra vez dormido.*", `Mario: «${JERO[0]}»`, "Mario: «Mario Kart... Nintendo Switch...»", "Mario: «No molestar... estoy trabajando...»");
-    const botones = [{ texto: estMario.vencido ? "Despertarlo otra vez" : "Despertar a Mario", accion: "marioDespertar" }];
+    const dormido = ["*Luigi está completamente dormido sobre su escritorio.*", "*Hay ropa tirada, envolturas de comida y un olor insoportable alrededor de su asiento.*"];
+    if (Math.random() < 0.1) dormido.push("Luigi: «¿Ya salió el nuevo Luigi?»", "Luigi: «𓀀𓂀𓃰𓆣𓅓𓇳...»");   // por un segundo habló normal
+    if (estMario.vencido) dormido.splice(0, 2, "*Luigi está otra vez dormido.*", `Luigi: «${JERO[0]}»`, "Luigi: «Mario Kart... Nintendo Switch...»", "Luigi: «No molestar... estoy trabajando...»");
+    const botones = [{ texto: estMario.vencido ? "Despertarlo otra vez" : "Despertar a Luigi", accion: "marioDespertar" }];
     if (tieneObjM("seguro-carro")) botones.push({ texto: "Enseñarle el seguro de carro", accion: "marioSeguro" });
     if (tieneObjM("craneo-bangladesh")) botones.push({ texto: "Enseñarle el cráneo", accion: "marioCraneo" });
-    dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: dormido, botones });
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: dormido, botones });
   }
   NPC_MARIO.alHablar = hablarMario;
   function despertarMario() {
     estMario.despertadas++; guardarMario();
     const pag = estMario.vencido && estMario.despertadas % 2 === 0
-      ? ["*Mario abre un ojo.*", "Mario: «¿Ya llegó mi turno del Seven?»", "Mario: «Ah, no... sigo en la escuela.»", "Mario: «Qué hueva.»"]
-      : [`Mario: «${JERO[0]}»`, `Mario: «${JERO[1]}»`, "*No entiendes absolutamente nada.*", "*Después de unos segundos, Mario levanta la cabeza.*",
-         "Mario: «𓃠𓂀𓆣... Nintendo... Mario... 𓅓𓇳»", "Mario: «𓂀𓃭𓆑... Estoy bien... pérdida total... mi carro... 𓆣𓅓»",
-         "Mario: «𓇳𓃰... OXXO... SEVEN... doctor... 𓅱»", "Mario: «𓀀𓂀... No tengo tiempo para hablar con personas... Mario Kart... 𓆣»"];
-    dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: pag,
+      ? ["*Luigi abre un ojo.*", "Luigi: «¿Ya llegó mi turno del Seven?»", "Luigi: «Ah, no... sigo en la escuela.»", "Luigi: «Qué hueva.»"]
+      : [`Luigi: «${JERO[0]}»`, `Luigi: «${JERO[1]}»`, "*No entiendes absolutamente nada.*", "*Después de unos segundos, Luigi levanta la cabeza.*",
+         "Luigi: «𓃠𓂀𓆣... Nintendo... Luigi... 𓅓𓇳»", "Luigi: «𓂀𓃭𓆑... Estoy bien... pérdida total... mi carro... 𓆣𓅓»",
+         "Luigi: «𓇳𓃰... Loxo... SEVEN... doctor... 𓅱»", "Luigi: «𓀀𓂀... No tengo tiempo para hablar con personas... Mario Kart... 𓆣»"];
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit", paginas: pag,
       botones: [{ texto: "¿Qué?", accion: "marioOp", id: "que" }, { texto: "¿Hablas español?", accion: "marioOp", id: "esp" }, { texto: "¿Ya hiciste la tarea?", accion: "marioOp", id: "tarea" }] });
   }
   function opcionMario(id) {
-    const base = { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit" };
-    if (id === "que") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Mario: «𓀀𓂀... ¿𓃰?»", "*Mario se vuelve a dormir.*"] });
-    if (id === "esp") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Mario: «𓂀... sí... 𓆣𓅓... nativo...»", "*Se vuelve a dormir a media palabra.*"] });
+    const base = { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit" };
+    if (id === "que") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Luigi: «𓀀𓂀... ¿𓃰?»", "*Luigi se vuelve a dormir.*"] });
+    if (id === "esp") return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Luigi: «𓂀... sí... 𓆣𓅓... nativo...»", "*Se vuelve a dormir a media palabra.*"] });
     temblorDialogo = 7;
-    dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Mario: «...»", "Mario: «𓀀𓂀𓃰𓆣𓅓»", "Mario: «¿¿¿¿¿¿LA TAREA??????»",
-      "Mario: «¿QUIÉN TE CREES PARA PREGUNTARME ESO?»", "Mario: «¡YO TRABAJO EN DOS ESTABLECIMIENTOS Y SOY DOCTOR!»",
-      "Mario: «¡MI CARRO ESTÁ EN PÉRDIDA TOTAL Y TÚ ME PREGUNTAS POR LA TAREA!»", ["⚠️ JEFE DESBLOQUEADO", "MARIO · EL DOCTOR DE LA PESTILENCIA"]],
+    dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Luigi: «...»", "Luigi: «𓀀𓂀𓃰𓆣𓅓»", "Luigi: «¿¿¿¿¿¿LA TAREA??????»",
+      "Luigi: «¿QUIÉN TE CREES PARA PREGUNTARME ESO?»", "Luigi: «¡YO TRABAJO EN DOS ESTABLECIMIENTOS Y SOY DOCTOR!»",
+      "Luigi: «¡MI CARRO ESTÁ EN PÉRDIDA TOTAL Y TÚ ME PREGUNTAS POR LA TAREA!»", ["⚠️ JEFE DESBLOQUEADO", "LUIGI · EL DOCTOR DE LA PESTILENCIA"]],
       botones: [{ texto: "⚔️ ¡Pelear!", accion: "marioPelear" }] });
   }
   // --- La arena: «El salón apestoso» (un salón gigante y sucio, con pupitres para cubrirte)
@@ -7160,11 +8072,11 @@ function montar(raiz, opciones = {}) {
   }
   function arrancarMario() {                                         // ya estás en la arena
     cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null; lentoHasta = 0;
-    enemigos.push({ esMario: true, nombreJefe: "Mario · El Doctor de la Pestilencia", hp: MARIO_HP, hpMax: MARIO_HP, radio: MARIO_RADIO,
+    enemigos.push({ esMario: true, nombreJefe: "Luigi · El Doctor de la Pestilencia", hp: MARIO_HP, hpMax: MARIO_HP, radio: MARIO_RADIO,
       x: MARIO_ARENA.x0 + 17, y: MARIO_ARENA.y0 + 4.8, fase: 1, estado: "mover", t: 2.5, dir: "down", paso: 0, mov: false, ultimo: null, ultimoTruck: 0 });
     temblorEvento = 20;
-    avisar("¡JEFE: MARIO, EL DOCTOR DE LA PESTILENCIA!");
-    anunciar("Comienza la pelea contra Mario. Esquiva los carros, los gases y escóndete del tractocamión.");
+    avisar("¡JEFE: LUIGI, EL DOCTOR DE LA PESTILENCIA!");
+    anunciar("Comienza la pelea contra Luigi. Esquiva los carros, los gases y escóndete del tractocamión.");
   }
   function limpiarMario() { cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null; lentoHasta = 0; }
   const enArena = (x, y) => x > MARIO_ARENA.x0 + 0.8 && x < MARIO_ARENA.x1 - 0.8 && y > MARIO_ARENA.y0 + 1.2 && y < MARIO_ARENA.y1 - 0.8;
@@ -7174,7 +8086,7 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     if (nombreZona(jug.x, jug.y) !== "El salón apestoso") {          // te desmayaste o saliste: se cancela
       enemigos.splice(enemigos.indexOf(en), 1); limpiarMario();
-      avisar("Mario se volvió a dormir. Regresa al Salón 202 si quieres la revancha."); return;
+      avisar("Luigi se volvió a dormir. Regresa al Salón 202 si quieres la revancha."); return;
     }
     if (en.derrotado) {                                               // cae de rodillas
       if (ahora - en.derrotado > 2200 && !en.cerrado) { en.cerrado = true; marioVencido(en); }
@@ -7183,7 +8095,7 @@ function montar(raiz, opciones = {}) {
     const f2 = en.fase === 2, k = f2 ? 0.62 : 1;
     if (!f2 && en.hp <= en.hpMax * 0.5) {                            // segunda fase: se despierta
       en.fase = 2; en.estado = "despierta"; en.t = 3.2; en.dice = ahora; limpiarMario(); temblorEvento = 30;
-      avisar("¡MARIO SE DESPERTÓ! La pestilencia llena el salón.");
+      avisar("¡LUIGI SE DESPERTÓ! La pestilencia llena el salón.");
     }
     const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
     if (d < en.radio + 0.45 && ahora - (en.ultimoContacto || 0) > 1000) { en.ultimoContacto = ahora; golpear(18); }
@@ -7277,12 +8189,12 @@ function montar(raiz, opciones = {}) {
     const botin = ["ropa-podrida", "seguro-carro", "trozos-carro", "miados-paciente"];
     if (primera) { botin.forEach(id => { if (!inventario.misiones.includes(id)) inventario.misiones.push(id); }); guardarInventario(); }
     humoSalonHasta = Date.now() + 90000;
-    dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit",
-      paginas: ["*Mario cae de rodillas.*", "Mario: «𓂀𓃰𓅓...»", "Mario: «Bueno... creo que ya es hora de ir al OXXO.»", "Mario: «Pero primero... una partidita de Mario Kart...»",
-        "Mario: «La tarea... luego...»", "*Mario cae al suelo y deja caer varios objetos.*",
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
+      paginas: ["*Luigi cae de rodillas.*", "Luigi: «𓂀𓃰𓅓...»", "Luigi: «Bueno... creo que ya es hora de ir al Loxo.»", "Luigi: «Pero primero... una partidita de Mario Kart...»",
+        "Luigi: «La tarea... luego...»", "*Luigi cae al suelo y deja caer varios objetos.*",
         primera ? ["🏆 JEFE DERROTADO", "Botín: 👕 Ropa podrida · 📄 Seguro de carro · 🔩 Trozos de carro roto · 🧪 Miados de un paciente"] : ["🏆 JEFE DERROTADO", "(Esta vez no soltó nada nuevo.)"]],
       botones: [{ texto: "Regresar al Salón 202", accion: "marioSalir" }] });
-    anunciar("Mario derrotado.");
+    anunciar("Luigi derrotado.");
   }
   // --- Dibujo de la pelea
   function dibujarMarioJefe(en) {
@@ -7405,7 +8317,7 @@ function montar(raiz, opciones = {}) {
         paginas: ["David Pro: «Ni lo intentes. No me voy a mover de aquí.»", ["Para distraerlo todavía te falta:", ...falta.map(op => "• " + op.map(nombreObj).join(" o "))]] });
       dialogoPersonaje(el.dlgPersonaje, { nombre: "David Pro", apariencia: NPC_DAVID.apariencia, idTitulo: "eePersTit",
         paginas: ["*Pones la Ropa podrida junto a su silla.*", "*Luego los Miados de un paciente sobre su escritorio.*", "*Y el Cráneo, mirándolo fijamente.*",
-          "David Pro: «…¿qué es ese olor?»", "*Le enseñas el seguro del carro de Mario y los trozos del carro.*", "David Pro: «¿Eso es… un CHOQUE en la vida real? ¿Hay repetición?»",
+          "David Pro: «…¿qué es ese olor?»", "*Le enseñas el seguro del carro de Luigi y los trozos del carro.*", "David Pro: «¿Eso es… un CHOQUE en la vida real? ¿Hay repetición?»",
           "*Le enseñas tu tarjeta.*", "David Pro: «…»", "David Pro: «¡IIIIIIIEEEEEEEUUUUUUUUU!»", "*David Pro sale corriendo al baño. Deja la compu prendida.*"],
         botones: [{ texto: "Continuar", accion: "davidDistraido" }] });
     };
@@ -7444,14 +8356,14 @@ function montar(raiz, opciones = {}) {
         paginas: ["*El plano espiritual te expulsó.*", "*La compu sigue prendida. Puedes volver a entrar.*"] });
     }
   }
-  /* ---------------- EL MATA BEBÉS (final de la historia de Hora Vive) ----------------
+  /* ---------------- EL MATA BEBÉS (final de la historia de Hora Simen) ----------------
      Se desbloquea al terminar «Los de primero». Te la da Erick (ruta A: aceptaste la oferta de Valeria y lo dejaste solo)
-     o Franc (ruta B: rechazaste la oferta y Hora Vive te corrió).
+     o Franky (ruta B: rechazaste la oferta y Hora Simen te corrió).
      1) Abres el paquete confidencial (vitrina de la sala de los líderes): frascos con fetos y, abajo, el suministro.
-     2) Erick/Franc te explica por qué se llaman los «Mata Bebés» (y por qué a veces se pescan fetos).
-     3) Entras al Cuarto de admisiones (planta baja): por dentro es la base de verdad de Hora Vive.
-     4) ¡JEFE! Todos los líderes de Hora Vive a la vez.  5) Destruyes las 3 pilas del suministro y el cuarto arde.
-     Al terminar, Hora Vive deja de existir (sus miembros desaparecen y la sala de los líderes queda clausurada). */
+     2) Erick/Franky te explica por qué se llaman los «Mata Bebés» (y por qué a veces se pescan fetos).
+     3) Entras al Cuarto de admisiones (planta baja): por dentro es la base de verdad de Hora Simen.
+     4) ¡JEFE! Todos los líderes de Hora Simen a la vez.  5) Destruyes las 3 pilas del suministro y el cuarto arde.
+     Al terminar, Hora Simen deja de existir (sus miembros desaparecen y la sala de los líderes queda clausurada). */
   const CLAVE_MB = "espacio.mataBebes.v1";
   let estMB = Object.assign({ cajas: [false, false, false], vencidos: false }, leer(CLAVE_MB, {}) || {});
   const guardarMB = () => escribir(CLAVE_MB, estMB);
@@ -7459,11 +8371,11 @@ function montar(raiz, opciones = {}) {
   const mbPaso = i => mbActiva() && Misiones.objetivoListo("mataBebes", i);
   const hvExtinta = () => Misiones.estado.completadas.includes("mataBebes");
   const hvFuera = () => hvExtinta() || mbActiva();                  // los líderes ya no están en su sala
-  const mbDador = () => (rutaLDP() === "B" ? "Franc" : "Erick");
-  const MB_DADOR_DONDE = () => (rutaLDP() === "B" ? "Franc (sala de estudio)" : "Erick (laboratorio de computación, tercer piso)");
+  const mbDador = () => (rutaLDP() === "B" ? "Franky" : "Erick");
+  const MB_DADOR_DONDE = () => (rutaLDP() === "B" ? "Franky (sala de estudio)" : "Erick (laboratorio de computación, tercer piso)");
   const AP_PAU = { nombre: "Pau", piel: PIEL[2], pelo: PELO[2], peinado: "largo", ropa: "#f59e0b", pantalon: "#1f2937", accesorio: "ninguno" };
   const AP_CHECO = () => (NPCS_EXTRA.find(n => n.id === "npc-checo-hv") || {}).apariencia || { nombre: "Checo", piel: PIEL[1], pelo: PELO[0], peinado: "rapado", ropa: "#7f1d1d", pantalon: "#111827", accesorio: "gorra" };
-  // Los de Hora Vive y los líderes desaparecen (están en admisiones o ya no existen)
+  // Los de Hora Simen y los líderes desaparecen (están en admisiones o ya no existen)
   ["npc-pau-hv", "npc-checo-hv", "lid-valeria", "lid-tomas", "lid-franc"].forEach(id => {
     const n = NPCS_EXTRA.find(x => x.id === id); if (!n) return;
     const v = n.visible; n.visible = () => (!v || v()) && !hvFuera();
@@ -7471,17 +8383,17 @@ function montar(raiz, opciones = {}) {
   { const v = NPC_ERICK.visible; NPC_ERICK.visible = () => (!v || v()) && !(hvExtinta() && rutaLDP() !== "B"); }   // en la ruta A, Erick sigue en el laboratorio
   // El paquete de la vitrina: ahora sí se abre
   { const o = OBJETOS_INTERACTIVOS.find(x => x.id === "lid-vitrina"), prev = o.paginas;
-    Object.defineProperty(o, "paginas", { get: () => (hvExtinta() || mbPaso(0)) ? ["*La vitrina está abierta. El paquete confidencial ya no está.*", "Solo queda el control de Xbox firmado por Erick y el vaso de Creamio."] : prev }); }
-  // Puerta de la sala de los líderes: durante la misión entras (ruta B: con la tarjeta vieja de Franc); al final queda clausurada
+    Object.defineProperty(o, "paginas", { get: () => (hvExtinta() || mbPaso(0)) ? ["*La vitrina está abierta. El paquete confidencial ya no está.*", "Solo queda el control de Xbox firmado por Erick y el vaso de El Cremas."] : prev }); }
+  // Puerta de la sala de los líderes: durante la misión entras (ruta B: con la tarjeta vieja de Franky); al final queda clausurada
   { const prev = PUERTA_LIDERES.alHablar;
     PUERTA_LIDERES.alHablar = () => {
       if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { nombre: "Puerta del fondo", icono: "🚪", idTitulo: "eePersTit",
-        paginas: ["*La puerta tiene una cinta amarilla cruzada: «CLAUSURADO».*", "El lector de tarjetas está arrancado de la pared.", "(Hora Vive ya no existe.)"] });
-      if (mbActiva() && !tarjetaAdentro()) { avisar("*bip* Pasas la tarjeta vieja de Franc. Funciona."); return empezarTransicion("lideres"); }
+        paginas: ["*La puerta tiene una cinta amarilla cruzada: «CLAUSURADO».*", "El lector de tarjetas está arrancado de la pared.", "(Hora Simen ya no existe.)"] });
+      if (mbActiva() && !tarjetaAdentro()) { avisar("*bip* Pasas la tarjeta vieja de Franky. Funciona."); return empezarTransicion("lideres"); }
       return prev();
     }; }
 
-  // ---------- La arena: el Cuarto de admisiones por dentro (la base de verdad de Hora Vive) ----------
+  // ---------- La arena: el Cuarto de admisiones por dentro (la base de verdad de Hora Simen) ----------
   const CAJAS_HV = [[6, 2.2], [20, 2.2], [34, 2.2]].map(([x, y]) => [HV_ARENA.x0 + x, HV_ARENA.y0 + y]);   // las 3 pilas del suministro (al fondo)
   const COBERTURAS_HV = [[7, 9], [17.2, 9], [27.4, 9], [12, 15.5], [22.4, 15.5], [5, 20.5], [31, 20.5]]
     .map(([x, y]) => [HV_ARENA.x0 + x, HV_ARENA.y0 + y, HV_ARENA.x0 + x + 3, HV_ARENA.y0 + y + 1.2]);
@@ -7494,7 +8406,7 @@ function montar(raiz, opciones = {}) {
       for (let x = x0 + 2; x < x1; x += 4) rectPiso(x, y0 + 0.2, 0.08, y1 - y0 - 0.4, "rgba(120,110,150,.18)", null, 0);
       rectPiso(x0 + 12, y0 + 0.15, 16, 0.55, "#1f2937", null, 0);                    // letrero
       const [lx, ly] = P(x0 + 20, y0 + 0.42, 0); c.save(); c.font = "800 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fde68a";
-      c.fillText("ADMISIONES · ¡Bienvenidos, de primero! · HV", lx, ly); c.restore();
+      c.fillText("ADMISIONES · ¡Bienvenidos, de primero! · HS", lx, ly); c.restore();
       if (estMB.destruido) quemaduras.forEach(([x, y, r]) => discoPiso(x, y, r, "rgba(20,12,10,.55)", null, 0));
     });
     muroLinea(x0, y0, x1, y0); muroLinea(x0, y1, x1, y1); muroLinea(x0, y0, x0, y1); muroLinea(x1, y0, x1, y1);
@@ -7504,17 +8416,17 @@ function montar(raiz, opciones = {}) {
       agregar((a + a2) / 2, (b + b2) / 2, 1.2, () => { caja(a, b, a2 - a, b2 - b, 0, 1.0, estMB.destruido ? "#3f3a36" : "#8b6f4e");
         if (!estMB.destruido) { caja(a + 0.3, b + 0.2, 0.9, 0.5, 1.0, 0.08, "#f8fafc"); caja(a + 1.6, b + 0.25, 0.7, 0.4, 1.0, 0.35, "#111827"); } });
     });
-    CAJAS_HV.forEach(([cx, cy], i) => {                               // pilas de cajas con el sello HV
+    CAJAS_HV.forEach(([cx, cy], i) => {                               // pilas de cajas con el sello HS
       solidos.push([cx - 1.6, cy - 1.1, cx + 1.6, cy + 1.1]);
       agregar(cx, cy, 2.2, () => {
         if (estMB.cajas[i]) { caja(cx - 1.6, cy - 1.0, 3.2, 2.0, 0, 0.35, "#2a211c"); return; }   // lo que quedó
         for (let k = 0; k < 3; k++) caja(cx - 1.5 + (k % 2) * 0.15, cy - 1.0, 3.0, 2.0, k * 0.75, 0.72, k % 2 ? "#a47b4c" : "#b98b5a");
-        const [px, py] = P(cx, cy + 1.05, 1.2); c.save(); c.font = "900 14px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b91c1c"; c.fillText("HV · NO ABRIR", px, py); c.restore();
+        const [px, py] = P(cx, cy + 1.05, 1.2); c.save(); c.font = "900 14px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b91c1c"; c.fillText("HS · NO ABRIR", px, py); c.restore();
       });
     });
   }
   // Las 3 pilas del suministro: se tiran después de la pelea
-  CAJAS_HV.forEach(([cx, cy], i) => INTERACTIVOS_ESCALERA.push({ id: `hv-caja-${i}`, nombre: "el suministro de Hora Vive", etiquetaAccion: "Tirar",
+  CAJAS_HV.forEach(([cx, cy], i) => INTERACTIVOS_ESCALERA.push({ id: `hv-caja-${i}`, nombre: "el suministro de Hora Simen", etiquetaAccion: "Tirar",
     zona: [cx - 2.4, cy - 1.6, cx + 2.4, cy + 3.0], ancla: [cx, cy + 1.8], visible: () => estMB.vencidos && !estMB.cajas[i] && mbActiva(),
     alHablar: () => tirarCajaHV(i) }));
   const SALIR_HV = { id: "hv-salir", nombre: "del Cuarto de admisiones", etiquetaAccion: "Salir",
@@ -7531,7 +8443,7 @@ function montar(raiz, opciones = {}) {
       const base = { nombre: "Cuarto de admisiones", icono: "🚪", idTitulo: "eePersTit" };
       if (!(mbPaso(1) || hvExtinta())) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Una puerta morada con un letrero: «ADMISIONES · Solo personal».*", "Está cerrada con llave. Adentro se escuchan voces… y algo que suena como cajas."] });
       if (Misiones.esperando("vv-restos-adm")) { Misiones.hablo("vv-restos-adm"); const p = Misiones._pendiente || []; Misiones._pendiente = null; return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p }); }
-      if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Cinta amarilla en la puerta: «CLAUSURADO POR LA DIRECCIÓN».*", "Adentro todo está negro. Huele a quemado… y a formol.", "(Aquí era donde Hora Vive «admitía» a los de primero.)"] });
+      if (hvExtinta()) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Cinta amarilla en la puerta: «CLAUSURADO POR LA DIRECCIÓN».*", "Adentro todo está negro. Huele a quemado… y a formol.", "(Aquí era donde Hora Simen «admitía» a los de primero.)"] });
       if (estMB.destruido) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Sale humo por debajo de la puerta. Ya no se puede entrar.*", `(Regresa con ${mbDador()}.)`] });
       if (!tienePistola) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Se escuchan voces adentro. Son varios.*", "(Necesitas un arma antes de entrar. Consíguela con el encargado de objetos perdidos.)"] });
       if (Misiones.esperando("mb-admisiones")) Misiones.hablo("mb-admisiones");
@@ -7553,7 +8465,7 @@ function montar(raiz, opciones = {}) {
     }
   });
 
-  // ---------- ¡JEFE! Los líderes de Hora Vive ----------
+  // ---------- ¡JEFE! Los líderes de Hora Simen ----------
   const HV_HP = { valeria: 1100, tomas: 800, pau: 750, checo: 850, franc: 900 };   // ►► vida de cada líder
   const HV_TURNO = 1.05;                                              // ►► segundos entre el ataque de un líder y el siguiente
   let balasHV = [], caidasHV = [], charcosHV = [], hvTurno = 0, hvSigTurno = 0, hvCierre = 0;
@@ -7563,13 +8475,13 @@ function montar(raiz, opciones = {}) {
     const A = rutaLDP() !== "B";
     dialogoPersonaje(el.dlgPersonaje, { nombre: "Cuarto de admisiones", icono: "🚪", idTitulo: "eePersTit",
       paginas: ["*Por dentro, el Cuarto de admisiones es MUCHO más grande de lo que se ve desde el lobby.*",
-        "*Escritorios de «admisión», un letrero que dice «¡Bienvenidos, de primero!»… y al fondo, cajas. Muchas cajas con el sello HV.*",
+        "*Escritorios de «admisión», un letrero que dice «¡Bienvenidos, de primero!»… y al fondo, cajas. Muchas cajas con el sello HS.*",
         A ? "Valeria: «Sabía que alguien iba a abrir ese paquete. Nunca pensé que fueras tú, socio.»" : "Valeria: «El expulsado. Y viene solo. Qué valiente.»",
         "Valeria: «Aquí es donde «admitimos» a los de primero. Les damos la bienvenida, su credencial… y su primera deuda.»",
         "Tomás: *cierra su libreta* «Sin estas cajas no hay suplementos, no hay fiestas y no hay Mata Bebés. Las cuentas no mienten.»",
-        A ? "Franc: *se para junto a Valeria* «Lo siento, socio. De aquí arriba nadie se baja.»" : "Pau: «¿Y Franc? ¿Te mandó solito? Típico de Franc.»",
+        A ? "Franky: *se para junto a Valeria* «Lo siento, socio. De aquí arriba nadie se baja.»" : "Pau: «¿Y Franky? ¿Te mandó solito? Típico de Franky.»",
         "Valeria: «¿Quieres saber quién nos manda los paquetes? Yo tampoco.»", "Valeria: «Solo llegan. Con un sello morado. Y una nota: «para la casa».»",
-        "Checo: «Ya estuvo de plática.»", ["⚠️ JEFE", "LOS LÍDERES DE HORA VIVE"]],
+        "Checo: «Ya estuvo de plática.»", ["⚠️ JEFE", "LOS LÍDERES DE HORA SIMEN"]],
       botones: [{ texto: "⚔️ ¡Pelear!", accion: "hvPelear" }] });
   }
   function arrancarHV() {
@@ -7582,11 +8494,11 @@ function montar(raiz, opciones = {}) {
       { tipo: "pau", nombre: "Pau · Fiestas", ap: AP_PAU, x: 29, y: 6.5 },
       { tipo: "checo", nombre: "Checo · Negocios", ap: AP_CHECO(), x: 6, y: 13 },
     ];
-    if (rutaLDP() !== "B") lideres.push({ tipo: "franc", nombre: "Franc · Mata Bebés", ap: NPC_SALA.apariencia, x: 34, y: 13 });
+    if (rutaLDP() !== "B") lideres.push({ tipo: "franc", nombre: "Franky · Mata Bebés", ap: NPC_SALA.apariencia, x: 34, y: 13 });
     lideres.forEach(l => enemigos.push({ esLiderHV: true, tipo: l.tipo, nombreJefe: l.nombre, ap: l.ap, hp: HV_HP[l.tipo], hpMax: HV_HP[l.tipo], radio: 0.85,
       x: x0 + l.x, y: y0 + l.y, estado: "mover", et: 0, dir: "down", paso: 0, mov: false, ang: 0, golpeT: 0, hpPrev: HV_HP[l.tipo] }));
-    temblorEvento = 18; avisar("¡JEFE: LOS LÍDERES DE HORA VIVE!");
-    anunciar("Comienza la pelea contra los líderes de Hora Vive. Atacan por turnos: lee los avisos.");
+    temblorEvento = 18; avisar("¡JEFE: LOS LÍDERES DE HORA SIMEN!");
+    anunciar("Comienza la pelea contra los líderes de Hora Simen. Atacan por turnos: lee los avisos.");
   }
   function atacaLiderHV(en, ahora) {
     en.estado = "carga"; en.et = ahora; en.mov = false;
@@ -7601,7 +8513,7 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     if (!enArenaHV(jug.x, jug.y)) {                                   // te desmayaste o saliste: se cancela
       enemigos.filter(e => e.esLiderHV).forEach(e => enemigos.splice(enemigos.indexOf(e), 1)); limpiarHV();
-      avisar("Los líderes de Hora Vive te sacaron. Regresa al Cuarto de admisiones para la revancha."); return;
+      avisar("Los líderes de Hora Simen te sacaron. Regresa al Cuarto de admisiones para la revancha."); return;
     }
     const todos = enemigos.filter(e => e.esLiderHV);
     if (en === todos[0]) {                                            // una sola vez por cuadro: turnos, velocidad tuya y peligros
@@ -7687,13 +8599,13 @@ function montar(raiz, opciones = {}) {
     if (Misiones.esperando("mb-lideres")) Misiones.hablo("mb-lideres");
     Misiones._pendiente = null;
     dialogoPersonaje(el.dlgPersonaje, { nombre: "Valeria", apariencia: AP_VALERIA, idTitulo: "eePersTit",
-      paginas: ["*Los líderes de Hora Vive están en el suelo.*", "Valeria: «…no entiendes. Nosotros solo repartíamos.»",
+      paginas: ["*Los líderes de Hora Simen están en el suelo.*", "Valeria: «…no entiendes. Nosotros solo repartíamos.»",
         "Valeria: «El que manda los paquetes nunca ha pisado este cuarto. Nadie lo ha visto entrar a la escuela. Nadie lo ha visto salir.»",
         "Valeria: «Una vez llegó un paquete sin sello. Solo decía, a mano: «Yo llegué primero. Ustedes solo son la casa.»»",
         "Tomás: «Le pagábamos a una cuenta sin nombre. Solo una letra: P.»",
         "*Por un segundo, todas las pantallas de los escritorios parpadean en morado. Luego se apagan.*",
-        ["🏆 LÍDERES DE HORA VIVE DERROTADOS", "Ahora destruye el suministro: las 3 pilas de cajas del fondo (E para tirarlas)."]] });
-    anunciar("Líderes de Hora Vive derrotados. Destruye las tres pilas de cajas del fondo.");
+        ["🏆 LÍDERES DE HORA SIMEN DERROTADOS", "Ahora destruye el suministro: las 3 pilas de cajas del fondo (E para tirarlas)."]] });
+    anunciar("Líderes de Hora Simen derrotados. Destruye las tres pilas de cajas del fondo.");
   }
   function tirarCajaHV(i) {
     if (estMB.cajas[i]) return;
@@ -7712,7 +8624,7 @@ function montar(raiz, opciones = {}) {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Cuarto de admisiones", icono: "🔥", idTitulo: "eePersTit",
         paginas: ["*Las cajas revientan. Polvo blanco por todos lados. Frascos rotos rodando por el piso.*",
           "*Una chispa de una pantalla cae sobre el polvo… y todo el Cuarto de admisiones empieza a arder.*",
-          ["🔥 HORA VIVE DEJÓ DE EXISTIR", "Sin paquetes no hay suplementos. Sin suplementos no hay dinero. Sin dinero no hay Mata Bebés."],
+          ["🔥 HORA SIMEN DEJÓ DE EXISTIR", "Sin paquetes no hay suplementos. Sin suplementos no hay dinero. Sin dinero no hay Mata Bebés."],
           `(¡Sal antes de que se caiga el techo! Luego regresa con ${MB_DADOR_DONDE()}.)`],
         botones: [{ texto: "🏃 Salir corriendo", accion: "hvSalir" }] });
     }, 3000);
@@ -7761,13 +8673,13 @@ function montar(raiz, opciones = {}) {
         c.save(); c.translate(px, py); c.rotate(p * 8);
         if (q.tipo === "moneda") { c.fillStyle = "#facc15"; c.strokeStyle = "#a16207"; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 9, 9 * Math.abs(Math.cos(p * 12)) + 2, 0, 0, TAU); c.fill(); c.stroke(); }
         if (q.tipo === "vaso") { c.fillStyle = "#fbcfe8"; c.fillRect(-6, -9, 12, 16); c.fillStyle = "#ec4899"; c.fillRect(-6, -9, 12, 4); c.fillStyle = "#fff"; c.fillRect(-1, -15, 2, 7); }
-        if (q.tipo === "paquete") { c.fillStyle = "#c08a4b"; c.fillRect(-11, -9, 22, 18); c.strokeStyle = "#7c2d12"; c.lineWidth = 2; c.strokeRect(-11, -9, 22, 18); c.fillStyle = "#b91c1c"; c.font = "800 7px system-ui"; c.textAlign = "center"; c.fillText("HV", 0, 3); }
+        if (q.tipo === "paquete") { c.fillStyle = "#c08a4b"; c.fillRect(-11, -9, 22, 18); c.strokeStyle = "#7c2d12"; c.lineWidth = 2; c.strokeRect(-11, -9, 22, 18); c.fillStyle = "#b91c1c"; c.font = "800 7px system-ui"; c.textAlign = "center"; c.fillText("HS", 0, 3); }
         c.restore(); } });
     });
     balasHV.forEach(b => dyn.push({ k: b.x + b.y + 1, h: 90, fn: () => {
       const [px, py] = P(b.x, b.y, 0.7); c.save(); c.translate(px, py); c.rotate(Math.atan2(b.vy, b.vx));
       c.fillStyle = "#111827"; c.strokeStyle = "#f43f5e"; c.lineWidth = 2; c.fillRect(-9, -5, 18, 10); c.strokeRect(-9, -5, 18, 10);
-      c.fillStyle = "#f43f5e"; c.font = "800 6px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HV", 0, 0.5); c.restore(); } }));
+      c.fillStyle = "#f43f5e"; c.font = "800 6px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HS", 0, 0.5); c.restore(); } }));
   }
   // Humo y fuego en el cuarto después de destruirlo (mientras sigas adentro)
   function dibujarFuegoHV() {
@@ -7819,11 +8731,11 @@ function montar(raiz, opciones = {}) {
   { const prev = NPC_BUSCADOR.alHablar;
     NPC_BUSCADOR.alHablar = () => (Misiones.disponible("verdaderaVerdad") || Misiones.estado.activas.verdaderaVerdad)
       ? dialogoPersonaje(el.dlgPersonaje, { nombre: "El Buscador", apariencia: NPC_BUSCADOR.apariencia, idTitulo: "eePersTit", npcId: "npc-buscador", paginas: ["Hermano en la fe."] }) : prev(); }
-  // Lo que dicen después de que Hora Vive deja de existir
+  // Lo que dicen después de que Hora Simen deja de existir
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => hvExtinta()
-      ? (rutaLDP() === "B" ? ["*Franc está estudiando. El libro está al derecho.*", "Franc: «No me mires así. Estoy estudiando de verdad, hermano.»", "Franc: «…tengo un examen de recuperación por TODO lo del año.»"]
-        : ["*Franc tiene un citatorio en la mano. No te mira.*", "Franc: «Tú me tiraste, socio. Ojalá haya valido la pena.»"])
+      ? (rutaLDP() === "B" ? ["*Franky está estudiando. El libro está al derecho.*", "Franky: «No me mires así. Estoy estudiando de verdad, hermano.»", "Franky: «…tengo un examen de recuperación por TODO lo del año.»"]
+        : ["*Franky tiene un citatorio en la mano. No te mira.*", "Franky: «Tú me tiraste, socio. Ojalá haya valido la pena.»"])
       : (typeof prev === "function" ? prev() : prev); }
   { const prev = NPC_ERICK_LAB.paginas;
     NPC_ERICK_LAB.paginas = () => (hvExtinta() && rutaLDP() !== "B")
@@ -7837,12 +8749,12 @@ function montar(raiz, opciones = {}) {
      Se guardan en CLAVE_LOGROS y se ven en el Inventario. Los secretos salen como «???» hasta que los consigues. */
   const CLAVE_LOGROS = "espacio.logros.v1";
   const LOGROS = {
-    "empleado-creamio": { nombre: "Empleado de Creamio", desc: "Completa la misión de Ratatoskar." },
+    "empleado-creamio": { nombre: "Empleado de El Cremas", desc: "Completa la misión de Ratatoskar." },
     "tercero-discordia": { nombre: "El tercero en discordia", desc: "Intentaste formar parte de una conversación en la que claramente no estabas incluido.", secreto: true },
     "barista-pro": { nombre: "Barista profesional", desc: "Prepara 50 bebidas correctamente." },
     "agua-calcetin": { nombre: "Agua de calcetín", desc: "Entrega cinco pedidos incorrectos." },
-    "cliente-frecuente": { nombre: "Cliente frecuente", desc: "Compra diez cosas en Creamio." },
-    "explotacion-laboral": { nombre: "Explotación laboral", desc: "Completa diez turnos en Creamio." },
+    "cliente-frecuente": { nombre: "Cliente frecuente", desc: "Compra diez cosas en El Cremas." },
+    "explotacion-laboral": { nombre: "Explotación laboral", desc: "Completa diez turnos en El Cremas." },
     "conversacion-productiva": { nombre: "Conversación productiva", desc: "Recibe diez respuestas de una sola palabra de Ratatoskar." },
     "tecnico-youtube": { nombre: "Técnico certificado por YouTube", desc: "Descompusiste una Nintendo Switch siguiendo instrucciones de alguien que tampoco sabía qué estaba haciendo." },
     "todo-respeto": { nombre: "Con todo el respeto del mundo", desc: "Derrota a JP, el Barbero Enfurecido." },
@@ -7866,15 +8778,15 @@ function montar(raiz, opciones = {}) {
 
   /* ---------------- RATATOSKAR, DUEÑA DE CREAMIO · «¡Un café para llevar!» ----------------
      Seca y cortante con el jugador. Con Óscar, en cambio, tiene todo el tiempo del mundo (hasta deja su negocio solo).
-     Lugares: detrás del mostrador de Creamio, o sentada con Óscar en la mesita de adentro.
-     Su misión enseña el minijuego «Creamio Simulator» (prepara bebidas antes de que se acabe la paciencia del cliente),
+     Lugares: detrás del mostrador de El Cremas, o sentada con Óscar en la mesita de adentro.
+     Su misión enseña el minijuego «El Cremas Simulator» (prepara bebidas antes de que se acabe la paciencia del cliente),
      que después se puede repetir para ganar $100 por turno. */
   const CLAVE_RATA = "espacio.ratatoskar.v1";
   let estRata = Object.assign({ escuchada: 0 }, leer(CLAVE_RATA, {}) || {});
   const guardarRata = () => escribir(CLAVE_RATA, estRata);
   const AP_RATA = { nombre: "Ratatoskar", piel: PIEL[1], pelo: "#6b3f1f", peinado: "largo", ropa: "#7c4a2d", pantalon: "#292524", accesorio: "ninguno", mochila: false };
   const AP_OSCAR = { nombre: "Óscar", piel: PIEL[2], pelo: PELO[0], peinado: "corto", ropa: "#0ea5e9", pantalon: "#1e3a8a", accesorio: "ninguno", mochila: true };
-  const MESA_CREAMIO = PL(20.85, 21.25), RATA_MOSTRADOR = PL(19.7, 18.45);
+  const MESA_CREAMIO = PL(20.85, 21.25), RATA_MOSTRADOR = PL(20.0, 19.3);
   const SILLA_RATA = [MESA_CREAMIO[0] - 1.35, MESA_CREAMIO[1] + 0.1], SILLA_OSCAR = [MESA_CREAMIO[0] + 1.35, MESA_CREAMIO[1] + 0.1];
   const PAGO_TURNO = 100, CLIENTES_TURNO = 5;
   let quietoHasta = 0, rataConOscarHasta = 0, oscarCiclo = { presente: false, hasta: 0 }, interrupciones = { n: 0, t: 0 }, cercaOscarS = 0;
@@ -7909,18 +8821,18 @@ function montar(raiz, opciones = {}) {
   };
   NPC_RATA.dibujar = dibujarSentado(NPC_RATA, "right");
   NPC_OSCAR.dibujar = dibujarSentado(NPC_OSCAR, "left");
-  // La mesita de Creamio (y los globos de su plática secreta)
-  objetoInteractivo({ id: "mesa-creamio", nombre: "Mesa de Creamio", decorativo: true, x: MESA_CREAMIO[0], y: MESA_CREAMIO[1],
+  // La mesita de El Cremas (y los globos de su plática secreta)
+  objetoInteractivo({ id: "mesa-creamio", nombre: "Mesa de El Cremas", decorativo: true, x: MESA_CREAMIO[0], y: MESA_CREAMIO[1],
     solido: [MESA_CREAMIO[0] - 0.7, MESA_CREAMIO[1] - 0.45, MESA_CREAMIO[0] + 0.7, MESA_CREAMIO[1] + 0.45],
     dibujar: o => {
       const [px, py] = P(o.x, o.y, 0.75), [ex] = P(o.x + 0.75, o.y, 0.75), r = ex - px;
       c.fillStyle = "rgba(0,0,0,.15)"; c.beginPath(); c.ellipse(px + 3, py + 14, r, r * 0.45, 0, 0, TAU); c.fill();
       c.fillStyle = "#c08a5a"; c.beginPath(); c.ellipse(px, py, r, r * 0.55, 0, 0, TAU); c.fill(); c.strokeStyle = "#7c4a2d"; c.lineWidth = 2; c.stroke();
-      c.fillStyle = "#f5f5f4"; c.fillRect(px - 10, py - 6, 6, 7); c.fillRect(px + 5, py - 5, 6, 7);                  // dos vasos de Creamio
+      c.fillStyle = "#f5f5f4"; c.fillRect(px - 10, py - 6, 6, 7); c.fillRect(px + 5, py - 5, 6, 7);                  // dos vasos de El Cremas
       c.fillStyle = "#e7a6c0"; c.fillRect(px - 10, py - 6, 6, 2); c.fillRect(px + 5, py - 5, 6, 2);
       if (!(cafeActivo() || cafeHecho()) && !oscarPresente()) { c.fillStyle = "#fff"; c.save(); c.translate(px - 2, py + 2); c.rotate(-0.2); c.fillRect(-7, -5, 14, 10); c.restore(); }   // sus pedidos
     } });
-  const PLATICA_RATA = ["Ratatoskar: «No, pero es que el otro día pasó algo en Creamio.»", "Óscar: «¿Qué pasó?»", "Ratatoskar: «Mira, te voy a contar.»",
+  const PLATICA_RATA = ["Ratatoskar: «No, pero es que el otro día pasó algo en El Cremas.»", "Óscar: «¿Qué pasó?»", "Ratatoskar: «Mira, te voy a contar.»",
     "Ratatoskar: «Entró uno y pidió un capuchino sin café.»", "Óscar: «¿Y qué le diste?»", "Ratatoskar: «Leche con espuma. Se fue feliz.»", "Óscar: «Jajaja, no manches.»",
     "Ratatoskar: «Y el que me ayuda a veces… ni sé cómo se llama.»", "Óscar: «¿El que te atiende los pedidos?»", "Ratatoskar: «Ese. Bueno, el punto es que…»",
     "Ratatoskar: «…y luego le dije: no, Óscar no está. Y sí estabas.»", "Óscar: «Siempre estoy.»", "Ratatoskar: «Por eso.»"];
@@ -7936,13 +8848,13 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now(), base = baseRata();
     if (Misiones.completa("cafeParaLlevar")) return dialogoPersonaje(el.dlgPersonaje, { ...base, npcId: "npc-rata", paginas: ["…"] });   // cobrar
     if (!cafeActivo() && !cafeHecho()) {                               // 1. Una conversación interrumpida
-      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Ratatoskar está sentada en una mesa de Creamio, revisando unos pedidos.*",
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Ratatoskar está sentada en una mesa de El Cremas, revisando unos pedidos.*",
         "Tú: «¿Qué haces?»", "Ratatoskar: «Revisando unos pedidos.»", "Tú: «¿Tienes mucho trabajo?»", "Ratatoskar: «Sí.»", "Tú: «¿Necesitas ayuda?»", "Ratatoskar: «Pues…»",
-        "*Ratatoskar voltea hacia la entrada de Creamio.*", "Ratatoskar: «¿Ese no es Óscar?»", "Tú: «¿Entonces necesitas que te ayude o…?»", "Ratatoskar: «Bueno, voy a hablar con Óscar.»"],
+        "*Ratatoskar voltea hacia la entrada de El Cremas.*", "Ratatoskar: «¿Ese no es Óscar?»", "Tú: «¿Entonces necesitas que te ayude o…?»", "Ratatoskar: «Bueno, voy a hablar con Óscar.»"],
         botones: [{ texto: "…", accion: "rataEscena1" }] });
     }
     if (ahora < rataConOscarHasta) { unaPalabra(); return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["Ratatoskar: «Estoy hablando con Óscar.»"] }); }
-    if (cafeActivo() && Misiones.esperando("rata-mostrador")) {        // 2. El problema de Creamio
+    if (cafeActivo() && Misiones.esperando("rata-mostrador")) {        // 2. El problema de El Cremas
       Misiones.hablo("rata-mostrador"); Misiones._pendiente = null;
       return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*Ratatoskar está detrás del mostrador. Hay varios clientes esperando sus bebidas.*",
         "Tú: «¿Ahora sí necesitas ayuda?»", "Ratatoskar: «Sí, tengo muchos pedidos.»", "Tú: «¿Y qué quieres que haga?»", "Ratatoskar: «Prepara los cafés.»",
@@ -7964,7 +8876,7 @@ function montar(raiz, opciones = {}) {
     unaPalabra();
   }
   const PREG_RATA = [
-    ["¿Cómo estás?", "Bien."], ["¿Cómo va Creamio?", "Bien."], ["¿Qué haces?", "Nada."], ["¿Has vendido mucho?", "Más o menos."],
+    ["¿Cómo estás?", "Bien."], ["¿Cómo va El Cremas?", "Bien."], ["¿Qué haces?", "Nada."], ["¿Has vendido mucho?", "Más o menos."],
     ["¿Dónde está Óscar?", "No sé, ahorita lo busco."], ["¿Quieres hablar?", "Ahorita no."], ["¿Qué me recomiendas comprar?", "Lo que quieras."],
     ["¿Necesitas ayuda?", "¿Quieres trabajar?"], ["¿Puedo trabajar otra vez?", "Sí."],
   ];
@@ -7974,7 +8886,7 @@ function montar(raiz, opciones = {}) {
   function respuestaRata(i) {
     const [p, r] = PREG_RATA[i], base = baseRata();
     if (Math.random() < 0.15) { oscarCiclo = { presente: true, hasta: performance.now() + 60000 };   // Óscar pasa por ahí: se acaba la plática
-      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, "*Óscar entra a Creamio.*", "Ratatoskar: «Bueno, voy con Óscar.»", "*Se va a sentar con él.*"] }); }
+      return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, "*Óscar entra a El Cremas.*", "Ratatoskar: «Bueno, voy con Óscar.»", "*Se va a sentar con él.*"] }); }
     if (!r.includes(" ")) unaPalabra();
     if (i === 7) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, `Ratatoskar: «${r}»`], botones: [{ texto: "☕ Trabajar un turno", accion: "rataTurno" }, { texto: "No", accion: "cerrarDlg" }] });
     if (i === 8) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`Tú: «${p}»`, "Ratatoskar: «Sí.»", "Tú: «¿Cuánto me vas a pagar?»", "Ratatoskar: «Lo mismo.»"],
@@ -8007,7 +8919,7 @@ function montar(raiz, opciones = {}) {
   };
   const ESPECIALES_CREAMIO = () => [
     { nombre: "David Pro", ap: NPC_DAVID.apariencia, pide: "capuchino", dice: "«¡BUEEEEGH! ¡TIENEN QUE NERFEAR A STEVE!»" },
-    { nombre: "Franc", ap: NPC_SALA.apariencia, pide: "americano", dice: "«Tengo examen mañana, hermano.»" },
+    { nombre: "Franky", ap: NPC_SALA.apariencia, pide: "americano", dice: "«Tengo examen mañana, hermano.»" },
     { nombre: "Hormiga", ap: NPC_HORMIGA.apariencia, pide: "espresso", dice: "«Tengo que terminar un video para Hércules el Canal.»" },
     { nombre: "Seguidor del Güero", ap: NPC_PROFETA.apariencia, pide: "capuchino", dice: "«Es una ofrenda para nuestro señor.»" },
     { nombre: "Chin-Chin", ap: NPC_CHINCHIN.apariencia, pide: "frappe", dice: "«Tengo que terminar un dibujo.»" },
@@ -8018,10 +8930,10 @@ function montar(raiz, opciones = {}) {
     dlg.classList.add("ee-dlg--personaje");
     const botonIngr = Object.entries(INGR_CREAMIO).map(([k, v]) => `<button type="button" class="ee-btn ee-cs-b" data-ing="${k}">${v.ico} ${esc(v.nombre)}</button>`).join("");
     dlg.innerHTML = `<div class="ee-personaje">
-      <div class="ee-personaje-cab"><h2 id="eePersTit">☕ Creamio Simulator</h2><span class="ee-ed-reloj" data-cuenta>0/${CLIENTES_TURNO}</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
+      <div class="ee-personaje-cab"><h2 id="eePersTit">☕ El Cremas Simulator</h2><span class="ee-ed-reloj" data-cuenta>0/${CLIENTES_TURNO}</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <div class="ee-dg-cuerpo">
         <div class="ee-dg-marco" style="position:relative">
-          <canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="El mostrador de Creamio" style="width:100%;height:auto;max-width:${W}px;cursor:pointer"></canvas>
+          <canvas class="ee-dg-lienzo" width="${W}" height="${H}" aria-label="El mostrador de El Cremas" style="width:100%;height:auto;max-width:${W}px;cursor:pointer"></canvas>
           <div class="ee-dg-intro" data-hoja hidden style="overflow:auto">
             <p class="ee-dg-titulo" style="color:#7c4a2d">📄 INSTRUCCIONES (pegadas junto a la máquina)</p>
             ${Object.values(RECETAS_CREAMIO).map(r => `<p class="ee-dg-regla" style="text-align:left"><b>${esc(r.nombre[0].toUpperCase() + r.nombre.slice(1))}</b>: ${r.vaso === "taza" ? "☕ taza" : "🥤 vaso de plástico"} + ${r.lleva.map(i => esc(INGR_CREAMIO[i].nombre.replace(" (máquina)", ""))).join(" + ")}</p>`).join("")}
@@ -8095,7 +9007,7 @@ function montar(raiz, opciones = {}) {
       mensaje(`${cliente.nombre}: «Gracias.» ✔`, "ee-juego-msj--ok"); cliente = null;
       if (atendidos >= CLIENTES_TURNO) return terminar();
       if (enMision && atendidos === 3 && !rataSeFue) {                // 4. La llegada de Óscar
-        return setTimeout(() => escena(["*Óscar entra a Creamio.*", "Ratatoskar: «Ah, llegó Óscar.»", "Tú: «¿Me ayudas con los pedidos que faltan?»", "Ratatoskar: «Tú sigue atendiendo.»",
+        return setTimeout(() => escena(["*Óscar entra a El Cremas.*", "Ratatoskar: «Ah, llegó Óscar.»", "Tú: «¿Me ayudas con los pedidos que faltan?»", "Ratatoskar: «Tú sigue atendiendo.»",
           "Tú: «¿A dónde vas?»", "Ratatoskar: «Con Óscar.»", "*Ratatoskar se sienta con Óscar y se pone a platicar. Te quedas solo con los clientes que faltan.*"], () => { rataSeFue = true; nuevoCliente(); }), 700);
       }
       setTimeout(nuevoCliente, 900);
@@ -8159,7 +9071,7 @@ function montar(raiz, opciones = {}) {
       } else { g.fillStyle = "rgba(255,255,255,.5)"; g.font = "700 12px system-ui"; g.textAlign = "center"; g.fillText("(elige un vaso)", 287, 222); }
       anim = requestAnimationFrame(dibujar);
     }
-    if (!enMision) mensaje("Otro turno en Creamio. Ratatoskar: «Ahí están las instrucciones.»");
+    if (!enMision) mensaje("Otro turno en El Cremas. Ratatoskar: «Ahí están las instrucciones.»");
     nuevoCliente();
     anim = requestAnimationFrame(dibujar);
     abrirDlg(dlg);
@@ -8173,13 +9085,13 @@ function montar(raiz, opciones = {}) {
      1) Distracción: le enseñas los objetos raros y se va CORRIENDO al baño (cinemática: la cámara lo sigue).
      2) Hackeo: para entrar a su compu tienes que poner 4 cosas, cada una con su minijuego, antes de que regrese:
         el Modem (conectar cables), el server de Minecraft de Richie (minar bloques sin tocar creepers),
-        el Peine de Rexi (peinar la estática de la pantalla) y el Expediente de Hora Vive (la contraseña).
+        el Peine de Rexi (peinar la estática de la pantalla) y el Expediente de Hora Simen (la contraseña).
      3) Entras al plano espiritual. */
   const PIEZAS_DAVID = [
     { id: "modem", nombre: "Modem FiberHome HG6145F", ico: "📶", donde: "Cómpralo en la mesita de JP ($2000)" },
     { id: "acceso-minecraft", nombre: "Server de Minecraft de Richie", ico: "⛏️", donde: "Misión «Operación Cubitos»" },
     { id: "peine-rexi", nombre: "Peine de Rexi", ico: "🪮", donde: "Misión «¡A Rexi le falta un corte!»" },
-    { id: "expediente-hv", nombre: "Expediente de Hora Vive", ico: "🗂️", donde: "Misión «El Mata Bebés»" },
+    { id: "expediente-hv", nombre: "Expediente de Hora Simen", ico: "🗂️", donde: "Misión «El Mata Bebés»" },
   ];
   const HACKEO_SEG = 120;                                             // ►► segundos antes de que David regrese del baño
   let camObjetivo = null, cineDavid = null;
@@ -8278,7 +9190,7 @@ function montar(raiz, opciones = {}) {
       "1/4 · Pones el MODEM. Conecta cada cable de color a su puerto (clic en el cable y luego en su puerto).",
       "2/4 · Subes el SERVER DE RICHIE. Mina los bloques (3 clics cada uno)… ¡pero NO le piques a los creepers!",
       "3/4 · Sacas el PEINE DE REXI. La pantalla está llena de estática peluda: mantén presionado y péinala toda.",
-      "4/4 · Abres el EXPEDIENTE DE HORA VIVE. La compu pide contraseña. La pista está en la última hoja.",
+      "4/4 · Abres el EXPEDIENTE DE HORA SIMEN. La compu pide contraseña. La pista está en la última hoja.",
     ];
     function empezarEtapa(i) {
       etapa = i; pone = performance.now(); ops.innerHTML = ""; q("[data-paso]").textContent = TEXTOS[i];
@@ -8289,7 +9201,7 @@ function montar(raiz, opciones = {}) {
         est = { bloques: Array.from({ length: 12 }, (_, k) => ({ x: 110 + (k % 4) * 90, y: 60 + Math.floor(k / 4) * 80, golpes: 0, creeper: creepers.has(k), roto: false, tipo: Math.random() < 0.5 ? "tierra" : "piedra" })) }; }
       if (i === 2) { const rnd = azar(99); est = { pelos: Array.from({ length: 170 }, () => ({ x: 60 + rnd() * 440, y: 40 + rnd() * 240, a: rnd() * 6.28, l: 6 + rnd() * 10, ok: false })) }; }
       if (i === 3) {
-        ops.innerHTML = ["HORAVIVE", "MARIOKART", "PRIMOGENITO", "STEVE", "GUERO"].sort(() => Math.random() - 0.5).map(p => `<button type="button" class="ee-ed-op" data-pass="${p}">${p}</button>`).join("");
+        ops.innerHTML = ["HORASIMEN", "MARIOKART", "PRIMOGENITO", "STEVE", "GUERO"].sort(() => Math.random() - 0.5).map(p => `<button type="button" class="ee-ed-op" data-pass="${p}">${p}</button>`).join("");
         ops.querySelectorAll("[data-pass]").forEach(b => b.addEventListener("click", () => {
           if (fin) return;
           if (b.dataset.pass === "PRIMOGENITO") { ops.innerHTML = ""; ganar(); }
@@ -8382,7 +9294,7 @@ function montar(raiz, opciones = {}) {
         g.fillStyle = "#1e1b4b"; rr(g, 150, 60, 260, 120, 12, "#1e1b4b"); g.strokeStyle = "#7c3aed"; g.lineWidth = 2; g.strokeRect(152, 62, 256, 116);
         g.fillStyle = "#e9d5ff"; g.font = "800 15px monospace"; g.textAlign = "center"; g.fillText("david_pro_alma.exe", 280, 92); g.font = "700 13px monospace"; g.fillText("CONTRASEÑA: ________", 280, 124);
         g.fillStyle = "#fef3c7"; g.save(); g.translate(40, 200); g.rotate(-0.04); g.fillRect(0, 0, 480, 92); g.fillStyle = "#78350f"; g.font = "700 12px system-ui"; g.textAlign = "left";
-        g.fillText("🗂️ Expediente de Hora Vive · última hoja", 12, 20); g.font = "italic 14px system-ui"; g.fillText("Un sello morado con forma de aro:", 12, 46);
+        g.fillText("🗂️ Expediente de Hora Simen · última hoja", 12, 20); g.font = "italic 14px system-ui"; g.fillText("Un sello morado con forma de aro:", 12, 46);
         g.font = "800 16px system-ui"; g.fillText("«para la casa. —el que llegó primero»", 12, 72); g.restore();
       }
       if (colocando && etapa >= 0) {                                    // la pieza "se pone" (entra volando a la pantalla)
@@ -8425,31 +9337,31 @@ function montar(raiz, opciones = {}) {
     },
     aglomeracion: {
       titulo: "El Banquete Eterno", npc: "npc-mayte", secuencial: true, requisitos: ["mayte2x1"],
-      descripcion: "Mayte y Don Carlos quieren volver a tocar la estatua del Coliseo. Lee la placa antes… ¿o no?",
+      descripcion: "Mayrrano y Don Carlos quieren volver a tocar la estatua del Coliseo. Lee la placa antes… ¿o no?",
       textoEntregar: "Tomar lo que quedó",
       objetivos: [
         { tipo: "hablar", npc: "placa-altar", texto: "Lee la placa de atrás de la estatua (Coliseo)" },
-        { tipo: "hablar", npc: "altar-fusion", texto: "Toca el altar con Mayte y Don Carlos" },
+        { tipo: "hablar", npc: "altar-fusion", texto: "Toca el altar con Mayrrano y Don Carlos" },
         { tipo: "hablar", npc: "aglo-vencida", texto: `Derrota a ${NOMBRE_HOCICO}` },
       ],
       recompensa: { saldo: 400, item: "torta-aglomeracion" },
       dialogos: {
-        ofrecer: ["Mayte: «Oye… ¿viste que la estatua tiene algo escrito atrás?»", "Don Carlos: «Seguro dice dónde está el 2x1 de verdad.»",
-          "Mayte: «¿Y si la volvemos a tocar? A lo mejor ahora sí sale.»", "Tú: «Mmm… no sé. La última vez salió un Guardián gigante.»",
+        ofrecer: ["Mayrrano: «Oye… ¿viste que la estatua tiene algo escrito atrás?»", "Don Carlos: «Seguro dice dónde está el 2x1 de verdad.»",
+          "Mayrrano: «¿Y si la volvemos a tocar? A lo mejor ahora sí sale.»", "Tú: «Mmm… no sé. La última vez salió un Guardián gigante.»",
           "Don Carlos: «¡Ándale! ¿Qué es lo peor que puede pasar?»"],
-        enCurso: ["Mayte: «¡La estatua, la estatua!»", "Don Carlos: «Huele a buffet desde aquí.»"],
-        completar: ["*Donde estaban Mayte y Don Carlos solo queda una torta de jamón a medio comer. Sigue caliente.*",
+        enCurso: ["Mayrrano: «¡La estatua, la estatua!»", "Don Carlos: «Huele a buffet desde aquí.»"],
+        completar: ["*Donde estaban Mayrrano y Don Carlos solo queda una torta de jamón a medio comer. Sigue caliente.*",
           "*Desde dentro del altar se escucha:*", "«…oye, ¿esa torta era mía o tuya?»", "«…ya no sé dónde termino yo y empiezas tú.»"],
-        final: [`(Mayte y Don Carlos ya no pueden volver a su cuerpo normal. Ahora son ${NOMBRE_HOCICO}, jefe del Coliseo.)`,
+        final: [`(Mayrrano y Don Carlos ya no pueden volver a su cuerpo normal. Ahora son ${NOMBRE_HOCICO}, jefe del Coliseo.)`,
           "(Puedes retarlas cuando quieras desde la estatua.)"],
       },
     },
     mayte2x1: {
       titulo: "El 2x1 que hizo temblar la escuela", npc: "npc-mayte", secuencial: true, requisitos: ["cupon2x1"],
-      descripcion: "Mayte escuchó de una promoción de buffet 2x1 en la escuela. Te va a seguir a todos lados.",
+      descripcion: "Mayrrano escuchó de una promoción de buffet 2x1 en la escuela. Te va a seguir a todos lados.",
       textoEntregar: "Recoger el botín",
       objetivos: [
-        { tipo: "visitar", zona: "Gimnasio", texto: "Busca la promoción con Mayte: el gimnasio" },
+        { tipo: "visitar", zona: "Gimnasio", texto: "Busca la promoción con Mayrrano: el gimnasio" },
         { tipo: "visitar", zona: "Sala de estudio", texto: "Busca en la sala de estudio (sótano)" },
         { tipo: "visitar", zona: "Baños", texto: "Busca en los baños (primer piso)" },
         { tipo: "hablar", npc: "capi-mayte", da: "llave-coliseo", texto: "Pregúntale al CAPI (estacionamiento)" },
@@ -8459,7 +9371,7 @@ function montar(raiz, opciones = {}) {
       ],
       recompensa: { saldo: 300, item: "plato-banquete", items: ["llave-antigua"] },
       dialogos: {
-        ofrecer: ["*Mayte está parada en el pasillo hablando por teléfono. Cuando te acercas, cuelga.*", "Ay, hola. Oye, ¿tienes un momentito?",
+        ofrecer: ["*Mayrrano está parada en el pasillo hablando por teléfono. Cuando te acercas, cuelga.*", "Ay, hola. Oye, ¿tienes un momentito?",
           "Es que fíjate que todos los fines de semana voy con mis abuelos al buffet. ¡Me encanta!",
           "También todas las semanas voy al Costco y a Plaza Cumbres. Ya hasta me conocen los empleados.",
           "Mi papá nos abandonó hace tiempo, pero pues ni modo, una aprende a vivir con eso.",
@@ -8468,10 +9380,10 @@ function montar(raiz, opciones = {}) {
           "¡AY, ESPERA! Casi se me olvida.", "Escuché que hay una promoción de buffet 2x1 por algún lugar de la escuela.",
           "¿Me ayudas a encontrarla? ¡Tenemos que investigar!", "Ven, sígueme. Bueno, mejor yo te sigo a ti."],
         enCurso: ["¡Vamos, vamos! El 2x1 no se va a encontrar solo."],
-        completar: ["Mayte: «Bueno... creo que no encontramos el 2x1.»", "Don Carlos: «Pero por lo menos hicimos ejercicio.»",
-          "Mayte: «¿Y si vamos al Costco?»", "Don Carlos: «¡ME PARECE PERFECTO!»"],
+        completar: ["Mayrrano: «Bueno... creo que no encontramos el 2x1.»", "Don Carlos: «Pero por lo menos hicimos ejercicio.»",
+          "Mayrrano: «¿Y si vamos al Costco?»", "Don Carlos: «¡ME PARECE PERFECTO!»"],
         final: [["*Recogen lo que dejó el Guardián*", "• 300 monedas", "• Llave antigua del Coliseo", "• Plato del Banquete Eterno"],
-          "(Mayte y Don Carlos se quedan en el Coliseo, planeando su próxima visita al buffet.)"],
+          "(Mayrrano y Don Carlos se quedan en el Coliseo, planeando su próxima visita al buffet.)"],
       },
     },
     cupon2x1: {
@@ -8479,7 +9391,7 @@ function montar(raiz, opciones = {}) {
       descripcion: "Don Carlos quiere una torta de jamón… y luego una promoción de buffet 2x1.",
       textoEntregar: "Ni modo",
       objetivos: [
-        { tipo: "comprar", producto: "torta", texto: "Compra una torta de jamón (OXXO, primer piso)" },
+        { tipo: "comprar", producto: "torta", texto: "Compra una torta de jamón (Loxo, primer piso)" },
         { tipo: "hablar", npc: "carlos-torta", texto: "Llévale la torta a Don Carlos (patio)",
           dialogo: ["¡ESO ES TODO!", "Mira nada más, una tortita no le hace daño a nadie.", "Aunque ahora que lo pienso, tengo que seguir bajando de peso...",
             "*se la termina en tres mordidas*", "¡AH, CIERTO!", "Escuché que hay una promoción de buffet 2x1 por ahí.",
@@ -8496,11 +9408,11 @@ function montar(raiz, opciones = {}) {
       dialogos: {
         ofrecer: ["*Don Carlos está sentado en una banca, revisando su celular*", "Oye, ven tantito.",
           "Fíjate que últimamente he estado cuidándome bastante. Me estoy inyectando para bajar de peso.", "¡Ya bajé 0.5 gramos! ¡Una barbaridad!",
-          "Aunque la verdad no he hecho ejercicio porque tampoco hay que exagerar.", "*mira hacia otro lado*", "Oye, como que Mayte se ve más gorda.",
+          "Aunque la verdad no he hecho ejercicio porque tampoco hay que exagerar.", "*mira hacia otro lado*", "Oye, como que Mayrrano se ve más gorda.",
           "Bueno, cambiando de tema, ¿me puedes hacer un favorcito?", "Tengo un antojo tremendo de una torta de jamón. Cómprame una, porfa. Yo luego te lo compenso."],
         enCurso: () => Misiones.objetivoListo("cupon2x1", 1)
           ? ["¿Ya encontraste la promoción?", "Mi salud depende de eso."]
-          : ["¿Y mi torta?", "La venden en el OXXO del primer piso."],
+          : ["¿Y mi torta?", "La venden en el Loxo del primer piso."],
         completar: ["*No hay ningún anuncio, cartel ni promoción. Don Carlos llega caminando lentamente desde un costado.*",
           "¿Qué pasó? ¿Encontraste algo?", "¿Cómo que no hay nada?", "¡PERO SI ME DIJERON QUE AQUÍ ERA!",
           "Bueno, ni modo. Supongo que tendremos que buscar otro día.", "*mira hacia el Coliseo y suspira*", "Por lo menos ya caminé un poquito. Eso cuenta como ejercicio, ¿no?"],
@@ -8531,88 +9443,88 @@ function montar(raiz, opciones = {}) {
       },
     },
     trabajoFranc: {
-      titulo: "El trabajo de Franc", npc: "npc-sala", secuencial: true, secreta: true,
-      descripcion: "Misión secundaria secreta. Franc, el de la sala de estudio, necesita que alguien recoja un paquete por él. No preguntes qué contiene.",
+      titulo: "El trabajo de Franky", npc: "npc-sala", secuencial: true, secreta: true,
+      descripcion: "Misión secundaria secreta. Franky, el de la sala de estudio, necesita que alguien recoja un paquete por él. No preguntes qué contiene.",
       textoEntregar: "Ya quedó",
       objetivos: [
         { tipo: "hablar", npc: "obj-paquete-franc", da: "paquete-hv", texto: "Recoge el paquete en el primer piso (junto a la cafetería)",
-          dialogo: ["Levantas la caja. Pesa más de lo que parece.", "(Regresa con Franc a la sala de estudio.)"] },
-        { tipo: "hablar", npc: "npc-sala", texto: "Lleva el paquete con Franc (sala de estudio)",
-          dialogo: ["Franc: «Excelente, hermano. Sabía que podía confiar en ti.»", "*Ni siquiera lo agarra. Solo lo mira.*",
-            "Franc: «Ahora necesito que lo lleves a Mensajería Hora Vive.»", "Tú: «¿Y por qué no lo llevas tú?»", "Franc: «Porque estoy estudiando, hermano.»",
+          dialogo: ["Levantas la caja. Pesa más de lo que parece.", "(Regresa con Franky a la sala de estudio.)"] },
+        { tipo: "hablar", npc: "npc-sala", texto: "Lleva el paquete con Franky (sala de estudio)",
+          dialogo: ["Franky: «Excelente, hermano. Sabía que podía confiar en ti.»", "*Ni siquiera lo agarra. Solo lo mira.*",
+            "Franky: «Ahora necesito que lo lleves a Mensajería Hora Simen.»", "Tú: «¿Y por qué no lo llevas tú?»", "Franky: «Porque estoy estudiando, hermano.»",
             "*Tiene el libro al revés.*"] },
-        { tipo: "hablar", npc: "npc-checo-hv", quita: ["paquete-hv"], texto: "Entrega el paquete en Mensajería Hora Vive",
-          dialogo: ["*Checo ve el paquete y se le cambia la cara.*", "Checo: «Ah, el envío de Franc.»",
+        { tipo: "hablar", npc: "npc-checo-hv", quita: ["paquete-hv"], texto: "Entrega el paquete en Mensajería Hora Simen",
+          dialogo: ["*Checo ve el paquete y se le cambia la cara.*", "Checo: «Ah, el envío de Franky.»",
             "Checo: «¿No te ha contado todavía?»", "Checo: «Ese cabrón lleva bastante tiempo trabajando con nosotros.»",
             "Checo: «Es de los pocos que todavía sabe mantener la boca cerrada.»", "*Se lleva la caja a la parte de atrás.*",
-            "(Regresa con Franc.)"] },
+            "(Regresa con Franky.)"] },
       ],
       recompensa: { saldo: 200, item: "tarjeta-hv" },
       alEntregar: listo => {
         Misiones._cbFranc = listo; Misiones._francPregunto = false;
-        dialogoPersonaje(el.dlgPersonaje, { nombre: "Franc", apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
-          paginas: ["*Te quedas viendo a Franc un momento.*"],
-          botones: [{ texto: "Oye… ¿tú eres de Hora Vive?", accion: "francFin", id: "hv" }, { texto: "Nada. Todo bien.", accion: "francFin", id: "nada" }] });
+        dialogoPersonaje(el.dlgPersonaje, { nombre: "Franky", apariencia: NPC_SALA.apariencia, idTitulo: "eePersTit",
+          paginas: ["*Te quedas viendo a Franky un momento.*"],
+          botones: [{ texto: "Oye… ¿tú eres de Hora Simen?", accion: "francFin", id: "hv" }, { texto: "Nada. Todo bien.", accion: "francFin", id: "nada" }] });
       },
       dialogos: {
-        ofrecer: ["*Franc está sentado en una esquina, mirando su celular. Tiene varios libros abiertos, pero no está estudiando.*",
-          "Franc: «Qué onda, hermano. ¿Todo bien?»", "Franc: «Oye, ¿me puedes hacer un favorcito?»",
-          "Franc: «Estoy esperando un paquete y necesito que alguien lo recoja por mí. No puedo salir de aquí.»",
-          "Franc: «No preguntes qué contiene, solamente necesito que lo lleves a un lugar.»"],
+        ofrecer: ["*Franky está sentado en una esquina, mirando su celular. Tiene varios libros abiertos, pero no está estudiando.*",
+          "Franky: «Qué onda, hermano. ¿Todo bien?»", "Franky: «Oye, ¿me puedes hacer un favorcito?»",
+          "Franky: «Estoy esperando un paquete y necesito que alguien lo recoja por mí. No puedo salir de aquí.»",
+          "Franky: «No preguntes qué contiene, solamente necesito que lo lleves a un lugar.»"],
         enCurso: () => Misiones.objetivoListo("trabajoFranc", 1)
-          ? ["Franc: «Mensajería Hora Vive, hermano. En el sótano. Rápido y sin abrirlo.»"]
-          : ["Franc: «El paquete está en el primer piso, junto a la cafetería. No lo abras.»"],
-        completar: ["*Franc sigue sentado como si nada hubiera pasado.*", "Franc: «¿Ya lo entregaste?»", "Franc: «Perfecto. Entonces estamos bien.»"],
+          ? ["Franky: «Mensajería Hora Simen, hermano. En el sótano. Rápido y sin abrirlo.»"]
+          : ["Franky: «El paquete está en el primer piso, junto a la cafetería. No lo abras.»"],
+        completar: ["*Franky sigue sentado como si nada hubiera pasado.*", "Franky: «¿Ya lo entregaste?»", "Franky: «Perfecto. Entonces estamos bien.»"],
         final: () => [...(Misiones._francPregunto
-            ? ["Franc: «¿Hora Vive? No sé de qué hablas, hermano.»", "Franc: «Tú sigue haciendo tus cosas y yo las mías.»", "*Su celular vibra. «HV». No lo contesta.*"]
-            : ["Franc: «Así me gusta. Sin preguntas.»"]),
-          ["Misión completada: Trabajo discreto", "• 200 monedas", "• Tarjeta de contacto de Hora Vive", "• Franc tiene nuevos diálogos", "• Hora Vive ahora te reconoce como alguien de confianza"]],
+            ? ["Franky: «¿Hora Simen? No sé de qué hablas, hermano.»", "Franky: «Tú sigue haciendo tus cosas y yo las mías.»", "*Su celular vibra. «HS». No lo contesta.*"]
+            : ["Franky: «Así me gusta. Sin preguntas.»"]),
+          ["Misión completada: Trabajo discreto", "• 200 monedas", "• Tarjeta de contacto de Hora Simen", "• Franky tiene nuevos diálogos", "• Hora Simen ahora te reconoce como alguien de confianza"]],
       },
     },
     losDePrimero: {
       titulo: "Los de primero", npc: "npc-sala", secuencial: true, secreta: true, requisitos: ["trabajoFranc"],
-      descripcion: "Misión larga, una sola noche (6:40 p. m. – 11:58 p. m.). Franc dirige a los «Mata Bebés», que le cobran cuotas a los de primero. Hora Vive se queda con una parte.",
+      descripcion: "Misión larga, una sola noche (6:40 p. m. – 11:58 p. m.). Franky dirige a los «Mata Bebés», que le cobran cuotas a los de primero. Hora Simen se queda con una parte.",
       textoEntregar: "…",
       objetivos: [
-        { tipo: "hablar", npc: "ldp-franc", texto: "6:40 p. m. · Habla con Franc (sala de estudio)", dialogo: ["(7:00 p. m. · Sube al aula 304, en el tercer piso. Salón de la izquierda, hasta abajo.)"] },
+        { tipo: "hablar", npc: "ldp-franc", texto: "A las 6:40 p. m. · Habla con Franky (sala de estudio)", dialogo: ["(7:00 p. m. · Sube al aula 304, en el tercer piso. Salón de la izquierda, hasta abajo.)"] },
         { tipo: "hablar", npc: "ldp-reunion", texto: "7:00 p. m. · La reunión en el aula 304 (tercer piso)",
-          dialogo: ["*La reunión termina. Uno por uno se van sin despedirse.*", "*Franc deja su mochila en una silla.*"] },
-        { tipo: "hablar", npc: "ldp-mochila", da: "libro-cuentas", texto: "7:30 p. m. · Revisa la mochila de Franc (aula 304)",
-          dialogo: [["📒 Cuaderno de Franc", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
-            ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HV» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"],
+          dialogo: ["*La reunión termina. Uno por uno se van sin despedirse.*", "*Franky deja su mochila en una silla.*"] },
+        { tipo: "hablar", npc: "ldp-mochila", da: "libro-cuentas", texto: "7:30 p. m. · Revisa la mochila de Franky (aula 304)",
+          dialogo: [["📒 Cuaderno de Franky", "Nombres de estudiantes de primero, con cantidades de dinero y fechas."],
+            ["Una columna «M.B.» con un porcentaje para los Mata Bebés.", "Una columna «HS» con una cantidad fija cada mes."], ["Al final, una nota:", "«Erick firma, nadie lee.»"],
             "(7:50 p. m. · Sal al pasillo del tercer piso.)"] },
         { tipo: "hablar", npc: "ldp-erick-pasillo", texto: "7:50 p. m. · Erick te espera en el pasillo del tercer piso", dialogo: ["(8:15 p. m. · Alguien te está esperando en la esquina del pasillo…)"] },
-        { tipo: "hablar", npc: "ldp-franc-pasillo", texto: "8:15 p. m. · Franc, en la esquina del pasillo (junto a las escaleras)", dialogo: ["(9:00 p. m. · Ve con Erick al laboratorio de computación: Salón 305, a la derecha arriba.)"] },
+        { tipo: "hablar", npc: "ldp-franc-pasillo", texto: "8:15 p. m. · Franky, en la esquina del pasillo (junto a las escaleras)", dialogo: ["(9:00 p. m. · Ve con Erick al laboratorio de computación: Salón 305, a la derecha arriba.)"] },
         { tipo: "hablar", npc: "ldp-erick-lab", texto: "9:00 p. m. · Lleva la copia a Erick (laboratorio de computación, Salón 305)", dialogo: ["(10:10 p. m. · Alguien te busca afuera del aula 304.)"] },
         { tipo: "hablar", npc: "ldp-valeria", texto: "10:10 p. m. · Valeria te espera en la puerta del aula 304" },
         { tipo: "hablar", npc: "ldp-traicion", texto: "10:40 p. m. · Erick te espera en el laboratorio de computación",
           dialogo: ["Erick: «Me dejaste igual que ellos. Solo que tú no tienes que firmar nada.»",
             "Erick: «Me voy a quedar con el raro. Eso es lo único que tengo. Tú puedes quedarte con la tarjeta.»", "(11:30 p. m. · Ya casi cierran. Ve a las escaleras del tercer piso.)"] },
         { tipo: "hablar", npc: "ldp-escaleras", texto: "11:30 p. m. · Sofía y Rubén, junto a las escaleras del tercer piso",
-          dialogo: ["*Alguien aparece en la esquina, con las manos en los bolsillos.*", "(Habla con Franc.)"] },
+          dialogo: ["*Alguien aparece en la esquina, con las manos en los bolsillos.*", "(Habla con Franky.)"] },
       ],
       get recompensa() {
         const r = rutaLDP();
         return r === "A" ? { saldo: 300, items: ["tarjeta-hv-adentro"] } : r === "B" ? { items: ["citatorio-direccion"] } : { texto: "Depende de lo que decidas esta noche" };
       },
       dialogos: {
-        ofrecer: ["*Franc te ve llegar y cierra su libro de golpe.*", "Franc: «Hermano. Justo a ti te buscaba.»",
-          "Franc: «Hoy en la noche hay junta. Gente importante. Ya es hora de que veas cómo funciona esto de verdad.»",
-          "Franc: «Es una sola noche. De las 6:40 a casi media noche. ¿Jalas?»"],
-        enCurso: () => ["Franc: «La noche no se va a esperar, hermano.»"],
+        ofrecer: ["*Franky te ve llegar y cierra su libro de golpe.*", "Franky: «Hermano. Justo a ti te buscaba.»",
+          "Franky: «Hoy en la noche hay junta. Gente importante. Ya es hora de que veas cómo funciona esto de verdad.»",
+          "Franky: «Es una sola noche. De las 6:40 a casi media noche. ¿Jalas?»"],
+        enCurso: () => ["Franky: «La noche no se va a esperar, hermano.»"],
         get completar() {
           return rutaLDP() === "B"
-            ? ["*Franc está en la esquina. No sonríe.*", "Franc: «Valeria me contó que la rechazaste.»", "Franc: «Te dije que los de arriba se fijan en quien sabe callar. Tú no supiste.»"]
-            : ["*Franc aparece en la esquina, con las manos en los bolsillos.*",
-               "Franc: «Excelente, hermano. Como te dije, los de arriba se fijan en quien sabe callar. Ahora ya eres de los nuestros.»"];
+            ? ["*Franky está en la esquina. No sonríe.*", "Franky: «Valeria me contó que la rechazaste.»", "Franky: «Te dije que los de arriba se fijan en quien sabe callar. Tú no supiste.»"]
+            : ["*Franky aparece en la esquina, con las manos en los bolsillos.*",
+               "Franky: «Excelente, hermano. Como te dije, los de arriba se fijan en quien sabe callar. Ahora ya eres de los nuestros.»"];
         },
         final: () => rutaLDP() === "B"
           ? [["🕛 11:58 p. m.", "Final B: La venganza de Erick"],
              "*Justo antes del cierre, Erick sube la copia del libro a un foro de la escuela. En la última página está tu nombre.*",
-             "Valeria y Tomás te expulsan de Hora Vive. Tu tarjeta ya no sirve.", "*Franc se da la vuelta y se va. Te abandona.*",
+             "Valeria y Tomás te expulsan de Hora Simen. Tu tarjeta ya no sirve.", "*Franky se da la vuelta y se va. Te abandona.*",
              "Al día siguiente, la dirección abre una investigación. Eres el primer sospechoso."]
-          : [["🕛 11:58 p. m.", "Final A: Ascenso"], "Hora Vive te da un lugar en la organización y acceso a la sala de los líderes.",
-             "Franc: «Un último encargo: vigila a Erick.»", "*En el laboratorio, Erick se queda solo.*"],
+          : [["🕛 11:58 p. m.", "Final A: Ascenso"], "Hora Simen te da un lugar en la organización y acceso a la sala de los líderes.",
+             "Franky: «Un último encargo: vigila a Erick.»", "*En el laboratorio, Erick se queda solo.*"],
       },
     },
     influencerGuero: {
@@ -8673,7 +9585,7 @@ function montar(raiz, opciones = {}) {
         completar: ["Marshmello: «Hermano, esto fue increíble.»", "Marshmello: «No encontré al Güero, pero encontré una comunidad.»",
           "Marshmello: «Ahora soy parte de algo más grande.»", "Marshmello: «Voy a ser el encargado de las redes del culto. ¡Vamos a hacer que esto se vuelva viral!»"],
         final: [["Recompensas:", "• 200 monedas", "• Acceso a la sala de estudio del culto", "• Nuevo contacto: Marshmello", "• Historias y publicaciones del culto"],
-          "(Marshmello ahora vive en la sala del culto, en el tercer piso.)"],
+          "(Marshmello ahora simen en la sala del culto, en el tercer piso.)"],
       },
     },
     gueroMitico: {
@@ -8784,20 +9696,20 @@ function montar(raiz, opciones = {}) {
     },
     operacionCubitos: {
       titulo: "Operación Cubitos", npc: "npc-erick", secuencial: true,
-      descripcion: "Misión de Hora Vive. Erick Gaming quiere los fondos del servidor de Minecraft de Richie.",
+      descripcion: "Misión de Hora Simen. Erick Gaming quiere los fondos del servidor de Minecraft de Richie.",
       objetivos: [
         { tipo: "hablar", npc: "npc-richie", texto: "Encuentra a Richie (primer piso, salón de arriba a la izquierda)",
           dialogo: ["*Richie está trabajando en su computadora y sonríe al verte*", "¡Amigo! ¿Qué haces por aquí?", "...Espera. ¿Erick te mandó?", "Déjame adivinar, quiere el dinero del servidor.",
             "Ese cabrón lleva semanas intentando quedarse con todo. Yo pago el hosting, yo mantengo el servidor y él ni siquiera sabe configurar un plugin.",
             "Pero tú no eres como él, se te nota. Si quieres ayudarme, necesito que encuentres las pruebas de que está intentando robarme.",
-            "Tres cosas: los recibos del hosting (están en mi mochila, aquí en el salón), las conversaciones de Erick (en su compu) y su plan (seguro anda en los mensajes de Hora Vive).",
+            "Tres cosas: los recibos del hosting (están en mi mochila, aquí en el salón), las conversaciones de Erick (en su compu) y su plan (seguro anda en los mensajes de Hora Simen).",
             "Confío en ti, amigo. ¡Tú puedes!"] },
         { tipo: "hablar", npc: "obj-mochila-richie", da: "prueba-recibos", texto: "Consigue los recibos del hosting (la mochila de Richie, en su salón)",
           dialogo: ["*clic* El candado abre.", "Adentro hay un fólder: «Recibos del hosting – pagado por Richie». Meses y meses, todos a su nombre.", "Te llevas copias."] },
-        { tipo: "hablar", npc: "obj-pc-erick", da: "prueba-chats", texto: "Consigue las conversaciones de Erick (su compu, en Mensajería Hora Vive)",
+        { tipo: "hablar", npc: "obj-pc-erick", da: "prueba-chats", texto: "Consigue las conversaciones de Erick (su compu, en Mensajería Hora Simen)",
           dialogo: ["Entras al Discord de Erick mientras él pelea con un creeper.", "«bro el richie ni se va a dar cuenta, yo le muevo la lana del server»",
             "«y ni una palabra a los otros líderes, esto es MÍO»", "Tomas capturas de pantalla sin que se dé cuenta."] },
-        { tipo: "hablar", npc: "obj-tablero-hv", da: "prueba-plan", texto: "Encuentra el plan de robo (los mensajes de Hora Vive, en Mensajería)",
+        { tipo: "hablar", npc: "obj-tablero-hv", da: "prueba-plan", texto: "Encuentra el plan de robo (los mensajes de Hora Simen, en Mensajería)",
           dialogo: ["Descifraste el mensaje: «FONDOS DE RICHIE».", "Debajo, con la letra de Erick: «Operación Cubitos. Paso 1: conseguir a alguien que haga el trabajo sucio».",
             "...ese alguien eres tú. Te llevas la nota."] },
         { tipo: "hablar", npc: "npc-richie", quita: ["prueba-recibos", "prueba-chats", "prueba-plan"], texto: "Entrégale las pruebas a Richie",
@@ -8811,7 +9723,7 @@ function montar(raiz, opciones = {}) {
         ofrecer: ["*Erick Gaming está en un rincón, jugando Minecraft*", "Ey, tú. Ven, ven. Necesito un favorcito.",
           "Mira, hay un pendejo llamado Richie que tiene un servidor de Minecraft y lleva meses usando MI infraestructura.",
           "Bueno... técnicamente él la paga, pero eso es un detalle administrativo.",
-          "Quiero que consigas acceso a sus fondos. Todo ese dinero debería estar en manos de Hora Vive.",
+          "Quiero que consigas acceso a sus fondos. Todo ese dinero debería estar en manos de Hora Simen.",
           "Y no le digas a los otros líderes. No necesito que sepan que estoy haciendo negocios por mi cuenta."],
         enCurso: ["¿Y? ¿Ya tienes acceso a los fondos? Richie está en el primer piso, en el salón de arriba a la izquierda.", "Y recuerda: ni una palabra a los otros líderes."],
         completar: ["¿Y MI DINERO?", "Espera... ¿QUÉ? ¿AYUDASTE A RICHIE?", "Hermano, literalmente eras mi única opción.",
@@ -8827,7 +9739,7 @@ function montar(raiz, opciones = {}) {
           dialogo: ["¿Gameplay? Tengo como 400 horas en Zelda, hermano. Toma."] },
         { tipo: "hablar", npc: "npc-tavo", da: "musica-lofi", texto: "Consigue música de fondo (Tavo, tercer piso)",
           dialogo: ["¿Música de fondo? Tengo un lo-fi que compuse con la calculadora científica.", "Sin copyright… creo. Llévatelo."] },
-        { tipo: "hablar", npc: "npc-banos", da: "miniatura-gabo", texto: "Consigue una miniatura (Gabo, baños del primer piso)",
+        { tipo: "hablar", npc: "npc-banos", da: "miniatura-gabo", texto: "Consigue una miniatura (Gaby, baños del primer piso)",
           dialogo: ["¿Una miniatura? Ponme a mí, pero hazme mamadísimo."] },
       ],
       recompensa: { saldo: 200, item: "mouse-hercules", accesorio: "tinte" },
@@ -8849,12 +9761,12 @@ function montar(raiz, opciones = {}) {
     },
     suplementos: {
       titulo: "El negocio de los suplementos", npc: "npc-banos", secuencial: true,
-      descripcion: "El Glazer del gimnasio vende suplementos que, según él, dan fuerza sobrehumana. Gabo quiere saber cuándo llega el siguiente cargamento.",
+      descripcion: "El Glazer del gimnasio vende suplementos que, según él, dan fuerza sobrehumana. Gaby quiere saber cuándo llega el siguiente cargamento.",
       objetivos: [
         { tipo: "hablar", npc: "npc-glazer", texto: "Pregúntale al Glazer (gimnasio) cuándo llega el siguiente cargamento",
           // Con el Favor del Coach el Glazer te lo cuenta sin contraseña (se completan todos los pasos)
           atajo: { item: "favor-coach", dialogo: ["¿El cargamento? Para ti no hay contraseña, campeón.", "Ya quisiera tener tu fuerza, neta.",
-            "Llega el viernes. Lo bajan por Mensajería Hora Vive, en el sótano; ahí lo preparan y me lo pasan.", "Aunque tú ni los necesitas, bro. Eres una bestia."] },
+            "Llega el viernes. Lo bajan por Mensajería Hora Simen, en el sótano; ahí lo preparan y me lo pasan.", "Aunque tú ni los necesitas, bro. Eres una bestia."] },
           dialogo: ["¿Cargamento? ¿Cuál cargamento, bro?", "...", "Mira, aquí no le hablo a cualquiera. Si vienes de parte de alguien, dime la contraseña.",
             "¿No te la sabes? Entonces no hay trato. Pregunta en la sala de estudio, a ver si alguien te conoce."] },
         { tipo: "hablar", npc: "npc-sala", texto: "Consigue la contraseña con alguien de la sala de estudio",
@@ -8862,7 +9774,7 @@ function montar(raiz, opciones = {}) {
             "Y ten cuidado: dicen que lo que vende no sale de ningún laboratorio."] },
         { tipo: "hablar", npc: "npc-glazer", texto: "Dile la contraseña al Glazer",
           dialogo: ["«Proteína de unicornio»... Va, eres de confianza.", "El siguiente cargamento llega el viernes.",
-            "Lo bajan por Mensajería Hora Vive, en el sótano. Ahí lo preparan y me lo pasan.", "Fuerza sobrehumana garantizada, bro. Tú no sabes nada, ¿eh?"] },
+            "Lo bajan por Mensajería Hora Simen, en el sótano. Ahí lo preparan y me lo pasan.", "Fuerza sobrehumana garantizada, bro. Tú no sabes nada, ¿eh?"] },
       ],
       recompensa: { saldo: 60, item: "nota-gabo" },
       dialogos: {
@@ -8870,7 +9782,7 @@ function montar(raiz, opciones = {}) {
           "Escucha: el Glazer del gimnasio tiene un negocio de suplementos. Según él, dan fuerza sobrehumana.",
           "Necesito saber cuándo llega su siguiente cargamento. Ve y pregúntale; a mí ya me tiene visto."],
         enCurso: ["¿Ya averiguaste lo del cargamento? El Glazer está en el gimnasio, junto a la máquina Smith."],
-        completar: ["¿El viernes? ¿Y viene de Mensajería Hora Vive? Lo sabía.",
+        completar: ["¿El viernes? ¿Y viene de Mensajería Hora Simen? Lo sabía.",
           "Te voy a confesar algo: no quiero comprar suplementos.",
           "Un compa del gimnasio se puso muy mal después de tomarlos. Quiero descubrir qué les están metiendo.",
           "Gracias. Ahora sé dónde buscar... y esto apenas empieza."],
@@ -8888,14 +9800,29 @@ function montar(raiz, opciones = {}) {
         completar: ["¡Eso es disciplina! Te ganaste mi favor.", "Si algún día necesitas algo, cuenta con el Coach."],
       },
     },
+    llaveSalonBaile: {
+      titulo: "Los viejos pasos del Coach", npc: "npc-gimnasio", requisitos: ["archivoDavid"],
+      descripcion: "Post-game. Abajo del gimnasio hay un salón de baile cerrado con candado. El Coach tiene la llave… pero primero quiere ver que estás en forma.",
+      objetivos: [{ tipo: "ejercicio", cantidad: 3 }, { tipo: "entregar", producto: "malteada-chocolate", cantidad: 1 }],
+      recompensa: { saldo: 100, item: "llave-baile" },
+      dialogos: {
+        ofrecer: ["¡Órale! ¿Y esos brazos? ¿Y esa postura?", "Desde la última vez que te vi has entrenado un montón, se nota. Ya no eres el mismo que llegó aquí sin saber usar la Smith.",
+          "…", "Te voy a contar algo que no le cuento a nadie.", "Hace años yo era el rey de la pista. Me decían «el Coach Fiebre del Sábado».",
+          "Hasta que llegó Axel Hurtado Nicolás, la botarga de la Paloma 12, y nos humilló a todos. Con UN solo paso.", "Cerré el salón con candado y me dediqué a las pesas. Nunca lo superé.",
+          "Pero tú… tú tienes algo. A lo mejor tú sí puedes vengarnos… en el terreno de la paloma.", "Primero calienta: haz ejercicio en 3 máquinas.", "Y tráeme una malteada de chocolate de El Cremas. Bailar da hambre."],
+        enCurso: ["¿Ya calentaste en 3 máquinas? ¿Y mi malteada de chocolate? (El Cremas, primer piso)"],
+        completar: ["*El Coach se toma la malteada de un trago.*", "Eso. Tienes la disciplina. Todo ese entrenamiento valió la pena.", "Toma: la llave del salón de baile. Las escaleras están en la esquina de abajo del gimnasio.",
+          "Axel te va a estar esperando allá abajo. Nunca se quita la botarga. Nunca deja de bailar.", "Gánale con estilo, campeón. Por todos nosotros."],
+      },
+    },
     hidratacion: {
       titulo: "Hidratación", npc: "npc-gimnasio", requisitos: ["favorCoach"],
       descripcion: "Al Coach se le acabó el agua y no puede dejar el gimnasio.",
       objetivos: [{ tipo: "entregar", producto: "agua", cantidad: 1 }],
       recompensa: { saldo: 30 },
       dialogos: {
-        ofrecer: ["Oye, se me acabó el agua y no puedo dejar solo el gimnasio.", "¿Me traes una botella de agua del OXXO? Está en el primer piso."],
-        enCurso: ["¿Ya tienes el agua? El OXXO está en el primer piso, junto al Creamio."],
+        ofrecer: ["Oye, se me acabó el agua y no puedo dejar solo el gimnasio.", "¿Me traes una botella de agua del Loxo? Está en el primer piso."],
+        enCurso: ["¿Ya tienes el agua? El Loxo está en el primer piso, junto a El Cremas."],
         completar: ["¡Justo lo que necesitaba! Muchas gracias.", "Toma, por la ayuda."],
       },
     },
@@ -8912,11 +9839,11 @@ function montar(raiz, opciones = {}) {
     },
     cafeParaLlevar: {
       titulo: "¡Un café para llevar!", npc: "npc-rata", secuencial: true,
-      descripcion: "Misión secundaria. Ratatoskar, la dueña de Creamio, tiene muchos pedidos… y a Óscar.",
+      descripcion: "Misión secundaria. Ratatoskar, la dueña de El Cremas, tiene muchos pedidos… y a Óscar.",
       textoEntregar: "Ya terminé",
       objetivos: [
-        { tipo: "hablar", npc: "rata-mostrador", texto: "Encuentra nuevamente a Ratatoskar (Creamio, primer piso)" },
-        { tipo: "hablar", npc: "rata-turno", texto: "Creamio Simulator: atiende bien a 5 clientes" },
+        { tipo: "hablar", npc: "rata-mostrador", texto: "Encuentra nuevamente a Ratatoskar (El Cremas, primer piso)" },
+        { tipo: "hablar", npc: "rata-turno", texto: "El Cremas Simulator: atiende bien a 5 clientes" },
       ],
       recompensa: { saldo: 100 },
       dialogos: {
@@ -8925,15 +9852,15 @@ function montar(raiz, opciones = {}) {
         completar: ["*Ratatoskar sigue sentada con Óscar.*", "Tú: «Ya terminé.»", "Ratatoskar: «Ah, bueno.»", "*Sigue hablando con Óscar.*", "Tú: «¿Y mis 100 monedas?»", "Ratatoskar: «Ah, sí.»"],
         final: () => { desbloquearLogro("empleado-creamio");
           return ["*Saca las monedas y te las da sin dejar de ver a Óscar.*", "Tú: «¿Necesitas algo más?»", "Ratatoskar: «No.»", "*Vuelve a hablar con Óscar.*",
-            ["🏆 Logro: Empleado de Creamio", "Trabajaste mientras la dueña hablaba con Óscar."], ["☕ Minijuego permanente: Creamio Simulator", "Háblale a Ratatoskar cuando quieras trabajar otro turno ($100)."]]; },
+            ["🏆 Logro: Empleado de El Cremas", "Trabajaste mientras la dueña hablaba con Óscar."], ["☕ Minijuego permanente: El Cremas Simulator", "Háblale a Ratatoskar cuando quieras trabajar otro turno ($100)."]]; },
       },
     },
     mataBebes: {
       titulo: "El Mata Bebés", get npc() { return rutaLDP() === "B" ? "npc-sala" : "ldp-erick-lab"; }, secuencial: true, requisitos: ["losDePrimero"],
-      descripcion: "Final de la historia de Hora Vive. Abre el paquete confidencial, entiende por qué existen los «Mata Bebés» y acaba con Hora Vive para siempre.",
+      descripcion: "Final de la historia de Hora Simen. Abre el paquete confidencial, entiende por qué existen los «Mata Bebés» y acaba con Hora Simen para siempre.",
       textoEntregar: "Ya se acabó",
       objetivos: [
-        { tipo: "hablar", npc: "lid-vitrina", da: "frasco-mb", texto: "Abre el paquete confidencial (vitrina de la sala de los líderes, al fondo de Mensajería Hora Vive)",
+        { tipo: "hablar", npc: "lid-vitrina", da: "frasco-mb", texto: "Abre el paquete confidencial (vitrina de la sala de los líderes, al fondo de Mensajería Hora Simen)",
           dialogo: ["*Rompes la cinta del paquete confidencial. Huele a formol.*",
             ["Adentro hay frascos.", "En cada uno flota… un feto. Chiquito, arrugado. Todos con la misma etiqueta: «LOTE M.B.»"],
             "*Debajo de los frascos hay un doble fondo: bolsitas de polvo blanco con el logo de una proteína.*",
@@ -8943,52 +9870,52 @@ function montar(raiz, opciones = {}) {
         { tipo: "hablar", get npc() { return MISIONES.mataBebes.npc; }, get texto() { return `Enséñale el frasco a ${MB_DADOR_DONDE()}`; },
           get dialogo() {
             return rutaLDP() === "B"
-              ? ["*Franc ve el frasco y cierra su libro. Despacio.*", "Franc: «…lo abriste.»",
-                 "Franc: «Los Mata Bebés nunca fueron de cobrarle a los de primero. Eso era la pantalla.»",
-                 "Franc: «El apodo lo pusimos a propósito. Si alguien encontraba un frasco con un feto, todos iban a pensar que era una broma pesada de los Mata Bebés, unos payasos de tercero.»",
-                 "Franc: «Nadie revisa un frasco con un feto, hermano. Por eso el polvo va abajo.»",
-                 "Franc: «Y cuando había revisión… yo tiraba los lotes al agua. ¿Nunca has pescado uno? Por eso sale el «Feto de Frank». Nunca me dejaron de decir Frank.»",
-                 "Franc: «Valeria me usó igual que a ti. En el citatorio venía mi nombre también.»",
-                 "Franc: «Hoy en la noche se juntan todos en el Cuarto de admisiones, en la planta baja. Ahí «admiten» a los de primero… y ahí guardan todo el suministro.»",
-                 "Franc: «Yo no puedo entrar. Me conocen. Tú sí.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"]
+              ? ["*Franky ve el frasco y cierra su libro. Despacio.*", "Franky: «…lo abriste.»",
+                 "Franky: «Los Mata Bebés nunca fueron de cobrarle a los de primero. Eso era la pantalla.»",
+                 "Franky: «El apodo lo pusimos a propósito. Si alguien encontraba un frasco con un feto, todos iban a pensar que era una broma pesada de los Mata Bebés, unos payasos de tercero.»",
+                 "Franky: «Nadie revisa un frasco con un feto, hermano. Por eso el polvo va abajo.»",
+                 "Franky: «Y cuando había revisión… yo tiraba los lotes al agua. ¿Nunca has pescado uno? Por eso sale el «Feto de Frank». Nunca me dejaron de decir Frank.»",
+                 "Franky: «Valeria me usó igual que a ti. En el citatorio venía mi nombre también.»",
+                 "Franky: «Hoy en la noche se juntan todos en el Cuarto de admisiones, en la planta baja. Ahí «admiten» a los de primero… y ahí guardan todo el suministro.»",
+                 "Franky: «Yo no puedo entrar. Me conocen. Tú sí.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"]
               : ["*Erick ve el frasco y se quita los audífonos.*", "Erick: «…lo abriste. Nadie lo había abierto nunca.»",
                  "Erick: «¿Sabes por qué se llaman los Mata Bebés? Todos creen que es porque les quitan el dinero a los de primero.»",
                  "Erick: «Eso es la pantalla. Si alguien encuentra un frasco con un feto, piensa que es una broma pesada de los de tercero. Y ya.»",
                  "Erick: «Nadie revisa un frasco con un feto. Por eso el polvo va abajo. Por eso los paquetes.»",
-                 "Erick: «Cuando había revisión, Franc tiraba los lotes al agua. ¿Nunca has pescado uno? Así es como salen.»",
+                 "Erick: «Cuando había revisión, Franky tiraba los lotes al agua. ¿Nunca has pescado uno? Así es como salen.»",
                  "Erick: «Yo firmaba las entregas. Nunca supe qué firmaba. Hasta hoy.»",
                  "Erick: «Hoy en la noche se juntan todos en el Cuarto de admisiones, en la planta baja. Ahí «admiten» a los de primero y ahí está todo el suministro.»",
                  "Erick: «Tú tienes la tarjeta. Yo ya no tengo nada. Acaba con ellos.»", "(Ve al Cuarto de admisiones: el cuarto morado del lobby de la planta baja.)"];
           } },
         { tipo: "hablar", npc: "mb-admisiones", texto: "Entra al Cuarto de admisiones (el cuarto morado del lobby de la planta baja)" },
-        { tipo: "hablar", npc: "mb-lideres", texto: "¡JEFE! Derrota a los líderes de Hora Vive (necesitas un arma)" },
+        { tipo: "hablar", npc: "mb-lideres", texto: "¡JEFE! Derrota a los líderes de Hora Simen (necesitas un arma)" },
         { tipo: "hablar", npc: "mb-suministro", texto: "Destruye el suministro: las 3 pilas de cajas del fondo" },
       ],
       recompensa: { saldo: 600, item: "expediente-hv" },
       dialogos: {
         get ofrecer() {
           return rutaLDP() === "B"
-            ? ["*Franc te ve llegar. Esta vez no finge que estudia.*", "Franc: «Hermano. Tú y yo venimos en el mismo citatorio.»", "Franc: «Valeria me usó. Igual que a ti.»",
-               "Franc: «¿Te acuerdas del paquete que me recogiste? Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
-               "Franc: «Toma mi tarjeta vieja. Todavía abre esa puerta. Ábrelo… y luego te cuento por qué nos dicen los Mata Bebés.»"]
-            : ["*Erick está solo en el laboratorio. No voltea.*", "Erick: «¿Vienes a vigilarme? Franc te mandó, ¿no?»",
-               "Erick: «Te voy a decir algo que nadie en Hora Vive sabe que sé.»",
+            ? ["*Franky te ve llegar. Esta vez no finge que estudia.*", "Franky: «Hermano. Tú y yo venimos en el mismo citatorio.»", "Franky: «Valeria me usó. Igual que a ti.»",
+               "Franky: «¿Te acuerdas del paquete que me recogiste? Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
+               "Franky: «Toma mi tarjeta vieja. Todavía abre esa puerta. Ábrelo… y luego te cuento por qué nos dicen los Mata Bebés.»"]
+            : ["*Erick está solo en el laboratorio. No voltea.*", "Erick: «¿Vienes a vigilarme? Franky te mandó, ¿no?»",
+               "Erick: «Te voy a decir algo que nadie en Hora Simen sabe que sé.»",
                "Erick: «El paquete confidencial. El que llevaste. Nunca lo abrieron. Está en la vitrina de la sala de los líderes.»",
                "Erick: «Tú tienes la tarjeta. Ábrelo. Y luego dime si sigues queriendo ser «de los de adentro».»"];
         },
-        get enCurso() { return rutaLDP() === "B" ? ["Franc: «Hora Vive no se va a caer solita, hermano.»"] : ["Erick: «¿Ya? Cada día que pasa, más de primero firman.»"]; },
+        get enCurso() { return rutaLDP() === "B" ? ["Franky: «Hora Simen no se va a caer solita, hermano.»"] : ["Erick: «¿Ya? Cada día que pasa, más de primero firman.»"]; },
         get completar() {
           return rutaLDP() === "B"
-            ? ["*Franc huele el humo en tu ropa.*", "Franc: «Ya no hay Hora Vive. Y ya no hay Mata Bebés.»", "Franc: «Mañana voy a estudiar. De verdad. Con el libro al derecho.»"]
+            ? ["*Franky huele el humo en tu ropa.*", "Franky: «Ya no hay Hora Simen. Y ya no hay Mata Bebés.»", "Franky: «Mañana voy a estudiar. De verdad. Con el libro al derecho.»"]
             : ["*Erick ve el humo que sale del lobby en las cámaras viejas del laboratorio.*", "Erick: «Lo hiciste.»", "Erick: «Ya no tengo que firmar nada. Nunca más.»"];
         },
         final: () => [
           ...(rutaLDP() === "B"
-            ? ["Franc: «Una cosa más. El día que me reclutaron no fue Valeria.»", "Franc: «Me escribió alguien desde una laptop. Nunca le vi la cara. Solo firmaba «P».»",
-               "Franc: «Y la pantalla… se ponía morada.»"]
+            ? ["Franky: «Una cosa más. El día que me reclutaron no fue Valeria.»", "Franky: «Me escribió alguien desde una laptop. Nunca le vi la cara. Solo firmaba «P».»",
+               "Franky: «Y la pantalla… se ponía morada.»"]
             : ["Erick: «¿Sabes qué es lo raro? Anoche la consola vieja se prendió sola.»", "Erick: «Escribió una sola línea y se apagó:»", ["C:\\> PRIMOGENITO.EXE", "«ya llegaste?»"],
                "Erick: «…yo no escribí eso.»"]),
-          ["Misión completada: El Mata Bebés", "• 600 monedas", "• Expediente de Hora Vive", "• Hora Vive dejó de existir: la sala de los líderes quedó clausurada"],
+          ["Misión completada: El Mata Bebés", "• 600 monedas", "• Expediente de Hora Simen", "• Hora Simen dejó de existir: la sala de los líderes quedó clausurada"],
           Misiones.estado.completadas.includes("influencerGuero")
             ? "(Dicen que el culto del tercer piso anda hablando de un nuevo dios…)"
             : "(Dicen que el culto del tercer piso anda raro… pero primero ayuda a Marshmello con su misión.)"],
@@ -9060,7 +9987,7 @@ function montar(raiz, opciones = {}) {
       recompensa: { saldo: 400, item: "reliquia-suprema" },
       dialogos: {
         ofrecer: ["*La vela del culto está apagada. En la mesa hay un periódico escolar: «CIERRAN EL CUARTO DE ADMISIONES TRAS INCENDIO».*",
-          "El Buscador: «Hermano. Hora Vive cayó. Dicen que adentro de sus paquetes había… cosas.»",
+          "El Buscador: «Hermano. Hora Simen cayó. Dicen que adentro de sus paquetes había… cosas.»",
           "El Profeta: «Y en sus papeles, una sola firma: «el que llegó primero».»",
           "El Buscador: «Llevamos meses buscando al Güero. ¿Y si nos equivocamos de dios?»", "El Iluminado: «¿Y si el verdadero es… el Primogénito?»",
           "El Buscador: «Tenemos que investigarlo. Marshmello encontró algo en sus historias viejas.»"],
@@ -9070,7 +9997,7 @@ function montar(raiz, opciones = {}) {
         final: ["El Buscador: «Dicen que despierta el poder del visor de energía. Que con él se ve lo que no se puede ver.»",
           "El Profeta: «Úsalo cuando el aro dorado aparezca. Lo soñé.»", "Brandon: «Y si ves a David… salúdamelo. Creo.»",
           ["Misión completada: El encuentro de la verdadera verdad", "• 400 monedas", "• La Reliquia Suprema del Dios Benevolente",
-            "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon ahora vive en la sala del culto"]],
+            "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon ahora simen en la sala del culto"]],
       },
     },
     // ── MISIÓN FINAL (al final de la lista) ──
@@ -9080,9 +10007,9 @@ function montar(raiz, opciones = {}) {
       textoEntregar: "…",
       objetivos: [
         { tipo: "hablar", npc: "david-distraer", texto: "Distrae a David Pro con los objetos del final (salón del primer piso)",
-          dialogo: ["*La compu de David quedó sola, prendida.*", ["Para entrar vas a tener que poner 4 cosas:", "📶 Modem FiberHome · ⛏️ Server de Minecraft de Richie", "🪮 Peine de Rexi · 🗂️ Expediente de Hora Vive"],
+          dialogo: ["*La compu de David quedó sola, prendida.*", ["Para entrar vas a tener que poner 4 cosas:", "📶 Modem FiberHome · ⛏️ Server de Minecraft de Richie", "🪮 Peine de Rexi · 🗂️ Expediente de Hora Simen"],
             "(Cuando empieces, tienes 2 minutos antes de que David regrese del baño.)"] },
-        { tipo: "hablar", npc: "compu-hackeo", texto: "Entra a la compu de David: pon el Modem, el server de Richie, el Peine de Rexi y el Expediente de Hora Vive (2 min)" },
+        { tipo: "hablar", npc: "compu-hackeo", texto: "Entra a la compu de David: pon el Modem, el server de Richie, el Peine de Rexi y el Expediente de Hora Simen (2 min)" },
         { tipo: "hablar", npc: "obj-compu-david", texto: "Entra a la computadora de David Pro y sobrevive al plano espiritual",
           dialogo: ["(David Pro ya volvió del baño. Habla con él.)"] },
       ],
@@ -9322,7 +10249,7 @@ function montar(raiz, opciones = {}) {
   }
   function alumnoSentado(x, y, dir, sem, visible = null) {
     const ap = avatarAleatorio(sem);
-    agregar(x, y, 1.5, () => { if (visible && !visible()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
+    agregar(x, y, 1.5, () => { if (visible && !visible()) return; if (esNoche()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
   }
   // Salón con pizarrón y 3 columnas de mesas; cada mesa tiene un alumno sentado (6 o más por salón)
   function salonMesas(x0, y0, x1, y1, sem, evitar = null, sinAlumno = null) {   // evitar: rectángulo del plano sin mesas · sinAlumno: [fila, columna] que ocupa un NPC
@@ -9337,7 +10264,9 @@ function montar(raiz, opciones = {}) {
         const dx = a + 0.8 + ci * 2.2;
         if (dx + 1.3 > c2) return;
         if (evitar) { const [ea, eb2, ec, ed] = RECT(...evitar); if (dx < ec && dx + 1.3 > ea && ry < ed && ry + 1.8 > eb2) return; }
-        agregar(dx + 0.65, ry + 0.4, 1.4, () => caja(dx, ry, 1.3, 0.8, 0, 0.9, "#c9a878"));
+        agregar(dx + 0.65, ry + 0.4, 1.4, () => { caja(dx, ry, 1.3, 0.8, 0, 0.9, ESTILO.activo ? ESTILO.pupitre : "#c9a878");
+          if (ESTILO.activo) { const [hx, hy] = P(dx + 0.38, ry + 0.18), q = (k * 37) % 5; c.save(); c.translate(hx, hy); c.rotate((q - 2) * 0.12); c.fillStyle = "#fbfbf7"; c.fillRect(0, 0, 18, 13); c.strokeStyle = "rgba(43,31,24,.55)"; c.lineWidth = 1; c.strokeRect(0, 0, 18, 13);
+            c.strokeStyle = "rgba(80,90,120,.5)"; for (let l = 0; l < 3; l++) { c.beginPath(); c.moveTo(3, 3.5 + l * 3); c.lineTo(15 - (l === 2 ? 5 : 0), 3.5 + l * 3); c.stroke(); } c.restore(); } });
         if (sinAlumno && sinAlumno[0] === r && sinAlumno[1] === ci) { k++; return; }
         alumnoSentado(dx + 0.65, ry + 1.3, "up", k++);
       });
@@ -9415,7 +10344,7 @@ function montar(raiz, opciones = {}) {
         [[14, 2.4], [30.5, 1.3], [43, 3.8]].forEach(([x, l]) => rectPiso(x, FYS2 + 0.15, 0.22, l, "rgba(127,29,29,.8)", null, 0));   // escurrido en la pared norte
       });
     }
-    // Cajas por todos lados (pilas, con cinta; algunas con sello de HV)
+    // Cajas por todos lados (pilas, con cinta; algunas con sello de HS)
     [[0.6, 0.6, 2, 1.8], [2.8, 0.6, 1.6, 1.6], [15, 0.6, 2, 1.6], [17.4, 0.6, 1.8, 1.6], [32, 0.6, 2.2, 1.8], [34.6, 0.6, 1.6, 1.6], [42.8, 0.6, 2, 1.6], [45.4, 0.6, 2, 1.8],
      [45.6, 3.0, 1.8, 1.6], [0.6, 14.2, 2.2, 2], [0.6, 16.8, 2, 2.4], [3.0, 17.6, 1.8, 1.6], [7, 17, 2, 1.8], [9.6, 17.8, 1.6, 1.4], [19, 16.6, 2.4, 2],
      [21.8, 17.4, 1.8, 1.6], [24.6, 16.2, 2, 2], [32, 17, 2, 1.8], [35, 16.6, 2.2, 2], [24.2, 11.6, 1.6, 1.4], [35.4, 7.6, 1.6, 1.6], [18.6, 3.4, 1.4, 1.2]]
@@ -9427,12 +10356,12 @@ function montar(raiz, opciones = {}) {
           const [a, b] = P(x, y), [a2, b2] = P(x + w, y + d);
           c.fillStyle = "rgba(214,182,120,.85)"; c.fillRect(a + (a2 - a) * 0.45, b, (a2 - a) * 0.1, b2 - b);    // cinta
           if (pila) { caja(x + w * 0.15, y + d * 0.12, w * 0.7, d * 0.62, 0, 1.5, tono(col, 1.12)); c.fillStyle = "rgba(214,182,120,.85)"; c.fillRect(a + (a2 - a) * 0.15, b + (b2 - b) * 0.38, (a2 - a) * 0.7, (b2 - b) * 0.08); }
-          if (sello) { c.fillStyle = "rgba(153,27,27,.85)"; c.font = "800 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HV", a + (a2 - a) * 0.25, b + (b2 - b) * 0.7); }
+          if (sello) { c.fillStyle = "rgba(153,27,27,.85)"; c.font = "800 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HS", a + (a2 - a) * 0.25, b + (b2 - b) * 0.7); }
         });
       });
     // Puerta del fondo: sala de los líderes (lector de tarjeta)
     agregar(29.3, FYS2 + 19.7, 1.2, () => { caja(27.9, FYS2 + 19.5, 2.8, 0.45, 0, 2.2, "#111827");
-      const [px, py] = P(29.3, FYS2 + 19.7, 0); c.fillStyle = "#b91c1c"; c.font = "900 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HV", px, py);
+      const [px, py] = P(29.3, FYS2 + 19.7, 0); c.fillStyle = "#b91c1c"; c.font = "900 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HS", px, py);
       const [lx, ly] = P(31.0, FYS2 + 19.6, 0); c.fillStyle = "#1f2937"; c.fillRect(lx - 3, ly - 6, 6, 9); c.fillStyle = tarjetaAdentro() ? "#22c55e" : "#ef4444"; c.fillRect(lx - 1.5, ly - 4.5, 3, 3); });
     // Escaleras que suben al salón de abajo a la derecha del primer piso
     escaleras(6, FYS2 + 2, 6, 4);
@@ -9450,20 +10379,33 @@ function montar(raiz, opciones = {}) {
 
     // Suelos por zona (estacionamiento, jardín, pasillos, salones, cafetería, tiendas)
     const zonas = [
-      [0, 0, 32, 12, "#7d8389", "asfalto"],                    // estacionamiento y frente de la escuela
+      [0, -8, 32, 6, "#7d8389", "asfalto"], [0, 6, 32, 12, "#cfc9bd", "concreto"],   // estacionamiento (asfalto) y plaza de enfrente (concreto)
       [9.9, 12, 27.2, 34, "#e8e1cf", "cuarzo"], [0, 12, 4.9, 34, "#e8e1cf", "cuarzo"],
-      [4.9, 12, 9.9, 16.7, "#cfe0e8", "madera"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8", "madera"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8", "madera"], [4.9, 27.4, 9.9, 34, "#f0d9b5", "cuarzo"],
+      [4.9, 12, 9.9, 16.7, "#cfe0e8", "madera"], [4.9, 16.7, 9.9, 22.5, "#cfe0e8", "madera"], [4.9, 22.5, 9.9, 27.4, "#cfe0e8", "madera"], [4.9, 27.4, 13.0, 34, "#f0d9b5", "cuarzo"],
       [27.2, 12, 32, 16.5, "#cfe0e8", "madera"], [27.2, 16.5, 32, 22, "#cfe0e8", "madera"], [27.2, 22, 32, 28.3, "#cfe0e8", "madera"], [27.2, 28.3, 32, 34, "#cfe0e8", "madera"],
       [14.0, 12, 22.9, 15.5, "#d8d2e6"], [14.4, 18, 18.5, 22.4, "#c9c7c4", "cuarzoOscuro"], [18.7, 18, 23.0, 22.4, "#f7e2b8"]
     ];
+    // estilo caricatura: salones de madera, pasillos de mosaico blanco, Loxo de cuadritos y El Cremas rosa
+    const TIPO_ZONA = { "#cfe0e8": "madera", "#e8e1cf": "mosaico", "#f0d9b5": "mosaico", "#d8d2e6": "mosaico", "#f3c9c0": "oxxo", "#c9c7c4": "oxxo", "#f7e2b8": "creamio" };
+    function pisoZona(a, b, w, d, col) {
+      const tipo = ESTILO.activo && TIPO_ZONA[col]; if (!tipo) return rectPiso(a, b, w, d, col, PAL.junta, 1);
+      const [x0, y0] = P(a, b), [x1, y1] = P(a + w, b + d);
+      c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip();
+      if (tipo === "madera") { c.fillStyle = patronMadera(c); c.fillRect(x0, y0, x1 - x0, y1 - y0); }
+      else if (tipo === "mosaico") { c.fillStyle = patronPiso(col === "#f0d9b5" ? "mosaicoCrema" : "mosaico", c); c.fillRect(x0, y0, x1 - x0, y1 - y0); }
+      else if (tipo === "oxxo") { const t = S2 * 0.4; for (let yy = 0; y0 + yy < y1; yy += t) for (let xx = 0; x0 + xx < x1; xx += t) { c.fillStyle = (Math.round(xx / t) + Math.round(yy / t)) % 2 ? "#d5d8dc" : "#eef0f2"; c.fillRect(x0 + xx, y0 + yy, t + 0.5, t + 0.5); } }
+      else if (tipo === "creamio") { c.fillStyle = "#f6c3d1"; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.fillStyle = "#fbe3b4"; c.beginPath(); c.ellipse((x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * 0.05, (x1 - x0) * 0.4, (y1 - y0) * 0.34, 0, 0, TAU); c.fill(); }
+      c.restore();
+    }
     decals.push(() => {
       rectPiso(0, FY, PW, PH, PAL.piso, PAL.junta, 1);
-      zonas.forEach(([x0, y0, x1, y1, col, tex]) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); rectPiso(a, b, c2 - a, d - b, tex ? textura(tex, col) : col, PAL.junta, 1); });
+      zonas.forEach(([x0, y0, x1, y1, col, tex]) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); if (ESTILO.activo && TIPO_ZONA[col]) pisoZona(a, b, c2 - a, d - b, col); else rectPiso(a, b, c2 - a, d - b, tex ? textura(tex, col) : col, PAL.junta, 1); });
     });
 
-    // Logotipo del OXXO pintado en el piso, junto a la puerta
+    // Logotipo del Loxo pintado en el piso, junto a la puerta
     const imgOxxo = new Image(); imgOxxo.src = new URL(cfg.logoOxxo.url, document.baseURI).href;
     decals.push(() => {
+      return;                                           // (el logo del piso ya no se dibuja)
       if (!imgOxxo.complete || !imgOxxo.naturalWidth) return;
       const L = cfg.logoOxxo, [px, py] = P(...PL(L.x, L.y)), w = L.ancho * K * S2, h = w * imgOxxo.naturalHeight / imgOxxo.naturalWidth;
       c.save(); rr(c, px - w / 2, py - h / 2, w, h, 12, "#fff"); c.clip();
@@ -9478,7 +10420,7 @@ function montar(raiz, opciones = {}) {
       [7.4, 14.9, "Salón"], [7.4, 19.5, "Salón"], [7.4, 25.0, "Salón"], [7.4, 32.4, "Cafetería"],
       [29.6, 14.2, "Salón"], [29.6, 19.2, "Salón"], [29.6, 25.2, "Salón"], [29.6, 31.2, "Salón"],
       [18.45, 13.6, "Cuarto de admisiones"], 
-      [16.45, 22.0, "OXXO"], [20.85, 22.0, "Creamio (malteadas)"], [25.0, 25.4, "Televisor grande"],
+      [16.45, 22.0, "Loxo"], [20.85, 22.0, "El Cremas (malteadas)"], [25.0, 25.4, "Televisor grande"],
       [18.5, 27.0, "Explanada con sofás y sillas"]
     ];
     decals.push(() => {
@@ -9489,30 +10431,73 @@ function montar(raiz, opciones = {}) {
 
     // Muros: perímetro, mureta del estacionamiento, fachada con salidas y puerta, columnas y salones
     muros([
-      [0, 0, 32, 0], [0, 34, 12.6, 34], [14.3, 34, 21.8, 34], [23.5, 34, 32, 34], [0, 0, 0, 34], [32, 0, 32, 34],
+      [0, -8, 32, -8], [0, 34, 13.1, 34], [14.7, 34, 21.8, 34], [23.5, 34, 32, 34], [0, -8, 0, 12], [32, -8, 32, 34],
       [0, 6, 9.2, 6], [11.0, 6, 32, 6],                        // mureta del estacionamiento con paso
       [0, 12, 10.7, 12], [13.4, 12, 17.7, 12], [19.9, 12, 23.8, 12], [26.6, 12, 32, 12],
-      [4.9, 12, 4.9, 14.2], [4.9, 15.2, 4.9, 30], [4.9, 31, 4.9, 34],
-      [9.9, 12, 9.9, 13.8], [9.9, 14.8, 9.9, 19.0], [9.9, 20.0, 9.9, 24.5], [9.9, 25.5, 9.9, 30], [9.9, 31, 9.9, 34],
+      [4.9, 12, 4.9, 13.9], [4.9, 15.5, 4.9, 29.6], [4.9, 31.6, 4.9, 34],
+      [9.9, 12, 9.9, 13.5], [9.9, 15.1, 9.9, 18.7], [9.9, 20.3, 9.9, 24.2], [9.9, 25.8, 9.9, 27.4], [9.9, 27.4, 13.0, 27.4], [13.0, 27.4, 13.0, 29.5], [13.0, 31.5, 13.0, 34],
       [4.9, 16.7, 9.9, 16.7], [4.9, 22.5, 9.9, 22.5], [4.9, 27.4, 9.9, 27.4],
       [14.0, 12, 14.0, 15.5], [22.9, 12, 22.9, 15.5], [14.0, 15.5, 22.9, 15.5],
-      [14.4, 18, 18.5, 18], [14.4, 18, 14.4, 22.4], [18.5, 18, 18.5, 22.4], [14.4, 22.4, 15.8, 22.4], [17.1, 22.4, 18.5, 22.4],
-      [18.7, 18, 23.0, 18], [18.7, 18, 18.7, 22.4], [23.0, 18, 23.0, 22.4], [18.7, 22.4, 20.2, 22.4], [21.5, 22.4, 23.0, 22.4],
-      [27.2, 12, 27.2, 13.6], [27.2, 14.6, 27.2, 18.2], [27.2, 19.2, 27.2, 24.0], [27.2, 25.0, 27.2, 30.0], [27.2, 31.0, 27.2, 34],
+      [14.4, 18, 18.5, 18], [14.4, 18, 14.4, 22.4], [18.5, 18, 18.5, 22.4], [14.4, 22.4, 15.6, 22.4], [17.3, 22.4, 18.5, 22.4],
+      [18.7, 18, 23.0, 18], [18.7, 18, 18.7, 22.4], [23.0, 18, 23.0, 22.4], [18.7, 22.4, 20.0, 22.4], [21.7, 22.4, 23.0, 22.4],
+      [27.2, 12, 27.2, 13.3], [27.2, 14.9, 27.2, 17.9], [27.2, 19.5, 27.2, 23.7], [27.2, 25.3, 27.2, 29.7], [27.2, 31.3, 27.2, 34],
       [27.2, 16.5, 32, 16.5], [27.2, 22.0, 32, 22.0], [27.2, 28.3, 32, 28.3]
     ]);
+    // Puertas y números de los salones del primer piso
+    { const pt = (xw, ya, yb, lado, num, o) => { const [wx, wa] = PL(xw, ya), [, wb] = PL(xw, yb); puertaSalon(wx, wa, wb, lado, num, o); };
+      pt(9.9, 13.5, 15.1, -1, "101"); pt(9.9, 18.7, 20.3, -1, "102"); pt(9.9, 24.2, 25.8, -1, "103");
+      pt(4.9, 13.9, 15.5, 1, null);
+      pt(27.2, 13.3, 14.9, 1, "104"); pt(27.2, 17.9, 19.5, 1, "105"); pt(27.2, 23.7, 25.3, 1, "Diseñers", { titulo: "SALÓN DE", ancho: 78 }); pt(27.2, 29.7, 31.3, 1, "107");
+      pt(13.0, 29.5, 31.5, -1, null, { vidrio: true }); pt(4.9, 29.6, 31.6, 1, null, { vidrio: true });
+      const ph = (y, xa, xb, col, ic) => { const [wa, wy] = PL(xa, y), [wb] = PL(xb, y); puertaH(wy, wa, wb, -1, col, { icono: ic }); };
+      ph(22.4, 15.6, 17.3, "#dc2626", "🛒"); ph(22.4, 20.0, 21.7, "#ec4899", "🥤"); }
+    // Balcón: barandal en la orilla (antes era pared)
+    { const [bx, b0] = PL(0, 12), [, b1] = PL(0, 34); solidos.push([bx - 0.25, b0, bx + 0.12, b1]); barandal(bx + 0.06, b0, bx + 0.06, b1);
+      decals.push(() => { const [a, y0] = P(bx - 3, b0), [a2, y1] = P(bx, b1); const g = c.createLinearGradient(a, 0, a2, 0); g.addColorStop(0, "rgba(125,180,220,0)"); g.addColorStop(1, "rgba(125,180,220,.35)"); c.fillStyle = g; c.fillRect(a, y0, a2 - a, y1 - y0); }); }
     // Paso de cebra y letrero hacia la calle (arriba del estacionamiento)
     decals.push(() => {
-      for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, 0.15), [c2, d] = PL(12.3 + i, 0.75); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
+      for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, -7.85), [c2, d] = PL(12.3 + i, -7.25); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
       const [lx, ly] = PL(16, 1.35); const [px2, py2] = P(lx, ly, 0);
       void px2; void py2;
     });
 
-    // Árboles (macetones sólidos)
-    [[2.9, 7.1, 8.6, 9.7], [11.3, 7.8, 21.7, 9.6], [23.8, 7.3, 30.7, 9.9]].forEach(p => {
+    // Rayas de los cajones, topes, flechas y guarnición amarilla del estacionamiento
+    decals.push(() => {
+      const raya = (x0, y0, x1, y1, col) => { const [a, b] = P(...PL(x0, y0)), [c2, d] = P(...PL(x1, y1)); c.fillStyle = col; c.fillRect(a, b, c2 - a, d - b); };
+      for (let i = 0; i < 20; i++) { const xi = 0.8 + i * 1.6; if (xi > 31.5) break;                       // filas nuevas: arriba y en medio (espalda con espalda con la de siempre)
+        if (xi < 10.5 || xi > 21.3) raya(xi - 0.03, -7.7, xi + 0.03, -5.2, "rgba(245,245,240,.9)");
+        raya(xi - 0.03, -2.7, xi + 0.03, 2.9, "rgba(245,245,240,.9)"); }
+      raya(0.8, -5.25, 10.4, -5.19, "rgba(245,245,240,.9)"); raya(21.6, -5.25, 31.2, -5.19, "rgba(245,245,240,.9)"); raya(0.8, -2.73, 31.2, -2.67, "rgba(245,245,240,.9)");
+      raya(0.8, 0.02, 31.2, 0.08, "#e0b324");                                                                   // línea amarilla entre las dos filas
+      raya(11.0, -7.95, 21.0, -7.2, "rgba(214,207,195,1)");                                                    // banqueta junto al paso de cebra
+      [[0.8, 5], [23.1, 6]].forEach(([x, n]) => { for (let i = 0; i < n; i++) { const xi = x + i * 1.6; raya(xi - 0.03, 0.3, xi + 0.03, 2.9, "rgba(245,245,240,.9)");
+        if (i < n - 1) { raya(xi + 0.45, 0.32, xi + 1.15, 0.45, "#e0b324"); } } raya(x - 0.03, 2.86, x + (n - 1) * 1.6 + 0.03, 2.92, "rgba(245,245,240,.9)"); });
+      c.fillStyle = "rgba(245,245,240,.85)";                                         // flechas del carril
+      [[5, 1, 4.2], [14, 1, 4.2], [27, -1, 4.2], [6, -1, -4.0], [16, -1, -4.0], [26, 1, -4.0]].forEach(([px, dir, fy]) => { const [x, y] = P(...PL(px, fy)); c.beginPath();
+        c.moveTo(x + dir * 30, y); c.lineTo(x + dir * 12, y - 12); c.lineTo(x + dir * 12, y - 5); c.lineTo(x - dir * 22, y - 5); c.lineTo(x - dir * 22, y + 5); c.lineTo(x + dir * 12, y + 5); c.lineTo(x + dir * 12, y + 12); c.closePath(); c.fill(); });
+      raya(0, 5.86, 9.2, 6, "#e8b923"); raya(11.0, 5.86, 32, 6, "#e8b923");            // guarnición amarilla junto a la mureta
+      for (let x = 0.3; x < 32; x += 0.9) if (x < 9 || x > 11.2) raya(x, 5.86, x + 0.45, 6, "#2b2b2b");
+      raya(0, 11.45, 32, 12, "rgba(120,105,85,.18)");                                    // sombrita junto a la fachada
+    });
+    // Árboles: jardineras con pasto, orilla de concreto, arbustos y flores
+    [[2.9, 7.1, 8.6, 9.7], [11.3, 7.8, 21.7, 9.6], [23.8, 7.3, 30.7, 9.9]].forEach((p, n) => {
       const [x0, y0, x1, y1] = RECT(...p);
       solidos.push([x0, y0, x1, y1]);
-      agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.6, () => caja(x0, y0, x1 - x0, y1 - y0, 0, 1.4, "#3f8f4f"));
+      const rnd = rngTex(31 + n * 7), arbustos = [], flores = [];
+      for (let x = x0 + 0.9; x < x1 - 0.6; x += 1.5 + rnd() * 0.8) arbustos.push([x, y0 + 0.8 + rnd() * (y1 - y0 - 1.6), 0.55 + rnd() * 0.35]);
+      for (let k = 0; k < (x1 - x0) * 3; k++) flores.push([x0 + 0.3 + rnd() * (x1 - x0 - 0.6), y0 + 0.3 + rnd() * (y1 - y0 - 0.6), ["#f472b6", "#facc15", "#fff", "#f87171"][k % 4]]);
+      agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.6, () => {
+        caja(x0, y0, x1 - x0, y1 - y0, 0, 0.5, "#b8b0a2");                                  // orilla
+        const [a, b] = P(x0 + 0.22, y0 + 0.22), [a2, b2] = P(x1 - 0.22, y1 - 0.22);
+        c.fillStyle = patronPiso("pasto", c); c.fillRect(a, b, a2 - a, b2 - b);
+        c.strokeStyle = "rgba(40,60,30,.5)"; c.lineWidth = 1.5; c.strokeRect(a, b, a2 - a, b2 - b);
+        flores.forEach(([x, y, col]) => { const [px, py] = P(x, y); c.fillStyle = col; c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill(); c.fillStyle = "#facc15"; c.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); });
+        arbustos.forEach(([x, y, r]) => { const [px, py] = P(x, y), R = r * S2;
+          c.fillStyle = "rgba(30,50,20,.25)"; c.beginPath(); c.arc(px + 4, py + 6, R, 0, TAU); c.fill();
+          [[0, 0, 1, "#2f7d3b"], [-0.35, -0.2, 0.62, "#3f9a49"], [0.3, -0.3, 0.55, "#4fae55"], [-0.05, -0.45, 0.45, "#6cc46a"]].forEach(([dx, dy, k, col]) => {
+            c.fillStyle = col; c.beginPath(); c.arc(px + dx * R, py + dy * R, R * k, 0, TAU); c.fill(); });
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke(); });
+      });
     });
     // Silla de guardado (banca), junto a la mureta del estacionamiento
     const sg = PL(14.8, 6.3);
@@ -9546,17 +10531,61 @@ function montar(raiz, opciones = {}) {
     salonMesas(27.2, 22, 32, 28.3, 600, [29.6, 25.6, 32.0, 28.3]);   // esquina libre: escritorio de Chin-Chin
     salonMesas(27.2, 28.3, 32, 34, 620, [28.8, 31.6, 32.0, 34.0]);
 
-    // Cafetería: cuatro mesas con cuatro alumnos cada una
-    [[6.4, 29.0], [8.4, 29.0], [6.4, 32.0], [8.4, 32.0]].map(([x, y]) => PL(x, y)).forEach(([x, y], i) => {
-      mesaRedonda("p1-cafe-" + i, x, y, 0.9, "#2f7d57");
-      asientosDe["p1-cafe-" + i].forEach(([sx, sy, l], j) => { if (i === 3 && l === "S") return;   // la ocupa el Viltrumita (cuando aparece)
-        alumnoSentado(sx, sy, l === "N" ? "down" : "up", 700 + i * 10 + j); });
-    });
+    // Cafetería: cocina con barra de comida, menú, la señora que sirve, seis mesas y una mesa alta
+    { const C = { x0: 4.9, y0: 27.4, x1: 13.0, y1: 34 };
+      const coc = RECT(4.95, 27.45, 11.3, 28.45), barra = RECT(5.1, 28.45, 11.3, 29.05);
+      solidos.push([coc[0], coc[1], coc[2], barra[3]]);
+      decals.push(() => {                                                    // piso de la cocina (cuadritos rojos)
+        const [a, b] = P(coc[0], coc[1]), [a2, b2] = P(coc[2], coc[3]), t = 12;
+        for (let y = b; y < b2; y += t) for (let x = a; x < a2; x += t) { c.fillStyle = (Math.round((x - a) / t) + Math.round((y - b) / t)) % 2 ? "#b91c1c" : "#fef2f2"; c.fillRect(x, y, t + 0.5, t + 0.5); }
+      });
+      agregar((coc[0] + coc[2]) / 2, coc[1] + 0.3, 1.2, () => {                // estufa, refri y menú en la pared
+        const [a, b] = P(coc[0], coc[1]);
+        rr(c, a + 8, b + 4, 60, 26, 3, "#4b5563"); [[22, 12], [50, 12], [22, 24], [50, 24]].forEach(([dx, dy]) => { c.strokeStyle = "#111"; c.lineWidth = 2; c.beginPath(); c.arc(a + dx, b + dy - 4, 5, 0, TAU); c.stroke(); });
+        const t = performance.now() / 1000; c.fillStyle = "#57534e"; c.beginPath(); c.ellipse(a + 22, b + 8, 9, 6, 0, 0, TAU); c.fill();
+        for (let k = 0; k < 3; k++) { const f = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(255,255,255,${0.5 * (1 - f)})`; c.beginPath(); c.arc(a + 22 + Math.sin(t * 2 + k) * 3, b + 4 - f * 22, 3 + f * 5, 0, TAU); c.fill(); }
+        rr(c, a + 78, b + 2, 26, 34, 3, "#e5e7eb"); c.fillStyle = "#9ca3af"; c.fillRect(a + 80, b + 14, 22, 1.5); c.fillRect(a + 99, b + 6, 2, 6);
+        const mx = (P(coc[0], 0)[0] + P(coc[2], 0)[0]) / 2 + 95; rr(c, mx - 70, b - 6, 140, 34, 4, "#1f2d24"); c.strokeStyle = "#a16207"; c.lineWidth = 3; c.strokeRect(mx - 70, b - 6, 140, 34);
+        c.fillStyle = "#fef9c3"; c.font = "800 9px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("MENÚ DEL DÍA", mx, b + 2);
+        c.font = "600 7.5px system-ui"; c.fillStyle = "#fff"; c.fillText("Chilaquiles $45 · Torta $40 · Café $15", mx, b + 13); c.fillText("Enchiladas $50 · Agua fresca $12", mx, b + 22);
+      });
+      agregar((barra[0] + barra[2]) / 2, barra[1] + 0.2, 1.3, () => {          // barra con charolas de comida y vidrio
+        caja(barra[0], barra[1], barra[2] - barra[0], barra[3] - barra[1], 0, 1.0, "#a8a29e");
+        const [a, b] = P(barra[0], barra[1]), [a2, b2] = P(barra[2], barra[3]), comidas = ["🌮", "🥘", "🍝", "🥗", "🍗", "🌯", "🍰"];
+        const n = comidas.length, paso = (a2 - a - 70) / n;
+        for (let k = 0; k < n; k++) { const x = a + 12 + k * paso; rr(c, x, b + 5, paso - 6, b2 - b - 12, 3, "#e7e5e4"); c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(comidas[k], x + (paso - 6) / 2, b + (b2 - b) / 2 - 1); }
+        c.fillStyle = "rgba(186,230,253,.45)"; c.fillRect(a + 8, b2 - 7, a2 - a - 70, 4);
+        rr(c, a2 - 50, b + 4, 40, b2 - b - 10, 4, "#1f2937"); c.fillStyle = "#22c55e"; c.fillRect(a2 - 44, b + 8, 28, 8); c.fillStyle = "#facc15"; c.font = "700 7px system-ui"; c.fillText("CAJA", a2 - 30, b2 - 12);
+        for (let k = 0; k < 4; k++) rr(c, a + 14 + k * 26, b2 + 2, 22, 5, 2, "#a16207");   // charolas
+      });
+      const [dx, dy] = PL(8.2, 27.9);
+      const NPC_CAFE = npcHablante({ id: "npc-cafeteria", nombre: "Doña Chuy", x: dx, y: dy,
+        apariencia: { nombre: "Doña Chuy", piel: PIEL[3], pelo: PELO[6], peinado: "cola", ropa: "#f5f5f4", pantalon: "#7f1d1d", accesorio: "ninguno" },
+        paginas: () => [["¡Pásele, mijo! ¿Qué le sirvo?", "Hay chilaquiles, tortas, enchiladas y café de olla."],
+                        ["Hoy los chilaquiles están bien buenos, ¿eh?", "Nomás no le digas a la de El Cremas que mi café es mejor."],
+                        ["¿Otra vez tú? Ya ni estudias, nomás vienes a comer.", "Ándale, te pongo extra crema."]][Math.floor(Date.now() / 60000) % 3] });
+      NPC_CAFE.ancla = [dx, barra[3] + 0.9]; NPC_CAFE.zona = [dx - 3, barra[1] - 0.5, dx + 3, barra[3] + 2.2];
+      [[6.2, 30.0], [10.6, 30.0], [6.2, 32.0], [8.4, 32.0], [8.4, 30.0], [10.6, 32.0]].map(([x, y]) => PL(x, y)).forEach(([x, y], i) => {
+        mesaRedonda("p1-cafe-" + i, x, y, 0.9, "#2f7d57");
+        asientosDe["p1-cafe-" + i].forEach(([sx, sy, l], j) => { if (i === 3 && l === "S") return;   // la ocupa el Viltrumita (cuando aparece)
+          if ((i + j) % 4 === 3) return;                                                           // algunos lugares libres
+          alumnoSentado(sx, sy, l === "N" ? "down" : "up", 700 + i * 10 + j); });
+      });
+      { const [hx, hy] = PL(12.05, 32.75); mesaAlta("p1-cafe-alta", hx, hy, "#b91c1c"); }
+      // letrero grande de la cafetería, del lado del pasillo
+      { const [lx, ly] = PL(13.0, 28.6); agregar(lx + 0.1, ly, 3, () => { const w = 128, h = 38, [pw, py] = P(lx, ly), px = pw + w / 2 + 10;
+          c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(px - w / 2 + 4, py - h / 2 + 5, w, h);
+          rr(c, px - w / 2, py - h / 2, w, h, 9, "#5b3416"); rr(c, px - w / 2 + 3, py - h / 2 + 3, w - 6, h - 6, 7, "#92400e");
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(px - w / 2, py - h / 2, w, h);
+          c.font = "18px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("☕", px - w / 2 + 18, py + 1);
+          c.fillStyle = "#fef3c7"; c.font = "900 13px system-ui"; c.fillText("CAFETERÍA", px + 12, py - 4); c.font = "700 7px system-ui"; c.fillStyle = "#fde68a"; c.fillText("comida · café · antojitos", px + 12, py + 9); }); }
+      void C;
+    }
 
     // Tele gigante entre los dos sofás (pasa los videos de cfg.videosTele)
     { const T = TELE_GIGANTE;
-      solidos.push([T.x - 1.0, T.y - 0.35, T.x + 1.0, T.y + 0.35]);
-      agregar(T.x, T.y, 3.8, () => {
+      { const r = [T.x - 1.0, T.y - 0.35, T.x + 1.0, T.y + 0.35]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+      agregar(T.x, T.y, 3.8, () => { if (EXPLANADA_OCUPADA) return;   // (en el tianguis / la kermés de Hora Simen quitan la tele)
         rectMundo(T.x - 1.0, T.y - 0.35, T.x + 1.0, T.y + 0.35, "#27272a", "#09090b");            // base
         const [bx, by] = P(T.x, T.y, 0.4), W2 = 280, H2 = 158, marco = 9;
         rr(c, bx - 5, by - 24, 10, 24, 2, "#18181b");                                             // poste
@@ -9573,11 +10602,44 @@ function montar(raiz, opciones = {}) {
     }
     // Explanada: sofás y mesas redondas repartidas por toda la zona central
     const sx1 = PL(14.6, 23.7), sx2 = PL(19.2, 23.7);
-    sofa("p1-sofa-a", sx1[0], sx1[1], 3.0 * K, "#5b6e8a");
-    sofa("p1-sofa-b", sx2[0], sx2[1], 3.0 * K, "#8a5b6e");
+    void sx1; void sx2;                                   // (los sofás ya no están: ahora hay mesas de ping pong)
+    // Dos mesas de ping pong (verticales) a los lados de la tele, con dos alumnos peloteando en cada una
+    [[15.3, 24.6, 3101], [21.0, 24.6, 3202]].forEach(([mx, my, sem]) => {
+      const [cx, cy] = PL(mx, my), W2 = 1.6, D2 = 3.0, x0 = cx - W2 / 2, y0 = cy - D2 / 2;
+      { const r = [x0, y0, x0 + W2, y0 + D2]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+      const jA = avatarAleatorio(sem), jB = avatarAleatorio(sem + 7), fase = sem % 5;
+      agregar(cx, cy, 1.1, () => { if (EXPLANADA_OCUPADA) return;
+        const [a, b] = P(x0, y0), [a2, b2] = P(x0 + W2, y0 + D2), w = a2 - a, h = b2 - b;
+        c.fillStyle = "rgba(0,0,0,.22)"; c.fillRect(a + 6, b + 8, w, h);
+        c.fillStyle = "#374151"; [[0.1, 0.08], [0.9, 0.08], [0.1, 0.92], [0.9, 0.92]].forEach(([u, v]) => c.fillRect(a + u * w - 3, b + v * h - 3, 6, 10));   // patas
+        rr(c, a, b, w, h, 4, "#1d6fb8"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(a, b, w, h);
+        c.strokeStyle = "#f8fafc"; c.lineWidth = 2.5; c.strokeRect(a + 3, b + 3, w - 6, h - 6); c.lineWidth = 1.5; c.beginPath(); c.moveTo(a + w / 2, b + 3); c.lineTo(a + w / 2, b2 - 3); c.stroke();
+        c.fillStyle = "rgba(255,255,255,.12)"; c.fillRect(a + 4, b + 4, w * 0.25, h - 8);
+        c.fillStyle = "#e5e7eb"; c.fillRect(a - 6, b + h / 2 - 2, w + 12, 4);                                            // red
+        c.strokeStyle = "rgba(30,41,59,.55)"; c.lineWidth = 1; for (let xx = a - 4; xx < a2 + 6; xx += 4) { c.beginPath(); c.moveTo(xx, b + h / 2 - 2); c.lineTo(xx, b + h / 2 + 2); c.stroke(); }
+        c.fillStyle = "#111827"; c.fillRect(a - 8, b + h / 2 - 3, 3, 6); c.fillRect(a2 + 5, b + h / 2 - 3, 3, 6);
+      });
+      // los jugadores (arriba y abajo) y la pelotita que va y viene
+      [[cx, y0 - 0.5, "down", jA, 0], [cx, y0 + D2 + 0.45, "up", jB, 1]].forEach(([px0, py0, dir, ap, lado]) => {
+        { const r = [px0 - 0.25, py0 - 0.25, px0 + 0.25, py0 + 0.25]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+        agregar(px0, py0, 1.8, () => { if (esNoche() || EXPLANADA_OCUPADA) return;
+          const t = performance.now() / 1000 + fase, ciclo = (t * 0.9) % 2, pega = lado === 0 ? ciclo < 0.12 || ciclo > 1.88 : Math.abs(ciclo - 1) < 0.12;
+          const [qx, qy] = P(px0 + Math.sin(t * 3 + lado) * 0.2, py0); dibujarAvatar(c, ap, { x: qx, y: qy, dir, mov: pega, paso: t * 20 });
+          const sx = qx + 13, sy = qy - 26 + (lado ? -4 : 4) - (pega ? 3 : 0);                               // raqueta
+          c.fillStyle = "#b91c1c"; c.beginPath(); c.ellipse(sx, sy, 6, 7, 0, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.2; c.stroke(); c.fillStyle = "#92400e"; c.fillRect(sx - 1.5, sy + 6, 3, 6); });
+      });
+      agregar(cx, cy + 0.01, 2.0, () => { if (esNoche() || EXPLANADA_OCUPADA) return;
+        const t = performance.now() / 1000 + fase, ciclo = (t * 0.9) % 2, q = ciclo < 1 ? ciclo : 2 - ciclo;   // 0 → 1 → 0
+        const byW = y0 - 0.2 + q * (D2 + 0.4), [bx, by] = P(cx + Math.sin(t * 1.3) * 0.35, byW), alto = Math.abs(Math.sin(q * Math.PI * 2)) * 22 + 8;
+        c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(bx, by, 3.5, 1.8, 0, 0, TAU); c.fill();
+        c.fillStyle = "#fff7ed"; c.beginPath(); c.arc(bx, by - alto, 3.6, 0, TAU); c.fill(); c.strokeStyle = "#f97316"; c.lineWidth = 1; c.stroke(); });
+    });
+
     [[11.3, 14.5], [11.3, 17.5], [11.3, 20.5], [11.3, 23.5], [11.3, 26.5], [11.3, 29.5], [11.3, 32.3],
      [24.0, 14.5], [24.0, 17.5], [24.0, 20.5], [24.0, 23.5], [24.0, 26.5], [24.0, 29.5], [24.0, 32.3],
      [16.5, 25.2], [19.8, 25.2]].forEach(([x, y], i) => {
+      if (x === 11.3 && y > 28) return;                        // ahí ya es la cafetería
+      if (y === 25.2 && (x === 16.5 || x === 19.8)) return;     // ahí ahora van las mesas de ping pong
       const [mx, my] = PL(x, y);
       mesaRedonda("p1-mesa-" + i, mx, my, 0.9, "#2f7d57");
     });
@@ -9592,7 +10654,7 @@ function montar(raiz, opciones = {}) {
     escaleras(ebA[0], ebA[1], ebA[2] - ebA[0], ebA[3] - ebA[1], { cartel: "Segundo piso", flecha: "▲" });
     escaleras(ebB[0], ebB[1], ebB[2] - ebB[0], ebB[3] - ebB[1], { cartel: "Planta baja", baja: "norte" });
 
-    // Escaleras chicas en el salón de abajo a la derecha que bajan a Mensajería Hora Vive
+    // Escaleras chicas en el salón de abajo a la derecha que bajan a Mensajería Hora Simen
     const emsg = RECT(29.3, 32.85, 31.85, 33.9);
     escaleras(emsg[0], emsg[1], emsg[2] - emsg[0], emsg[3] - emsg[1], { cartel: "Mensajería" });
 
@@ -9602,11 +10664,35 @@ function montar(raiz, opciones = {}) {
       solidos.push([a, b, c2, d]);
       agregar((a + c2) / 2, (b + d) / 2, h, () => caja(a, b, c2 - a, d - b, 0, h, col));
     };
-    mueble(15.0, 18.9, 17.9, 19.4, 1.0, "#d8a31a");     // mostrador del OXXO
-    mueble(14.5, 19.9, 14.9, 22.0, 1.6, "#c0392b");     // estantes del OXXO
+    if (ESTILO.activo) {                                 // Loxo estilo caricatura: estantes con productos, mostrador con caja registradora y letrero
+      const estante = (x0, y0, x1, y1) => { const [a, b, c2, d] = RECT(x0, y0, x1, y1); solidos.push([a, b, c2, d]);
+        agregar((a + c2) / 2, (b + d) / 2, 1.6, () => { caja(a, b, c2 - a, d - b, 0, 1.6, "#c0392b");
+          const cols = ["#22c55e", "#facc15", "#3b82f6", "#f97316", "#ec4899", "#a3e635"];
+          for (let yy = b + 0.25, n = 0; yy < d - 0.15; yy += 0.34) for (let xx = a + 0.14; xx < c2 - 0.12; xx += 0.27, n++) { const [px, py] = P(xx, yy); c.fillStyle = cols[(n * 7 + Math.floor(yy * 3)) % cols.length]; c.fillRect(px - 4, py - 4, 8, 8); c.strokeStyle = ESTILO.linea; c.lineWidth = 1; c.strokeRect(px - 4, py - 4, 8, 8); } }); };
+      mueble(15.0, 19.6, 17.9, 20.1, 1.0, "#e4e1da");   // mostrador (más abajo: así se ve el letrero arriba de la cajera)
+      { const [rx, ry] = PL(17.3, 19.65); agregar(rx, ry + 0.1, 1.3, () => { caja(rx - 0.32, ry - 0.22, 0.64, 0.44, 1.0, 0.25, "#3f4448"); caja(rx - 0.2, ry - 0.12, 0.4, 0.18, 1.25, 0.05, "#7dd3fc"); }); }   // caja registradora
+      estante(14.5, 19.9, 14.9, 22.0); estante(18.0, 19.9, 18.4, 22.0);
+      { const [a, b] = PL(14.4, 18), [a2] = PL(18.5, 18); agregar((a + a2) / 2, b - 0.2, 3.2, () => {   // franja roja con el letrero
+          const [x0, y0] = P(a, b), [x1] = P(a2, b), hb = 0.9 * S2;
+          c.fillStyle = "#d62828"; c.fillRect(x0, y0 - hb, x1 - x0, hb); c.fillStyle = "#f6c90e"; c.fillRect(x0, y0 - hb * 0.18, x1 - x0, hb * 0.18);
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(x0, y0 - hb, x1 - x0, hb);
+          const lw = Math.min((x1 - x0) * 0.55, 140), lh = hb * 1.25, lx = (x0 + x1) / 2 - lw / 2, ly = y0 - hb / 2 - lh / 2;
+          rr(c, lx, ly, lw, lh, 6, "#f6c90e"); rr(c, lx + 4, ly + 4, lw - 8, lh - 8, 4, "#d62828"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(lx, ly, lw, lh, 6) : c.rect(lx, ly, lw, lh); c.stroke();
+          c.font = `900 ${Math.round(lh * 0.62)}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText("Loxo", (x0 + x1) / 2, ly + lh / 2 + 1); }); }
+      { const [a, b] = PL(18.6, 18), [a2] = PL(23.0, 18); agregar((a + a2) / 2, b - 0.2, 3.2, () => {   // franja rosa con el letrero de El Cremas
+          const [x0, y0] = P(a, b), [x1] = P(a2, b), hb = 0.9 * S2;
+          c.fillStyle = "#e7a6c0"; c.fillRect(x0, y0 - hb, x1 - x0, hb); c.fillStyle = "#7c4a2d"; c.fillRect(x0, y0 - hb * 0.18, x1 - x0, hb * 0.18);
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(x0, y0 - hb, x1 - x0, hb);
+          const lw = Math.min((x1 - x0) * 0.62, 170), lh = hb * 1.25, lx = (x0 + x1) / 2 - lw / 2, ly = y0 - hb / 2 - lh / 2;
+          rr(c, lx, ly, lw, lh, 10, "#7c4a2d"); rr(c, lx + 4, ly + 4, lw - 8, lh - 8, 8, "#fbe3b4"); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(lx, ly, lw, lh);
+          c.font = `900 ${Math.round(lh * 0.5)}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#be185d"; c.fillText("🥤 El Cremas", (x0 + x1) / 2, ly + lh / 2 + 1); }); }
+    } else {
+    mueble(15.0, 18.9, 17.9, 19.4, 1.0, "#d8a31a");     // mostrador del Loxo
+    mueble(14.5, 19.9, 14.9, 22.0, 1.6, "#c0392b");     // estantes del Loxo
     mueble(18.0, 19.9, 18.4, 22.0, 1.6, "#c0392b");
-    mueble(19.3, 18.9, 22.4, 19.4, 1.0, "#e7a6c0");     // mostrador del Creamio
-    mueble(18.8, 19.9, 19.2, 21.4, 1.4, "#f3d9a4");     // vitrinas del Creamio
+    }
+    mueble(19.3, 19.6, 22.4, 20.1, 1.0, "#e7a6c0");     // mostrador de El Cremas
+    mueble(18.8, 19.9, 19.2, 21.4, 1.4, "#f3d9a4");     // vitrinas de El Cremas
     mueble(22.5, 19.9, 22.9, 21.4, 1.4, "#f3d9a4");
     npcsDelMundo().forEach(n => {
       if (!n.visible) solidos.push([n.x - 0.3, n.y - 0.3, n.x + 0.3, n.y + 0.3]);
@@ -9648,6 +10734,7 @@ function montar(raiz, opciones = {}) {
     construirSalaLideres();
     construirArenaMario();
     construirArenaHV();
+    construirSalonBaile();
     construirPisoAlto(PISO2, 2, true);
     construirPisoAlto(PISO3, 3, false);
     construirBarberia();
@@ -9669,32 +10756,116 @@ function montar(raiz, opciones = {}) {
     }
   }
   /* ----- Baños: dos bloques al sur del primer piso, cada uno con su puerta, lavabos y cubículos ----- */
+  // Puerta abatible de salón (pared vertical en xw, hueco de ya a yb). lado: +1 si el salón está a la derecha, -1 a la izquierda.
+  // Se abre sola cuando te acercas. num: letrero con el número del salón del lado del pasillo (opcional).
+  function puertaSalon(xw, ya, yb, lado, num, o = {}) {
+    const L = yb - ya, cyM = (ya + yb) / 2, col = o.col || "#9a5b2e", vidrio = !!o.vidrio;
+    let ab = 0, lad = lado;
+    agregar(xw, cyM, 2.4, () => {
+      const cerca = Math.hypot(jug.x - xw, jug.y - cyM) < Math.max(2.3, L * 0.9 + 0.8);
+      if (cerca && ab < 0.08) lad = jug.x < xw ? 1 : -1;                                // se abre hacia el lado contrario de donde vienes
+      ab += ((cerca ? 1 : 0) - ab) * 0.14;
+      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xw, ya), ex = px + lad * Math.sin(an) * L * S2, ey = py + Math.cos(an) * L * S2;
+      c.save(); c.lineCap = "round";
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 10; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = vidrio ? "#bfe3f5" : col; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      if (vidrio) { c.strokeStyle = "#94a3b8"; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke(); }
+      else { c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - 1.5, py); c.lineTo(ex - 1.5, ey); c.stroke(); }
+      const mx = px + (ex - px) * 0.84, my = py + (ey - py) * 0.84;                    // manija
+      c.fillStyle = "#facc15"; c.beginPath(); c.arc(mx, my, 3, 0, TAU); c.fill(); c.strokeStyle = "#713f12"; c.lineWidth = 1; c.stroke();
+      c.fillStyle = "#3f3f46"; c.beginPath(); c.arc(px, py, 3.6, 0, TAU); c.fill();    // bisagra
+      c.restore();
+      if (num) {                                                                        // placa con el número, del lado del pasillo
+        const w = o.ancho || 50, h = 26, [pxw, ny] = P(xw, ya - 0.55), nx = pxw - lado * (w / 2 + 9);   // del lado del pasillo, sin tocar la pared
+        c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(nx - w / 2 + 2, ny - h / 2 + 3, w, h);
+        rr(c, nx - w / 2, ny - h / 2, w, h, 6, o.placa || "#1e3a5f");
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.strokeRect(nx - w / 2, ny - h / 2, w, h);
+        c.fillStyle = "rgba(255,255,255,.75)"; c.font = "800 6.5px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.titulo || "SALÓN", nx, ny - 6.5);
+        c.fillStyle = "#fff"; c.font = "900 13px system-ui"; c.fillText(num, nx, ny + 4.5);
+      }
+    });
+  }
+  // Barandal (pasamanos de metal + vidrio) a lo largo de un segmento horizontal o vertical (coordenadas del mundo)
+  function barandal(x0, y0, x1, y1) {
+    const horiz = Math.abs(x1 - x0) >= Math.abs(y1 - y0), lar = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(lar / 1.6));
+    for (let k = 0; k < n; k++) {                    // por tramos: así se ordena bien con lo que pasa enfrente
+      const a = k / n, b = (k + 1) / n, sx0 = x0 + (x1 - x0) * a, sy0 = y0 + (y1 - y0) * a, sx1 = x0 + (x1 - x0) * b, sy1 = y0 + (y1 - y0) * b;
+      agregar((sx0 + sx1) / 2, (sy0 + sy1) / 2, 1.1, () => {
+        const [p0x, p0y] = P(sx0, sy0), [p1x, p1y] = P(sx1, sy1);
+        c.save();
+        c.fillStyle = "rgba(186,230,253,.38)";                                         // vidrio
+        if (horiz) c.fillRect(p0x, p0y - 4, p1x - p0x, 8); else c.fillRect(p0x - 4, p0y, 8, p1y - p0y);
+        c.lineCap = "round"; c.strokeStyle = "#1f2937"; c.lineWidth = 5; c.beginPath(); c.moveTo(p0x, p0y); c.lineTo(p1x, p1y); c.stroke();
+        c.strokeStyle = "#cbd5e1"; c.lineWidth = 3; c.beginPath(); c.moveTo(p0x, p0y); c.lineTo(p1x, p1y); c.stroke();
+        c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 1; c.beginPath(); c.moveTo(p0x - (horiz ? 0 : 1), p0y - (horiz ? 1 : 0)); c.lineTo(p1x - (horiz ? 0 : 1), p1y - (horiz ? 1 : 0)); c.stroke();
+        [[p0x, p0y], [p1x, p1y]].forEach(([x, y]) => { c.fillStyle = "#374151"; c.beginPath(); c.arc(x, y, 3.4, 0, TAU); c.fill(); c.fillStyle = "#e5e7eb"; c.beginPath(); c.arc(x - 0.8, y - 0.8, 1.3, 0, TAU); c.fill(); });
+        c.restore();
+      });
+    }
+  }
+  // Puerta en una pared horizontal (y), hueco de xa a xb; lado: +1 abre hacia abajo (y crece), -1 hacia arriba. Se abre sola al acercarte.
+  function puertaH(y, xa, xb, lado, col, o = {}) {
+    const L = xb - xa, cxM = (xa + xb) / 2;
+    let ab = 0, lad = lado;
+    agregar(cxM, y + 0.05, 2.4, () => {
+      const cerca = Math.hypot(jug.x - cxM, jug.y - y) < Math.max(2.3, L * 0.9 + 0.8);
+      if (cerca && ab < 0.08) lad = jug.y < y ? 1 : -1;                                 // se abre hacia el lado contrario de donde vienes
+      ab += ((cerca ? 1 : 0) - ab) * 0.14;
+      const an = ab * Math.PI / 2 * 0.94, [px, py] = P(xa, y), ex = px + Math.cos(an) * L * S2, ey = py + lad * Math.sin(an) * L * S2;
+      c.save(); c.lineCap = "round";
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 10; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = col; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, py - 1.5); c.lineTo(ex, ey - 1.5); c.stroke();
+      const mx = px + (ex - px) * 0.84, my = py + (ey - py) * 0.84;
+      c.fillStyle = "#e5e7eb"; c.beginPath(); c.arc(mx, my, 3, 0, TAU); c.fill(); c.strokeStyle = "#374151"; c.lineWidth = 1; c.stroke();
+      c.fillStyle = "#3f3f46"; c.beginPath(); c.arc(px, py, 3.6, 0, TAU); c.fill();
+      if (o.icono) { const qx = px + (ex - px) * 0.45, qy = py + (ey - py) * 0.45; c.fillStyle = "#fff"; c.beginPath(); c.arc(qx, qy, 5.5, 0, TAU); c.fill(); c.font = "8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.icono, qx, qy + 0.5); }
+      c.restore();
+    });
+  }
+  // Inodoro dibujado en código (blanco, sin contornos negros): tanque contra la pared de abajo y la taza viendo hacia la puerta
+  function dibujarInodoro(x0, y0, x1, y1) {
+    const [a, b] = P(x0, y0), [a2, b2] = P(x1, y1), w = a2 - a, h = b2 - b, cx = (a + a2) / 2, ln = "#94a3b8";
+    c.save(); c.lineWidth = 1.4; c.strokeStyle = ln;
+    c.fillStyle = "rgba(30,41,59,.15)"; c.beginPath(); c.ellipse(cx + 3, b + h * 0.62, w * 0.52, h * 0.5, 0, 0, TAU); c.fill();   // sombrita
+    // taza
+    const gT = c.createRadialGradient(cx - w * 0.12, b + h * 0.3, 2, cx, b + h * 0.4, w * 0.6); gT.addColorStop(0, "#ffffff"); gT.addColorStop(1, "#dbe3ea");
+    c.fillStyle = gT; c.beginPath(); c.ellipse(cx, b + h * 0.38, w * 0.46, h * 0.42, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = "#f1f5f9"; c.beginPath(); c.ellipse(cx, b + h * 0.36, w * 0.36, h * 0.31, 0, 0, TAU); c.fill(); c.stroke();     // asiento
+    const gA = c.createRadialGradient(cx, b + h * 0.38, 1, cx, b + h * 0.38, w * 0.3); gA.addColorStop(0, "#bae6fd"); gA.addColorStop(1, "#7dd3fc");
+    c.fillStyle = gA; c.beginPath(); c.ellipse(cx, b + h * 0.38, w * 0.24, h * 0.2, 0, 0, TAU); c.fill();                      // agua
+    c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(cx - w * 0.08, b + h * 0.32, w * 0.07, h * 0.04, -0.4, 0, TAU); c.fill();
+    // tanque
+    const ty = b + h * 0.68; rr(c, a - w * 0.04, ty, w * 1.08, h * 0.34, 4, "#f8fafc"); c.strokeRect(a - w * 0.04, ty, w * 1.08, h * 0.34);
+    c.fillStyle = "#e2e8f0"; c.fillRect(a, ty + h * 0.03, w, h * 0.08);
+    c.fillStyle = "#cbd5e1"; c.beginPath(); c.arc(a2 - w * 0.12, ty + h * 0.17, 2.6, 0, TAU); c.fill();                       // botón
+    c.restore();
+  }
   function construirBanos() {
     const Y0 = 34, Y1 = 42, YC = 40.5;                 // techo, piso y arranque de los cubículos (coords del plano)
-    const IZQ = [0, 15.1], DER = [19.7, 32];           // bloque izquierdo y bloque derecho
-    const etiquetas = [];
-    const bloque = (x0, y0, x1, y1, h, col) => {
-      const r = RECT(x0, y0, x1, y1);
-      solidos.push(r);
-      agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, h, () => caja(r[0], r[1], r[2] - r[0], r[3] - r[1], 0, h, col));
-    };
-    // Piso de azulejo de los dos bloques
-    decals.push(() => [IZQ, DER].forEach(([a, b]) => {
-      const r = RECT(a, Y0, b, Y1);
-      rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], textura("cuarzo", "#ccd4d7"), PAL.junta, 1);
-    }));
+    const IZQ = [0, 15.1], DER = [19.7, 32];           // bloque izquierdo (HOMBRES) y bloque derecho (MUJERES)
+    const TEMA = { h: { piso: "azulejoAzul", puerta: "#3b82f6", oscuro: "#1e40af", claro: "#bfdbfe" }, m: { piso: "azulejoRosa", puerta: "#ec4899", oscuro: "#9d174d", claro: "#fbcfe8" } };
+    const enRect = (r) => jug.x > r[0] && jug.x < r[2] && jug.y > r[1] && jug.y < r[3];
+    const solido = (x0, y0, x1, y1) => solidos.push(RECT(x0, y0, x1, y1));
+    // Piso de azulejo: azul en el de hombres, rosita en el de mujeres; tapete en cada entrada
+    decals.push(() => {
+      [[IZQ, "h"], [DER, "m"]].forEach(([[a, b], t]) => { const r = RECT(a, Y0, b, Y1); rectPiso(r[0], r[1], r[2] - r[0], r[3] - r[1], patronPiso(TEMA[t].piso, c), PAL.junta, 1); });
+      [[13.1, 14.7, "h"], [21.8, 23.5, "m"]].forEach(([a, b, t]) => { const [x0, y0] = P(...PL(a + 0.1, 34.1)), [x1, y1] = P(...PL(b - 0.1, 34.9));
+        rr(c, x0, y0, x1 - x0, y1 - y0, 6, TEMA[t].oscuro); c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; c.setLineDash([5, 4]); c.strokeRect(x0 + 5, y0 + 5, x1 - x0 - 10, y1 - y0 - 10); c.setLineDash([]); });
+    });
     // Perímetro de la zona y muros que separan los dos bloques del pasillo de en medio
     muros([[0, Y1, 32, Y1], [0, Y0, 0, Y1], [32, Y0, 32, Y1], [IZQ[1], Y0, IZQ[1], Y1], [DER[0], Y0, DER[0], Y1]]);
-    // Cubículos: divisorias, frente con hueco de puerta y taza dentro
-    const cubiculos = (x0, x1, n) => {
-      const w = (x1 - x0) / n;
+
+    // ---------- Cubículos con puerta de verdad (se cierra cuando entras) ----------
+    const cubiculos = (x0, x1, n, t) => {
+      const w = (x1 - x0) / n, T = TEMA[t];
       for (let i = 0; i < n; i++) {
         const a = x0 + i * w, b = a + w, cx = (a + b) / 2;
         if (i > 0) muros([[a, YC, a, Y1]]);
         muros([[a, YC, cx - 0.55, YC], [cx + 0.55, YC, b, YC]]);
         { const r = RECT(cx - 0.32, Y1 - 0.75, cx + 0.32, Y1 - 0.2);           // inodoro (sprite de pixel art)
           solidos.push(r);
-          agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.85, () => dibujarSpriteGym("inodoro", r[0], r[1], r[2], r[3]));
+          agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.85, () => dibujarInodoro(r[0], r[1], r[2], r[3]));
           const zona = RECT(a + 0.05, YC - 0.6, b - 0.05, Y1), ino = { id: "inodoro-" + INODOROS.length, nombre: "el baño", etiquetaAccion: "Usar",
             zona, ancla: [(r[0] + r[2]) / 2, r[1] - 0.3], r };
           ino.alHablar = () => usarInodoro(ino);
@@ -9703,23 +10874,229 @@ function montar(raiz, opciones = {}) {
             if (!ino.popoHasta || performance.now() > ino.popoHasta) return;
             const [px, py] = P((r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 0.05, 0.5);
             c.font = "16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💩", px, py);
+          });
+          // Puerta: abatible hacia adentro; abierta casi pegada a la divisoria, cerrada cuando hay alguien adentro
+          const adentro = RECT(a + 0.05, YC + 0.05, b - 0.05, Y1), [hx, hy] = PL(cx + 0.55, YC), largo = 1.1 * K;
+          const ocupadoFijo = t === "m" && i === 0;                                       // ahí está sentado el estudiante
+          let ang = 1.45;
+          agregar(hx, hy + 0.05, 1.6, () => {
+            const ocupado = ocupadoFijo || enRect(adentro) || !!ino.npc || (ino.popoHasta && performance.now() < ino.popoHasta);
+            ang += ((enRect(adentro) || ino.npc ? 0 : 1.45) - ang) * 0.2;
+            const [px, py] = P(hx, hy), L = largo * S2, ex = px - Math.cos(ang) * L, ey = py + Math.sin(ang) * L;
+            c.save(); c.lineCap = "round";
+            c.strokeStyle = ESTILO.linea; c.lineWidth = 9; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+            c.strokeStyle = T.puerta; c.lineWidth = 6; c.beginPath(); c.moveTo(px, py); c.lineTo(ex, ey); c.stroke();
+            c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, py - 1.5); c.lineTo(ex, ey - 1.5); c.stroke();
+            const mx = px + (ex - px) * 0.82, my = py + (ey - py) * 0.82;               // jaladera
+            c.fillStyle = "#e5e7eb"; c.beginPath(); c.arc(mx, my, 2.6, 0, TAU); c.fill(); c.strokeStyle = "#374151"; c.lineWidth = 1; c.stroke();
+            c.fillStyle = "#4b5563"; c.beginPath(); c.arc(px, py, 3.2, 0, TAU); c.fill();   // bisagra
+            c.restore();
+            // indicador libre/ocupado arriba del marco
+            const [ix, iy] = P(...PL(cx, YC)); rr(c, ix - 17, iy - 26, 34, 10, 3, "#1f2937");
+            c.fillStyle = ocupado ? "#ef4444" : "#22c55e"; c.fillRect(ix - 15, iy - 23.5, 30, 5);
+            c.fillStyle = "#fff"; c.font = "800 6px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ocupado ? "OCUPADO" : "LIBRE", ix, iy - 21);
           }); }
-        etiquetas.push([cx, YC + 0.55, "Baño"]);
       }
     };
-    cubiculos(IZQ[0], IZQ[1], 6);
-    cubiculos(DER[0], DER[1], 5);
-    // Lavabos (barra delgada) y mueble largo detrás, en cada bloque
-    [[0.4, 12.0], [22.4, 31.6]].forEach(([a, b]) => {
-      bloque(a, 35.8, b, 36.4, 1.0, "#cfd6d9");
-      bloque(a, 36.9, b, 38.4, 1.35, "#aab3b7");
-      etiquetas.push([(a + b) / 2, 35.4, "Lavabos"]);
+    cubiculos(IZQ[0], IZQ[1], 6, "h");
+    cubiculos(DER[0], DER[1], 5, "m");
+
+    // ---------- Regaderas pegadas a la pared de arriba (la que está ocupada echa agua) ----------
+    const regaderas = (x0, x1, n, t, cortina) => {
+      const w = (x1 - x0) / n, yA = Y0 + 0.08, yB = 35.9;
+      for (let i = 0; i < n; i++) {
+        const a = x0 + i * w, b = a + w, cx = (a + b) / 2, dentro = RECT(a + 0.1, yA, b - 0.1, yB + 0.2);
+        solido(a - 0.06, yA, a + 0.06, yB); if (i === n - 1) solido(b - 0.06, yA, b + 0.06, yB);
+        const gotas = Array.from({ length: 26 }, (_, k) => [Math.random(), Math.random(), 0.5 + Math.random()]);
+        decals.push(() => {                                                             // charola, coladera y agua en el piso
+          const [p0x, p0y] = P(...PL(a + 0.08, yA)), [p1x, p1y] = P(...PL(b - 0.08, yB));
+          c.fillStyle = patronPiso("azulejoGris", c); c.fillRect(p0x, p0y, p1x - p0x, p1y - p0y);
+          c.fillStyle = "rgba(15,23,42,.12)"; c.fillRect(p0x, p0y, p1x - p0x, 6); c.strokeStyle = "rgba(100,116,139,.6)"; c.lineWidth = 2; c.strokeRect(p0x + 1, p0y + 1, p1x - p0x - 2, p1y - p0y - 2);
+          const [dx, dy] = P(...PL(cx, (yA + yB) / 2 + 0.25)); c.fillStyle = "#94a3b8"; c.beginPath(); c.arc(dx, dy, 6, 0, TAU); c.fill();
+          c.strokeStyle = "#475569"; c.lineWidth = 1; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(dx - 4, dy + k * 2.4); c.lineTo(dx + 4, dy + k * 2.4); c.stroke(); }
+          if (enRect(dentro)) { c.fillStyle = "rgba(125,211,252,.28)"; c.beginPath(); c.ellipse(dx, dy - 6, (p1x - p0x) * 0.38, (p1y - p0y) * 0.36, 0, 0, TAU); c.fill(); }
+        });
+        [a, ...(i === n - 1 ? [b] : [])].forEach(xp => { const [wx0, wy0] = PL(xp, yA), [, wy1] = PL(xp, yB);
+          agregar(wx0, (wy0 + wy1) / 2, 2.2, () => { const [px, py] = P(wx0, wy0), [, py1] = P(wx0, wy1);
+            c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(px - 1, py, 7, py1 - py + 4);
+            rr(c, px - 4, py, 8, py1 - py + 2, 3, TEMA[t].oscuro); c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(px - 2.5, py + 2, 2, py1 - py - 4);
+            c.strokeStyle = ESTILO.linea; c.lineWidth = 1.5; c.strokeRect(px - 4, py, 8, py1 - py + 2); }); });
+        agregar(...PL(cx, yA + 0.1), 2.2, () => {
+          const on = enRect(dentro), tt = performance.now() / 1000;
+          const [px, py] = P(...PL(cx, yA)), [, pyB] = P(...PL(cx, yB));
+          // tubo y regadera
+          c.fillStyle = "#9ca3af"; c.fillRect(px - 2, py, 4, 12); c.fillStyle = "#d1d5db"; c.beginPath(); c.arc(px, py + 16, 9, 0, TAU); c.fill();
+          c.strokeStyle = "#4b5563"; c.lineWidth = 1.5; c.stroke(); c.fillStyle = "#6b7280"; for (let k = 0; k < 6; k++) { const an = k / 6 * TAU; c.fillRect(px + Math.cos(an) * 5 - 0.8, py + 16 + Math.sin(an) * 5 - 0.8, 1.6, 1.6); }
+          // llaves
+          [-1, 1].forEach(s => { c.fillStyle = s < 0 ? "#ef4444" : "#3b82f6"; c.beginPath(); c.arc(px + s * 15, py + 6, 3.5, 0, TAU); c.fill(); });
+          // agua
+          gotas.forEach(([u, v, sp]) => {
+            if (!on && u > 0.08) return;
+            const fase = (v + tt * sp * (on ? 1.6 : 0.4)) % 1, gx = px + (u - 0.5) * 30 * (0.4 + fase), gy = py + 22 + fase * (pyB - py - 30);
+            c.fillStyle = `rgba(56,189,248,${0.95 - fase * 0.45})`; c.fillRect(gx - 1, gy, 2, on ? 7 : 4);
+          });
+          if (on) { c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.ellipse(px, py + 40, 26, 30, 0, 0, TAU); c.fill(); }   // vaporcito
+          // cortina con argollas (se corre cuando entras)
+          const [ax] = P(...PL(a + 0.12, yB)), [bx] = P(...PL(b - 0.12, yB)), abierta = on ? 0.95 : 0.35, fin = ax + (bx - ax) * abierta;
+          c.strokeStyle = "#9ca3af"; c.lineWidth = 2; c.beginPath(); c.moveTo(ax, pyB); c.lineTo(bx, pyB); c.stroke();
+          c.beginPath(); c.moveTo(ax, pyB - 5); c.lineTo(fin, pyB - 5); for (let x = fin; x >= ax; x -= 2) c.lineTo(x, pyB + 6 + Math.sin(x * 0.45) * 3);
+          c.closePath(); c.fillStyle = cortina; c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.4; c.stroke();
+          c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = 1; for (let x = ax + 5; x < fin - 2; x += 7) { c.beginPath(); c.moveTo(x, pyB - 4); c.lineTo(x, pyB + 4); c.stroke(); }
+          c.fillStyle = "#e5e7eb"; for (let x = ax + 3; x <= fin; x += 9) { c.beginPath(); c.arc(x, pyB, 1.8, 0, TAU); c.fill(); }
+        });
+      }
+      agregar(...PL((x0 + x1) / 2, yB + 0.2), 0.1, () => { const [px, py] = P(...PL((x0 + x1) / 2, yB + 0.32));
+        rr(c, px - 30, py - 6, 60, 12, 6, "rgba(15,23,42,.65)"); c.fillStyle = "#e0f2fe"; c.font = "800 8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🚿 REGADERAS", px, py + 0.5); });
+    };
+    regaderas(0.3, 9.3, 4, "h", "#60a5fa");
+    regaderas(26.0, 31.8, 3, "m", "#f9a8d4");
+
+    // ---------- Lavabos: isla con espejo, tarjas, llaves de metal y jaboneras ----------
+    const lavabos = (x0, x1, y0, n, t) => {
+      const y1 = y0 + 1.05, r = RECT(x0, y0, x1, y1); solidos.push(r);
+      agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 1.2, () => {
+        caja(r[0], r[1], r[2] - r[0], r[3] - r[1], 0, 1.0, "#d6d3d1");
+        const [a, b] = P(r[0], r[1]), [a2, b2] = P(r[2], r[3]);
+        // espejo a lo largo de la isla (con brillitos)
+        const gE = c.createLinearGradient(a, b, a2, b); gE.addColorStop(0, "#bae6fd"); gE.addColorStop(0.5, "#e0f2fe"); gE.addColorStop(1, "#bae6fd");
+        c.fillStyle = "#64748b"; c.fillRect(a + 3, b + 2, a2 - a - 6, 11); c.fillStyle = gE; c.fillRect(a + 5, b + 4, a2 - a - 10, 7);
+        c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 2; for (let x = a + 30; x < a2 - 10; x += 70) { c.beginPath(); c.moveTo(x, b + 10); c.lineTo(x + 6, b + 4); c.stroke(); }
+        // tarjas
+        const paso = (a2 - a) / n;
+        for (let k = 0; k < n; k++) {
+          const sx = a + paso * (k + 0.5), sy = b + (b2 - b) * 0.62;
+          c.fillStyle = "#fff"; c.beginPath(); c.ellipse(sx, sy, paso * 0.3, (b2 - b) * 0.24, 0, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.stroke();
+          const gT = c.createRadialGradient(sx, sy - 2, 1, sx, sy, paso * 0.26); gT.addColorStop(0, "#f8fafc"); gT.addColorStop(1, "#cbd5e1");
+          c.fillStyle = gT; c.beginPath(); c.ellipse(sx, sy + 1, paso * 0.22, (b2 - b) * 0.16, 0, 0, TAU); c.fill();
+          c.fillStyle = "#64748b"; c.beginPath(); c.arc(sx, sy + 2, 2, 0, TAU); c.fill();          // coladera
+          c.fillStyle = "#9ca3af"; c.fillRect(sx - 2, sy - (b2 - b) * 0.36, 4, 9);                 // llave
+          c.fillStyle = "#e5e7eb"; c.fillRect(sx - 6, sy - (b2 - b) * 0.38, 12, 3.5);
+          if (k < n - 1) { const jx = a + paso * (k + 1); rr(c, jx - 3.5, b + (b2 - b) * 0.45, 7, 10, 2, TEMA[t].puerta); c.fillStyle = "#fff"; c.fillRect(jx - 1.5, b + (b2 - b) * 0.45 - 2.5, 3, 3); }   // jabonera
+        }
+      });
+    };
+    lavabos(1.4, 11.2, 37.0, 5, "h");
+    lavabos(24.6, 31.2, 36.55, 3, "m");
+    // Secador de manos y bote de basura
+    [[11.9, 37.5, "h"], [23.6, 37.0, "m"]].forEach(([x, y]) => { const [wx, wy] = PL(x, y); solidos.push([wx - 0.35, wy - 0.35, wx + 0.35, wy + 0.35]);
+      agregar(wx, wy, 0.9, () => { const [px, py] = P(wx, wy); c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.arc(px + 3, py + 4, 11, 0, TAU); c.fill();
+        c.fillStyle = "#6b7280"; c.beginPath(); c.arc(px, py, 11, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.stroke();
+        c.fillStyle = "#374151"; c.beginPath(); c.arc(px, py, 7, 0, TAU); c.fill(); c.fillStyle = "#f1f5f9"; c.beginPath(); c.moveTo(px - 4, py - 2); c.lineTo(px + 1, py - 6); c.lineTo(px + 4, py + 1); c.closePath(); c.fill(); }); });
+    // Letrero amarillo de «piso mojado» frente a las regaderas de hombres
+    { const [wx, wy] = PL(10.3, 35.9); agregar(wx, wy, 0.8, () => { const [px, py] = P(wx, wy);
+      c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(px, py - 14); c.lineTo(px + 12, py + 8); c.lineTo(px - 12, py + 8); c.closePath(); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = "#1f2937"; c.font = "900 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("!", px, py + 1);
+      c.font = "800 6px system-ui"; c.fillText("PISO MOJADO", px, py + 14); }); }
+
+    // Puertas de entrada de cada baño (abren hacia adentro)
+    { const [xa] = PL(13.1, 0), [xb, yy] = PL(14.7, 34), [xc] = PL(21.8, 0), [xd] = PL(23.5, 0);
+      puertaH(yy, xa, xb, 1, TEMA.h.puerta, { icono: "🚹" }); puertaH(yy, xc, xd, 1, TEMA.m.puerta, { icono: "🚺" }); }
+    // ---------- Letreros de HOMBRES / MUJERES en la pared, junto a cada entrada ----------
+    const monito = (x, y, s, mujer) => {
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y - 9 * s, 3.6 * s, 0, TAU); c.fill();
+      if (mujer) { c.beginPath(); c.moveTo(x, y - 5 * s); c.lineTo(x + 6 * s, y + 5 * s); c.lineTo(x - 6 * s, y + 5 * s); c.closePath(); c.fill(); c.fillRect(x - 2.6 * s, y + 4 * s, 1.8 * s, 6 * s); c.fillRect(x + 0.8 * s, y + 4 * s, 1.8 * s, 6 * s); }
+      else { rr(c, x - 4.2 * s, y - 5 * s, 8.4 * s, 9 * s, 2 * s, "#fff"); c.fillStyle = "#fff"; c.fillRect(x - 3.6 * s, y + 3 * s, 2.8 * s, 7 * s); c.fillRect(x + 0.8 * s, y + 3 * s, 2.8 * s, 7 * s); }
+    };
+    [[11.4, "h", "HOMBRES"], [24.9, "m", "MUJERES"]].forEach(([x, t, txt]) => {
+      const [wx, wy] = PL(x, Y0); agregar(wx, wy + 0.6, 3, () => {
+        const [px, py] = P(wx, wy), T = TEMA[t], w = 112, h = 40;
+        c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(px - w / 2 + 4, py - h / 2 + 5, w, h);
+        rr(c, px - w / 2, py - h / 2, w, h, 9, T.oscuro); rr(c, px - w / 2 + 3, py - h / 2 + 3, w - 6, h - 6, 7, T.puerta);
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.beginPath(); if (c.roundRect) c.roundRect(px - w / 2, py - h / 2, w, h, 9); else c.rect(px - w / 2, py - h / 2, w, h); c.stroke();
+        monito(px - w / 2 + 20, py + 1, 1.25, t === "m");
+        c.fillStyle = "#fff"; c.font = "900 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, px + 12, py + 1);
+        c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(px - w / 2 + 6, py - h / 2 + 5, w - 12, 3);
+      });
     });
-    decals.push(() => {
-      c.save(); c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#2a2f2c";
-      // (las etiquetas «Baño» / «Lavabos» ya no se dibujan en el suelo)
-      c.restore();
-    });
+
+    // ---------- ¡HORA PICO! De repente se llena un baño de ~20 vatos (o vatas): unos al cubículo, otros a lavarse, otros nomás platicando ----------
+    { const BLOQ = {
+        h: { puerta: [13.9, 34.4], bajoY: 39.45, altoY: 36.45, puertaX: 13.9, lavabos: [1.4, 11.2, 38.4, 5], ini: 0, n: 6,
+             platica: [[2.2, 36.4], [3.4, 36.4], [10.4, 36.45], [11.6, 36.45], [12.6, 38.9], [13.6, 38.9], [2.6, 39.4], [3.8, 39.4], [6.2, 39.45], [7.4, 39.45], [9.6, 39.4]] },
+        m: { puerta: [22.65, 34.4], bajoY: 40.05, altoY: 36.2, puertaX: 22.65, lavabos: [24.6, 31.2, 37.95, 3], ini: 6, n: 5,
+             platica: [[20.4, 35.4], [21.5, 35.4], [20.4, 36.9], [21.5, 36.9], [23.4, 36.4], [23.9, 37.6], [20.4, 38.2], [20.4, 39.55], [21.6, 40.0], [24.6, 40.05], [25.8, 40.05], [27.6, 40.05], [28.8, 40.05], [30.4, 40.05]] } };
+      const CHARLA = ["¿Ya hiciste la tarea de Java?", "Wey, ¿quién se aventó eso?", "Huele a crimen aquí", "Ya va a empezar la clase y yo aquí", "¿Viste a Axel bailando?",
+        "No mames, reprobé el parcial", "¿Vas al Loxo saliendo?", "El Coach me trae en friega", "Dicen que en el tercer piso hay un culto", "¿Me prestas tus apuntes?",
+        "Hoy hay 2x1 en El Cremas", "Ese Diseñer lleva 3 días dormido", "¿Quién dejó el estanque así?", "Neta no hay papel", "Jajaja no manches", "¿Y luego?", "Simón, simón", "Qué oso, wey"];
+      const HORDA = ["¡¿QUIÉN FUE?!", "¿QUIÉN TOCÓ EL CUERNO?", "¡¿QUÉ PASÓ?!", "¡¿Es la guerra?!", "¡Ya llegamos!", "¿Dónde es la pelea?", "¡¿FUISTE TÚ?!", "¿Quién anda tocando cuernos en el baño?", "¡AAAAAAH!", "¿Ya empezó?", "¡Llegó la horda!"];
+      const ARRANCA = {};
+      const REACCION = ["¡¿QUIÉN FUE?!", "NO MAMES 🤢", "Ay noo, ya me voy", "¡Abran la ventana!", "Jajajaja qué asco", "¡Respeten!"];
+      const BOLAS = [];
+      ["h", "m"].forEach(tB => {                                   // cada baño (hombres y mujeres) tiene su propia hora pico
+      const BOLA = { activo: false, proximo: performance.now() + 15000 + Math.random() * 40000, fin: 0, b: null, gente: [] }; BOLAS.push(BOLA);
+      const inoDe = t => INODOROS.slice(BLOQ[t].ini, BLOQ[t].ini + BLOQ[t].n);
+      INODOROS.forEach(ino => { const usar = ino.alHablar; ino.alHablar = () => ino.npc ? dialogoPersonaje(el.dlgPersonaje, { nombre: "Cubículo ocupado", icono: "🚽", idTitulo: "eePersTit",
+        paginas: [["*Tocas la puerta.*", "«¡OCUPADO!»"], ["*Tocas la puerta.*", "«¡Ya voy, ya voy!» *ruidos sospechosos*"], ["*Se escucha a alguien viendo TikToks a todo volumen.*"]][Math.floor(Math.random() * 3)] }) : usar(); });
+      const enBano = () => jug.y > FY + 34 * K && jug.y < FY + 42 * K;
+      const ruta = (b, tx, ty) => { const yA = ty < 37.6 ? b.altoY : b.bajoY; return [b.puerta, [b.puertaX, yA], [tx, yA], [tx, ty]].map(p => PL(...p)); };
+      function empezarBola(horda = false) {
+        const t = tB, b = BLOQ[t], ahora = performance.now(), dura = horda ? 35000 : 45000 + Math.random() * 25000;
+        BOLA.gente.forEach(g2 => { if (g2.ino && g2.ino.npc === g2) g2.ino.npc = null; });
+        BOLA.activo = true; BOLA.b = t; BOLA.fin = ahora + dura; BOLA.gente = [];
+        const sem = Math.floor(Math.random() * 1e6), nuevo = (k, extra) => { const ap = avatarAleatorio(sem + k * 37);
+          if (t === "m") ap.peinado = ["largo", "cola", "largo", "rizado"][k % 4]; else if (ap.peinado === "largo" || ap.peinado === "cola") ap.peinado = "corto";
+          const llega = ahora + (horda ? 150 + k * (60 + Math.random() * 60) : 400 + k * (180 + Math.random() * 160)), sale = BOLA.fin - 6000 + Math.random() * 5000;
+          BOLA.gente.push(Object.assign({ ap, llega, sale, x: null, y: null, dir: "down", mov: false, horda, vel: horda ? 8 : 0,
+            habla: horda ? { txt: HORDA[Math.floor(Math.random() * HORDA.length)], hasta: llega + 3500 } : null }, extra)); };
+        let k = 0;
+        inoDe(t).forEach((ino, i) => { if (t === "m" && i === 0) return; const [rx] = [(ino.r[0] + ino.r[2]) / 2]; const tx = rx / K;
+          nuevo(k++, { tipo: "cubiculo", ino, ruta: ruta(b, tx, 40.15), dirFin: "down" }); });
+        const [la, lb, ly, ln] = b.lavabos; for (let i = 0; i < ln; i++) nuevo(k++, { tipo: "lavabo", ruta: ruta(b, la + (lb - la) * (i + 0.5) / ln, ly), dirFin: "up" });
+        const faltan = Math.max(0, (horda ? 26 : 20) - k), spots = b.platica.slice(0, Math.min(faltan, b.platica.length));
+        spots.forEach(([x, y], i) => { const comp = spots[i % 2 ? i - 1 : i + 1]; const dirFin = comp ? (comp[0] > x ? "right" : comp[0] < x ? "left" : comp[1] > y ? "down" : "up") : "down";
+          nuevo(k++, { tipo: "platica", ruta: ruta(b, x, y), dirFin, grupo: Math.floor(i / 2), habla: null }); });
+        if (horda) avisar("📯 ¡Llegó la horda! Todos quieren saber quién fue."); else if (enBano()) avisar("¡De repente se llenó el baño!");
+      }
+      ARRANCA[tB] = () => empezarBola(true);
+      function posRuta(p, s) {   // s = distancia recorrida (en unidades del mundo) → [x, y, dir]
+        let rest = s; for (let i = 0; i < p.length - 1; i++) { const [x0, y0] = p[i], [x1, y1] = p[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
+          if (rest <= L) { const q = L ? rest / L : 1, dx = x1 - x0, dy = y1 - y0; return [x0 + dx * q, y0 + dy * q, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"), false]; }
+          rest -= L; }
+        const u = p[p.length - 1]; return [u[0], u[1], null, true]; }
+      const largoRuta = p => p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+      const VEL = 4.2;                                                   // unidades del mundo por segundo
+      let ultimaCharla = 0;
+      HOOKS_DYN.push(dyn => {
+        const ahora = performance.now();
+        if (!BOLA.activo) { if (ahora > BOLA.proximo && !esNoche()) empezarBola(); else return; }
+        let vivos = 0;
+        BOLA.gente.forEach(g2 => {
+          if (ahora < g2.llega) { vivos++; return; }
+          const L = largoRuta(g2.ruta), V2 = g2.vel || VEL, sIda = (ahora - g2.llega) / 1000 * V2;
+          let x, y, dir, mov, llegado;
+          if (ahora < g2.sale) { [x, y, dir] = posRuta(g2.ruta, Math.min(sIda, L)); llegado = sIda >= L; mov = !llegado; if (llegado) dir = g2.dirFin; }
+          else { const sv = (ahora - g2.sale) / 1000 * V2; if (sv > L + 0.2) { if (g2.ino && g2.ino.npc === g2) g2.ino.npc = null; return; }
+            const atras = g2.ruta.slice().reverse(); [x, y, dir] = posRuta(atras, Math.min(sv, L)); mov = true; llegado = false; }
+          vivos++;
+          if (g2.tipo === "cubiculo") { if (llegado) { g2.ino.npc = g2; if (!g2.ya) { g2.ya = true; g2.pedoEn = ahora + 4000 + Math.random() * 25000; } }
+            else if (g2.ino.npc === g2 && ahora >= g2.sale) g2.ino.npc = null;
+            if (g2.pedoEn && ahora > g2.pedoEn && ahora < g2.sale) { g2.pedoEn = 0; g2.ino.popoHasta = ahora + 9000; g2.pedo = ahora;
+              if (enBano()) { sonidoPedo(Math.random() < 0.5); }
+              BOLA.gente.filter(o => o.tipo === "platica" && Math.random() < 0.5).forEach(o => { o.habla = { txt: REACCION[Math.floor(Math.random() * REACCION.length)], hasta: ahora + 2600 }; }); }
+            if (llegado && ahora < g2.sale) {                                         // adentro del cubículo: no se ve, nomás la nubecita si se echó una
+              if (g2.pedo && ahora - g2.pedo < 5000) { const [cx, cy] = [(g2.ino.r[0] + g2.ino.r[2]) / 2, g2.ino.r[1] - 0.6], q = (ahora - g2.pedo) / 5000;
+                dyn.push({ k: cx + cy + 2, h: 99, fn: () => { const [px, py] = P(cx, cy); c.save(); c.globalAlpha = 1 - q;
+                  for (let k2 = 0; k2 < 5; k2++) { c.fillStyle = "rgba(132,204,22,.45)"; c.beginPath(); c.arc(px + Math.sin(k2 * 2 + q * 6) * 14, py - q * 40 - k2 * 6, 10 + q * 14, 0, TAU); c.fill(); }
+                  c.font = "900 14px system-ui"; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = "#1a2e05"; c.strokeText("💨 PRRRT", px, py - 30 - q * 30); c.fillStyle = "#d9f99d"; c.fillText("💨 PRRRT", px, py - 30 - q * 30); c.restore(); } }); }
+              return; } }
+          // pláticas: de vez en cuando alguien dice algo
+          if (g2.tipo === "platica" && llegado && (!g2.habla || ahora > g2.habla.hasta) && ahora - ultimaCharla > 700 && Math.random() < 0.02) { ultimaCharla = ahora; g2.habla = { txt: CHARLA[Math.floor(Math.random() * CHARLA.length)], hasta: ahora + 2800 }; }
+          if (g2.tipo === "lavabo" && llegado) dir = "up";
+          if (g2.horda && llegado && g2.tipo === "platica") { const dx = jug.x - x, dy = jug.y - y; dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+            if ((!g2.habla || ahora > g2.habla.hasta) && Math.random() < 0.01) g2.habla = { txt: HORDA[Math.floor(Math.random() * HORDA.length)], hasta: ahora + 2200 }; }
+          const paso = ahora / 60, ap = g2.ap, habla = g2.habla && ahora < g2.habla.hasta ? g2.habla.txt : null;
+          dyn.push({ k: x + y, h: 98, fn: () => { const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py, dir, mov, paso });
+            if (g2.tipo === "lavabo" && llegado && Math.floor(ahora / 400) % 2) { c.fillStyle = "rgba(125,211,252,.8)"; c.fillRect(px - 4, py - 34, 2, 5); c.fillRect(px + 3, py - 31, 2, 5); }
+            if (habla) { c.font = "700 10px system-ui"; const w = c.measureText(habla).width + 14; rr(c, px - w / 2, py - 66, w, 18, 8, "#fff"); c.strokeStyle = "#1f2937"; c.lineWidth = 1.2; c.strokeRect(px - w / 2 + 2, py - 66, w - 4, 18);
+              c.fillStyle = "#fff"; c.beginPath(); c.moveTo(px - 4, py - 48.5); c.lineTo(px + 4, py - 48.5); c.lineTo(px, py - 43); c.fill();
+              c.fillStyle = "#111827"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(habla, px, py - 57); } } });
+        });
+        if (!vivos || ahora > BOLA.fin + 9000) { BOLA.activo = false; BOLA.gente.forEach(g2 => { if (g2.ino && g2.ino.npc === g2) g2.ino.npc = null; }); BOLA.gente = []; BOLA.proximo = ahora + 60000 + Math.random() * 90000; }
+      });
+      });
+      window.__bolaBano = () => { BOLAS.forEach(B => { B.proximo = 0; }); };    // (para probar: fuerza la hora pico en los dos)
+      window.__hordaBano = () => { if (!(jug.y > FY + 34 * K && jug.y < FY + 42 * K)) return false; const t = jug.x / K < 17.4 ? "h" : "m"; ARRANCA[t](); return true; };   // el cuerno de guerra en el baño
+    }
   }
 
   // LIONS BARBER SHOP: piso de cuadros, letrero, espejos, dos sillas (el cliente en la primera), poste de barbero y sala de espera
@@ -9784,11 +11161,53 @@ function montar(raiz, opciones = {}) {
   }
   // Sala de estudio del tercer piso: mesa del culto con vela, fotos borrosas y dibujos raros
   function construirSalaCulto() {
-    const [mx, my] = SALA_CULTO.mesa;
-    decals.push(() => { const [a, b] = P(SALA_CULTO.x0, SALA_CULTO.y0, 0), [c2, d] = P(SALA_CULTO.x1, SALA_CULTO.y1, 0); c.fillStyle = "rgba(30,20,50,.18)"; c.fillRect(a, b, c2 - a, d - b); });
+    const [mx, my] = SALA_CULTO.mesa, S = SALA_CULTO, R = 3.5;
+    const simbolos = ["✦", "☾", "◬", "✧", "☉", "⟁", "✶", "☽"];
+    const velas = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return [mx + Math.cos(a) * (R + 0.55), my + Math.sin(a) * (R + 0.55) * 0.92, i * 1.7]; });
+    const polvo = Array.from({ length: 40 }, (_, i) => [S.x0 + Math.random() * (S.x1 - S.x0), S.y0 + Math.random() * (S.y1 - S.y0), Math.random() * 10]);
+    // Piso: oscuridad morada, alfombra roja desde la puerta y el círculo ritual que brilla
+    decals.push(() => {
+      const [a, b] = P(S.x0, S.y0), [a2, b2] = P(S.x1, S.y1), t = performance.now() / 1000;
+      c.save();
+      c.fillStyle = "rgba(24,8,36,.62)"; c.fillRect(a, b, a2 - a, b2 - b);
+      const [cx, cy] = P(mx, my), vg = c.createRadialGradient(cx, cy, 40, cx, cy, Math.max(a2 - a, b2 - b) * 0.7);
+      vg.addColorStop(0, "rgba(120,40,20,.18)"); vg.addColorStop(1, "rgba(0,0,0,.45)"); c.fillStyle = vg; c.fillRect(a, b, a2 - a, b2 - b);
+      const [ra, rb] = P(S.x0, my - 0.8), [rc, rd] = P(mx - 1.5, my + 0.8);              // alfombra
+      c.fillStyle = "#7f1d1d"; c.fillRect(ra, rb, rc - ra, rd - rb); c.strokeStyle = "#ca8a04"; c.lineWidth = 2; c.strokeRect(ra + 3, rb + 3, rc - ra - 6, rd - rb - 6);
+      const pul = 0.55 + 0.45 * Math.sin(t * 2.2), r1 = R * S2, r2 = (R - 0.45) * S2;
+      c.shadowColor = "#c084fc"; c.shadowBlur = 14 * pul;
+      c.strokeStyle = `rgba(192,132,252,${0.55 + 0.35 * pul})`; c.lineWidth = 3;
+      c.beginPath(); c.arc(cx, cy, r1, 0, TAU); c.stroke(); c.beginPath(); c.arc(cx, cy, r2, 0, TAU); c.stroke();
+      c.lineWidth = 1.6; c.beginPath();                                                   // estrella de 7 picos
+      for (let k = 0; k <= 7; k++) { const an = -Math.PI / 2 + k * (3 / 7) * TAU + t * 0.08, x = cx + Math.cos(an) * r2, y = cy + Math.sin(an) * r2; k ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke();
+      c.shadowBlur = 0; c.fillStyle = `rgba(233,213,255,${0.6 + 0.4 * pul})`; c.font = "700 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+      for (let k = 0; k < 16; k++) { const an = k / 16 * TAU - t * 0.15; c.fillText(simbolos[k % simbolos.length], cx + Math.cos(an) * (r1 + r2) / 2, cy + Math.sin(an) * (r1 + r2) / 2); }
+      c.restore();
+    });
     solidos.push([mx - 1.5, my - 1.0, mx + 1.5, my + 1.0]);
+    // Altar del fondo con el ojo que todo lo ve
+    const AL = [S.x1 - 1.3, my - 1.6, S.x1 - 0.2, my + 1.6]; solidos.push(AL);
+    agregar((AL[0] + AL[2]) / 2, my, 2.5, () => {
+      caja(AL[0], AL[1], AL[2] - AL[0], AL[3] - AL[1], 0, 1.1, "#3b0764");
+      const [px, py] = P((AL[0] + AL[2]) / 2, my), t = performance.now() / 1000;
+      c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(px, py - 22); c.lineTo(px + 19, py + 13); c.lineTo(px - 19, py + 13); c.closePath(); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.stroke();
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(px, py + 2, 9, 5, 0, 0, TAU); c.fill(); c.fillStyle = "#7f1d1d"; c.beginPath(); c.arc(px + Math.sin(t * 0.7) * 3, py + 2, 3.2, 0, TAU); c.fill();
+      for (let k = 0; k < 3; k++) { const fase = (t * 0.35 + k / 3) % 1;                 // humo de incienso
+        c.fillStyle = `rgba(200,190,220,${0.35 * (1 - fase)})`; c.beginPath(); c.arc(px - 14 + Math.sin(t + k) * 5, py + 18 - fase * 60, 4 + fase * 9, 0, TAU); c.fill(); }
+    });
+    // Estandartes en las paredes de arriba y abajo
+    [0.22, 0.5, 0.78].forEach(f => [[S.y0 + 0.15, 1], [S.y1 - 0.15, -1]].forEach(([y, s]) => {
+      const x = S.x0 + (S.x1 - S.x0) * f; agregar(x, y + s * 0.2, 2.6, () => {
+        const [px, py] = P(x, y), w = 30, h = 48, y0 = s > 0 ? py : py - h;
+        c.fillStyle = "#6b0f1a"; c.beginPath(); c.moveTo(px - w / 2, y0); c.lineTo(px + w / 2, y0); c.lineTo(px + w / 2, y0 + h); c.lineTo(px, y0 + h - 9); c.lineTo(px - w / 2, y0 + h); c.closePath(); c.fill();
+        c.strokeStyle = "#ca8a04"; c.lineWidth = 2; c.stroke(); c.fillStyle = "#1c1917"; c.fillRect(px - w / 2 - 3, y0 - 2, w + 6, 4);
+        c.fillStyle = "#facc15"; c.font = "800 16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("👁", px, y0 + h * 0.42);
+      }); }));
+    // Mesa con fotos y la vela grande
     agregar(mx, my, 3.3, () => {
-      const [a, b, w, h] = rectMundo(mx - 1.5, my - 1.0, mx + 1.5, my + 1.0, "#5b3a29", "#2e1d14");
+      const [a, b, w, h] = rectMundo(mx - 1.5, my - 1.0, mx + 1.5, my + 1.0, "#3b1d14", "#1c0d08");
+      c.fillStyle = "#581c87"; c.fillRect(a + w * 0.08, b + h * 0.3, w * 0.84, h * 0.4);               // mantel morado
       [[0.12, 0.15, -10], [0.7, 0.12, 14], [0.2, 0.62, 8], [0.68, 0.6, -6]].forEach(([fx, fy, rot], i) => {   // fotos borrosas y dibujos
         c.save(); c.translate(a + fx * w, b + fy * h); c.rotate(rot * Math.PI / 180);
         c.fillStyle = i % 2 ? "#fefce8" : "#e7e5e4"; c.fillRect(0, 0, w * 0.2, h * 0.3);
@@ -9796,11 +11215,24 @@ function montar(raiz, opciones = {}) {
         c.restore();
       });
       const [vx, vy] = P(mx, my, 0), f = Math.sin(performance.now() / 90) * 1.5 + Math.sin(performance.now() / 37);   // vela
-      const brillo = c.createRadialGradient(vx, vy - 10, 2, vx, vy - 10, 46); brillo.addColorStop(0, "rgba(255,200,80,.45)"); brillo.addColorStop(1, "rgba(255,200,80,0)");
-      c.fillStyle = brillo; c.fillRect(vx - 46, vy - 56, 92, 92);
+      const brillo = c.createRadialGradient(vx, vy - 10, 2, vx, vy - 10, 60); brillo.addColorStop(0, "rgba(255,200,80,.5)"); brillo.addColorStop(1, "rgba(255,200,80,0)");
+      c.fillStyle = brillo; c.fillRect(vx - 60, vy - 70, 120, 120);
       c.fillStyle = "#fef3c7"; c.fillRect(vx - 4, vy - 10, 8, 14);
       c.fillStyle = "#f59e0b"; c.beginPath(); c.ellipse(vx, vy - 15 + f * 0.3, 3, 6 + f * 0.4, 0, 0, TAU); c.fill();
     });
+    // Velas alrededor del círculo
+    velas.forEach(([x, y, fs]) => agregar(x, y, 0.6, () => {
+      const [px, py] = P(x, y), t = performance.now() / 1000, f = Math.sin(t * 9 + fs) * 1.2 + Math.sin(t * 23 + fs);
+      const g = c.createRadialGradient(px, py - 8, 1, px, py - 8, 26); g.addColorStop(0, "rgba(255,190,90,.45)"); g.addColorStop(1, "rgba(255,190,90,0)");
+      c.fillStyle = g; c.fillRect(px - 26, py - 34, 52, 52);
+      c.fillStyle = "#2b2b2b"; c.fillRect(px - 5, py + 1, 10, 3);
+      c.fillStyle = "#f5f0e1"; c.fillRect(px - 3, py - 9, 6, 11); c.fillStyle = "rgba(0,0,0,.15)"; c.fillRect(px + 1, py - 9, 2, 11);
+      c.fillStyle = "#fb923c"; c.beginPath(); c.ellipse(px, py - 13 + f * 0.2, 2.4, 4.6 + f * 0.3, 0, 0, TAU); c.fill();
+      c.fillStyle = "#fef08a"; c.beginPath(); c.ellipse(px, py - 12, 1.1, 2.2, 0, 0, TAU); c.fill();
+    }));
+    // Polvito que flota con la luz de las velas
+    agregar(mx, S.y1 - 0.1, 3, () => { const t = performance.now() / 1000;
+      polvo.forEach(([x, y, s]) => { const [px, py] = P(x + Math.sin(t * 0.3 + s) * 0.6, y - ((t * 0.25 + s) % 3)); c.fillStyle = `rgba(253,230,138,${0.25 + 0.2 * Math.sin(t * 2 + s)})`; c.fillRect(px, py, 2, 2); }); });
   }
   // Segundo y tercer piso (igual al dibujo): 4 salones por lado, pared grande al centro, pasillo alrededor.
   // conSubida: escalera de arriba hacia el siguiente piso (el tercer piso no la tiene).
@@ -9818,9 +11250,11 @@ function montar(raiz, opciones = {}) {
     for (let i = 0; i < 4; i++) {
       const ya = y0 + cortes[i], yb = y0 + cortes[i + 1], ym = (ya + yb) / 2;
       if (i > 0) { muroLinea(x0, ya, IZQ, ya); muroLinea(DER, ya, x1, ya); }
-      [IZQ, DER].forEach(xp => { muroLinea(xp, ya, xp, ym - 1.3); muroLinea(xp, ym + 1.3, xp, yb); });
+      [IZQ, DER].forEach(xp => { muroLinea(xp, ya, xp, ym - 1.7); muroLinea(xp, ym + 1.7, xp, yb); });
+      puertaSalon(IZQ, ym - 1.7, ym + 1.7, -1, `${num}0${i + 1}`);
+      puertaSalon(DER, ym - 1.7, ym + 1.7, 1, `${num}0${i + 5}`, num === 3 && i === 3 ? { col: "#4c1d95", placa: "#3b0764" } : {});
       const deNoche = num === 3 ? () => !nocheLDP() : null;      // la noche de «Los de primero» el tercer piso está vacío
-      if (num === 2 && i === 1) construirSalonMario(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20);   // el Salón 202: ahí duerme Mario
+      if (num === 2 && i === 1) construirSalonMario(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20);   // el Salón 202: ahí duerme Luigi
       else salonMundo(x0 + 0.2, ya + 0.2, IZQ - 0.2, yb - 0.2, 1000 + num * 100 + i * 20, deNoche, num === 3 && i === 3 ? () => !nocheLDP() : null);
       const culto = num === 3 && i === 3;                 // el Salón 308 es la sala de estudio donde se reúne el culto
       if (culto) construirSalaCulto(); else salonMundo(DER + 0.2, ya + 0.2, x1 - 0.2, yb - 0.2, 1000 + num * 100 + 50 + i * 20, deNoche, null, num === 3 && i === 0);
@@ -9829,7 +11263,27 @@ function montar(raiz, opciones = {}) {
     // Pared grande al centro
     const pc = [19, y0 + 6.3, 46.2, y0 + 42.3];
     solidos.push(pc);
-    agregar((pc[0] + pc[2]) / 2, (pc[1] + pc[3]) / 2, 2.7, () => caja(pc[0], pc[1], pc[2] - pc[0], pc[3] - pc[1], 0, 2.7, "#d6cdb8"));
+    // …que en realidad es el hueco del atrio: se ve el piso de abajo, con barandal alrededor
+    const genteAbajo = Array.from({ length: 14 }, (_, k) => [Math.random(), Math.random(), Math.random() * TAU, ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#f97316"][k % 6]]);
+    decals.push(() => {
+      const [a, b] = P(pc[0], pc[1]), [a2, b2] = P(pc[2], pc[3]), w = a2 - a, h = b2 - b, t = performance.now() / 1000;
+      c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
+      c.fillStyle = "#1a1512"; c.fillRect(a, b, w, h);
+      c.translate(a + w / 2, b + h / 2); c.scale(0.72, 0.72); c.translate(-(a + w / 2), -(b + h / 2));     // el piso de abajo, más chiquito (más lejos)
+      c.fillStyle = patronPiso(num === 2 ? "mosaico" : "mosaicoCrema", c); c.fillRect(a - w * 0.25, b - h * 0.25, w * 1.5, h * 1.5);
+      for (let mxp = a + w * 0.18; mxp < a2; mxp += w * 0.32) for (let myp = b + h * 0.2; myp < b2; myp += h * 0.3) {   // mesitas de abajo
+        c.fillStyle = "#c98f52"; c.beginPath(); c.arc(mxp, myp, 34, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.stroke(); }
+      genteAbajo.forEach(([u, v, f, col]) => { const x = a + (u + 0.06 * Math.sin(t * 0.3 + f)) * w, y = b + (v + 0.05 * Math.cos(t * 0.25 + f)) * h;
+        c.fillStyle = col; c.beginPath(); c.arc(x, y, 15, 0, TAU); c.fill(); c.fillStyle = "#3b2a1f"; c.beginPath(); c.arc(x, y - 3, 10, 0, TAU); c.fill(); });
+      c.setTransform(c.getTransform()); c.restore(); c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
+      c.fillStyle = "rgba(10,8,6,.38)"; c.fillRect(a, b, w, h);
+      const sombra = 70; [[a, b, w, sombra, 0, 1], [a, b2 - sombra, w, sombra, 0, -1], [a, b, sombra, h, 1, 0], [a2 - sombra, b, sombra, h, -1, 0]].forEach(([x, y, ww, hh, dx, dy]) => {
+        const g = c.createLinearGradient(dx > 0 ? x : dx < 0 ? x + ww : x, dy > 0 ? y : dy < 0 ? y + hh : y, dx > 0 ? x + ww : dx < 0 ? x : x, dy > 0 ? y + hh : dy < 0 ? y : y);
+        g.addColorStop(0, "rgba(0,0,0,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x, y, ww, hh); });
+      c.restore();
+      c.fillStyle = "#b9ae98"; c.fillRect(a - 6, b - 6, w + 12, 6); c.fillRect(a - 6, b2, w + 12, 6); c.fillRect(a - 6, b, 6, h); c.fillRect(a2, b, 6, h);   // orilla
+    });
+    barandal(pc[0], pc[1], pc[2], pc[1]); barandal(pc[0], pc[3], pc[2], pc[3]); barandal(pc[0], pc[1], pc[0], pc[3]); barandal(pc[2], pc[1], pc[2], pc[3]);
     // Escaleras: abajo bajan al piso anterior; arriba (solo en el segundo) suben al tercero
     escaleras(24.2, y0 + 42.3, 19.7, 2.6, { cartel: num === 2 ? "Primer piso" : "Segundo piso" });
     if (conSubida) escaleras(22.8, y0 + 0.3, 19.7, 2.6, { cartel: "Tercer piso", flecha: "▲", baja: "norte" });
@@ -9843,6 +11297,7 @@ function montar(raiz, opciones = {}) {
   const asientosDe = {};                               // id espacio -> [[x,y,lado]]
 
   function silla(x, y, lado, col, taburete = false) {
+    if (ESTILO.activo && !taburete) col = ESTILO.silla;              // estilo caricatura: todas las sillas de madera
     if (taburete) {
       cil(x, y, 0.05, 0, 0.7, "#3a3d40"); cil(x, y, 0.24, 0, 0.03, "#3a3d40"); cil(x, y, 0.22, 0.7, 0.07, col);
       return;
@@ -9869,7 +11324,7 @@ function montar(raiz, opciones = {}) {
       seats.push([sx, sy, l]);
       if (solido) solidos.push([sx - 0.22, sy - 0.22, sx + 0.22, sy + 0.22]);
     });
-    agregar(x, y, 0.8, () => { cil(x, y, 0.08, 0, 0.7, "#2b2d30"); cil(x, y, 0.34, 0, 0.04, "#2b2d30"); cil(x, y, r, 0.7, 0.06, "#c98f52"); });
+    agregar(x, y, 0.8, () => { cil(x, y, 0.08, 0, 0.7, "#2b2d30"); cil(x, y, 0.34, 0, 0.04, "#2b2d30"); cil(x, y, r, 0.7, 0.06, ESTILO.activo ? ESTILO.mesa : "#c98f52"); });
     if (solido) solidos.push([x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9]);
     if (id) asientosDe[id] = seats;
   }
@@ -9941,38 +11396,55 @@ function montar(raiz, opciones = {}) {
   // contrahuella oscura, borde de luz en cada escalón, barandales a los lados y sombra.
   // o.baja: "sur" (por defecto: el escalón más alto está al norte) o "norte"; o.cartel: letrero sobre la escalera
   function escaleras(x, y, w, d, o = {}) {
-    const n = Math.max(6, Math.round(d / 0.42)), alNorte = o.baja === "norte";
-    const mezcla = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
-    const CLARO = [238, 232, 219], OSCURO = [176, 167, 150];
+    const n = Math.max(6, Math.round(d / 0.42)), sube = o.flecha === "▲";
+    // hacia dónde "va" la escalera: las que suben, hacia arriba (norte); las que bajan, hacia donde diga `baja` (sur por defecto)
+    const lejosNorte = sube ? o.baja !== "sur" : o.baja === "norte";
     agregar(x + w / 2, y + d / 2, 3.2, () => {
       const [x0, y0] = P(x, y), [x1, y1] = P(x + w, y + d);
-      const ancho = x1 - x0, alto = y1 - y0, riel = Math.max(6, Math.min(12, ancho * 0.05)), paso = alto / n;
+      const ancho = x1 - x0, alto = y1 - y0, riel = Math.max(7, Math.min(13, ancho * 0.055)), paso = alto / n, ix0 = x0 + riel, iw = ancho - 2 * riel;
       c.save();
-      c.fillStyle = "rgba(0,0,0,.16)"; c.fillRect(x0 + 5, y0 + 6, ancho, alto);           // sombra
-      c.fillStyle = "#7d7568"; c.fillRect(x0, y0, ancho, alto);                            // base
+      c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(x0 + 6, y0 + 7, ancho, alto);                      // sombra
+      c.fillStyle = sube ? "#8a8170" : "#3b3631"; c.fillRect(x0, y0, ancho, alto);                     // hueco / base
       for (let i = 0; i < n; i++) {
-        const sy = y0 + i * paso, t0 = n > 1 ? i / (n - 1) : 0, t = alNorte ? 1 - t0 : t0;
-        c.fillStyle = mezcla(CLARO, OSCURO, t); c.fillRect(x0 + riel, sy, ancho - 2 * riel, paso * 0.74);              // huella
-        c.fillStyle = mezcla([150, 141, 125], [112, 104, 90], t); c.fillRect(x0 + riel, sy + paso * 0.74, ancho - 2 * riel, paso * 0.26);  // contrahuella
-        c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x0 + riel, sy, ancho - 2 * riel, 1.5);                         // borde de luz
+        const sy = y0 + i * paso, t = lejosNorte ? 1 - i / (n - 1) : i / (n - 1);                    // t: 0 = cerca, 1 = lejos
+        const luz = sube ? 0.92 + 0.12 * t : 1 - 0.55 * t, base = (i % 2 ? [224, 217, 202] : [232, 226, 212]).map(v => Math.round(v * luz));
+        c.fillStyle = `rgb(${base.join(",")})`; c.fillRect(ix0, sy, iw, paso * 0.78);                // huella
+        c.fillStyle = `rgba(0,0,0,${0.18 + 0.25 * (sube ? 0 : t)})`; c.fillRect(ix0, sy + paso * 0.78, iw, paso * 0.22);   // contrahuella
+        c.fillStyle = "rgba(255,255,255,.55)"; c.fillRect(ix0, sy, iw, 1.5);                           // borde de luz
+        c.fillStyle = "rgba(60,52,40,.35)"; c.fillRect(ix0, sy + paso * 0.78 - 2.5, iw, 2.5);         // antiderrapante
+        c.fillStyle = "rgba(90,80,60,.12)"; c.fillRect(ix0 + iw * 0.42, sy + 2, iw * 0.16, paso * 0.6); // desgaste en medio
       }
-      // Barandales: base gris, brillo en el borde interior y postes en los extremos
+      // las que bajan se pierden en la oscuridad; las que suben tienen una luz arriba
+      const gx0 = lejosNorte ? y1 : y0, gx1 = lejosNorte ? y0 : y1, gr = c.createLinearGradient(0, gx0, 0, gx1);
+      if (sube) { gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(255,248,220,.28)"); }
+      else { gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.55, "rgba(10,8,6,.25)"); gr.addColorStop(1, "rgba(10,8,6,.72)"); }
+      c.fillStyle = gr; c.fillRect(ix0, y0, iw, alto);
+      // flechas pintadas en los escalones (a los lados del letrero), apuntando hacia donde vas
+      const apunta = lejosNorte ? -1 : 1, colF = sube ? "rgba(134,239,172,.75)" : "rgba(253,186,116,.75)";
+      [0.18, 0.82].forEach(fx => [0.3, 0.55, 0.8].forEach((fy, k) => {
+        const cx = x0 + ancho * fx, cy = (lejosNorte ? y1 - alto * fy : y0 + alto * fy), s2 = Math.min(10, alto * 0.08);
+        c.strokeStyle = colF; c.globalAlpha = 0.4 + k * 0.25; c.lineWidth = 3; c.lineCap = "round"; c.beginPath();
+        c.moveTo(cx - s2, cy - apunta * s2 * 0.6); c.lineTo(cx, cy + apunta * s2 * 0.4); c.lineTo(cx + s2, cy - apunta * s2 * 0.6); c.stroke(); c.globalAlpha = 1; }));
+      // barandales: muro lateral + tubo de metal con postes
       [x0, x1 - riel].forEach((rx, lado) => {
-        c.fillStyle = "#4f545b"; c.fillRect(rx, y0, riel, alto);
-        c.fillStyle = "#9aa1aa"; c.fillRect(lado ? rx : rx + riel - 2, y0, 2, alto);
-        c.fillStyle = "#33373c";
-        [y0, y1 - riel].forEach(py => c.fillRect(rx, py, riel, riel));
-      });
-      c.strokeStyle = "#4a443b"; c.lineWidth = 1.5; c.strokeRect(x0 + 0.75, y0 + 0.75, ancho - 1.5, alto - 1.5);
-      if (o.cartel) {                                                   // letrero: placa oscura con flecha hacia abajo
+        c.fillStyle = sube ? "#6b6358" : "#4a443d"; c.fillRect(rx, y0, riel, alto);
+        const g2 = c.createLinearGradient(rx, 0, rx + riel, 0); g2.addColorStop(0, "#6b7280"); g2.addColorStop(0.5, "#e5e7eb"); g2.addColorStop(1, "#4b5563");
+        const tx = rx + riel * 0.2, tw = riel * 0.6; c.fillStyle = g2; c.fillRect(tx, y0 - 2, tw, alto + 4);
+        c.strokeStyle = "#1f2937"; c.lineWidth = 1; c.strokeRect(tx, y0 - 2, tw, alto + 4);
+        for (let py = y0 + 4; py < y1; py += Math.max(14, alto / 6)) { c.fillStyle = "#374151"; c.beginPath(); c.arc(rx + riel / 2, py, riel * 0.32, 0, TAU); c.fill(); }
+        c.fillStyle = "#111827"; [y0, y1].forEach(py => { c.beginPath(); c.arc(rx + riel / 2, py, riel * 0.45, 0, TAU); c.fill(); });
+        void lado; });
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, ancho - 2, alto - 2);
+      if (o.cartel) {                                                   // letrero con la flecha
         const txt = (o.flecha || "▼") + " " + o.cartel;
-        c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-        const tw = c.measureText(txt).width + 18, th = 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        rr(c, cx - tw / 2, cy - th / 2, tw, th, 6, "rgba(8,32,15,.9)");
-        c.strokeStyle = "#4fd36a"; c.lineWidth = 1.5; c.beginPath();
-        if (c.roundRect) c.roundRect(cx - tw / 2, cy - th / 2, tw, th, 6); else c.rect(cx - tw / 2, cy - th / 2, tw, th);
+        c.font = "800 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        const tw = c.measureText(txt).width + 20, th = 24, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        rr(c, cx - tw / 2 + 2, cy - th / 2 + 3, tw, th, 7, "rgba(0,0,0,.3)");
+        rr(c, cx - tw / 2, cy - th / 2, tw, th, 7, sube ? "rgba(6,78,59,.95)" : "rgba(124,45,18,.95)");
+        c.strokeStyle = sube ? "#4ade80" : "#fb923c"; c.lineWidth = 1.8; c.beginPath();
+        if (c.roundRect) c.roundRect(cx - tw / 2, cy - th / 2, tw, th, 7); else c.rect(cx - tw / 2, cy - th / 2, tw, th);
         c.stroke();
-        c.fillStyle = "#eaf6ef"; c.fillText(txt, cx, cy + 0.5);
+        c.fillStyle = "#f8fafc"; c.fillText(txt, cx, cy + 0.5);
       }
       c.restore();
     });
@@ -10111,7 +11583,16 @@ function montar(raiz, opciones = {}) {
     { const x0 = gx(438), y0 = gy(190), x1 = gx(492), y1 = gy(262);
       solidos.push([x0, y0, x1, y1]);
       agregar((x0 + x1) / 2, (y0 + y1) / 2, 0.9, () => caja(x0, y0, x1 - x0, y1 - y0, 0, 0.9, "#a0764a")); }
-    muro(gx(546), gy(309), gx(560), gy(492));   // pared larga (antes equipo)
+    { const x0 = gx(546), y0 = gy(309), x1 = gx(560), y1 = gy(492); solidos.push([x0, y0, x1, y1]);    // espejo de cuerpo completo (antes pared larga)
+      agregar((x0 + x1) / 2, (y0 + y1) / 2, 2.7, () => { const [a, b] = P(x0, y0), [a2, b2] = P(x1, y1), w = a2 - a, h = b2 - b, t = performance.now() / 1000;
+        c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(a + 4, b + 5, w, h);
+        c.fillStyle = "#334155"; c.fillRect(a - 3, b - 3, w + 6, h + 6);
+        const gr = c.createLinearGradient(0, b, 0, b2); gr.addColorStop(0, "#dbeafe"); gr.addColorStop(0.5, "#f8fafc"); gr.addColorStop(1, "#bfdbfe"); c.fillStyle = gr; c.fillRect(a, b, w, h);
+        const cerca = Math.abs(jug.x - (x0 + x1) / 2) < 3 && jug.y > y0 - 1 && jug.y < y1 + 1;                    // tu reflejo (una sombrita que se mueve contigo)
+        if (cerca) { const [, jy] = P(0, jug.y); c.fillStyle = "rgba(30,41,59,.35)"; c.beginPath(); c.ellipse(a + w / 2, Math.max(b + 10, Math.min(b2 - 10, jy - 20)), w * 0.32, 18, 0, 0, TAU); c.fill(); }
+        c.strokeStyle = "rgba(255,255,255,.95)"; c.lineWidth = 1.5; const s1 = (t * 40) % (h + 60) - 30;
+        for (const off of [0, 22]) { c.beginPath(); c.moveTo(a + 2, b + s1 + off); c.lineTo(a2 - 2, b + s1 + off - 10); c.stroke(); }
+        c.strokeStyle = ESTILO.linea; c.lineWidth = 1.5; c.strokeRect(a - 3, b - 3, w + 6, h + 6); }); }
     eq(426, 352, 461, 384, 0.9, "#3f5e8a", "", "m20");
     eq(428, 432, 460, 464, 0.9, "#3f5e8a", "", "m20");
     eq(614, 349, 648, 381, 0.9, "#3f5e8a", "", "m20");
@@ -10120,6 +11601,77 @@ function montar(raiz, opciones = {}) {
     eq(166, 505, 220, 560, 1.2, "#7a7a6a", "", "m14");
     eq(338, 603, 506, 622, 1.0, "#8c8c94", "", "m10");
     eq(633, 603, 800, 622, 1.0, "#8c8c94", "", "m09");
+    // ---------- Gimnasio más bonito ----------
+    { const sub = { x0: g.x0 + 0.2, y0: g.subY0 + 0.2, x1: g.subX1 - 0.2, y1: g.y1 };
+      decals.push(() => {
+        // piso de hule en losetas, con tapetes negros bajo las bancas, un tapete de estiramiento y el logo del gym
+        const [a, b] = P(g.subX1, 0), [a2, b2] = P(g.x1, g.y1);
+        c.strokeStyle = "rgba(30,41,59,.25)"; c.lineWidth = 1.2; c.beginPath();
+        for (let x = Math.ceil(g.x0); x < g.x1; x += 2) { const [px] = P(x, 0); c.moveTo(px, 0); c.lineTo(px, b2); }
+        for (let y = 2; y < g.y1; y += 2) { const [, py] = P(0, y); c.moveTo(P(g.x0, 0)[0], py); c.lineTo(a2, py); } c.stroke();
+        [[gx(405), gy(335), gx(675), gy(482)]].forEach(([x0, y0, x1, y1]) => { const [p0, q0] = P(x0, y0), [p1, q1] = P(x1, y1);
+          c.fillStyle = "#1f2328"; c.fillRect(p0, q0, p1 - p0, q1 - q0); c.strokeStyle = "#facc15"; c.lineWidth = 3; c.setLineDash([12, 8]); c.strokeRect(p0 + 3, q0 + 3, p1 - p0 - 6, q1 - q0 - 6); c.setLineDash([]); });
+        { const [p0, q0] = P(39.2, 0.9), [p1, q1] = P(45.2, 3.4); c.fillStyle = "#1d4ed8"; c.fillRect(p0, q0, p1 - p0, q1 - q0); c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 2;
+          for (let x = p0 + 30; x < p1; x += 30) { c.beginPath(); c.moveTo(x, q0); c.lineTo(x, q1); c.stroke(); } }                         // tapetes de estiramiento
+        { const [cx, cy] = P(50.6, 3.2); c.save(); c.globalAlpha = 0.5; c.strokeStyle = "#f8fafc"; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, 58, 0, TAU); c.stroke();
+          c.fillStyle = "#f8fafc"; c.font = "900 26px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💪 TDM", cx, cy - 6); c.font = "800 11px system-ui"; c.fillText("GYM · NO PAIN NO GAIN", cx, cy + 20); c.restore(); }
+        // recepción: piso de mármol
+        const [r0, s0] = P(sub.x0, sub.y0), [r1, s1] = P(sub.x1, sub.y1); c.fillStyle = patronPiso("marmol", c); c.fillRect(r0, s0, r1 - r0, s1 - s0);
+        const [t0, u0] = P(sub.x0 + 0.05, 13.1), [t1, u1] = P(sub.x0 + 0.85, 14.9); rr(c, t0, u0, t1 - t0, u1 - u0, 6, "#7c3aed");          // tapete de bienvenida (junto a la puerta del lobby)
+        c.fillStyle = "#ede9fe"; c.font = "800 9px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.save(); c.translate((t0 + t1) / 2, (u0 + u1) / 2); c.rotate(-Math.PI / 2); c.fillText("BIENVENIDO", 0, 0); c.restore();
+      });
+      // espejos grandes en la pared de arriba
+      agregar(46, 0.1, 2.8, () => { const [a, b] = P(38.4, -0.12), [a2] = P(54.6, 0); const h = 14;
+        c.fillStyle = "#475569"; c.fillRect(a - 3, b - 2, a2 - a + 6, h + 4);
+        const gr = c.createLinearGradient(a, 0, a2, 0); gr.addColorStop(0, "#bfdbfe"); gr.addColorStop(0.5, "#eff6ff"); gr.addColorStop(1, "#bfdbfe"); c.fillStyle = gr; c.fillRect(a, b, a2 - a, h);
+        c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 2; for (let x = a + 40; x < a2; x += 110) { c.beginPath(); c.moveTo(x, b + h - 2); c.lineTo(x + 10, b + 2); c.moveTo(x + 14, b + h - 2); c.lineTo(x + 20, b + 6); c.stroke(); }
+        c.fillStyle = "#334155"; for (let x = a + (a2 - a) / 4; x < a2 - 5; x += (a2 - a) / 4) c.fillRect(x - 1, b, 2, h); });
+      // pósters motivacionales
+      [[59.5, "💯 NO PAIN\nNO GAIN", "#dc2626"], [36.5, "🏋️ LEG DAY\nES DIARIO", "#16a34a"]].forEach(([x, txt, col]) => agregar(x, 0.15, 2.9, () => { const [px, py] = P(x, 0);
+        rr(c, px - 34, py - 6, 68, 34, 3, "#fafafa"); c.fillStyle = col; c.fillRect(px - 30, py - 2, 60, 26); c.fillStyle = "#fff"; c.font = "900 8.5px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+        txt.split("\n").forEach((l, i) => c.fillText(l, px, py + 6 + i * 11)); }));
+      // rack de mancuernas (pared derecha) y kettlebells
+      { const x0 = 61.3, y0 = 1.6, x1 = 62.4, y1 = 7.0; solidos.push([x0, y0, x1, y1]);
+        agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.3, () => { caja(x0, y0, x1 - x0, y1 - y0, 0, 0.9, "#374151");
+          const cols = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7", "#111827"];
+          for (let k = 0; k < 7; k++) { const [px, py] = P((x0 + x1) / 2, y0 + 0.4 + k * 0.72); c.fillStyle = "#9ca3af"; c.fillRect(px - 12, py - 1.5, 24, 3);
+            c.fillStyle = cols[k]; [-12, 12].forEach(dx => { rr(c, px + dx - 4, py - 6, 8, 12, 2, cols[k]); }); } }); }
+      [[57.5, 12.7], [58.6, 12.7], [59.7, 12.7]].forEach(([x, y], k) => { solidos.push([x - 0.3, y - 0.3, x + 0.3, y + 0.3]);
+        agregar(x, y, 0.8, () => { const [px, py] = P(x, y); c.fillStyle = ["#111827", "#7f1d1d", "#1e3a8a"][k]; c.beginPath(); c.arc(px, py + 2, 10, 0, TAU); c.fill();
+          c.strokeStyle = "#9ca3af"; c.lineWidth = 3; c.beginPath(); c.arc(px, py - 8, 6, Math.PI, 0); c.stroke(); c.fillStyle = "#fff"; c.font = "800 7px system-ui"; c.textAlign = "center"; c.fillText(["8kg", "16kg", "24kg"][k], px, py + 4); }); });
+      // costal de box colgando
+      { const x = 55.6, y = 8.6; solidos.push([x - 0.45, y - 0.45, x + 0.45, y + 0.45]);
+        agregar(x, y, 2.6, () => { const [px, py] = P(x, y), sw = Math.sin(performance.now() / 700) * 3;
+          c.fillStyle = "rgba(0,0,0,.22)"; c.beginPath(); c.ellipse(px + 4, py + 6, 18, 8, 0, 0, TAU); c.fill();
+          c.strokeStyle = "#6b7280"; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py - 60); c.lineTo(px + sw, py - 30); c.stroke();
+          rr(c, px - 13 + sw, py - 34, 26, 40, 10, "#991b1b"); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.8; c.strokeRect(px - 13 + sw, py - 34, 26, 40);
+          c.fillStyle = "#fef2f2"; c.font = "900 7px system-ui"; c.textAlign = "center"; c.fillText("EVERLAST", px + sw, py - 12); }); }
+      // garrafón de agua y plantitas
+      [[32.7, 1.0]].forEach(([x, y]) => { solidos.push([x - 0.35, y - 0.35, x + 0.35, y + 0.35]); agregar(x, y, 1.6, () => { const [px, py] = P(x, y);
+        rr(c, px - 9, py - 12, 18, 22, 3, "#e5e7eb"); c.fillStyle = "rgba(96,165,250,.75)"; c.beginPath(); c.ellipse(px, py - 22, 9, 11, 0, 0, TAU); c.fill(); c.strokeStyle = "#2563eb"; c.lineWidth = 1.2; c.stroke();
+        c.fillStyle = "#3b82f6"; c.fillRect(px - 5, py - 2, 3, 4); c.fillStyle = "#ef4444"; c.fillRect(px + 2, py - 2, 3, 4); }); });
+      planta(38.5, 21.0, 0.9); planta(52.6, 0.9, 0.8);
+      // ---------- Recepción (el cuarto de la izquierda) ----------
+      { const x0 = sub.x0 + 1.2, x1 = sub.x0 + 3.7, y0 = 12.3, y1 = 12.95; solidos.push([x0, y0, x1, y1]);
+        agregar((x0 + x1) / 2, (y0 + y1) / 2, 1.3, () => { caja(x0, y0, x1 - x0, y1 - y0, 0, 1.1, "#1f2937");
+          const [a, b] = P(x0, y0), [a2, b2] = P(x1, y1);
+          c.fillStyle = "#7c3aed"; c.fillRect(a, b2 - 5, a2 - a, 5);                                                       // franja morada
+          rr(c, a + 12, b + 3, 22, 14, 2, "#0f172a"); c.fillStyle = "#38bdf8"; c.fillRect(a + 14, b + 5, 18, 9);          // compu
+          c.fillStyle = "#facc15"; c.beginPath(); c.arc(a2 - 18, b + 9, 4, Math.PI, 0); c.fill(); c.fillStyle = "#a16207"; c.fillRect(a2 - 22, b + 9, 8, 2);   // campanita
+          c.fillStyle = "#fef3c7"; c.fillRect((a + a2) / 2 - 8, b + 4, 16, 11); c.fillStyle = "#7c3aed"; c.fillRect((a + a2) / 2 - 6, b + 6, 12, 2); }); }
+      agregar(sub.x0 + 2.45, 13.05, 2.9, () => { const [px, py0] = P(sub.x0 + 2.45, 12.95), py = py0 + 18;                 // letrero al frente del mostrador
+        c.font = "900 9px system-ui"; const tw = c.measureText("💪 RECEPCIÓN").width + 16;
+        rr(c, px - tw / 2, py - 18, tw, 16, 5, "#18181b"); c.strokeStyle = "#a855f7"; c.lineWidth = 1.5; c.strokeRect(px - tw / 2 + 1.5, py - 16.5, tw - 3, 13);
+        c.fillStyle = "#f5f3ff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💪 RECEPCIÓN", px, py - 10); });
+      // sillas de espera, mesita con revistas, garrafón y vitrina de trofeos
+      [19.4, 20.25, 21.1].forEach(y => { const x = sub.x0 + 0.35; solidos.push([x - 0.25, y - 0.3, x + 0.3, y + 0.3]); agregar(x, y, 0.9, () => silla(x, y, "W", "#7c3aed")); });
+      { const x = sub.x0 + 1.25, y = 20.25; solidos.push([x - 0.3, y - 0.3, x + 0.3, y + 0.3]); agregar(x, y, 0.7, () => { cil(x, y, 0.32, 0, 0.45, "#a16207"); const [px, py] = P(x, y);
+        c.fillStyle = "#f87171"; c.fillRect(px - 7, py - 5, 9, 7); c.fillStyle = "#60a5fa"; c.fillRect(px - 1, py - 3, 9, 7); }); }
+      { const x0 = sub.x0 + 1.4, x1 = sub.x1 - 1.4, y = sub.y0 + 0.05; solidos.push([x0, y, x1, y + 0.4]);
+        agregar((x0 + x1) / 2, y + 0.2, 1.8, () => { caja(x0, y, x1 - x0, 0.4, 0, 1.7, "#78350f"); const [a, b] = P(x0, y);
+          ["🏆", "🥇", "🏆", "🥈"].forEach((t, k) => { c.font = "13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, a + 12 + k * 22, b + 8); }); }); }
+      planta(sub.x1 - 0.5, sub.y1 - 0.5, 0.9); planta(sub.x1 - 0.5, 15.8, 0.8);
+    }
     // Máquinas con minijuego: E cerca de una para usarla; su nombre lleva ✓ cuando ya la hiciste
     MAQUINAS_GYM.forEach(maq => maq.px.forEach((r, i) => {
       const x0 = gx(r[0]), y0 = gy(r[1]), x1 = gx(r[2]), y1 = gy(r[3]);
@@ -10148,13 +11700,16 @@ function montar(raiz, opciones = {}) {
     // Piso
     decals.push(() => {
       const HB = mundo.alturaBase || H;                  // el suelo del mundo original; el primer piso pone su propio suelo
-      c.fillStyle = PAL.piso; c.fillRect(0, 0, W * S2, HB * S2);
+      c.fillStyle = (ESTILO.activo && PAL.piso === ESTILO.piso && patronPiso("mosaico", c)) || PAL.piso; c.fillRect(0, 0, W * S2, HB * S2);
       c.strokeStyle = PAL.junta; c.lineWidth = 1; c.beginPath();
-      for (let i = 0; i <= W; i += 2) { const [x1, y1] = P(i, 0), [x2, y2] = P(i, HB); c.moveTo(x1, y1); c.lineTo(x2, y2); }
-      for (let j = 0; j <= HB; j += 2) { const [x1, y1] = P(0, j), [x2, y2] = P(W, j); c.moveTo(x1, y1); c.lineTo(x2, y2); }
-      c.stroke();
+      const paso = ESTILO.activo ? 1 : 2;
+      if (!(ESTILO.activo && PAL.piso === ESTILO.piso)) {
+      for (let i = 0; i <= W; i += paso) { const [x1, y1] = P(i, 0), [x2, y2] = P(i, HB); c.moveTo(x1, y1); c.lineTo(x2, y2); }
+      for (let j = 0; j <= HB; j += paso) { const [x1, y1] = P(0, j), [x2, y2] = P(W, j); c.moveTo(x1, y1); c.lineTo(x2, y2); }
+      c.stroke(); }
       // Zócalos verdes y área de cuartos
       rectPiso(0, 0, W, 6, PAL.pisoCuartos, null);
+      if (ESTILO.activo) mundo.cuartos.forEach(q => { const [a, b] = P(q.x0, q.y0), [a2, b2] = P(q.x1, q.y1); c.fillStyle = patronMadera(c); c.fillRect(a, b, a2 - a, b2 - b); });   // salones de madera
     });
 
     // Cuartos y paredes
@@ -10187,6 +11742,65 @@ function montar(raiz, opciones = {}) {
       else if (d.t === "mural") mural(d.y0, d.y1); else if (d.t === "tapete") { if (d.color && !(mundo.bancas.some(b => b.x === d.x && b.y === d.y && b.tapete))) tapete(d.x, d.y, d.r, d.color); }
       else if (d.t === "extintor") extintor(d.x, d.y);
     });
+    // ---------- Patio: pasto, caminitos de piedra, árboles, arbustos y flores ----------
+    { const Y0 = (mundo.limiteLobby || 22) + 0.08, Y1 = (mundo.separador ? mundo.separador.y : 34) - 0.08, gx = mundo.separador ? mundo.separador.gapX : 27;
+      const rnd = rngTex(4242);
+      // caminos: de la puerta hacia el coliseo y uno de lado a lado
+      const caminos = [[14.6, Y0, 17.4, 26.4], [3.0, 26.4, 29.4, 28.6], [gx - 0.4, 28.6, gx + 2.4, Y1], [14.6, 28.6, 17.4, Y1]];
+      const flores = Array.from({ length: 140 }, (_, k) => [0.4 + rnd() * 31.2, Y0 + 0.3 + rnd() * (Y1 - Y0 - 0.6), ["#f472b6", "#facc15", "#fff", "#f87171", "#a78bfa"][k % 5]])
+        .filter(([x, y]) => !caminos.some(([a, b, a2, b2]) => x > a - 0.3 && x < a2 + 0.3 && y > b - 0.3 && y < b2 + 0.3) && Math.hypot(x - 16, y - 27.5) > 3);
+      decals.push(() => {
+        const [a, b] = P(0, Y0), [a2, b2] = P(W, Y1);
+        c.fillStyle = patronPiso("pasto", c); c.fillRect(a, b, a2 - a, b2 - b);
+        c.fillStyle = "rgba(30,60,20,.18)"; c.fillRect(a, b, a2 - a, 10);                        // sombrita de la pared
+        caminos.forEach(([x0, y0, x1, y1]) => { const [p0, q0] = P(x0, y0), [p1, q1] = P(x1, y1);
+          c.fillStyle = patronPiso("concreto", c); c.fillRect(p0, q0, p1 - p0, q1 - q0);
+          c.strokeStyle = "rgba(90,80,60,.45)"; c.lineWidth = 2; c.strokeRect(p0, q0, p1 - p0, q1 - q0); });
+        const [fx, fy] = P(16, 27.5);                                                            // glorieta de flores al centro
+        c.fillStyle = patronPiso("concreto", c); c.beginPath(); c.arc(fx, fy, 3.0 * S2, 0, TAU); c.fill(); c.strokeStyle = "rgba(90,80,60,.45)"; c.lineWidth = 2; c.stroke();
+        c.fillStyle = "#6b4226"; c.beginPath(); c.arc(fx, fy, 1.7 * S2, 0, TAU); c.fill();
+        c.fillStyle = patronPiso("pasto", c); c.beginPath(); c.arc(fx, fy, 1.5 * S2, 0, TAU); c.fill();
+        for (let k = 0; k < 28; k++) { const an = k / 28 * TAU, r = (0.5 + (k % 3) * 0.33) * S2; c.fillStyle = ["#f472b6", "#facc15", "#f87171", "#fff"][k % 4];
+          c.beginPath(); c.arc(fx + Math.cos(an) * r, fy + Math.sin(an) * r, 4, 0, TAU); c.fill(); c.fillStyle = "#fde047"; c.fillRect(fx + Math.cos(an) * r - 1, fy + Math.sin(an) * r - 1, 2, 2); }
+        flores.forEach(([x, y, col]) => { const [px, py] = P(x, y); c.fillStyle = col; c.beginPath(); c.arc(px, py, 2.4, 0, TAU); c.fill(); });
+      });
+      // árboles: tronco sólido chiquito y copa grande (se transparenta si estás debajo)
+      const arbol = (x, y, r, tono2 = 0) => {
+        solidos.push([x - 0.25, y - 0.2, x + 0.25, y + 0.25]);
+        const hojas = [["#2f7d3b", "#3f9a49", "#5bb85a", "#86d46f"], ["#2a6e4a", "#3a8a5c", "#52a873", "#7cc78f"]][tono2];
+        const bolas = Array.from({ length: 7 }, (_, k) => { const an = k / 7 * TAU + rnd(); return [Math.cos(an) * r * 0.5, Math.sin(an) * r * 0.45 - r * 0.25, r * (0.5 + rnd() * 0.15)]; });
+        agregar(x, y, 4, () => {
+          const [px, py] = P(x, y), R = r * S2;
+          c.fillStyle = "rgba(20,45,15,.28)"; c.beginPath(); c.ellipse(px + 10, py + 6, R * 1.0, R * 0.55, 0, 0, TAU); c.fill();
+          c.fillStyle = "#6b4226"; c.fillRect(px - 5, py - R * 0.5, 10, R * 0.55); c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.strokeRect(px - 5, py - R * 0.5, 10, R * 0.55);
+          const debajo = Math.abs(jug.x - x) < r * 1.1 && jug.y < y + 0.2 && jug.y > y - r * 2.2;
+          c.save(); c.globalAlpha = debajo ? 0.5 : 1;
+          const cy = py - R * 0.9;
+          c.fillStyle = hojas[0]; c.beginPath(); bolas.forEach(([dx, dy, rr2]) => { c.moveTo(px + dx * S2 + rr2 * S2, cy + dy * S2); c.arc(px + dx * S2, cy + dy * S2, rr2 * S2, 0, TAU); }); c.fill();
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.stroke();
+          c.fillStyle = hojas[0]; bolas.forEach(([dx, dy, rr2]) => { c.beginPath(); c.arc(px + dx * S2, cy + dy * S2, rr2 * S2 - 1.5, 0, TAU); c.fill(); });
+          bolas.forEach(([dx, dy, rr2], k) => { c.fillStyle = hojas[1 + (k % 2)]; c.beginPath(); c.arc(px + dx * S2 - rr2 * S2 * 0.2, cy + dy * S2 - rr2 * S2 * 0.25, rr2 * S2 * 0.62, 0, TAU); c.fill(); });
+          c.fillStyle = hojas[3]; bolas.slice(0, 4).forEach(([dx, dy, rr2]) => { c.beginPath(); c.arc(px + dx * S2 - rr2 * S2 * 0.35, cy + dy * S2 - rr2 * S2 * 0.4, rr2 * S2 * 0.25, 0, TAU); c.fill(); });
+          c.restore();
+        });
+      };
+      [[1.6, 23.6, 1.3, 0], [6.0, 23.4, 1.1, 1], [25.6, 23.5, 1.2, 1], [30.4, 23.7, 1.3, 0],
+       [1.4, 30.8, 1.4, 1], [5.4, 33.2, 1.2, 0], [10.2, 33.3, 1.1, 1], [21.6, 33.3, 1.2, 0], [31.0, 31.2, 1.3, 1], [31.0, 27.0, 1.0, 0], [1.0, 27.0, 1.0, 0]]
+        .forEach(([x, y, r, t]) => arbol(x, y, r, t));
+      // arbustos redonditos a lo largo de las orillas
+      [[3.6, 22.7], [8.4, 22.7], [10.6, 22.7], [21.2, 22.7], [23.4, 22.7], [28.2, 22.7], [3.2, 33.4], [7.8, 33.5], [12.6, 33.5], [19.4, 33.5], [24.2, 33.4]].forEach(([x, y]) => {
+        const r = 0.45 + rnd() * 0.2; solidos.push([x - r * 0.7, y - r * 0.6, x + r * 0.7, y + r * 0.6]);
+        agregar(x, y, 0.9, () => { const [px, py] = P(x, y), R = r * S2;
+          c.fillStyle = "rgba(30,50,20,.25)"; c.beginPath(); c.arc(px + 4, py + 5, R, 0, TAU); c.fill();
+          [[0, 0, 1, "#2f7d3b"], [-0.35, -0.2, 0.62, "#3f9a49"], [0.3, -0.3, 0.55, "#4fae55"], [-0.05, -0.45, 0.45, "#6cc46a"]].forEach(([dx, dy, k, col]) => { c.fillStyle = col; c.beginPath(); c.arc(px + dx * R, py + dy * R, R * k, 0, TAU); c.fill(); });
+          c.strokeStyle = ESTILO.linea; c.lineWidth = 1.6; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke();
+          c.fillStyle = "#f472b6"; c.beginPath(); c.arc(px - R * 0.3, py - R * 0.2, 2.5, 0, TAU); c.arc(px + R * 0.25, py + R * 0.1, 2.5, 0, TAU); c.fill(); }); });
+      // bancas de jardín junto al camino
+      [[8.0, 25.7], [23.5, 25.7], [8.0, 29.3], [23.5, 29.3]].forEach(([x, y]) => { solidos.push([x - 1.0, y - 0.25, x + 1.0, y + 0.25]);
+        agregar(x, y, 0.8, () => { caja(x - 1.0, y - 0.25, 2.0, 0.5, 0, 0.5, "#a16207"); const [a, b] = P(x - 1.0, y - 0.25), [a2, b2] = P(x + 1.0, y + 0.25);
+          c.strokeStyle = "rgba(60,30,10,.5)"; c.lineWidth = 1; for (let k = 1; k < 3; k++) { c.beginPath(); c.moveTo(a, b + (b2 - b) * k / 3); c.lineTo(a2, b + (b2 - b) * k / 3); c.stroke(); }
+          c.fillStyle = "#1f2937"; c.fillRect(a + 3, b - 2, 4, b2 - b + 4); c.fillRect(a2 - 7, b - 2, 4, b2 - b + 4); }); });
+    }
     // Entrada
     decals.push(() => { rectPiso(mundo.inicio.x - 1.6, (mundo.limiteLobby || H) - 1.0, 3.2, 0.8, "rgba(40,70,55,.35)", "rgba(40,70,55,.6)", 1); });
 
@@ -10211,17 +11825,38 @@ function montar(raiz, opciones = {}) {
       marcaMision(NPC_JP.id, px, py);
     });
 
-    // Mesita de "Merma de JP" (solo visible tras derrotar al Centinela)
-    agregar(TIENDA_MERMA.x, TIENDA_MERMA.y, 1.0, () => {
+    // Stand de "Merma de JP" (solo visible tras derrotar al Centinela)
+    agregar(TIENDA_MERMA.x, TIENDA_MERMA.y + 0.4, 2.6, () => {
       if (!jefeDerrotado) return;
-      const x0 = TIENDA_MERMA.x, y0 = TIENDA_MERMA.y;
-      caja(x0 - 0.7, y0 - 0.5, 1.4, 1.0, 0, 0.9, "#8d6e4f");
-      caja(x0 - 0.75, y0 - 0.55, 1.5, 1.1, 0.9, 0.1, "#c94f6d");
-      cil(x0 - 0.3, y0 - 0.1, 0.12, 1.0, 0.35, "#7fd1b9"); cil(x0 + 0.3, y0 + 0.1, 0.12, 1.0, 0.35, "#e0b25a");
-      const [px, py] = P(x0, y0 - 0.6, 0);
-      c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      const w = c.measureText("Merma de JP").width + 12; rr(c, px - w / 2, py - 14, w, 16, 8, "rgba(60,30,80,.86)");
-      c.fillStyle = "#f3e9fb"; c.fillText("Merma de JP", px, py - 5.5);
+      const x0 = TIENDA_MERMA.x, y0 = TIENDA_MERMA.y, t = performance.now() / 1000;
+      const [a, b] = P(x0 - 1.7, y0 - 0.9), [a2, b2] = P(x0 + 1.7, y0 + 0.45), w = a2 - a;
+      c.save();
+      c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(a + 6, b + 8, w, b2 - b);                                  // sombra
+      c.fillStyle = "#2e1065"; c.fillRect(a + 4, b - 6, 5, b2 - b + 4); c.fillRect(a2 - 9, b - 6, 5, b2 - b + 4);   // postes
+      rr(c, a, b + 22, w, b2 - b - 20, 4, "#6d3a8a");                                                          // mostrador
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(a, b + 22, w, b2 - b - 20);
+      c.fillStyle = "#f3e8ff"; c.fillRect(a + 4, b + 26, w - 8, 3);
+      const items = ["🧤", "🦮", "🕶️", "💍", "🧢", "🎒"], paso = (w - 16) / items.length;                          // mercancía con precios
+      items.forEach((ic, k) => { const ix = a + 8 + paso * (k + 0.5), iy = b + 40 + Math.sin(t * 2 + k) * 1.2;
+        rr(c, ix - paso * 0.42, b + 30, paso * 0.84, 22, 4, "rgba(255,255,255,.18)");
+        c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ic, ix, iy);
+        rr(c, ix - 10, b + 52, 20, 9, 3, "#facc15"); c.fillStyle = "#422006"; c.font = "800 6.5px system-ui"; c.fillText("$" + (50 + k * 25), ix, b + 56.5); });
+      // toldo de rayas
+      const tw = w + 20, tx = a - 10, ty = b - 22, n = 8;
+      for (let k = 0; k < n; k++) { c.fillStyle = k % 2 ? "#f9a8d4" : "#7c3aed"; c.beginPath(); c.moveTo(tx + tw * k / n, ty); c.lineTo(tx + tw * (k + 1) / n, ty);
+        c.lineTo(tx + tw * (k + 1) / n, ty + 22); c.arc(tx + tw * (k + 0.5) / n, ty + 22, tw / n / 2, 0, Math.PI); c.closePath(); c.fill(); }
+      c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.strokeRect(tx, ty, tw, 22);
+      for (let k = 0; k < 12; k++) { const on = Math.floor(t * 3 + k) % 3 === 0;                                // foquitos
+        c.fillStyle = on ? "#fde047" : ["#f472b6", "#60a5fa", "#4ade80"][k % 3]; c.beginPath(); c.arc(tx + 6 + (tw - 12) * k / 11, ty - 3 + Math.sin(k * 0.9) * 1.5, on ? 3.2 : 2.4, 0, TAU); c.fill(); }
+      // letrero con neón
+      const lx = (a + a2) / 2, ly = ty - 22, gl = 0.6 + 0.4 * Math.sin(t * 4);
+      c.shadowColor = "#e879f9"; c.shadowBlur = 12 * gl; rr(c, lx - 62, ly - 13, 124, 26, 8, "#1e1b4b"); c.shadowBlur = 0;
+      c.strokeStyle = `rgba(232,121,249,${0.6 + 0.4 * gl})`; c.lineWidth = 2.5; c.strokeRect(lx - 60, ly - 11, 120, 22);
+      c.fillStyle = "#fdf4ff"; c.font = "900 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✦ MERMA DE JP ✦", lx, ly + 0.5);
+      // caja de cartón de un lado y cartelito de "OFERTA"
+      rr(c, a2 + 4, b2 - 20, 22, 18, 2, "#c08a52"); c.strokeStyle = "#7c5530"; c.lineWidth = 1.5; c.strokeRect(a2 + 4, b2 - 20, 22, 18); c.beginPath(); c.moveTo(a2 + 4, b2 - 14); c.lineTo(a2 + 26, b2 - 14); c.stroke();
+      c.save(); c.translate(a - 14, b + 30); c.rotate(-0.2); rr(c, -16, -8, 32, 16, 3, "#ef4444"); c.fillStyle = "#fff"; c.font = "900 7px system-ui"; c.fillText("OFERTA", 0, 0.5); c.restore();
+      c.restore();
     });
 
     // Blancos de práctica: discos concéntricos en el piso que la pistola puede golpear
@@ -10277,6 +11912,7 @@ function montar(raiz, opciones = {}) {
     PAL = osc
       ? { fondo: "#0b1611", piso: "#a8a395", pisoCuartos: "rgba(40,60,50,.18)", junta: "rgba(40,40,30,.16)" }
       : { fondo: "#d8e4dc", piso: "#efe9dd", pisoCuartos: "rgba(120,150,135,.14)", junta: "rgba(120,110,90,.18)" };
+    if (ESTILO.activo && !osc) PAL = { fondo: ESTILO.fondo, piso: ESTILO.piso, pisoCuartos: "rgba(0,0,0,0)", junta: ESTILO.junta };
   }
   paleta();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paleta, sig);
@@ -10292,22 +11928,24 @@ function montar(raiz, opciones = {}) {
   construir();
   setTimeout(revisarRegresoPlano, 700);                              // ¿vienes de regreso del plano espiritual?
   setTimeout(revisarRegresoJP, 700);                                 // ¿vienes de regreso de la pelea contra JP?
+  setTimeout(revisarRegresoBaile, 700);                              // ¿vienes de regreso del duelo de baile?
 
   /* ---------- 5.8 Colisión y rutas ---------- */
   // Nombre del lugar donde está el jugador: se muestra arriba, en el encabezado del mapa
   function nombreZona(x, y) {
+    if (y >= DISCO.y0 - 1) return "Salón de baile";
     if (mundo.gimnasio && y < mundo.limiteLobby && x >= mundo.gimnasio.x0) return "Gimnasio";
-    if (y >= HV_ARENA.y0 - 1) return "Cuarto de admisiones (Hora Vive)";
+    if (y >= HV_ARENA.y0 - 1) return "Cuarto de admisiones (Hora Simen)";
     if (y >= MARIO_ARENA.y0 - 1) return "El salón apestoso";
     if (y >= LIDERES.y0 - 1) return "Sala de los líderes";
     if (y >= BARBERIA.y0 - 1) return "LIONS BARBER SHOP";
     if (y >= PISO3.y0 - 1) return "Tercer piso";
     if (y >= PISO2.y0 - 1) return "Segundo piso";
-    if (y >= SOTANO2.y0 - 1) return "Mensajería Hora Vive";
+    if (y >= SOTANO2.y0 - 1) return "Mensajería Hora Simen";
     if (y >= SOTANO.y0 - 1) return "Sala de estudio";
     if (y >= FY + 34 * K) return "Baños";
-    if (y >= FY && y < FY + 6 * K) return "Estacionamiento";
-    if (y >= FY - 1) return "Primer piso";
+    if (y >= FY - 16 && y < FY + 6 * K) return "Estacionamiento";
+    if (y >= FY - 17) return "Primer piso";
     if (y >= SEP.y) return "Coliseo";
     if (y >= mundo.limiteLobby) return "Patio";
     const q = mundo.cuartos.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 + 0.1);
@@ -10317,6 +11955,7 @@ function montar(raiz, opciones = {}) {
   const RJ = 0.26;
   // Límites de caminar según la zona: lobby/patio/coliseo, primer piso o sótano
   function limitesEn(y) {
+    if (y >= DISCO.y0 - 1) return [DISCO.x0, DISCO.y0, DISCO.x1, DISCO.y1];
     if (y >= HV_ARENA.y0 - 1) return [HV_ARENA.x0, HV_ARENA.y0, HV_ARENA.x1, HV_ARENA.y1];
     if (y >= MARIO_ARENA.y0 - 1) return [MARIO_ARENA.x0, MARIO_ARENA.y0, MARIO_ARENA.x1, MARIO_ARENA.y1];
     if (y >= LIDERES.y0 - 1) return [LIDERES.x0, LIDERES.y0, LIDERES.x1, LIDERES.y1];
@@ -10325,7 +11964,7 @@ function montar(raiz, opciones = {}) {
     if (y >= PISO2.y0 - 1) return [PISO2.x0, PISO2.y0, PISO2.x1, PISO2.y1];
     if (y >= SOTANO2.y0 - 1) return [SOTANO2.x0, SOTANO2.y0, SOTANO2.x1, SOTANO2.y1];
     if (y >= SOTANO.y0 - 1) return [SOTANO.x0, SOTANO.y0, SOTANO.x1, SOTANO.y1];
-    if (y >= FY - 1) return [0, FY, PW, FY + PH];
+    if (y >= FY - 17) return [0, FY - 16, PW, FY + PH];   // (el estacionamiento creció 8 m hacia arriba)
     if (mundo.gimnasio && y < mundo.limiteLobby) return [0, 0, mundo.gimnasio.x1, mundo.alturaBase || H];
     return [0, 0, W, mundo.alturaBase || H];
   }
@@ -10405,20 +12044,21 @@ function montar(raiz, opciones = {}) {
     ["Estacionamiento", 15 * K, FY + 3.4 * K],
     ["Baños", 14, FY + 38 * K],
     ["Sala de estudio (sótano)", LLEGADA_SALA.x, LLEGADA_SALA.y],
-    ["Mensajería Hora Vive", LLEGADA_SOTANO.x, LLEGADA_SOTANO.y],
+    ["Mensajería Hora Simen", LLEGADA_SOTANO.x, LLEGADA_SOTANO.y],
     ["Segundo piso", LLEGADA_PISO2_ABAJO.x, LLEGADA_PISO2_ABAJO.y],
     ["Tercer piso", LLEGADA_PISO3.x, LLEGADA_PISO3.y],
     ["LIONS BARBER SHOP", LLEGADA_BARBERIA.x, LLEGADA_BARBERIA.y],
     ["Sala de los líderes", (LIDERES.x0 + LIDERES.x1) / 2, LIDERES.y1 - 2],
-    ["El salón apestoso (Mario)", MARIO_ARENA.x0 + 8, MARIO_ARENA.y1 - 3],
-    ["Cuarto de admisiones (HV)", HV_ARENA.x0 + 8, HV_ARENA.y1 - 3],
+    ["El salón apestoso (Luigi)", MARIO_ARENA.x0 + 8, MARIO_ARENA.y1 - 3],
+    ["Cuarto de admisiones (HS)", HV_ARENA.x0 + 8, HV_ARENA.y1 - 3],
+    ["Salón de baile 🪩", (DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3],
   ];
   const ADMIN_JEFES = [
     ["Centinela del patio", () => { if (!enemigos.some(e => e.esJefe)) generarJefe(); }],
     ["Rexi, el Hombre Lobo", () => { if (!enemigos.some(e => e.esRexi)) iniciarPeleaRexi(); }],
-    ["Mario, el Doctor de la Pestilencia", () => { if (!enemigos.some(e => e.esMario)) arrancarMario(); }],
+    ["Luigi, el Doctor de la Pestilencia", () => { if (!enemigos.some(e => e.esMario)) arrancarMario(); }],
     ["JP, el Barbero Enfurecido (otra página)", () => entrarBarberiaJP()],
-    ["Líderes de Hora Vive", () => arrancarHV()],
+    ["Líderes de Hora Simen", () => arrancarHV()],
   ];
   const adminEstado = id => Misiones.estado.completadas.includes(id) ? ["✅ completada", "#22c55e"]
     : Misiones.estado.activas[id] ? ["▶ activa", "#38bdf8"]
@@ -10494,6 +12134,22 @@ function montar(raiz, opciones = {}) {
         <div class="ee-fila-botones" style="flex-wrap:wrap">${ADMIN_JEFES.map((j, i) =>
           `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="jefe" data-id="${i}">${esc(j[0])}</button>`).join("")}</div>
         <div class="ee-fila-botones"><button type="button" class="ee-btn ee-btn--sec" data-a="adm" data-cmd="matarJefes">Quitar los jefes del mapa</button></div>`;
+    } else if (adminPestana === "hora") {
+      const hb = (h, m, txt) => `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="hora" data-id="${h}:${m}">${txt}</button>`;
+      const vb = (v, txt) => `<button type="button" class="ee-btn ee-btn--chico${velReloj === v ? "" : " ee-btn--sec"}" data-a="adm" data-cmd="velReloj" data-id="${v}">${txt}</button>`;
+      const eb = (id, txt) => `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="evento" data-id="${id}">${txt}</button>`;
+      cuerpo = `<p class="ee-nota">Hora del juego ahorita: <b>${fmtReloj.format(ahoraFn())}</b> (${esNoche() ? "de noche" : "de día"}).</p>
+        <h3 class="ee-inv-sub">Cambiar la hora</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">${hb(7, 0, "7:00 a. m.")}${hb(8, 0, "8:00 a. m. (eventos)")}${hb(12, 0, "12:00 p. m.")}${hb(18, 0, "6:00 p. m. (atardece)")}${hb(18, 38, "6:38 p. m. (Franky)")}${hb(21, 0, "9:00 p. m. (noche)")}${hb(0, 0, "12:00 a. m.")}${hb(3, 33, "3:33 a. m.")}
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="masHora" data-id="1">+1 hora</button>
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="masHora" data-id="-1">−1 hora</button></div>
+        <h3 class="ee-inv-sub">Velocidad del reloj</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">${vb(0, "⏸ Pausado")}${vb(1, "Tiempo real")}${vb(VEL_RELOJ, "Normal (20 min = 1 día)")}${vb(VEL_RELOJ * 5, "Rápido (×5)")}${vb(VEL_RELOJ * 20, "Muy rápido (×20)")}</div>
+        <h3 class="ee-inv-sub">Eventos</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">${eb("tianguis:explanada", "Tianguis (explanada)")}${eb("tianguis:estacionamiento", "Tianguis (estacionamiento)")}${eb("kermes:explanada", "Kermés (explanada)")}${eb("kermes:estacionamiento", "Kermés (estacionamiento)")}${eb("torneo:explanada", "Torneo de ping pong")}${eb("lavado:estacionamiento", "Lavado (Glazer)")}${eb("rifa:estacionamiento", "Rifa")}${eb("", "Quitar evento forzado")}</div>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="raja">Que llegue RajaMaxX</button>
+          <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="horaPico">Hora pico en los baños</button></div>`;
     } else {
       cuerpo = `<h3 class="ee-inv-sub">Dinero</h3>
         <div class="ee-fila-botones"><button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="dinero" data-id="1000">+$1 000</button>
@@ -10513,7 +12169,7 @@ function montar(raiz, opciones = {}) {
     }
     dlg.innerHTML = `<div class="ee-dlg-caja">
       <div class="ee-dlg-cab"><h2 id="eeAdmTit">🛠 Modo admin</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
-      <div class="ee-fila-botones">${tab("misiones", "Misiones")}${tab("ir", "Ir a")}${tab("jefes", "Jefes")}${tab("cosas", "Cosas")}</div>
+      <div class="ee-fila-botones">${tab("misiones", "Misiones")}${tab("ir", "Ir a")}${tab("jefes", "Jefes")}${tab("hora", "Hora y eventos")}${tab("cosas", "Cosas")}</div>
       ${cuerpo}
       <div class="ee-fila-botones"><button type="button" class="ee-btn ee-btn--sec" data-a="cerrarDlg">Cerrar</button></div>
     </div>`;
@@ -10631,6 +12287,12 @@ function montar(raiz, opciones = {}) {
   function pantallaAMundoDir(sx, sy) {
     return [sx, sy];
   }
+  const DIR8 = ["right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right"];
+  const dir8De = (x, y) => DIR8[((Math.round(Math.atan2(y, x) / (Math.PI / 4)) % 8) + 8) % 8];
+  // cómo se dibuja cada una de las 8 direcciones con el avatar de 4: abajo-diagonal = de tres cuartos; arriba-diagonal = de lado con la cabeza hacia atrás
+  const VISTA8 = { right: { dir: "right" }, left: { dir: "left" }, up: { dir: "up" }, down: { dir: "down" },
+    "down-right": { dir: "down", tq: true }, "down-left": { dir: "down", tq: true, espejo: true },
+    "up-right": { dir: "right", dirCabeza: "up" }, "up-left": { dir: "left", dirCabeza: "up" } };
   function actualizar(dt) {
     revisarPlaticaRata(dt); actualizarCineDavid(dt);
     let sx = 0, sy = 0;
@@ -10665,6 +12327,7 @@ function montar(raiz, opciones = {}) {
         jug.mov = true; jug.paso += real * 5.2;
         const [px, py] = [(P(jug.x, jug.y)[0] - P(ax, ay)[0]), (P(jug.x, jug.y)[1] - P(ax, ay)[1])];
         jug.dir = Math.abs(px) > Math.abs(py) * 1.2 ? (px < 0 ? "left" : "right") : (py < 0 ? "up" : "down");
+        jug.dir8 = dir8De(px, py);                  // el prota se ve en 8 direcciones (los demás, en 4)
       } else if (ruta.length) ruta.shift();
     }
     // Regeneración natural: 3 de vida por segundo × moral (0 % no cura, 100 % normal, 200 % el doble)
@@ -10681,6 +12344,7 @@ function montar(raiz, opciones = {}) {
       const [spx0, spy0] = P(jug.x, jug.y), [spx1, spy1] = P(jug.x + jug.apX, jug.y + jug.apY);
       const spx = spx1 - spx0, spy = spy1 - spy0;
       jug.dir = Math.abs(spx) > Math.abs(spy) * 1.2 ? (spx < 0 ? "left" : "right") : (spy < 0 ? "up" : "down");
+      jug.dir8 = dir8De(spx, spy);
     }
     if (ratonFuego === "f" && performance.now() - ratonT0 > UMBRAL_CLIC_G) ratonFuego = "g";
     if (ratonFuego === "f" && armaActual && !hayDialogo() && !panelId) disparar();
@@ -10699,7 +12363,7 @@ function montar(raiz, opciones = {}) {
     const k = 1 - Math.exp(-dt * 7); cam.px += (px - cam.px) * k; cam.py += (py - cam.py) * k;
     // Pequeña sacudida de cámara mientras dura el rayo definitivo (tecla P)
     if (rayoUltra) { cam.px += (Math.random() - 0.5) * 9; cam.py += (Math.random() - 0.5) * 9; }
-    { const tb = temblorActual(); if (tb > 0.05) { cam.px += (Math.random() - 0.5) * tb; cam.py += (Math.random() - 0.5) * tb; } }   // pasos de Mayte, pisotones, invocación
+    { const tb = temblorActual(); if (tb > 0.05) { cam.px += (Math.random() - 0.5) * tb; cam.py += (Math.random() - 0.5) * tb; } }   // pasos de Mayrrano, pisotones, invocación
     // Interacción cercana (espacios reservables y el NPC de la pistola)
     let mejor = null, md = 1e9, esNPC = false;
     for (const e of espacios) {
@@ -10789,6 +12453,7 @@ function montar(raiz, opciones = {}) {
 
     // Objetos dinámicos: jugador y personas sentadas
     const dyn = [];
+    HOOKS_DYN.forEach(f => f(dyn));
     const f = hoyISO(), hActual = horaDec();
     espacios.forEach(e => {
       const st = estados[e.id];
@@ -10810,7 +12475,12 @@ function montar(raiz, opciones = {}) {
         fantasmasMapa.forEach(f => { const [fx, fy] = P(f.x, f.y, 0); c.globalAlpha = 0.4 * (1 - (ahoraD - f.t0) / 260); dibujarAvatar(c, avatar, { x: fx, y: fy, dir: f.dir, paso: f.paso, mov: f.mov }); });
         c.restore(); }
       if (ahoraD < jug.dashHasta) { c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(103,232,249,.6)"; c.lineWidth = 2; c.setLineDash([6, 5]); c.lineDashOffset = -ahoraD / 15; c.beginPath(); c.ellipse(px, py - 26, 24, 32, 0, 0, TAU); c.stroke(); c.restore(); }
-      dibujarAvatar(c, avatar, { x: px, y: py, dir: jug.dir, paso: jug.paso, mov: jug.mov, visorEnergia: armaId === "visor" });
+      const dirCab = Math.abs(jug.apX) > Math.abs(jug.apY) * 1.2 ? (jug.apX > 0 ? "right" : "left") : (jug.apY > 0 ? "down" : "up");
+      const vd = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dirCab], cruz = vd[0] * (jug.apY || 0) - vd[1] * (jug.apX || 0);
+      const giroCab = Math.max(-0.45, Math.min(0.45, cruz * 0.7)) * (dirCab === "up" ? -1 : 1);
+      const v8 = { dir: jug.dir };                    // (las 8 direcciones se quitaron: el prota usa las 4 de siempre)
+      dibujarAvatar(c, avatar, { x: px, y: py, dir: v8.dir, tq: v8.tq, espejo: v8.espejo, paso: jug.paso, mov: jug.mov, visorEnergia: armaId === "visor",
+        dirCabeza: v8.dirCabeza || (armaActual && !(v8.tq || v8.espejo) ? dirCab : null), giroCabeza: armaActual ? giroCab * (v8.espejo ? -1 : 1) : 0 });   // la cabeza ve (y se ladea) hacia donde apuntas
       { const q = (ahoraD - tortaT) / 1100; if (q < 1) { const tam = 40 * (q < 0.15 ? q / 0.15 : 1); c.save(); c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; c.font = `${Math.round(tam)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🥪", px, py - 92 - q * 22);
         c.globalCompositeOperation = "lighter"; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + q * 2, r = 18 + q * 60; c.fillStyle = `rgba(74,222,128,${1 - q})`; c.beginPath(); c.arc(px + Math.cos(a) * r, py - 30 + Math.sin(a) * r * 0.6 - q * 26, 3.5, 0, TAU); c.fill(); } c.restore(); } }
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -10965,6 +12635,7 @@ function montar(raiz, opciones = {}) {
     c.restore();
     dibujarNieblaHV();
     dibujarNocheLDP();
+    dibujarDiaNoche();
     dibujarVerdeMario();
     dibujarFuegoHV();
 
@@ -11019,8 +12690,8 @@ function montar(raiz, opciones = {}) {
       jefeRelleno.style.background = ""; jefeRelleno.style.width = (acotar(jpj.hp / jpj.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     const hvL = enemigos.filter(e => e.esLiderHV);
     if (hvL.length) { barraJefe.hidden = false; const hp = hvL.reduce((a, e) => a + Math.max(0, e.hp), 0), mx = hvL.reduce((a, e) => a + e.hpMax, 0), pie = hvL.filter(e => !e.caido).length;
-      const tm = `LOS LÍDERES DE HORA VIVE · ${pie} de ${hvL.length} en pie`; if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(hp / mx, 0, 1) * 100).toFixed(1) + "%"; return; }
-    if (mario) { barraJefe.hidden = false; const tm = "MARIO · El Doctor de la Pestilencia" + (mario.fase === 2 ? " · ¡DESPIERTO!" : "") + ` · ${Math.max(0, Math.ceil(mario.hp))} / ${mario.hpMax}`;
+      const tm = `LOS LÍDERES DE HORA SIMEN · ${pie} de ${hvL.length} en pie`; if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(hp / mx, 0, 1) * 100).toFixed(1) + "%"; return; }
+    if (mario) { barraJefe.hidden = false; const tm = "LUIGI · El Doctor de la Pestilencia" + (mario.fase === 2 ? " · ¡DESPIERTO!" : "") + ` · ${Math.max(0, Math.ceil(mario.hp))} / ${mario.hpMax}`;
       if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(mario.hp / mario.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     const j = guardian || rexi || (bossCol && bossCol.mecha && enemigos.includes(bossCol) ? bossCol : null);
     barraJefe.hidden = !j;
@@ -11040,7 +12711,7 @@ function montar(raiz, opciones = {}) {
   function refrescarEstados() {
     const d = ahoraFn(); estados = {}; espacios.forEach(e => { estados[e.id] = estadoDe(e.id, d); });
     const r = fmtReloj.format(d), ab = horaDec(d) >= cfg.abre && horaDec(d) < cfg.cierra;
-    const hm = horaLDP();
+    const hm = ldpActiva() && etapaLDP() >= 1 ? horaLDP() : null;
     if (hm) { if (firmaReloj !== "ldp" + hm) { firmaReloj = "ldp" + hm; el.hora.textContent = hm; el.abierto.textContent = "Noche · Los de primero"; el.abierto.dataset.abierto = "0"; } }
     else if (r + ab !== firmaReloj) {
       const fecha = fmtFecha.format(d);
@@ -11184,9 +12855,9 @@ function montar(raiz, opciones = {}) {
     }
     else if (a === "mayteFuria") {
       temblorDialogo = 7;
-      dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayte", apariencia: AP_MAYTE, idTitulo: "eePersTit",
-        paginas: ["*Mayte empieza a enojarse. La escuela empieza a temblar cada vez más fuerte.*", "Mayte: «¡YA ME TIENES HARTA!»", "Mayte: «¡NO TE VOY A AYUDAR A ENTRAR A NINGÚN LADO!»"],
-        botones: [{ texto: "💥 ¡Mayte, NO!", accion: "mayteAplasta" }] });
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Mayrrano", apariencia: AP_MAYTE, idTitulo: "eePersTit",
+        paginas: ["*Mayrrano empieza a enojarse. La escuela empieza a temblar cada vez más fuerte.*", "Mayrrano: «¡YA ME TIENES HARTA!»", "Mayrrano: «¡NO TE VOY A AYUDAR A ENTRAR A NINGÚN LADO!»"],
+        botones: [{ texto: "💥 ¡Mayrrano, NO!", accion: "mayteAplasta" }] });
     }
     else if (a === "mayteAplasta") mayteAplasta();
     else if (a === "mayteEntrar") { cerrarDlg(el.dlgPersonaje); avisar("Usas la Llave del Coliseo… ¡se abre!"); empezarTransicion("coliseo"); }
@@ -11212,20 +12883,23 @@ function montar(raiz, opciones = {}) {
     else if (a === "marioDespertar") despertarMario();
     else if (a === "davidDistraido") { cerrarDlg(el.dlgPersonaje); iniciarCineDavid(); }
     else if (a === "davidEntrar") { cerrarDlg(el.dlgPersonaje); entrarPlano(); }
+    else if (a === "dueloBaile") { cerrarDlg(el.dlgPersonaje); entrarDueloBaile(); }
     else if (a === "marioOp") opcionMario(b.dataset.id);
     else if (a === "marioPelear") iniciarPeleaMario();
     else if (a === "marioSalir") { cerrarDlg(el.dlgPersonaje); empezarTransicion("marioSalon"); }
     else if (a === "hvPelear") arrancarHV();
     else if (a === "rataEscena1") rataEscena1();
     else if (a === "rataTurno") abrirCreamioSim();
+    else if (a === "rajaResp") window.__rajaResp(+b.dataset.id);
+    else if (a === "hsComprar" || a === "hsRifa" || a === "hsLavar" || a === "hsTorneo") window.__hsAccion(a, b.dataset.id);
     else if (a === "rataPreg") respuestaRata(+b.dataset.id);
     else if (a === "hvSalir") { cerrarDlg(el.dlgPersonaje); empezarTransicion("hvSalir"); }
-    else if (a === "marioSeguro") dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit",
-      paginas: ["*Le enseñas el seguro de carro. Mario abre los ojos de golpe.*", "Mario: «...mi seguro.»", "Mario: «Pérdida total... y el seguro no cubría... 𓆣𓅓... daños por Mario Kart.»",
-        "Mario: «Le di vuelta en la curva del arcoíris, ¿sabes? En la vida real.»", "Mario: «Quédatelo. Ya no sirve. Como yo antes de mi turno del OXXO.»", "*Se vuelve a dormir con una lagrimita.*"] });
-    else if (a === "marioCraneo") dialogoPersonaje(el.dlgPersonaje, { nombre: "Mario", apariencia: AP_MARIO, idTitulo: "eePersTit",
-      paginas: ["*Le enseñas el Cráneo de un wey bangladesh.*", "Mario: «¡¿UN TROFEO DE MARIO ODYSSEY?!»", "Mario: «𓀀𓂀... ¿de qué reino es? ¿Del Reino Hueso?»",
-        "Mario: «Me faltaba ese para el 100%.»", "*Intenta morderlo como si fuera una luna. Lo apartas.*"] });
+    else if (a === "marioSeguro") dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
+      paginas: ["*Le enseñas el seguro de carro. Luigi abre los ojos de golpe.*", "Luigi: «...mi seguro.»", "Luigi: «Pérdida total... y el seguro no cubría... 𓆣𓅓... daños por Mario Kart.»",
+        "Luigi: «Le di vuelta en la curva del arcoíris, ¿sabes? En la vida real.»", "Luigi: «Quédatelo. Ya no sirve. Como yo antes de mi turno del Loxo.»", "*Se vuelve a dormir con una lagrimita.*"] });
+    else if (a === "marioCraneo") dialogoPersonaje(el.dlgPersonaje, { nombre: "Luigi", apariencia: AP_MARIO, idTitulo: "eePersTit",
+      paginas: ["*Le enseñas el Cráneo de un wey bangladesh.*", "Luigi: «¡¿UN TROFEO DE MARIO ODYSSEY?!»", "Luigi: «𓀀𓂀... ¿de qué reino es? ¿Del Reino Hueso?»",
+        "Luigi: «Me faltaba ese para el 100%.»", "*Intenta morderlo como si fuera una luna. Lo apartas.*"] });
     else if (a === "marshLema") {
       const base = { nombre: "El Profeta", apariencia: NPC_PROFETA.apariencia, idTitulo: "eePersTit" };
       if (b.dataset.id === "ok") { Misiones.hablo("lema-culto"); const p = Misiones._pendiente || []; Misiones._pendiente = null; dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p }); }
@@ -11282,6 +12956,12 @@ function montar(raiz, opciones = {}) {
       else if (cmd === "jefe") { const j = ADMIN_JEFES[+id]; if (j) { cerrarDlg(el.dlgAdmin); j[1](); return; } }
       else if (cmd === "matarJefes") { for (let i = enemigos.length - 1; i >= 0; i--) if (enemigos[i].esJefe || enemigos[i].esRexi || enemigos[i].esMario || enemigos[i].esJPJefe || enemigos[i].esLiderHV) enemigos.splice(i, 1); avisar("Admin: jefes quitados."); }
       else if (cmd === "dinero") { saldo = Math.max(0, saldo + (+id)); guardarSaldo(); }
+      else if (cmd === "hora") { const [h, m] = id.split(":").map(Number); ponerHoraJuego(h, m); avisar(`Admin: ahora son las ${fmtReloj.format(ahoraFn())}.`); }
+      else if (cmd === "masHora") { const d = ahoraFn(), t = minZona(d) + 60 * (+id); ponerHoraJuego(Math.floor(((t % 1440) + 1440) % 1440 / 60), ((t % 60) + 60) % 60); }
+      else if (cmd === "velReloj") { ponerVelReloj(+id); avisar("Admin: velocidad del reloj cambiada."); }
+      else if (cmd === "evento") { if (id) { const [t, l] = id.split(":"); window.__eventoHS(t, l); avisar(`Admin: evento ${t} en ${l}.`); } else { window.__eventoHS(null); avisar("Admin: sin evento forzado."); } }
+      else if (cmd === "raja") { cerrarDlg(el.dlgAdmin); if (!window.__rajamaxx()) avisar("Admin: aquí no cabe RajaMaxX, muévete a un lugar más abierto."); return; }
+      else if (cmd === "horaPico") { window.__bolaBano(); avisar("Admin: hora pico en los baños (al rato llegan)."); }
       else if (cmd === "objetos") { Object.keys(ITEMS_MISION).forEach(q => { if (!inventario.misiones.includes(q)) inventario.misiones.push(q); }); guardarInventario(); avisar("Admin: todos los objetos."); }
       else if (cmd === "accesorios") { Object.keys(ACCESORIOS_TIENDA).forEach(q => { if (!accesorios.obtenidos.includes(q)) accesorios.obtenidos.push(q); }); guardarAccesorios(); avisar("Admin: todos los accesorios."); }
       else if (cmd === "logros") { Object.keys(LOGROS).forEach(desbloquearLogro); }
@@ -11304,16 +12984,8 @@ function montar(raiz, opciones = {}) {
       abrirInventario();
     }
     else if (a === "obtenerAcc") {
-      const id = b.dataset.id, pr = PRECIO_ACC[id];
-      const yaLoTiene = accesorios.obtenidos.includes(id) || inventario.misiones.includes(id);
-      if (!yaLoTiene && pr) {
-        const rev = revisarPrecio(pr);
-        if (!rev.ok) { avisar(`JP no te lo da todavía. ${rev.falta}.`); abrirMerma(); return; }
-        if (pr.dinero) { saldo -= pr.dinero; guardarSaldo(); }
-        if (pr.item) { entregarObj(pr.item); avisar(`Le diste a JP: ${nombreObj(pr.item)}.`); }
-      }
-      if (ACCESORIOS_TIENDA[id] && !accesorios.obtenidos.includes(id)) { accesorios.obtenidos.push(id); guardarAccesorios(); avisar(`Obtuviste: ${ACCESORIOS_TIENDA[id].nombre}.`); }
-      else if (ITEMS_MISION[id] && !inventario.misiones.includes(id)) { inventario.misiones.push(id); guardarInventario(); avisar(`Guardaste en el inventario: ${ITEMS_MISION[id].nombre}.`); }
+      const r = comprarMerma(b.dataset.id);
+      if (!r.ok && r.motivo !== "ya") avisar(`JP no te lo da todavía. ${r.motivo}.`);
       abrirMerma();
     }
     else if (a === "equiparAcc") {
@@ -11521,7 +13193,7 @@ function montar(raiz, opciones = {}) {
       <div class="ee-dlg-cab"><h2 id="eeInvTit">Inventario</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <p class="ee-nota">Saldo: <b>$${saldo}</b> · ganas dinero completando misiones.</p>
       <h3 class="ee-inv-sub">Comida y bebidas</h3>
-      ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op"><div><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">Recupera ${PRODUCTOS[id].energia} de vida.</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el OXXO o en el Creamio del primer piso.</p>'}
+      ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op"><div><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">Recupera ${PRODUCTOS[id].energia} de vida.</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el Loxo o en El Cremas del primer piso.</p>'}
       <h3 class="ee-inv-sub">Pesca 🎣</h3>
       ${(() => { const lista = PESCA.filter(it => pescados[it.id] > 0);
         return lista.length || pescaVista.length ? `<ul class="ee-arma-lista">${lista.map(it => `<li class="ee-arma-op">${iconoPescaURL(it.id) ? `<img class="ee-pesca-ico" src="${iconoPescaURL(it.id)}" alt="">` : ""}<div style="flex:1"><b>${esc(it.nombre)}</b> × ${pescados[it.id]} <span class="ee-precio" style="color:${RAREZAS_PESCA[it.r].col}">${RAREZAS_PESCA[it.r].nombre}</span><br><span class="ee-nota">${esc(it.desc)}</span></div></li>`).join("")}</ul>

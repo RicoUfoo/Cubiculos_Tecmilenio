@@ -824,7 +824,7 @@ let tpListoEn = 0, cuernoHasta = 0, cuernoListoEn = 0;
 const MORAL_SUBE = 12.5, CURA_POR_SEG = 3;
 let moral = 100;
 /* ===== LA TORTA DE LA AGLOMERACIÓN (F) — igual que en la pelea de David Pro: te cura TODA la vida, recarga 1 minuto =====
-   Solo si ya la tienes (misión de Mayte y Don Carlos). La recarga se comparte con el mapa. */
+   Solo si ya la tienes (misión de Mayrrano y Don Carlos). La recarga se comparte con el mapa. */
 const TORTA_RECARGA = 60000;
 const TIENE_TORTA = _q.has("torta") || (() => { try { return ((JSON.parse(localStorage.getItem("espacio.inventario.v1")) || {}).misiones || []).includes("torta-aglomeracion"); } catch (e) { return false; } })();
 let tortaListaEn = (() => { try { return Number(JSON.parse(localStorage.getItem("espacio.tortaListaEn.v1")) || 0) - Date.now() + performance.now(); } catch (e) { return 0; } })(), tortaT = -1e9;
@@ -883,7 +883,7 @@ function zumbidoVisor(on) {
       zumbidoCtx = zumbidoCtx || new (window.AudioContext || window.webkitAudioContext)(); if (zumbidoCtx.state === "suspended") zumbidoCtx.resume();
       const A = zumbidoCtx, t0 = A.currentTime, osc = A.createOscillator(), lfo = A.createOscillator(), lg = A.createGain(), f = A.createBiquadFilter(), ga = A.createGain();
       osc.type = "sawtooth"; osc.frequency.setValueAtTime(260, t0); lfo.frequency.setValueAtTime(14, t0); lg.gain.setValueAtTime(40, t0); lfo.connect(lg).connect(osc.frequency);
-      f.type = "lowpass"; f.frequency.value = 2200; ga.gain.setValueAtTime(0, t0); ga.gain.linearRampToValueAtTime(0.22 * volEfectos, t0 + 0.06);
+      f.type = "lowpass"; f.frequency.value = 1100; ga.gain.setValueAtTime(0, t0); ga.gain.linearRampToValueAtTime(0.05 * volEfectos, t0 + 0.06);
       osc.connect(f).connect(ga).connect(A.destination); osc.start(t0); lfo.start(t0); zumbidoV = { osc, lfo, ga };
     } else if (!on && zumbidoV) { const z = zumbidoV, t0 = zumbidoCtx.currentTime; z.ga.gain.linearRampToValueAtTime(0, t0 + 0.08); z.osc.stop(t0 + 0.1); z.lfo.stop(t0 + 0.1); zumbidoV = null; }
   } catch (e) {}
