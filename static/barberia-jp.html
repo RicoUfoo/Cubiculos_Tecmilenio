@@ -804,12 +804,12 @@ let raton = [0, 0], disparando = false, ultimoTiro = 0;
 let balas = [];
 // Accesorios y comida que traes del mapa (mismos efectos que en mapa.js)
 const _q = new URLSearchParams(location.search);
-const ACC = (_q.get("acc") || (() => { try { return (JSON.parse(localStorage.getItem("espacio.accesorios.v1")) || {}).equipados.join(","); } catch (e) { return ""; } })()).split(",").filter(Boolean), accEquipado = id => ACC.includes(id);   // (si no vienen en el enlace, se leen de lo que tienes equipado en el mapa)
+const ACC = (_q.get("acc") || (() => { try { return (JSON.parse(localStorage.getItem("espacio.accesorios.v1")) || {}).equipados.join(","); } catch (e) { return ""; } })()).split(",").filter(Boolean).flatMap(q => ({ pantEnder: ["pantalones", "mascara"], sueterNinja: ["sueter", "ninja"], guantesPadel: ["guantes", "raqueta"], tintePapitas: ["tinte", "papitas"], cuernoCorrea: ["cuerno", "correaVerity"], stickerMeado: ["sticker", "meados"] })[q] || [q]), accEquipado = id => ACC.includes(id);   // (las fusiones de la Smith cuentan como sus dos partes)   // (si no vienen en el enlace, se leen de lo que tienes equipado en el mapa)
 let COMIDA = {};   // (la comida del inventario ya NO cura en la pelea de JP; solo la Torta de La Aglomeración con F)
 const comido = {};                                                     // lo que te comes aquí se descuenta al volver al mapa
 /* ►► CAMINAR y CORRER (Shift), como en el mapa: los Pantalones perdidos te hacen correr ×1.6 */
 /* ►► EFECTOS DE ACCESORIOS (los mismos que en el mapa) */
-const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
+const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15, pesasChatarra: 0.10 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
 const DEFENSA_ACC = Math.min(0.7, Object.entries(ACC_EF.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
 const VEL_ACC = Object.entries(ACC_EF.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
 const REGEN_ACC = Object.entries(ACC_EF.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
@@ -2902,6 +2902,6 @@ function bucle(ahora) {
 }
 requestAnimationFrame(bucle);
 </script>
-<script src="mando.js?v=2026-12-01c"></script>
+<script src="mando.js"></script>
 </body>
 </html>
