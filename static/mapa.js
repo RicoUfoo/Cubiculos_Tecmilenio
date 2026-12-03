@@ -10755,7 +10755,8 @@ function montar(raiz, opciones = {}) {
         if (MARRANO.estado === "salon") {                                  // sentado en el salón 102, todavía enojado
           const [x, y] = ASIENTO_XY;
           dyn.push({ k: x + y, h: 97, fn: () => { const [px, py] = P(x, y);
-            dibujarAvatar(c, NPC_MARRANO.apariencia, { x: px, y: py + 6, dir: "up", sentado: true, esc: 0.92 });
+            const habla = MARRANO.hablando ? Math.abs(Math.sin(performance.now() / 90)) * 1.5 : 0;   // cuando le habla a Fundadores se mueve un poquito
+            dibujarAvatar(c, NPC_MARRANO.apariencia, { x: px, y: py + 6 - habla, dir: MARRANO.mira || "up", sentado: true, esc: 0.92 });
             coraje(px + 14, py - 62, 15); etiqueta(px, py - 52); } });
         }
       });
@@ -10801,11 +10802,49 @@ function montar(raiz, opciones = {}) {
       };
       NPC_FUNDADORES.visible = () => { const s = recorrido(); return s !== null && s >= TOTAL; };   // solo le hablas ya sentado
       NPC_FUNDADORES.dibujar = () => true;                                       // lo dibuja el HOOKS_DYN de abajo (camina y se sienta)
+      // Plática con el Gordo: al cerrar el diálogo con Fundadores (si el Gordo está en el salón), él voltea y le habla, ella voltea hacia él
+      // y le contesta; luego los dos vuelven a ver al pizarrón. [inicio, fin, quién, texto] en segundos desde que empieza.
+      const [gx0, gy0] = RECT(4.9, 16.7, 9.9, 22.5), ASIENTO_GORDO = [gx0 + 0.8 + MARRANO_ASIENTO[1] * 2.2 + 0.65, gy0 + 1.6 + MARRANO_ASIENTO[0] * 2.2 + 1.3];
+      const CHARLAS_GORDO = [
+        [[0.3, 2.8, "g", "Oye… ese que te habló me anda siguiendo"], [3.0, 5.4, "f", "¿El del ping pong? Jajaja"], [5.6, 8.2, "g", "Ni porque estoy marrano me deja"]],
+        [[0.3, 2.8, "g", "Pásame la tarea, porfa"], [3.0, 5.4, "f", "¿Otra vez? Ni la has abierto"], [5.6, 8.2, "g", "Es que estaba en el sillón…"]],
+        [[0.3, 2.8, "g", "¿Vamos por chilaquiles saliendo?"], [3.0, 5.4, "f", "Tú siempre tienes hambre"], [5.6, 8.2, "g", "Estoy creciendo, mano"]],
+      ];
+      let charla = null, charlaPend = false, charlaIdx = -1;
+      const DURA_CHARLA = 8.8;
+      const hablarAntes = NPC_FUNDADORES.alHablar;
+      NPC_FUNDADORES.alHablar = () => {                                    // con el Gordo en el salón: sin cuadro de diálogo, solo voltea y platican
+        if (MARRANO.estado === "salon") { if (!charla) charlaPend = true; return; }
+        hablarAntes();
+      };
+      const globo = (px, py, txt) => {                                     // globito de diálogo encima de la cabeza
+        c.font = "700 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+        const bw = c.measureText(txt).width + 14; rr(c, px - bw / 2, py - 18, bw, 18, 8, "#fff"); c.strokeStyle = "#1f2937"; c.lineWidth = 1.2; c.strokeRect(px - bw / 2 + 2, py - 18, bw - 4, 18);
+        c.fillStyle = "#fff"; c.beginPath(); c.moveTo(px - 4, py - 0.5); c.lineTo(px + 4, py - 0.5); c.lineTo(px, py + 5); c.fill(); c.fillStyle = "#111827"; c.fillText(txt, px, py - 9);
+      };
       HOOKS_DYN.push(dyn => {
-        const s = recorrido(); if (s === null) return;
-        const sentado = s >= TOTAL, p = sentado ? { x: ASIENTO[0], y: ASIENTO[1], dir: "up" } : enRuta(s);
+        const s = recorrido(); if (s === null) { charla = null; MARRANO.mira = null; MARRANO.hablando = false; return; }
+        const sentado = s >= TOTAL, ahora = performance.now();
+        if (charlaPend && !el.dlgPersonaje.open) {                         // ya cerraste el diálogo: empieza la plática
+          charlaPend = false;
+          if (sentado && MARRANO.estado === "salon") { charlaIdx = (charlaIdx + 1) % CHARLAS_GORDO.length; charla = { t0: ahora, lineas: CHARLAS_GORDO[charlaIdx] }; }
+        }
+        let miraF = "up";
+        if (charla) {
+          const t = (ahora - charla.t0) / 1000;
+          if (t > DURA_CHARLA || MARRANO.estado !== "salon") { charla = null; MARRANO.mira = null; MARRANO.hablando = false; }
+          else {
+            MARRANO.mira = t < DURA_CHARLA - 0.4 ? "right" : null;           // el Gordo voltea hacia ella (está a su derecha)
+            if (t > 0.7 && t < DURA_CHARLA - 0.4) miraF = "left";             // ella voltea hacia él un momento después
+            const linea = charla.lineas.find(([a, b]) => t >= a && t < b);
+            MARRANO.hablando = !!linea && linea[2] === "g";
+            if (linea) { const [x, y] = linea[2] === "g" ? ASIENTO_GORDO : ASIENTO, txt = linea[3];
+              dyn.push({ k: 999, h: 101, fn: () => { const [px, py] = P(x, y); globo(px, py - 64, txt); } }); }
+          }
+        }
+        const p = sentado ? { x: ASIENTO[0], y: ASIENTO[1], dir: miraF } : enRuta(s);
         dyn.push({ k: p.x + p.y, h: 97, fn: () => { const [px, py] = P(p.x, p.y);
-          if (sentado) dibujarAvatar(c, AP_FUNDADORES, { x: px, y: py + 6, dir: "up", sentado: true, esc: 0.92 });
+          if (sentado) dibujarAvatar(c, AP_FUNDADORES, { x: px, y: py + 6, dir: p.dir, sentado: true, esc: 0.92 });
           else dibujarAvatar(c, AP_FUNDADORES, { x: px, y: py, dir: p.dir, mov: true, paso: s * 6 });
           const ey = sentado ? py - 52 : py - 66;
           c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
