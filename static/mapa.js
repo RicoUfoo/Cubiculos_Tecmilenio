@@ -454,6 +454,24 @@ function dibujarAvatar0(g, ap, o) {
     const px = dir === "left" ? 10 : dir === "right" ? -10 : (dir === "up" ? 0 : 9);
     g.beginPath(); g.ellipse(px, cy + (dir === "up" ? 6 : 4), 3.4, 6.5, 0, 0, TAU); g.fillStyle = ap.pelo; g.fill();
   }
+  // Rizos largos: cada rizo es una bolita con borde oscuro y una espiral clara (para que se vea rizado aunque el pelo sea negro);
+  // los caireles son cadenitas de rizos que cuelgan en zigzag
+  const rizo = (x, y, r) => {
+    g.beginPath(); g.arc(x, cy + y, r, 0, TAU); g.fillStyle = ap.pelo; g.fill();
+    g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 0.8; g.stroke();
+    g.beginPath();
+    for (let k = 0; k <= 14; k++) { const t = k / 14, a = t * TAU * 1.5 + x, rr2 = r * 0.72 * (1 - t * 0.8);   // espiral hacia adentro
+      const qx = x + Math.cos(a) * rr2, qy = cy + y + Math.sin(a) * rr2; k ? g.lineTo(qx, qy) : g.moveTo(qx, qy); }
+    g.strokeStyle = "rgba(255,255,255,.38)"; g.lineWidth = 0.9; g.stroke();
+  };
+  const rizos = lista => lista.forEach(([x, y, r]) => rizo(x, y, r));
+  const cairel = (x, y, n, r) => { for (let i = 0; i < n; i++) rizo(x + (i % 2 ? 1 : -1) * r * 0.35, y + i * r * 1.3, r * (1 - i * 0.06)); };
+  if (peinado === "rizosLargos" && !o._sinPeloAtras) {               // melena de caireles hasta los hombros (detrás de la cabeza)
+    if (dir === "up") { g.beginPath(); g.ellipse(0, cy + 6, 11, 11, 0, 0, TAU); g.fillStyle = ap.pelo; g.fill();   // volumen de fondo
+      [[-9, 1, 5], [-4.5, 3, 5], [0, 4, 5], [4.5, 3, 5], [9, 1, 5]].forEach(([x, y, n]) => cairel(x, y, n, 3)); }
+    else if (lado) [[-sgn * 2, 3, 4], [-sgn * 5.5, 1, 5], [-sgn * 9, 0, 4]].forEach(([x, y, n]) => cairel(x, y, n, 3));
+    else [[-10.5, 0, 4], [10.5, 0, 4], [-13, 3, 3], [13, 3, 3]].forEach(([x, y, n]) => cairel(x, y, n, 3));   // a los lados de la cara
+  }
   g.beginPath(); g.arc(0, cy, R, 0, TAU); g.fillStyle = ap.piel; g.fill(); if (g._linea) { g.strokeStyle = ESTILO.linea; g.lineWidth = g._linea; g.stroke(); }
   g.fillStyle = "rgba(0,0,0,.07)"; g.beginPath(); g.arc(0, cy, R, -0.6, 1.5); g.lineTo(0, cy); g.fill();
 
@@ -462,6 +480,14 @@ function dibujarAvatar0(g, ap, o) {
     if (peinado === "rapado") {
       g.beginPath(); g.arc(0, cy, R + 0.1, Math.PI * 1.08, Math.PI * 1.92); g.closePath(); g.fillStyle = tono(ap.pelo, 0.9); g.fill();
       if (dir === "up") { g.beginPath(); g.arc(0, cy, R + 0.1, 0, TAU); g.fill(); }
+      return;
+    }
+    if (peinado === "rizosLargos") {                               // copete de rizos (y de espaldas, toda la cabeza llena de rizos)
+      g.beginPath(); g.arc(0, cy, R + 0.8, Math.PI, TAU); g.closePath(); g.fillStyle = ap.pelo; g.fill();   // base para que no se vea piel entre rizos
+      for (let k = 0; k <= 8; k++) { const a = Math.PI * (0.95 + k * 0.1375); rizo(Math.cos(a) * (R + 0.6), Math.sin(a) * (R + 0.6), 3.2); }   // corona de rizos
+      rizos([[-4.5, -6, 3.2], [0, -7.5, 3.2], [4.5, -6, 3.2]]);
+      if (dir === "up") rizos([[-5.5, -2, 3.3], [0, -2.5, 3.3], [5.5, -2, 3.3], [-6.5, 3, 3.2], [-2, 2.5, 3.2], [2.5, 2.5, 3.2], [6.5, 3, 3.2], [-3.5, 7, 3], [3.5, 7, 3]]);
+      else if (lado) rizos([[-sgn * 3, -2, 3.3], [-sgn * 6.5, 1.5, 3.3], [-sgn * 3, 4, 3.1]]);
       return;
     }
     if (peinado === "rizado") {
@@ -576,7 +602,8 @@ function montar(raiz, opciones = {}) {
   setInterval(() => escribir(CLAVE_RELOJ, { juego: ahoraFn().getTime() }), 3000);
   const fmtHM = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: cfg.zona });
   const fmtISO = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: cfg.zona });
-  const fmtReloj = new Intl.DateTimeFormat(cfg.locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: cfg.zona });
+  const fmtReloj = new Intl.DateTimeFormat(cfg.locale, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: cfg.zona });   // reloj en formato de 12 horas (5:30 p. m.)
+  const hh12 = h => { const n = Math.floor(h) % 24; return `${n % 12 || 12}:00 ${n < 12 ? "a.m." : "p.m."}`; };   // 20 → "8:00 p.m." (igual que el reloj)
   const fmtFecha = new Intl.DateTimeFormat(cfg.locale, { weekday: "long", day: "numeric", month: "long", timeZone: cfg.zona });
   const horaDec = (d = ahoraFn()) => { const p = fmtHM.formatToParts(d); const v = t => Number(p.find(x => x.type === t).value); return v("hour") + v("minute") / 60; };
   const hoyISO = (d = ahoraFn()) => fmtISO.format(d);
@@ -954,8 +981,9 @@ function montar(raiz, opciones = {}) {
     moral = 0; moralMostrada = -1;                 // te pegaron: se te baja la moral
     vida = acotar(vida - cant, 0, cfg.vidaMax);
     actualizarVida();
-    if (vida <= 0) desmayar();
-  }
+    if (vida <= 0) desmayoPendiente = true;          // se procesa al inicio del siguiente cuadro (ver bucle): si se hiciera aquí, a media
+  }                                                  // actualización, se vacían las listas de ataques que se están recorriendo y el juego se traba
+  let desmayoPendiente = false;
   let ninjaInvulHasta = 0, ninjaListoEn = 0, ninjaT = -1e9, raquetaHasta = 0, raquetaListoEn = 0, parryAccT = -1e9;
   const defensaAcc = () => Math.min(0.7, Object.entries(ACC_EFECTO.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
   const multVelAcc = () => Object.entries(ACC_EFECTO.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
@@ -971,7 +999,14 @@ function montar(raiz, opciones = {}) {
   }
   let raquetaSwingT = -1e9;
   function sonidoParryAcc() { try { const ctx = getAudioCtx(); if (!ctx) return; const t0 = ctx.currentTime, o = ctx.createOscillator(), gg = ctx.createGain(); o.type = "square"; o.frequency.setValueAtTime(1400, t0); o.frequency.exponentialRampToValueAtTime(700, t0 + 0.15); gg.gain.setValueAtTime(0.12 * volumen.sfx + 0.0002, t0); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2); o.connect(gg).connect(ctx.destination); o.start(t0); o.stop(t0 + 0.22); } catch (e) {} }
+  // Sonido al morir (va con el volumen de "Efectos")
+  const sonidoMuerte = new Audio(new URL("Efectos/rezeromuerte.mp3", document.baseURI).href); sonidoMuerte.preload = "auto";
+  function sonarMuerte() {
+    try { sonidoMuerte.pause(); sonidoMuerte.currentTime = 0; sonidoMuerte.volume = acotar(volumen.sfx, 0, 1);
+      if (sonidoMuerte.volume > 0.01) sonidoMuerte.play().catch(() => {}); } catch (e) {}
+  }
   function desmayar() {
+    sonarMuerte();
     if (enemigos.some(e => e.esJPJefe && !e.derrotado)) {            // en la barbería no te manda a la entrada: puedes reintentar
       vida = cfg.vidaMax; actualizarVida(); jpTeGano(); return;
     }
@@ -4699,13 +4734,14 @@ function montar(raiz, opciones = {}) {
     const zona = nombreZona(jug.x, jug.y), enPiso = zona === "Primer piso";
     if (enPiso && zonaTeleAntes !== "Primer piso") siguienteVideoTele();      // llegaste (o regresaste) al primer piso
     zonaTeleAntes = zona;
+    const prendida = enPiso && !EXPLANADA_OCUPADA;                           // en el tianguis / la kermés de Hora Simen quitan la tele: no se oye ni se reproduce
     const d = Math.hypot(jug.x - TELE_GIGANTE.x, jug.y - TELE_GIGANTE.y);
-    const vol = enPiso ? acotar((1 - d / 14) * volumen.sfx, 0, 1) : 0;
+    const vol = prendida ? acotar((1 - d / 14) * volumen.sfx, 0, 1) : 0;
     videoGigante.volume = vol; videoGigante.muted = teleSinAudio || vol <= 0.01;
-    if (enPiso && videoGigante.paused && videoGigante.src) {
+    if (prendida && videoGigante.paused && videoGigante.src) {
       const pr = videoGigante.play();
       if (pr && pr.catch) pr.catch(() => { videoGigante.muted = true; videoGigante.play().catch(() => {}); });
-    } else if (!enPiso && !videoGigante.paused) videoGigante.pause();
+    } else if (!prendida && !videoGigante.paused) videoGigante.pause();
   }
   function actualizarTele() {
     const d = Math.hypot(jug.x - TELE_BARBERIA.x, jug.y - TELE_BARBERIA.y), cerca = d < 9 && jug.y >= BARBERIA.y0 - 1;
@@ -4963,6 +4999,9 @@ function montar(raiz, opciones = {}) {
   }
   // Tavo: pasillo derecho del tercer piso; tiene la música de fondo
   // David Pro: salón izquierdo del primer piso (2.ª fila, última columna), jugando Mario Kart en su compu
+  const MARRANO = { estado: "sillon" };                               // el Gordo del sillón: "sillon" → "camina" → "salon" (se va enojado al salón 102)
+  const MARRANO_ASIENTO = [1, 0];                                     // su lugar en el salón 102 (mismo salón que David Pro)
+  const FUNDADORES_ASIENTO = [1, 1];                                        // junto al Gordo: ahí se sienta Fundadores (llega a las 14:10)
   const DAVID_ASIENTO = [1, 3];                                       // [fila, columna] dentro de salonMesas(4.9, 16.7, 9.9, 22.5)
   const DAVID_MESA = (() => { const [a, b] = RECT(4.9, 16.7, 9.9, 22.5); return [a + 0.8 + DAVID_ASIENTO[1] * 2.2, b + 1.6 + DAVID_ASIENTO[0] * 2.2]; })();
   const NPC_DAVID = npcHablante({
@@ -6825,7 +6864,23 @@ function montar(raiz, opciones = {}) {
       if (segMayte.mov) t += teclas.has("shift") ? 4.5 : 2.2;
       if (carlosAcompana() && (segMayte.mov || segCarlos.mov)) t *= 1.8;
     }
+    if (MARRANO.estado === "camina") t += 2.6;                           // el Gordo del sillón se va enojado: también hace temblar la escuela
     return t;
+  }
+  // El Gordo del sillón caminando: ondas en el piso, pisadas pesadas y los NPC cercanos comentan (igual que Mayrrano)
+  let marranoPasoT = 0, marranoBurbujaEn = 0;
+  function pasoMarrano(x, y, dt) {
+    const ahora = performance.now();
+    marranoPasoT -= dt;
+    if (marranoPasoT <= 0) { marranoPasoT = 0.36; ondasPaso.push({ x, y, t0: ahora }); sonidoPisada(true); }
+    if (ahora > marranoBurbujaEn) {
+      marranoBurbujaEn = ahora + 3500 + Math.random() * 2500;
+      const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && n.id !== "npc-sillon-marrano" && Math.hypot(n.x - x, n.y - y) < 7);
+      if (cerca.length) { const n = cerca[Math.floor(Math.random() * cerca.length)]; burbujas.push({ n, txt: FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], hasta: ahora + 2200 }); }
+    }
+  }
+  function arrancaMarrano(x, y) {                                       // al levantarse del sillón: pisotón con polvo
+    temblorEvento = Math.max(temblorEvento, 18); polvo.push({ x, y, t0: performance.now() }); sonidoPisada(true);
   }
   function dibujarAcompanantes(dyn) {
     const ahora = performance.now();
@@ -10254,7 +10309,7 @@ function montar(raiz, opciones = {}) {
     agregar(x, y, 1.5, () => { if (visible && !visible()) return; if (esNoche()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
   }
   // Salón con pizarrón y 3 columnas de mesas; cada mesa tiene un alumno sentado (6 o más por salón)
-  function salonMesas(x0, y0, x1, y1, sem, evitar = null, sinAlumno = null) {   // evitar: rectángulo del plano sin mesas · sinAlumno: [fila, columna] que ocupa un NPC
+  function salonMesas(x0, y0, x1, y1, sem, evitar = null, sinAlumno = null, ocupado = null) {   // ocupado(fila, col): true si ahorita otro NPC usa ese lugar   // evitar: rectángulo del plano sin mesas · sinAlumno: [fila, columna] que ocupa un NPC
     const [a, b, c2, d] = RECT(x0, y0, x1, y1), w = c2 - a, h = d - b;
     agregar((a + c2) / 2, b + 0.5, 1.4, () => caja(a + 0.8, b + 0.35, w - 1.6, 0.16, 0.9, 0.7, "#2f4a3a"));
     const filas = Math.floor((h - 3.8) / 2.2) + 1;
@@ -10270,7 +10325,7 @@ function montar(raiz, opciones = {}) {
           if (ESTILO.activo) { const [hx, hy] = P(dx + 0.38, ry + 0.18), q = (k * 37) % 5; c.save(); c.translate(hx, hy); c.rotate((q - 2) * 0.12); c.fillStyle = "#fbfbf7"; c.fillRect(0, 0, 18, 13); c.strokeStyle = "rgba(43,31,24,.55)"; c.lineWidth = 1; c.strokeRect(0, 0, 18, 13);
             c.strokeStyle = "rgba(80,90,120,.5)"; for (let l = 0; l < 3; l++) { c.beginPath(); c.moveTo(3, 3.5 + l * 3); c.lineTo(15 - (l === 2 ? 5 : 0), 3.5 + l * 3); c.stroke(); } c.restore(); } });
         if (sinAlumno && sinAlumno[0] === r && sinAlumno[1] === ci) { k++; return; }
-        alumnoSentado(dx + 0.65, ry + 1.3, "up", k++);
+        alumnoSentado(dx + 0.65, ry + 1.3, "up", k++, ocupado ? () => !ocupado(r, ci) : null);
       });
     }
   }
@@ -10526,7 +10581,8 @@ function montar(raiz, opciones = {}) {
 
     // Salones con 6 mesas y alumnos sentados (columna izquierda y derecha)
     salonMesas(4.9, 12, 9.9, 16.7, 500);
-    salonMesas(4.9, 16.7, 9.9, 22.5, 520, null, DAVID_ASIENTO);   // en ese lugar se sienta David Pro
+    salonMesas(4.9, 16.7, 9.9, 22.5, 520, null, DAVID_ASIENTO,     // en ese lugar se sienta David Pro
+      (r, ci) => [MARRANO_ASIENTO, FUNDADORES_ASIENTO].some(([fr, fc]) => r === fr && ci === fc));   // lugares siempre libres: el del Gordo y el de Fundadores
     salonMesas(4.9, 22.5, 9.9, 27.4, 540);
     salonMesas(27.2, 12, 32, 16.5, 560);
     salonMesas(27.2, 16.5, 32, 22, 580);
@@ -10636,6 +10692,127 @@ function montar(raiz, opciones = {}) {
         c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(bx, by, 3.5, 1.8, 0, 0, TAU); c.fill();
         c.fillStyle = "#fff7ed"; c.beginPath(); c.arc(bx, by - alto, 3.6, 0, TAU); c.fill(); c.strokeStyle = "#f97316"; c.lineWidth = 1; c.stroke(); });
     });
+    // Sillones debajo de las mesas de ping pong (se quitan junto con la tele en los eventos de Hora Simen)
+    [[31.1, FY + 52.6, "#2f7d57"], [41.3, FY + 52.6, "#3f6fa0"]].forEach(([cx, y, col]) => {
+      const w = 2.2, x = cx - w / 2;
+      { const r = [x, y, x + w, y + 1]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
+      agregar(cx, y + 0.5, 1.1, () => { if (EXPLANADA_OCUPADA) return;
+        caja(x, y, w, 0.3, 0.1, 0.9, col);                                                   // respaldo
+        caja(x, y + 0.3, w, 0.7, 0, 0.42, tono(col, 0.92));                                  // base
+        for (let i = 0; i < 3; i++) caja(x + 0.28 + i * (w - 0.56) / 3, y + 0.34, (w - 0.56) / 3 - 0.04, 0.62, 0.42, 0.12, tono(col, 1.12));   // cojines
+        caja(x, y + 0.3, 0.28, 0.7, 0.42, 0.26, col); caja(x + w - 0.28, y + 0.3, 0.28, 0.7, 0.42, 0.26, col);                                // brazos
+      });
+    });
+    // Alumno gordo de camisa roja echado en el sillón verde: no quiere jugar ping pong
+    { const NPC_MARRANO = npcHablante({ id: "npc-sillon-marrano", nombre: "Gordo", x: 31.1, y: FY + 52.6 + 0.62,
+        apariencia: { nombre: "Gordo", piel: PIEL[2], pelo: PELO[0], peinado: "corto", ropa: "#dc2626", pantalon: "#1e3a8a", accesorio: "ninguno", gordo: 1.8 },
+        paginas: () => {                                                   // entre más le insistes, más se enoja (se le pasa a los 2 min)
+          if (MARRANO.estado === "salon") {                                // en el salón "estudia": cada vez que le hablas hace otra cosa
+            const NO_ESTUDIA = ["Está viendo memes en el celular.", "Se pone a jugar Balatro.", "Se pone a escuchar Geese."];
+            marranoSalon = (marranoSalon + 1 + Math.floor(Math.random() * (NO_ESTUDIA.length - 1))) % NO_ESTUDIA.length;   // nunca repite la anterior
+            return ["Tú: «Oye, ¿y si jugamos ping pong?»", "Gordo: «¿ME SEGUISTE HASTA ACÁ? Lárgate, mano. Estoy estudiando.»", `*No está estudiando. ${NO_ESTUDIA[marranoSalon]}*`];
+          }
+          const ahora = Date.now(); if (ahora - marranoUltima > 120000) marranoVeces = 0;
+          marranoUltima = ahora; marranoVeces++;
+          const P1 = "Tú: «¿Quieres jugar ping pong?»";
+          if (marranoVeces === 1) return [P1, "Gordo: «No puedo mano, estoy muy marrano.»"];
+          if (marranoVeces === 2) return [P1, "Gordo: «Ya te dije que no, mano. Estoy muy marrano.»"];
+          if (marranoVeces === 3) return [P1, "Gordo: «¿Estás sordo o qué? ¡QUE NO!»", "*El Gordo se acomoda en el sillón, molesto.*"];
+          if (marranoVeces === 4) return [P1, "Gordo: «Mano, me vuelves a preguntar y te aviento el sillón.»"];
+          marranoSeVa = true;                                              // al cerrar el diálogo se levanta y se va
+          return [P1, "Gordo: «¡¡YA DÉJAME EN PAZ!! ¡ME VOY A CLASE!»", "*El Gordo se levanta temblando de puro coraje.*"];
+        } });
+      let marranoVeces = 0, marranoUltima = 0, marranoSeVa = false, marranoSalon = -1;
+      const SILLON_XY = [NPC_MARRANO.x, NPC_MARRANO.y];
+      const [mxS, myS] = RECT(4.9, 16.7, 9.9, 22.5), ASIENTO_XY = [mxS + 0.8 + MARRANO_ASIENTO[1] * 2.2 + 0.65, myS + 1.6 + MARRANO_ASIENTO[0] * 2.2 + 1.3];
+      // camino: se para hacia abajo, se va al pasillo, sube por el pasillo, entra al salón 102 y se sienta en su lugar
+      const RUTA_MARRANO = [SILLON_XY, [SILLON_XY[0], SILLON_XY[1] + 0.8], [26.5, SILLON_XY[1] + 0.8], [26.5, ASIENTO_XY[1] + 0.7], [ASIENTO_XY[0], ASIENTO_XY[1] + 0.7], ASIENTO_XY];
+      let marranoS = 0, marranoT = performance.now();
+      const moverNPC = (x, y) => { const n = NPC_MARRANO; n.x = x; n.y = y; n.ancla = [x, y + 1.1]; n.zona = [x - 2.6, y - 2.4, x + 2.6, y + 2.8]; n.hit = [x - 1.2, y - 1.2, x + 1.2, y + 1.2]; };
+      NPC_MARRANO.visible = () => MARRANO.estado === "salon" || (MARRANO.estado === "sillon" && !EXPLANADA_OCUPADA);
+      const etiqueta = (px, py) => { c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        const w = c.measureText(NPC_MARRANO.nombre).width + 12; rr(c, px - w / 2, py, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText(NPC_MARRANO.nombre, px, py + 8.5); };
+      const coraje = (px, py, tam) => { c.font = `${Math.round(tam + Math.sin(performance.now() / 125) * 2)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💢", px, py); };
+      HOOKS_DYN.push(dyn => {
+        const ahora = performance.now(), dt = Math.min(0.05, (ahora - marranoT) / 1000); marranoT = ahora;
+        if (MARRANO.estado === "sillon" && marranoSeVa && !el.dlgPersonaje.open) { marranoSeVa = false; MARRANO.estado = "camina"; marranoS = 0; arrancaMarrano(...SILLON_XY); }
+        if (MARRANO.estado === "camina") {                                 // camina por la ruta, temblando de coraje
+          marranoS += 2.4 * dt;
+          let s = marranoS, i = 0, x = RUTA_MARRANO[0][0], y = RUTA_MARRANO[0][1], dir = "down";
+          for (; i < RUTA_MARRANO.length - 1; i++) {
+            const [ax, ay] = RUTA_MARRANO[i], [bx, by] = RUTA_MARRANO[i + 1], L = Math.hypot(bx - ax, by - ay);
+            dir = Math.abs(bx - ax) > Math.abs(by - ay) ? (bx < ax ? "left" : "right") : (by < ay ? "up" : "down");
+            if (s <= L) { x = ax + (bx - ax) * s / L; y = ay + (by - ay) * s / L; break; }
+            s -= L; x = bx; y = by;
+          }
+          if (i >= RUTA_MARRANO.length - 1) { MARRANO.estado = "salon"; moverNPC(...ASIENTO_XY); }
+          else { pasoMarrano(x, y, dt); dyn.push({ k: x + y, h: 97, fn: () => {
+            const [px, py] = P(x, y);
+            dibujarAvatar(c, NPC_MARRANO.apariencia, { x: px, y: py, dir, mov: true, paso: marranoS * 6 });
+            coraje(px + 14, py - 76, 20); etiqueta(px, py - 66);
+          } }); }
+        }
+        if (MARRANO.estado === "salon") {                                  // sentado en el salón 102, todavía enojado
+          const [x, y] = ASIENTO_XY;
+          dyn.push({ k: x + y, h: 97, fn: () => { const [px, py] = P(x, y);
+            dibujarAvatar(c, NPC_MARRANO.apariencia, { x: px, y: py + 6, dir: "up", sentado: true, esc: 0.92 });
+            coraje(px + 14, py - 62, 15); etiqueta(px, py - 52); } });
+        }
+      });
+      NPC_MARRANO.dibujar = (px, py) => {                                  // sentado en el sillón, con su nombre encima
+        if (MARRANO.estado !== "sillon") return true;                      // (caminando o en el salón lo dibuja el HOOKS_DYN de arriba)
+        const enojado = marranoVeces >= 3 && Date.now() - marranoUltima < 120000;
+        dibujarAvatar(c, NPC_MARRANO.apariencia, { x: px, y: py + 6, dir: "down", sentado: true, esc: 0.92 });
+        if (enojado) {                                                     // 💢 encima de la cabeza (más grande entre más enojado)
+          const t = performance.now() / 1000, tam = (marranoVeces >= 5 ? 20 : 15) + Math.sin(t * 8) * 2;
+          c.font = `${Math.round(tam)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💢", px + 14, py - 66);
+        }
+        c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        const w = c.measureText(NPC_MARRANO.nombre).width + 12; rr(c, px - w / 2, py - 56, w, 16, 8, "rgba(7,48,31,.86)");
+        c.fillStyle = "#eaf6ef"; c.fillText(NPC_MARRANO.nombre, px, py - 47.5);
+        return true;
+      };
+    }
+    // Fundadores: alumna de rizos negros que llega a la escuela a las 14:10, entra por la calle y se sienta junto al Gordo en el salón 102
+    { const [sx0, sy0] = RECT(4.9, 16.7, 9.9, 22.5);
+      const ASIENTO = [sx0 + 0.8 + FUNDADORES_ASIENTO[1] * 2.2 + 0.65, sy0 + 1.6 + FUNDADORES_ASIENTO[0] * 2.2 + 1.3];
+      // camino: baja desde la calle, cruza la plaza, entra por la puerta principal, baja por el pasillo y entra al salón 102
+      const RUTA = [[19.6, FY + 4.0], [21.8, FY + 18.5], [25.3, FY + 23.8], [26.5, FY + 27.0], [26.5, ASIENTO[1] + 0.7], [ASIENTO[0], ASIENTO[1] + 0.7], ASIENTO];
+      const LARGOS = RUTA.slice(1).map((p, i) => Math.hypot(p[0] - RUTA[i][0], p[1] - RUTA[i][1])), TOTAL = LARGOS.reduce((a, b) => a + b, 0);
+      const LLEGA = 14 + 10 / 60, VEL = 2.0;                               // 14:10, en unidades del mundo por segundo
+      const AP_FUNDADORES = { nombre: "Fundadores", piel: PIEL[0], pelo: "#151012", peinado: "rizosLargos", ropa: "#ec6fa5", pantalon: "#1f2937", accesorio: "ninguno", mochila: true };   // mujer, blanca, de rizos negros largos
+      const NPC_FUNDADORES = npcHablante({ id: "npc-fundadores", nombre: "Fundadores", x: ASIENTO[0], y: ASIENTO[1], apariencia: AP_FUNDADORES,
+        paginas: () => MARRANO.estado === "salon"
+          ? ["Fundadores: «¿Tú hiciste enojar al Gordo? Se pone así cuando no ha comido.»", "Fundadores: «Mejor déjalo, al rato se le pasa. Creo.»"]
+          : ["Fundadores: «¿Qué onda? Vengo a la clase de las 2… bueno, de las 2:10.»", "Fundadores: «¿No has visto al Gordo? Siempre se sienta aquí junto a mí. Seguro anda echado en el sillón.»"] });
+      // ¿Dónde va Fundadores ahorita? null = todavía no llega (o ya es de noche); s = distancia recorrida en la ruta
+      const recorrido = () => {
+        if (esNoche()) return null;
+        const d = ahoraFn(), seg = (horaDec(d) - LLEGA) * 3600 + d.getSeconds();   // segundos de juego desde las 14:10
+        return seg < 0 ? null : Math.min(TOTAL, seg / (velReloj || 1) * VEL);      // (el reloj del juego va más rápido: se pasa a segundos reales)
+      };
+      const enRuta = s => {
+        for (let i = 0; i < LARGOS.length; i++) {
+          const [ax, ay] = RUTA[i], [bx, by] = RUTA[i + 1], L = LARGOS[i];
+          if (s <= L || i === LARGOS.length - 1) { const f = L ? Math.min(1, s / L) : 1;
+            return { x: ax + (bx - ax) * f, y: ay + (by - ay) * f, dir: Math.abs(bx - ax) > Math.abs(by - ay) ? (bx < ax ? "left" : "right") : (by < ay ? "up" : "down") }; }
+          s -= L;
+        }
+      };
+      NPC_FUNDADORES.visible = () => { const s = recorrido(); return s !== null && s >= TOTAL; };   // solo le hablas ya sentado
+      NPC_FUNDADORES.dibujar = () => true;                                       // lo dibuja el HOOKS_DYN de abajo (camina y se sienta)
+      HOOKS_DYN.push(dyn => {
+        const s = recorrido(); if (s === null) return;
+        const sentado = s >= TOTAL, p = sentado ? { x: ASIENTO[0], y: ASIENTO[1], dir: "up" } : enRuta(s);
+        dyn.push({ k: p.x + p.y, h: 97, fn: () => { const [px, py] = P(p.x, p.y);
+          if (sentado) dibujarAvatar(c, AP_FUNDADORES, { x: px, y: py + 6, dir: "up", sentado: true, esc: 0.92 });
+          else dibujarAvatar(c, AP_FUNDADORES, { x: px, y: py, dir: p.dir, mov: true, paso: s * 6 });
+          const ey = sentado ? py - 52 : py - 66;
+          c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+          const w = c.measureText(AP_FUNDADORES.nombre).width + 12; rr(c, px - w / 2, ey, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText(AP_FUNDADORES.nombre, px, ey + 8.5);
+        } });
+      });
+    }
 
     [[11.3, 14.5], [11.3, 17.5], [11.3, 20.5], [11.3, 23.5], [11.3, 26.5], [11.3, 29.5], [11.3, 32.3],
      [24.0, 14.5], [24.0, 17.5], [24.0, 20.5], [24.0, 23.5], [24.0, 26.5], [24.0, 29.5], [24.0, 32.3],
@@ -12715,6 +12892,7 @@ function montar(raiz, opciones = {}) {
   function bucle(t) {
     const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
     if (t - tickEstado > 500) { tickEstado = t; refrescarEstados(); }
+    if (desmayoPendiente) { desmayoPendiente = false; desmayar(); }   // te quedaste sin vida el cuadro anterior
     actualizar(dt); dibujar(t); actualizarBarraJefe(); actualizarTP(); actualizarTortaHUD();
     raf = requestAnimationFrame(bucle);
   }
@@ -12728,7 +12906,7 @@ function montar(raiz, opciones = {}) {
     else if (r + ab !== firmaReloj) {
       const fecha = fmtFecha.format(d);
       firmaReloj = r + ab; el.hora.textContent = r; el.fecha.textContent = fecha.charAt(0).toUpperCase() + fecha.slice(1);
-      el.abierto.textContent = ab ? `Abierto · cierra ${hh(cfg.cierra)}` : `Cerrado · ${hh(cfg.abre)} – ${hh(cfg.cierra)}`; el.abierto.dataset.abierto = ab ? "1" : "0";
+      el.abierto.textContent = ab ? `Abierto · cierra ${hh12(cfg.cierra)}` : `Cerrado · ${hh12(cfg.abre)} – ${hh12(cfg.cierra)}`; el.abierto.dataset.abierto = ab ? "1" : "0";
     }
     if (panelId) { const f = JSON.stringify([estados[panelId], Math.floor(horaDec(d)), todas.length, confirmando]); if (f !== firmaPanel) renderInfo(); }
   }
