@@ -10757,7 +10757,7 @@ function montar(raiz, opciones = {}) {
           dyn.push({ k: x + y, h: 97, fn: () => { const [px, py] = P(x, y);
             const habla = MARRANO.hablando ? Math.abs(Math.sin(performance.now() / 90)) * 1.5 : 0;   // cuando le habla a Fundadores se mueve un poquito
             dibujarAvatar(c, NPC_MARRANO.apariencia, { x: px, y: py + 6 - habla, dir: MARRANO.mira || "up", sentado: true, esc: 0.92 });
-            coraje(px + 14, py - 62, 15); etiqueta(px, py - 52); } });
+            coraje(px + 14, py - 62, MARRANO.furioso ? 24 : 15); etiqueta(px, py - 52); } });   // (más grande desde que invitaste a Fundadores a Björk)
         }
       });
       NPC_MARRANO.dibujar = (px, py) => {                                  // sentado en el sillón, con su nombre encima
@@ -10813,9 +10813,51 @@ function montar(raiz, opciones = {}) {
       let charla = null, charlaPend = false, charlaIdx = -1;
       const DURA_CHARLA = 8.8;
       const hablarAntes = NPC_FUNDADORES.alHablar;
+      let intentosF = 0, ultimoIntentoF = 0;
+      // ---- Invitar a Fundadores a Björk (con los boletos que se pescan). El Gordo se enfurece y te avienta un rugido tipo Godzilla ----
+      const CLAVE_FUND_BJORK = "espacio.fundadoresBjork.v1";
+      // (se puede volver a invitar cada vez que el Gordo te advierta y traigas boletos; lo guardado solo deja al Gordo furioso)
+      let rugidoPend = false, rugido = null, gordoAdvirtio = false;        // gordoAdvirtio: ya te dijo «no le hables»
+      MARRANO.furioso = !!leer(CLAVE_FUND_BJORK, false);                   // si ya la invitaste antes, el Gordo sigue furioso
+      const tieneBoletosBjork = () => (pescados["boletos-bjork"] || 0) > 0;
+      const audioRugido = new Audio(new URL("Efectos/cruzilla.mp3", document.baseURI).href); audioRugido.preload = "auto";
+      function sonidoRugido() {                                            // el rugido (cruzilla.mp3), con el volumen de "Efectos"
+        try { audioRugido.pause(); audioRugido.currentTime = 0; audioRugido.volume = acotar(volumen.sfx, 0, 1);
+          if (audioRugido.volume > 0.01) audioRugido.play().catch(() => {}); } catch (e) {}
+      }
+      function invitarBjork() {                                            // botón «Invitarla a Björk»
+        if (!tieneBoletosBjork()) return;
+        pescados["boletos-bjork"]--; escribir(CLAVE_PESCA, pescados);
+        escribir(CLAVE_FUND_BJORK, true); gordoAdvirtio = false;            // para volver a invitarla, el Gordo te tiene que advertir otra vez
+        rugidoPend = true;                                                  // al cerrar el diálogo, el Gordo ruge
+        dialogoPersonaje(el.dlgPersonaje, { nombre: "Fundadores", apariencia: AP_FUNDADORES, idTitulo: "eePersTit", sinMision: true,   // ella te intenta contestar y el Gordo la corta
+          paginas: ["*Le enseñas los boletos mojados.*", "Fundadores: «¿Eso es… ¿BJÖRK? ¿En primera fila? ¡Sí, sí v—»", "*El Gordo se levanta de golpe y le tapa la boca a Fundadores.*"] });
+      }
+      MARRANO.invitarBjork = invitarBjork;
+      MARRANO.hablarFundNormal = () => { cerrarDlg(el.dlgPersonaje); MARRANO.saltarBjork = true; NPC_FUNDADORES.alHablar(); };
       NPC_FUNDADORES.alHablar = () => {                                    // con el Gordo en el salón: sin cuadro de diálogo, solo voltea y platican
-        if (MARRANO.estado === "salon") { if (!charla) charlaPend = true; return; }
-        hablarAntes();
+        // la opción solo sale con el Gordo a un lado, después de que ya te dijo que no le hablaras, y si traes los boletos
+        if (gordoAdvirtio && MARRANO.estado === "salon" && tieneBoletosBjork() && !MARRANO.saltarBjork && !rugido) {
+          dialogoPersonaje(el.dlgPersonaje, { nombre: "Fundadores", apariencia: AP_FUNDADORES, idTitulo: "eePersTit", sinMision: true,
+            paginas: ["*Fundadores ve que traes algo en la mano…*", "Fundadores: «¿Qué traes ahí?»"],
+            botones: [{ texto: "🎟️ Invitarla a Björk", accion: "fundBjork" }, { texto: "Nada, nada", accion: "fundNormal" }] });
+          return;
+        }
+        MARRANO.saltarBjork = false;
+        if (rugido) return;                                                // mientras ruge, no
+        if (MARRANO.estado !== "salon") { hablarAntes(); return; }
+        const ahora = performance.now(); if (ahora - ultimoIntentoF > 120000) intentosF = 0;   // se le olvida a los 2 min
+        ultimoIntentoF = ahora; intentosF++;
+        if (intentosF >= 3) {                                              // a la tercera, el Gordo se enoja y te dice que no le hables
+          intentosF = 0; charla = null; charlaPend = false; MARRANO.mira = "down"; MARRANO.hablando = true; gordoAdvirtio = true;
+          temblorEvento = Math.max(temblorEvento, 14);
+          const gordo = NPCS_EXTRA.find(n => n.id === "npc-sillon-marrano");
+          dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: gordo.apariencia, idTitulo: "eePersTit", sinMision: true,
+            paginas: ["*El Gordo se voltea y te mira feo.*", "Gordo: «¡OYE! ¿Qué tanto le hablas a Fundadores?»", "Gordo: «No le hables, mano. Ya bastante tengo contigo y tu ping pong.»"] });
+          setTimeout(() => { MARRANO.mira = null; MARRANO.hablando = false; }, 2500);
+          return;
+        }
+        if (!charla) charlaPend = true;
       };
       const globo = (px, py, txt) => {                                     // globito de diálogo encima de la cabeza
         c.font = "700 10px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -10828,6 +10870,42 @@ function montar(raiz, opciones = {}) {
         if (charlaPend && !el.dlgPersonaje.open) {                         // ya cerraste el diálogo: empieza la plática
           charlaPend = false;
           if (sentado && MARRANO.estado === "salon") { charlaIdx = (charlaIdx + 1) % CHARLAS_GORDO.length; charla = { t0: ahora, lineas: CHARLAS_GORDO[charlaIdx] }; }
+        }
+        // Rugido del Gordo (después de invitar a Fundadores a Björk): ondas, empujón, temblor y luego te regaña
+        if (rugidoPend && !el.dlgPersonaje.open) {
+          rugidoPend = false; charla = null; rugido = { t0: ahora, tAnt: ahora, dialogo: false,
+            dura: isFinite(audioRugido.duration) && audioRugido.duration > 0 ? acotar(audioRugido.duration, 2.6, 6) : 2.6 };   // dura lo que el audio (de 2.6 a 6 s)
+          MARRANO.furioso = true; MARRANO.mira = "down"; MARRANO.hablando = true;
+          sonidoRugido(); temblorEvento = Math.max(temblorEvento, 34); window.mandoVibrar?.(900, 1, 1);
+          const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && !["npc-sillon-marrano", "npc-fundadores"].includes(n.id) && Math.hypot(n.x - ASIENTO_GORDO[0], n.y - ASIENTO_GORDO[1]) < 12);
+          cerca.slice(0, 4).forEach((n, i) => setTimeout(() => burbujas.push({ n, txt: ["¡¿QUÉ FUE ESO?!", "¡GODZILLA!", "*se esconde abajo de la mesa*", "¡Ya despertó el Gordo!"][i], hasta: performance.now() + 2400 }), 400 + i * 350));
+        }
+        if (rugido) {
+          const t = (ahora - rugido.t0) / 1000, dtR = Math.min(0.05, (ahora - rugido.tAnt) / 1000); rugido.tAnt = ahora;
+          if (t < 1.1) {                                                   // el rugido te avienta hacia la derecha (hacia donde van las ondas)
+            const dy = jug.y - ASIENTO_GORDO[1], v = 9 * (1 - t / 1.1) * dtR;
+            const nx = jug.x + v, ny = jug.y + Math.sign(dy) * v * 0.15;
+            if (!colisiona(nx, jug.y, 0.3)) jug.x = nx; if (!colisiona(jug.x, ny, 0.3)) jug.y = ny;
+          }
+          if (t < rugido.dura) {
+            temblorEvento = Math.max(temblorEvento, 10 * (1 - t / rugido.dura));
+            const [gx, gy] = ASIENTO_GORDO;
+            dyn.push({ k: 999, h: 100, fn: () => { const [px, py] = P(gx, gy), [lejosX] = P(gx + 24, gy), alcance = lejosX - px;
+              // ondas del rugido: arcos «)» que salen del Gordo hacia la derecha, rápido, y se van agrandando
+              const VIDA = 0.45, CADA = 0.07, HASTA = rugido.dura - 0.3;      // VIDA: lo que tarda cada onda en llegar (más chico = más rápida)
+              for (let k = 0; k * CADA < Math.min(t, HASTA); k++) {
+                const q = (t - k * CADA) / VIDA; if (q <= 0 || q >= 1) continue;
+                const avance = 1 - Math.pow(1 - q, 1.6);                         // sale disparada y frena un poquito al final
+                const ox = px + 18 + avance * alcance, oy = py - 28, ry = 14 + avance * 150, rx = ry * 0.32;
+                c.strokeStyle = `rgba(148,163,184,${0.85 * (1 - q)})`; c.lineWidth = 2 + 5 * (1 - q);   // grises
+                c.beginPath(); c.ellipse(ox - rx, oy, rx, ry, 0, -1.15, 1.15); c.stroke();
+              } } });
+          } else if (!rugido.dialogo) {                                    // ya que se calmó tantito, te regaña
+            rugido.dialogo = true;
+            const gordo = NPCS_EXTRA.find(n => n.id === "npc-sillon-marrano");
+            dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: gordo.apariencia, idTitulo: "eePersTit", sinMision: true,
+              paginas: ["*El Gordo suelta un rugido que hace temblar toda la escuela.*", "Gordo: «¡¿LA ESTÁS INVITANDO A BJÖRK?! ¡TE DIJE QUE NO LE HABLARAS!»", "Gordo: «¡YO LA IBA A INVITAR! ¡NOMÁS ME FALTABAN LOS BOLETOS!»", "Gordo: «Primero el ping pong, luego le hablas, y ahora ESTO.»", "*El Gordo te arrebata los boletos y los guarda en su bolsa.*", "Gordo: «Lárgate de mi vista, mano. Ya no te hablo.»"] });
+          } else if (!el.dlgPersonaje.open) { rugido = null; MARRANO.mira = null; MARRANO.hablando = false; }
         }
         let miraF = "up";
         if (charla) {
@@ -12379,6 +12457,10 @@ function montar(raiz, opciones = {}) {
           <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="accesorios">Todos los accesorios</button>
           <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="logros">Todos los logros</button>
           <button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="sinLogros">Borrar logros</button></div>
+        <h3 class="ee-inv-sub">Pesca</h3>
+        <div class="ee-fila-botones" style="flex-wrap:wrap">
+          <button type="button" class="ee-btn ee-btn--chico" data-a="adm" data-cmd="pesca" data-id="*">🎣 Uno de cada</button>
+          ${PESCA.map(it => `<button type="button" class="ee-btn ee-btn--chico ee-btn--sec" data-a="adm" data-cmd="pesca" data-id="${it.id}" title="${esc(it.desc)}" style="border-color:${RAREZAS_PESCA[it.r].col}">+1 ${esc(it.nombre)}${pescados[it.id] ? ` <span class="ee-nota">× ${pescados[it.id]}</span>` : ""}</button>`).join("")}</div>
         <h3 class="ee-inv-sub">Jugador</h3>
         <div class="ee-fila-botones" style="flex-wrap:wrap">
           <button type="button" class="ee-btn ee-btn--chico${adminDios ? "" : " ee-btn--sec"}" data-a="adm" data-cmd="dios">Invencible: ${adminDios ? "SÍ" : "no"}</button>
@@ -13096,6 +13178,8 @@ function montar(raiz, opciones = {}) {
     else if (a === "venderPesca") venderPesca(b.dataset.id, b.dataset.n);
     else if (a === "chinCubre") entregarCubrebocasChin();
     else if (a === "chinNormal") NPC_CHINCHIN.alHablarNormal();
+    else if (a === "fundBjork") MARRANO.invitarBjork();
+    else if (a === "fundNormal") MARRANO.hablarFundNormal();
     else if (a === "invocarHocico") { cerrarDlg(el.dlgPersonaje); invocarColiseo(); }
     else if (a === "viltrumResp") {
       const i = +b.dataset.id;
@@ -13192,6 +13276,12 @@ function montar(raiz, opciones = {}) {
       else if (cmd === "raja") { cerrarDlg(el.dlgAdmin); if (!window.__rajamaxx()) avisar("Admin: aquí no cabe RajaMaxX, muévete a un lugar más abierto."); return; }
       else if (cmd === "horaPico") { window.__bolaBano(); avisar("Admin: hora pico en los baños (al rato llegan)."); }
       else if (cmd === "objetos") { Object.keys(ITEMS_MISION).forEach(q => { if (!inventario.misiones.includes(q)) inventario.misiones.push(q); }); guardarInventario(); avisar("Admin: todos los objetos."); }
+      else if (cmd === "pesca") {                                        // da objetos de pesca (como si los hubieras pescado)
+        const lista = id === "*" ? PESCA : PESCA.filter(it => it.id === id);
+        lista.forEach(it => { pescados[it.id] = (pescados[it.id] || 0) + 1; if (!pescaVista.includes(it.id)) pescaVista.push(it.id); if (it.dinero) { saldo += it.dinero; guardarSaldo(); } });
+        escribir(CLAVE_PESCA, pescados); escribir(CLAVE_PESCA_VISTA, pescaVista);
+        avisar(id === "*" ? "Admin: uno de cada objeto de pesca." : `Admin: +1 ${lista[0] ? lista[0].nombre : id}.`);
+      }
       else if (cmd === "accesorios") { Object.keys(ACCESORIOS_TIENDA).forEach(q => { if (!accesorios.obtenidos.includes(q)) accesorios.obtenidos.push(q); }); guardarAccesorios(); avisar("Admin: todos los accesorios."); }
       else if (cmd === "logros") { Object.keys(LOGROS).forEach(desbloquearLogro); }
       else if (cmd === "sinLogros") { logros = { hechos: [], cont: {} }; guardarLogros(); avisar("Admin: logros borrados."); }
