@@ -903,6 +903,11 @@ function montar(raiz, opciones = {}) {
   barraJefe.className = "ee-jefe"; barraJefe.hidden = true;
   barraJefe.innerHTML = `<span class="ee-jefe-nombre">${NOMBRE_HOCICO} · Mecánico</span><div class="ee-jefe-barra"><div class="ee-jefe-relleno"></div></div>`;
   raiz.appendChild(barraJefe);
+  // La Gorda: segunda barra (Gordi Mason), arriba de la del Gordo y de otro color
+  const barraJefe2 = document.createElement("div");
+  barraJefe2.className = "ee-jefe ee-jefe--2"; barraJefe2.hidden = true;
+  barraJefe2.innerHTML = `<span class="ee-jefe-nombre"></span><div class="ee-jefe-barra"><div class="ee-jefe-relleno"></div></div>`;
+  if (cfg.laGorda) raiz.appendChild(barraJefe2);
   const jefeRelleno = barraJefe.querySelector(".ee-jefe-relleno");
   const el = { hora: $("hora"), fecha: $("fecha"), abierto: $("abierto"), pista: $("pista"), aviso: $("aviso"), sr: $("sr"), joy: $("joy"),
     panel: $("panel"), pEyebrow: $("pEyebrow"), pTitulo: $("pTitulo"), pInfo: $("pInfo"), pAccion: $("pAccion"),
@@ -3596,8 +3601,8 @@ function montar(raiz, opciones = {}) {
       rexiVencido(en);
     } else if (en.esGuardian) {
       guardianVencido(en);
-    } else if (en.esGordoJefe) {
-      gordoJefeVencido();
+    } else if (en.esGordoJefe || en.esGordiMason) {
+      revisarVictoriaGorda(en);
     } else if (en.esColiseo) {
       coliseoVencido();
     } else {
@@ -3668,6 +3673,7 @@ function montar(raiz, opciones = {}) {
       if (en.esRexi) { actualizarRexi(en, dt); return; }
       if (en.esGuardian) { actualizarGuardian(en, dt); return; }
       if (en.esGordoJefe) { actualizarGordoJefe(en, dt); return; }
+      if (en.esGordiMason) { actualizarGordi(en, dt); return; }
       if (en.esMario) { actualizarMario(en, dt); return; }
       if (en.esJPJefe) { actualizarJPJefe(en, dt); return; }
       if (en.esLiderHV) { actualizarLiderHV(en, dt); return; }
@@ -4399,7 +4405,7 @@ function montar(raiz, opciones = {}) {
     actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = enemigos.some(e => e.esGordoJefe) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando ? 1 : 0;
@@ -4416,10 +4422,15 @@ function montar(raiz, opciones = {}) {
         } catch (e) { a.fallo = true; }
       }
       if (!a.audio) continue;
+      if (a.desde != null) {                                  // repite desde un punto (La Gorda: con Gordi Mason, desde el 2:05)
+        a.audio.loop = false;
+        if (a.nivel > 0 && (a.audio.ended || (a.audio.duration && a.audio.currentTime >= a.audio.duration - 0.03))) {
+          a.audio.currentTime = a.desde; try { const pr = a.audio.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+      }
       a.audio.volume = acotar(a.nivel * volumen.musica, 0, 1);
       if (a.nivel > 0 && a.audio.paused && !a.audio.ended) {
         try { const pr = a.audio.play(); if (pr && pr.catch) pr.catch(() => { a.fallo = true; }); } catch (e) { a.fallo = true; }
-      } else if (a.nivel === 0 && !a.audio.paused) { a.audio.pause(); if (a.reinicia) a.audio.currentTime = 0; }   // la de Rexi empieza desde el inicio en cada pelea
+      } else if (a.nivel === 0 && !a.audio.paused) { a.audio.pause(); if (a.reinicia) { a.audio.currentTime = 0; if (a.desde != null) { a.desde = null; a.audio.loop = !a.lista; } } }   // la de Rexi empieza desde el inicio en cada pelea
     }
   }
 
@@ -7051,7 +7062,8 @@ function montar(raiz, opciones = {}) {
     caminar: { url: "Sprites/gordo/gordo-caminar.png", cuadros: 8, w: 175, h: 204, fps: 13 },
     firepalm: { url: "Sprites/gordo/gordo-firepalm.png", cuadros: 9, w: 207, h: 204 },
     fireball: { url: "Sprites/gordo/gordo-fireball.png", cuadros: 12, w: 206, h: 204 },   // carga la bola y la avienta hacia la derecha (se voltea a la izquierda) · también el Flash
-    cae: { url: "Sprites/gordo/gordo-cae.png", cuadros: 12, w: 220, h: 204 },             // 0-3 cayendo (se hace grande) · 4-11 aterriza y se levanta
+    cae: { url: "Sprites/gordo/gordo-cae.png", cuadros: 12, w: 220, h: 204 },
+    huevo: { url: "Sprites/gordo/gordo-huevo.png", cuadros: 12, w: 200, h: 229 },         // a media vida: escupe el huevo de Gordi Mason (más alto por el huevo)             // 0-3 cayendo (se hace grande) · 4-11 aterriza y se levanta
   };
   Object.values(GORDO_SPR).forEach(sp => { sp.img = new Image(); sp.img.src = sp.url; });
   const FIRE_PALM = { carga: 0.45, dura: 1.0, largo: 12.5, apertura: 0.42, dano: 7, cadaGolpe: 0.25, velocidad: 1.45 };   // largo en unidades del mundo · velocidad: qué tan rápido avanza el fuego
@@ -7162,16 +7174,18 @@ function montar(raiz, opciones = {}) {
     solidosArena.forEach(r => { const i = solidos.indexOf(r); if (i >= 0) solidos.splice(i, 1); alRomperSolido?.(r); });
     solidosArena = []; fase2 = null; window.ParedFuego?.ocultar();
   }
+  function quemaduraArena() {                                           // tocar la pared de fuego quema
+    if (!fase2 || fase2.estado !== "arena") return;
+    const A = ARENA_GORDA, ahora = performance.now(), borde = Math.min(jug.x - A.x0, A.x1 - jug.x, jug.y - A.y0, A.y1 - jug.y);
+    if (borde < 0.9 && ahora - ultQuemadura > 500) { ultQuemadura = ahora; golpear(6); }
+  }
   function actualizarFase2(en) {
     if (!en.fase2 && en.hp <= GORDO_FASE2_HP && en.hp > 0) empezarFase2(en);
     if (!fase2) return;
     const ahora = performance.now();
     if (fase2.estado === "risa") { temblorEvento = Math.max(temblorEvento, 4); if (ahora >= fase2.finRisa) { fase2.estado = "quema"; fase2.t0 = ahora; } }
     if (fase2.estado === "quema" && ahora - fase2.t0 >= QUEMA_MS) { fase2.estado = "arena"; romperTodoElPiso(); levantarArena(); }
-    if (fase2.estado === "arena") {                                     // tocar la pared de fuego quema
-      const A = ARENA_GORDA, borde = Math.min(jug.x - A.x0, A.x1 - jug.x, jug.y - A.y0, A.y1 - jug.y);
-      if (borde < 0.9 && ahora - ultQuemadura > 500) { ultQuemadura = ahora; golpear(6); }
-    }
+    quemaduraArena();
   }
   HOOKS_DYN.push(dyn => {
     if (!fase2) return;
@@ -7223,13 +7237,15 @@ function montar(raiz, opciones = {}) {
       const d = document.createElement("div"); d.className = "dbg-gorda"; d.hidden = true;
       d.innerHTML = `<h3>🐞 Debug · El Gordo <small style="opacity:.7">(F2)</small></h3>
         <label>Empezar / saltar a la fase</label>
-        <div class="fila"><button data-d="fase1">Fase 1</button><button data-d="fase2">Fase 2 · ${GORDO_FASE2_HP} de vida</button></div>
+        <div class="fila"><button data-d="fase1">Fase 1</button><button data-d="fase2">Fase 2 · ${GORDO_FASE2_HP} de vida</button><button data-d="huevo">🥚 Media vida · Gordi Mason</button></div>
         <label>Velocidad del juego: <b data-t="vel">1×</b></label><input type="range" data-r="vel" min="0.25" max="2" step="0.25" value="1">
         <label>Daño de tus balas: <b data-t="dano">1×</b></label><input type="range" data-r="dano" min="1" max="20" step="1" value="1">
         <div class="fila" style="margin-top:10px"><button data-d="curar">Curarme</button><button data-d="limpiar">Quitar ataques</button><button data-d="dios">🛡 Modo dios: NO</button></div>
         <label>Ataques (clic = lo hace ya)</label>
         <div class="fila">${ATAQUES_GORDO.map(a => `<button data-atq="${a.id}">${a.nombre}</button>`).join("")}</div>
         <label><input type="checkbox" data-r="repetir"> Repetir siempre el último ataque elegido</label>
+        <label>Gordi Mason (clic = lo hace ya)</label>
+        <div class="fila"><button data-d="ruptura">🌋 Ruptura de fuego</button></div>
         <div class="estado" data-t="estado"></div>`;
       document.body.appendChild(d); panelDbgGorda = d;
       const q = s => d.querySelector(s);
@@ -7239,8 +7255,10 @@ function montar(raiz, opciones = {}) {
       d.addEventListener("click", e => {
         const b = e.target.closest("button"); if (!b) return;
         const en = gordoJefe();
-        if (b.dataset.d === "fase1") { if (en) { enemigos.splice(enemigos.indexOf(en), 1); } terminarFase2(); regenerarMapa(); MARRANO.peleando = false; iniciarGordoJefe(); }
+        if (b.dataset.d === "fase1") { enemigos = enemigos.filter(e => !e.esGordoJefe && !e.esGordiMason); cerrarRuptura(); terminarFase2(); regenerarMapa(); MARRANO.peleando = false; iniciarGordoJefe(); }
         if (b.dataset.d === "fase2") { if (!en) iniciarGordoJefe(); const g = gordoJefe(); if (g && !g.fase2) { g.hp = g.hpPrev = GORDO_FASE2_HP; } }
+        if (b.dataset.d === "huevo") { if (!en) iniciarGordoJefe(); const g = gordoJefe(); if (g && !g.huevoHecho) { g.hp = g.hpPrev = g.hpMax / 2; } }   // (si no está en la fase 2, primero pasa por ella)
+        if (b.dataset.d === "ruptura") { const gm = gordiMason(); if (!gm) avisar("Primero tiene que nacer Gordi Mason (botón 🥚)."); else if (gm.estado === "mover") gm.forzar = "ruptura"; }
         if (b.dataset.d === "curar") { vida = cfg.vidaMax; actualizarVida(); }
         if (b.dataset.d === "limpiar" && en) { en.estado = "mover"; en.t = 2; bolasGordo = []; }
         if (b.dataset.d === "dios") { adminDios = !adminDios; b.classList.toggle("on", adminDios); b.textContent = `🛡 Modo dios: ${adminDios ? "SÍ" : "NO"}`; }
@@ -7282,6 +7300,7 @@ function montar(raiz, opciones = {}) {
     cerrarDlg(el.dlgPersonaje);
     const g = NPCS_EXTRA.find(n => n.id === "npc-sillon-marrano");
     MARRANO.peleando = true;
+    { const m = ambiente.gordo; if (m.desde != null || (m.audio && m.audio.currentTime > 0)) { m.desde = null; if (m.audio) { m.audio.loop = true; try { m.audio.currentTime = 0; } catch (e) {} } } }   // pelea nueva: la canción desde el principio
     // sale de su lugar de un brinco y cae en el pasillo, frente a ti (si se quedara en el salón se atoraría con las bancas)
     const sitio = [[0, -5], [0, 5], [5, 0], [-5, 0], [0, -3.5], [3.5, 0]].map(([ox, oy]) => [jug.x + ox, jug.y + oy]).find(([x, y]) => !colisiona(x, y, 1.0)) || (g ? [g.x, g.y + 1.4] : [jug.x, jug.y - 3]);
     enemigos.push({ esGordoJefe: true, nombreJefe: "El Gordo", hp: GORDO_HP, hpMax: GORDO_HP, hpPrev: GORDO_HP, radio: GORDO_RADIO,
@@ -7290,9 +7309,9 @@ function montar(raiz, opciones = {}) {
     avisar(tienePistola ? "¡PELEA! El Gordo está furioso." : "¡PELEA! …y no traes arma. Esquiva sus ataques.");
     anunciar("Pelea contra el Gordo. Esquiva sus llamaradas de fuego negro.");
   }
-  function terminarGordoJefe() {                                       // te desmayaste: el Gordo se vuelve a sentar
-    const en = gordoJefe(); if (!en) return;
-    enemigos.splice(enemigos.indexOf(en), 1); MARRANO.peleando = false; terminarFase2(); regenerarMapa();
+  function terminarGordoJefe() {                                       // te desmayaste: el Gordo se vuelve a sentar (y Gordi Mason desaparece)
+    if (!gordoJefe() && !gordiMason()) return;
+    enemigos = enemigos.filter(e => !e.esGordoJefe && !e.esGordiMason); MARRANO.peleando = false; cerrarRuptura(); terminarFase2(); regenerarMapa();
     setTimeout(() => avisar("El Gordo te ganó. Háblale otra vez para la revancha."), 1200);
   }
   function gordoJefeVencido() {
@@ -7301,7 +7320,7 @@ function montar(raiz, opciones = {}) {
     temblorEvento = Math.max(temblorEvento, 12);
     avisar("¡Derrotaste al Gordo!"); anunciar("Jefe derrotado: el Gordo.");
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: MARRANO.ap, idTitulo: "eePersTit", sinMision: true,
-      paginas: ["*El Gordo cae sentado en su banca, sin aire.*", "Gordo: «Ya… ya estuvo, mano…»", "Gordo: «Pero a Funda ni la voltees a ver, ¿eh?»"] }), 700);
+      paginas: ["*El Gordo cae sentado en su banca, sin aire. Gordi Mason se hace bolita junto a él.*", "Gordo: «Ya… ya estuvo, mano…»", "Gordo: «Pero a Funda ni la voltees a ver, ¿eh?»"] }), 700);
   }
   // --- Fire Ball ---
   function empezarFireBall(en, ux, uy) {
@@ -7436,7 +7455,7 @@ function montar(raiz, opciones = {}) {
       if (en.t <= 0) {                                                                         // …y se fija: cae ahí
         en.estado = "cae"; en.t = CAE.caida; en.aviso = { x: en.caeObj[0], y: en.caeObj[1], r: CAE.radio, t0: performance.now(), dura: CAE.caida * 1000 };
         const [tx, ty] = en.caeObj, a = aVentana(tx, ty, 0), b = aVentana(tx + 4.5, ty, 0);
-        window.CaidaFuego?.lanzar({ punto: () => gordoJefe() === en || en.estado === "caeAterriza" ? aVentana(tx, ty, 0) : aVentana(tx, ty, 0), caida: CAE.caida / (cfg.laGorda ? DBG_GORDO.vel : 1),
+        window.CaidaFuego?.lanzar({ punto: () => gordoJefe() === en || en.estado === "caeAterriza" ? aVentana(tx, ty, 0) : aVentana(tx, ty, 0), caida: CAE.caida / (cfg.laGorda ? DBG_GORDO.vel : 1) / (en.rapido ? RITMO_RAPIDO : 1),
           ancho: b.x - a.x, escala: Math.max(0.5, (b.x - a.x) / 160) });
       }
     }
@@ -7463,16 +7482,168 @@ function montar(raiz, opciones = {}) {
     } });
   });
 
+  /* --- A media vida el Gordo escupe un huevo (gordo-huevo.png) y de ahí nace GORDI MASON, el segundo jefe ---
+     Gordi Mason: nace del huevo (gordi-nace.png) y pelea junto al Gordo (gordi-idle.png / gordi-caminar.png).
+     La pelea se gana cuando caen los dos. (Sus ataques propios se agregan después.) */
+  const HUEVO = { dura: 2.2 };
+  const GORDI = { musicaDesde: 125, hp: 900, radio: 0.95, nace: 2.6, vel: 2.1, velArena: 2.9, contacto: 10 };
+  const GORDI_SPR = {
+    nace: { url: "Sprites/gordi/gordi-nace.png", cuadros: 8, w: 213, h: 204 },
+    idle: { url: "Sprites/gordi/gordi-idle.png", cuadros: 1, w: 164, h: 204 },
+    ruptura: { url: "Sprites/gordi/gordi-ruptura.png", cuadros: 8, w: 149, h: 204, abre: 0.8 },   // abre la panza (0-4), la mantiene abierta y la cierra (5-7)
+    caminar: { url: "Sprites/gordi/gordi-caminar.png", cuadros: 16, w: 156, h: 204, fps: 8,   // 4 filas del sprite sheet: arriba, derecha, abajo, izquierda
+      dir: { up: [0, 1], right: [4, 5, 6, 7], down: [8, 9, 10, 11], left: [12, 13, 14, 15] } },   // (arriba solo usa los 2 cuadros de espaldas)
+  };
+  Object.values(GORDI_SPR).forEach(sp => { sp.img = new Image(); sp.img.src = sp.url; });
+  const gordiMason = () => enemigos.find(e => e.esGordiMason);
+  function empezarHuevo(en) {                                          // se detiene y escupe el huevo
+    en.huevoHecho = true; en.estado = "huevo"; en.t = HUEVO.dura; en.mov = false; en.aviso = null;
+    temblorEvento = Math.max(temblorEvento, 8);
+  }
+  function naceGordi(en) {
+    let x = en.x, y = en.y + 0.4;                                      // el huevo queda a sus pies
+    if (colisiona(x, y, 0.8)) { x = en.x; y = en.y; }
+    enemigos.push({ esGordiMason: true, nombreJefe: "Gordi Mason", hp: GORDI.hp, hpMax: GORDI.hp, hpPrev: GORDI.hp, radio: 0.001,   // (no se le puede pegar mientras nace)
+      x, y, estado: "nace", t: GORDI.nace, anim: 0, paso: 0, mov: false, golpeT: 0, tAtq: 3 });
+    en.hp = en.hpPrev = en.hpMax; en.rapido = true;                    // el Gordo se recupera y ataca más rápido
+    { const m = ambiente.gordo; m.desde = GORDI.musicaDesde; if (m.audio) { m.audio.loop = false; try { m.audio.currentTime = GORDI.musicaDesde; } catch (e) {} } }   // la música salta al 2:05 y repite desde ahí
+    avisar("¡Del huevo sale GORDI MASON! El Gordo se recupera…"); anunciar("Nace Gordi Mason. El Gordo recupera toda su vida y ataca más rápido.");
+    temblorEvento = Math.max(temblorEvento, 10);
+  }
+  function actualizarGordi(en, dt) {
+    const ahora = performance.now(); en.anim += dt;
+    if (en.hp < en.hpPrev) { en.golpeT = ahora; en.hpPrev = en.hp; }
+    if (en.estado === "nace") { en.t -= dt; if (en.t <= 0) { en.estado = "mover"; en.radio = GORDI.radio; } return; }
+    const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
+    if (d < en.radio + 0.45 && ahora - (en.ultimoContacto || 0) > 900) { en.ultimoContacto = ahora; golpear(GORDI.contacto); }
+    if (actualizarRupturaGordi(en, dt)) { if (!gordoJefe()) quemaduraArena(); return; }
+    en.tAtq -= dt; if (en.tAtq <= 0 || en.forzar) { en.forzar = null; empezarRuptura(en); return; }
+    if (d > 1.3) {
+      const vel = (fase2 && fase2.estado === "arena" ? GORDI.velArena : GORDI.vel) * dt, vx = dx / d * vel, vy = dy / d * vel;
+      if (!colisiona(en.x + vx, en.y, 0.7)) en.x += vx;
+      if (!colisiona(en.x, en.y + vy, 0.7)) en.y += vy;
+      en.mov = true; en.paso += dt; en.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? "left" : "right") : (vy < 0 ? "up" : "down");
+    } else en.mov = false;
+    if (!gordoJefe()) quemaduraArena();                                // (si el Gordo ya cayó, la pared de fuego sigue quemando)
+  }
+  function dibujarGordi(en) {
+    const ahora = performance.now(), [px, py] = P(en.x, en.y, 0);
+    let sp, k = 0, escY = 1;
+    if (en.estado === "ruptura") {                                      // abre la panza, la deja abierta mientras dura la ruptura y la cierra al final
+      sp = GORDI_SPR.ruptura;
+      const fin = RUPTURA.crece + RUPTURA.furia + RUPTURA.abre + RUPTURA.dura, rt = en.rt || 0;
+      k = rt < sp.abre ? Math.floor(rt / sp.abre * 5) : rt < fin ? 4 : Math.min(7, 5 + Math.floor((rt - fin) / RUPTURA.cierra * 3));
+      k = Math.max(0, Math.min(sp.cuadros - 1, k));
+    } else if (en.estado === "nace") { sp = GORDI_SPR.nace; k = Math.min(sp.cuadros - 1, Math.floor((1 - Math.max(0, en.t) / GORDI.nace) * sp.cuadros)); }
+    else if (en.mov) { sp = GORDI_SPR.caminar; const fila = sp.dir[en.dir || "down"]; k = fila[Math.floor(en.paso * sp.fps) % fila.length]; }
+    else { sp = GORDI_SPR.idle; escY = 1 + Math.sin(en.anim * 3) * 0.018; }   // respira
+    c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(px, py + 2, 32, 10, 0, 0, TAU); c.fill();
+    const h = GORDO_ALTO * sp.h / 204, w = h * sp.w / sp.h;
+    c.save();
+    if (ahora - en.golpeT < 90) c.filter = "brightness(1.9)";
+    c.translate(px + (en.estado === "ruptura" ? (Math.random() - 0.5) * 3 : 0), py + 6); c.scale(1, escY);
+    if (sp.img.complete && sp.img.naturalWidth) c.drawImage(sp.img, k * sp.w, 0, sp.w, sp.h, -w / 2, -h, w, h);
+    c.restore();
+  }
+  /* --- RUPTURA DE FUEGO (Gordi Mason): se va a su lugar (esté donde esté), abre una ruptura de fuego negro arriba de él
+     y dispara bolas muy rápidas hacia donde estás. Suena ruptura1 al abrirse, rupturadisparo en cada tiro y
+     fireballexplotar en cada explosión. (Animación RUPTURA DE FUEGO dentro de LaGorda.html.) */
+  const RUPTURA = { vaVel: 9, crece: 0.8, furia: 0.7, abre: 0.8, dura: 5.0, cierra: 1.2, encoge: 0.8, cada: 0.32, emerge: 0.1, vuelo: 0.17,
+    radio: 1.8, dano: 12, alto: 4.2, largo: 7, espera: [5, 8] };
+  const lugarRuptura = () => [33.9, FY + 32];                          // ►► el lugar: arriba de la explanada, encima del Loxo (lo que marcaste en rojo)
+  const audioRuptura = new Audio("Efectos/ruptura1.mp3"), audioRupturaTiro = new Audio("Efectos/rupturadisparo.mp3");
+  [audioRuptura, audioRupturaTiro].forEach(a => { a.preload = "auto"; });
+  let bolasRuptura = [], rupturaAbierta = null;
+  function cerrarRuptura() { bolasRuptura = []; if (rupturaAbierta) { rupturaAbierta.cerrar(); rupturaAbierta = null; } }
+  function empezarRuptura(en) { en.estado = "rupturaVa"; en.vaT = 0; en.mov = true; }
+  function abrirRuptura(en) {
+    const [lx, ly] = lugarRuptura(); en.x = lx; en.y = ly; en.mov = false;
+    en.estado = "ruptura"; en.rt = 0; en.sigTiro = 0;
+    sonarClip(audioRuptura); temblorEvento = Math.max(temblorEvento, 8);
+    const a = aVentana(lx, ly, RUPTURA.alto), b = aVentana(lx + RUPTURA.largo, ly, RUPTURA.alto);
+    rupturaAbierta = window.Ruptura?.abrir({ centro: () => aVentana(lx, ly, RUPTURA.alto), largo: Math.abs(b.x - a.x),
+      crece: RUPTURA.crece, furia: RUPTURA.furia, abre: RUPTURA.abre, dura: RUPTURA.dura, cierra: RUPTURA.cierra, encoge: RUPTURA.encoge }) || null;
+  }
+  function tiroRuptura(en) {
+    const [lx, ly] = lugarRuptura(), x0 = lx + (Math.random() * 2 - 1) * RUPTURA.largo * 0.7;
+    const [tx, ty] = dentroArena(jug.x + (Math.random() - 0.5) * 1.2, jug.y + (Math.random() - 0.5) * 1.2);
+    const b = { x0, y0: ly, tx, ty, t: 0, x: x0, y: ly, z: RUPTURA.alto, vivo: true };
+    bolasRuptura.push(b); sonarClip(audioRupturaTiro);
+    window.Ruptura?.bola(() => { if (!b.vivo) return null; const p = aVentana(b.x, b.y, b.z), q = aVentana(b.x + 0.32, b.y, b.z); return { x: p.x, y: p.y, r: Math.max(3, Math.abs(q.x - p.x)) }; });
+  }
+  function actualizarBolasRuptura(dt) {
+    for (const b of bolasRuptura.slice()) {
+      b.t += dt;
+      if (b.t < RUPTURA.emerge) { b.z = RUPTURA.alto - 0.25 * (b.t / RUPTURA.emerge); continue; }   // sale de la ruptura
+      const k = Math.min(1, (b.t - RUPTURA.emerge) / RUPTURA.vuelo);
+      b.x = b.x0 + (b.tx - b.x0) * k; b.y = b.y0 + (b.ty - b.y0) * k; b.z = (RUPTURA.alto - 0.25) * (1 - k) + 1.2 * k * (1 - k);
+      if (k >= 1) {                                                    // llegó: explota
+        b.vivo = false; bolasRuptura = bolasRuptura.filter(x => x !== b);
+        sonarClip(audioFBExplota); window.Ruptura?.explotar(aVentana(b.tx, b.ty, 0.3));
+        if (Math.hypot(jug.x - b.tx, jug.y - b.ty) < RUPTURA.radio) golpear(RUPTURA.dano);
+        romperZona(b.tx, b.ty, RUPTURA.radio);
+        temblorEvento = Math.max(temblorEvento, 7);
+      }
+    }
+  }
+  // devuelve true si Gordi está en la ruptura (y ya se encargó de este cuadro)
+  function actualizarRupturaGordi(en, dt) {
+    actualizarBolasRuptura(dt);
+    if (en.estado === "rupturaVa") {                                    // va a su lugar (si se atora, llega de un brinco)
+      const [lx, ly] = lugarRuptura(), dx = lx - en.x, dy = ly - en.y, d = Math.hypot(dx, dy);
+      en.vaT += dt;
+      if (d < 0.4 || en.vaT > 2.5) { abrirRuptura(en); return true; }
+      const v = Math.min(d, RUPTURA.vaVel * dt), vx = dx / d * v, vy = dy / d * v;
+      if (!colisiona(en.x + vx, en.y, 0.7)) en.x += vx;
+      if (!colisiona(en.x, en.y + vy, 0.7)) en.y += vy;
+      en.mov = true; en.paso += dt * 1.6; en.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? "left" : "right") : (vy < 0 ? "up" : "down");
+      return true;
+    }
+    if (en.estado === "ruptura") {
+      en.rt += dt; en.mov = false;
+      const ini = RUPTURA.crece + RUPTURA.furia + RUPTURA.abre, fin = ini + RUPTURA.dura, total = fin + RUPTURA.cierra + RUPTURA.encoge;
+      if (en.rt >= ini && en.rt < fin) { en.sigTiro -= dt; if (en.sigTiro <= 0) { en.sigTiro = RUPTURA.cada; tiroRuptura(en); } }
+      if (en.rt >= total) { en.estado = "mover"; en.tAtq = RUPTURA.espera[0] + Math.random() * (RUPTURA.espera[1] - RUPTURA.espera[0]); rupturaAbierta = null; }
+      return true;
+    }
+    return false;
+  }
+  // aviso rojo donde va a caer cada bola de la ruptura
+  HOOKS_DYN.push(dyn => {
+    if (!bolasRuptura.length) return;
+    bolasRuptura.forEach(b => dyn.push({ k: b.tx + b.ty - 0.3, h: 60, fn: () => {
+      const [px, py] = P(b.tx, b.ty, 0), [ex] = P(b.tx + RUPTURA.radio, b.ty, 0), [, ey] = P(b.tx, b.ty + RUPTURA.radio, 0), rx = Math.abs(ex - px), ry = Math.abs(ey - py);
+      const p = Math.min(1, b.t / (RUPTURA.emerge + RUPTURA.vuelo));
+      c.save(); c.fillStyle = `rgba(220,38,38,${0.15 + 0.25 * p})`; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.fill();
+      c.strokeStyle = "rgba(220,38,38,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.stroke();
+      c.beginPath(); c.ellipse(px, py, rx * p, ry * p, 0, 0, TAU); c.stroke(); c.restore();
+    } }));
+  });
+
+  // ¿ya cayeron los dos? entonces se gana la pelea
+  function revisarVictoriaGorda(cayo) {
+    if (cayo.esGordiMason) cerrarRuptura();
+    const quedaGordo = !!gordoJefe(), quedaGordi = !!gordiMason();
+    if (!quedaGordo && !quedaGordi) { gordoJefeVencido(); return; }
+    if (cayo.esGordoJefe) avisar("¡El Gordo cayó! Falta Gordi Mason.");
+    else avisar("¡Gordi Mason cayó! Falta el Gordo.");
+    temblorEvento = Math.max(temblorEvento, 10);
+  }
+
   // la cámara se movió: el rastro de las bolas se mueve con el mapa (la animación FIRE BALL de LaGorda.html dibuja en la pantalla)
   HOOKS_DYN.push(() => { if (!cfg.laGorda || !window.BolaFuego) return; const p = aVentana(0, FY); if (camAnt) window.BolaFuego.camara(p.x - camAnt.x, p.y - camAnt.y); camAnt = p; });
   // Fire Palm: punta de la mano, dirección y alcance (en el espacio de dibujo, igual que la llamarada en pantalla)
   function manoGordo(en) { return [en.x + en.ax * 0.7, en.y + en.ay * 0.7]; }
+  const RITMO_RAPIDO = 1.45;                                            // con Gordi Mason en pie, el Gordo hace todo 45 % más rápido
   function actualizarGordoJefe(en, dt) {
+    if (en.rapido) dt *= RITMO_RAPIDO;
     const ahora = performance.now(), furia = en.hp < en.hpMax * 0.4;
     en.anim += dt;
     if (en.hp < en.hpPrev) { en.golpeT = ahora; en.hpPrev = en.hp; }
     actualizarFase2(en);
     actualizarBolasGordo(dt);
+    if (en.estado === "huevo") { en.t -= dt; en.mov = false; if (en.t <= 0) { naceGordi(en); en.estado = "mover"; en.t = 1.5; } return; }
+    if (!en.huevoHecho && en.hp <= en.hpMax / 2 && en.estado === "mover" && fase2 && fase2.estado === "arena") { empezarHuevo(en); return; }
     if (actualizarFlashCae(en, dt)) return;
     if (en.estado === "fbCarga" || en.estado === "fbSuelta") { en.t -= dt; en.mov = false;
       if (en.estado === "fbCarga" && en.t <= 0) { en.estado = "fbSuelta"; en.t = FIRE_BALL.suelta; soltarBolas(en); }
@@ -7549,6 +7720,8 @@ function montar(raiz, opciones = {}) {
     } else if (en.estado === "cae") {                                  // cae del cielo donde marcó (se hace grande)
       sp = GORDO_SPR.cae; const p = 1 - Math.max(0, en.t) / CAE.caida; k = Math.min(3, Math.floor(p * 4)); alza = (1 - p) * (1 - p) * CAE.alto;
       [sx0, sy0] = P(en.caeObj[0], en.caeObj[1], 0);
+    } else if (en.estado === "huevo") {
+      sp = GORDO_SPR.huevo; k = Math.min(sp.cuadros - 1, Math.floor((1 - Math.max(0, en.t) / HUEVO.dura) * sp.cuadros));
     } else if (en.estado === "caeAterriza") {
       sp = GORDO_SPR.cae; k = 4 + Math.min(7, Math.floor((1 - Math.max(0, en.t) / CAE.aterriza) * 8));
     } else if (en.estado === "fbCarga" || en.estado === "fbSuelta") {
@@ -7561,7 +7734,7 @@ function montar(raiz, opciones = {}) {
       k = Math.min(sp.cuadros - 1, Math.floor(pasado / total * sp.cuadros));
     } else if (en.mov) { sp = GORDO_SPR.caminar; voltear = !!en.izq; k = Math.floor(en.paso * sp.fps) % sp.cuadros; }
     else { sp = GORDO_SPR.idle; k = Math.floor(en.anim * sp.fps) % sp.cuadros; }
-    const h = GORDO_ALTO, w = h * sp.w / sp.h, tiembla = en.estado === "carga" ? (Math.random() - 0.5) * 4 : en.estado === "transforma" ? (Math.random() - 0.5) * 7 : 0;
+    const h = GORDO_ALTO * sp.h / 204, w = h * sp.w / sp.h, tiembla = en.estado === "carga" ? (Math.random() - 0.5) * 4 : en.estado === "transforma" ? (Math.random() - 0.5) * 7 : 0;
     c.save(); c.globalAlpha = alfa;
     if (furia) { c.shadowColor = "rgba(239,68,68,.8)"; c.shadowBlur = 14; }
     if (ahora - en.golpeT < 90) c.filter = "brightness(1.9)";
@@ -13462,6 +13635,7 @@ function montar(raiz, opciones = {}) {
       if (en.esRexi) { dibujarRexi(en); return; }
       if (en.esGuardian) { dibujarGuardian(en); return; }
       if (en.esGordoJefe) { dibujarGordoJefe(en); return; }
+      if (en.esGordiMason) { dibujarGordi(en); return; }
       if (en.esMario) { dibujarMarioJefe(en); return; }
       if (en.esJPJefe) { dibujarJPJefe(en); return; }
       if (en.esLiderHV) { dibujarLiderHV(en); return; }
@@ -13615,11 +13789,19 @@ function montar(raiz, opciones = {}) {
   const nombreBarraJefe = barraJefe.querySelector(".ee-jefe-nombre");
   function actualizarBarraJefe() {
     const rexi = enemigos.find(e => e.esRexi), guardian = enemigos.find(e => e.esGuardian), mario = enemigos.find(e => e.esMario);
-    const jpj = enemigos.find(e => e.esJPJefe), gj = enemigos.find(e => e.esGordoJefe);
-    if (gj) { barraJefe.hidden = false;
-      const tg = `EL GORDO · «Te dije que no le hablaras»` + (gj.hp < gj.hpMax * 0.4 ? " · ¡FURIOSO!" : "") + ` · ${Math.max(0, Math.ceil(gj.hp))} / ${gj.hpMax}`;
-      if (nombreBarraJefe.textContent !== tg) nombreBarraJefe.textContent = tg;
-      jefeRelleno.style.background = ""; jefeRelleno.style.width = (acotar(gj.hp / gj.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
+    const jpj = enemigos.find(e => e.esJPJefe), gj = enemigos.find(e => e.esGordoJefe), gm = enemigos.find(e => e.esGordiMason);
+    if (gj || gm) {                                                      // La Gorda: una barra para cada uno
+      barraJefe.hidden = !gj;
+      if (gj) { const tg = `EL GORDO · «Te dije que no le hablaras»${gj.rapido ? " · ¡ENLOQUECIDO!" : gj.hp < gj.hpMax * 0.4 ? " · ¡FURIOSO!" : ""} · ${Math.max(0, Math.ceil(gj.hp))} / ${gj.hpMax}`;
+        if (nombreBarraJefe.textContent !== tg) nombreBarraJefe.textContent = tg;
+        jefeRelleno.style.background = ""; jefeRelleno.style.width = (acotar(gj.hp / gj.hpMax, 0, 1) * 100).toFixed(1) + "%"; }
+      barraJefe2.hidden = !gm;
+      if (gm) { const n2 = barraJefe2.querySelector(".ee-jefe-nombre"), t2 = `GORDI MASON${gm.estado === "nace" ? " · naciendo…" : ""} · ${Math.max(0, Math.ceil(gm.hp))} / ${gm.hpMax}`;
+        if (n2.textContent !== t2) n2.textContent = t2;
+        barraJefe2.querySelector(".ee-jefe-relleno").style.width = (acotar(gm.hp / gm.hpMax, 0, 1) * 100).toFixed(1) + "%";
+        if (!gj) barraJefe2.style.bottom = "64px"; else barraJefe2.style.bottom = ""; }
+      return; }
+    barraJefe2.hidden = true;
     if (jpj) { barraJefe.hidden = false;
       const tj = `JP, EL BARBERO ENFURECIDO · «Con todo el respeto del mundo, hermano» · Fase ${jpj.fase}/3 · ${Math.max(0, Math.ceil(jpj.hp))} / ${jpj.hpMax}`;
       if (nombreBarraJefe.textContent !== tj) nombreBarraJefe.textContent = tj;
@@ -14356,6 +14538,8 @@ function inyectarEstilos() {
   .ee-jefe-nombre { font:700 14px system-ui,sans-serif; color:#ffe9f4; text-shadow:0 1px 3px #000; letter-spacing:.06em; text-transform:uppercase; }
   .ee-jefe-barra { width:100%; height:22px; background:rgba(0,0,0,.6); border:2px solid #ff3fb4; border-radius:999px; overflow:hidden; box-shadow:0 0 16px rgba(255,63,180,.5); }
   .ee-jefe-relleno { height:100%; width:100%; background:linear-gradient(90deg,#ff3fb4,#ff8bd6); transition:width .2s; }
+  .ee-jefe--2 { bottom:116px; } .ee-jefe--2 .ee-jefe-barra { height:16px; border-color:#facc15; box-shadow:0 0 14px rgba(250,204,21,.45); }
+  .ee-jefe--2 .ee-jefe-relleno { background:linear-gradient(90deg,#ca8a04,#fde047); }
   .ee-vida-fila { display:flex; align-items:center; gap:10px; pointer-events:none; }
   .ee-tp { position:relative; width:58px; height:58px; border-radius:50%; flex:0 0 auto; pointer-events:auto; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.18); box-shadow:0 6px 20px rgba(0,0,0,.22); }
   .ee-tp[hidden] { display:none; }

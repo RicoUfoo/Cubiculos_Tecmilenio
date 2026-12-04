@@ -1580,7 +1580,320 @@ const CaidaFuego = (() => {
 window.CaidaFuego = CaidaFuego;
 })();
 </script>
-<script src="mapa.js?v=2026-12-04j"></script>   <!-- cambia el ?v= cuando actualices mapa.js (igual que en mapa.html) -->
+<!-- ====================================================================================
+     ANIMACIÓN: RUPTURA DE FUEGO · habilidad de Gordi Mason (de ruptura-fuego-negro.html)
+     ==================================================================================== -->
+<script>
+(() => {
+const HEAT_SRC = `precision highp float;
+#define NB 8
+#define NE 8
+#define NG 8
+uniform sampler2D P;    // calor anterior: r = calor, g = núcleo blanco
+uniform sampler2D N;    // textura de ruido
+uniform vec2  TR;
+uniform float T;
+uniform float K;        // dt * 60
+uniform float GY;
+uniform vec4  RF;       // ruptura: y, media longitud, apertura, furia
+uniform vec4  S[NB];    // tramo de cada bola: x0, y0, x1, y1
+uniform vec4  SR[NB];   // radio, activa, fuerza del núcleo
+uniform vec4  E[NE];    // explosión: x, y, edad, activa
+uniform vec4  G[NG];    // fuego del suelo: x, intensidad, semilla, quemadura
+uniform float RX;       // (juego) centro x de la ruptura
+uniform vec2  OF;       // (juego) cuánto se movió la cámara este cuadro, en uv
+
+vec4 nz(vec2 q){ return texture2D(N, q); }
+float segDist(vec2 p, vec2 a, vec2 b){
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+void main(){
+  vec2 uv = gl_FragCoord.xy / TR;
+  vec2 p  = (gl_FragCoord.xy - 0.5 * TR) / TR.y;
+  vec2 w2uv = vec2(TR.y / TR.x, 1.0);
+
+  // el calor sube y se arremolina
+  vec4 tb = nz(p * 0.7 + vec2(T * 0.04, -T * 0.3));
+  vec2 vel = vec2((tb.x - 0.5) * 0.007, 0.0058 + (tb.y - 0.5) * 0.0025) * K;
+  vec4 prev = texture2D(P, uv - vel * w2uv - OF);
+  float h = prev.r, core = prev.g;
+
+  // enfriamiento irregular que sube con las llamas: rompe el calor en lenguas
+  float cool = nz(vec2(p.x * 1.1, p.y * 0.5 - T * 0.75)).b;
+  h = h * pow(0.99, K) - (0.005 + cool * cool * 0.042) * K;
+  core = core * pow(0.78, K) - 0.01 * K;
+
+  // ---- ruptura ----
+  float Lw = RF.y, op = RF.z, fury = RF.w;
+  float ax = abs(p.x - RX);
+  if (Lw > 0.002 && ax < Lw + 0.02 && abs(p.y - RF.x) < 0.3){
+    float u = clamp(ax / Lw, 0.0, 1.0);
+    float taper = pow(max(0.0, 1.0 - u * u), 0.7);
+    float wave = 0.022 * sin(p.x * 7.0 + T * 0.9) + 0.011 * sin(p.x * 17.0 - T * 1.7);
+    float nA = nz(vec2(p.x * 0.35, 0.13 + T * 0.015)).r;
+    float nB = nz(vec2(p.x * 0.35, 0.61 + T * 0.015)).g;
+    float jagA = (abs(fract(p.x * 11.0 + nA * 3.0) - 0.5) - 0.25) * 0.04;
+    float jagB = (abs(fract(p.x * 13.0 + 0.37 + nB * 3.0) - 0.5) - 0.25) * 0.04;
+    float jag = clamp(fury + op, 0.0, 1.0);
+    float c = RF.x + wave;
+    float hh = op * 0.17 * taper;
+    float top = c + hh * 0.45 + jagA * jag;
+    float bot = c - hh + jagB * jag;
+    float o = max(max(p.y - top, bot - p.y), ax - Lw);
+    float thick = (0.006 + 0.012 * op + 0.009 * fury) * (0.35 + 0.65 * taper);
+    float fl = 0.7 + 0.3 * nz(vec2(p.x * 1.3, T * 0.6)).a;
+    float band = smoothstep(thick, 0.0, abs(o)) * fl;
+    float ins = smoothstep(0.0, -0.004, o) * step(0.002, hh);
+    // por dentro arde: manchas blancas incandescentes que suben entre fuego negro
+    float sw = nz(p * vec2(1.1, 2.2) + vec2(T * 0.08, -T * 0.32)).a;
+    // el borde suelta todo el calor; el interior, solo a manchas (si no, sale un muro)
+    h = max(h, max(band, ins * 0.35 * sw));
+    float glow = (0.45 + 0.55 * smoothstep(0.25, 0.6, sw)) * smoothstep(-0.006, -0.025, o);
+    core = max(core, ins * glow + band * 0.3 * (1.0 - op));
+  }
+
+  // ---- bolas: dejan calor por donde pasan (la cola sube sola) ----
+  for (int i = 0; i < NB; i++){
+    if (SR[i].y < 0.5) continue;
+    float r = SR[i].x;
+    float d = segDist(p, S[i].xy, S[i].zw);
+    h = max(h, smoothstep(r, r * 0.35, d));
+    core = max(core, smoothstep(r * 0.75, 0.0, d) * SR[i].z);
+  }
+
+  // ---- explosiones: bola de calor que se expande y sube ----
+  for (int i = 0; i < NE; i++){
+    if (E[i].w < 0.5 || E[i].z > 0.45) continue;
+    float k = E[i].z;
+    float Rr = 0.03 + 0.17 * (1.0 - pow(1.0 - k, 3.0));
+    vec2 q = p - E[i].xy;
+    float d = length(q);
+    float nb = nz(q * 2.2 + E[i].x).g;
+    // anillo irregular: estalla hacia fuera y deja huecos, no una cúpula maciza
+    float ring = smoothstep(Rr * (0.6 + 0.7 * nb), Rr * 0.35, d) * smoothstep(Rr * 0.15 * k, Rr * 0.5, d + 0.02 * (1.0 - k));
+    h = max(h, ring * (0.9 - k) * (0.6 + 0.6 * nb));
+    core = max(core, smoothstep(Rr * 0.7, 0.0, d) * max(0.0, 1.0 - k / 0.35));
+  }
+
+  // ---- fuegos del suelo: brasas en la base que alimentan llamas ----
+  for (int i = 0; i < NG; i++){
+    float I = G[i].y;
+    if (I < 0.01) continue;
+    float dx = p.x - G[i].x;
+    float w = 0.05 * (0.6 + 0.4 * I);
+    float fl2 = 0.55 + 0.45 * nz(vec2(p.x * 2.0 + G[i].z, T * 1.3)).r;
+    float s = I * smoothstep(w, 0.0, abs(dx)) * smoothstep(GY + 0.035, GY + 0.005, p.y) * fl2;
+    h = max(h, s);
+    core = max(core, s * 0.6 * smoothstep(GY + 0.02, GY, p.y));
+  }
+
+  float above = step(GY, p.y);
+  gl_FragColor = vec4(clamp(h, 0.0, 1.0) * above, clamp(core, 0.0, 1.0) * above, 0.0, 1.0);
+}`;
+const PAINT_SRC = `precision highp float;
+#define NG 8
+uniform sampler2D HT;
+uniform sampler2D N;
+uniform vec2  R;
+uniform float T;
+uniform float GY;
+uniform vec4  RF;
+uniform vec4  G[NG];
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void main(){
+  vec2 suv = gl_FragCoord.xy / R;
+  vec2 p = (gl_FragCoord.xy - 0.5 * R) / R.y;
+  vec4 ht = texture2D(HT, suv);
+  float h = ht.r, core = ht.g;
+  // detalle fino que sube rápido: bordes de llama nítidos y parpadeo
+  float dn = texture2D(N, vec2(p.x * 1.7, p.y * 0.8 - T * 0.9)).a;
+  float s2 = texture2D(N, vec2(p.x * 2.6 + 0.3, p.y * 1.2 - T * 1.5)).r;
+  float f = h * 1.7 - 0.36 + (dn - 0.5) * 0.55 * smoothstep(0.04, 0.35, h);
+
+  // (juego) capa transparente encima del mapa: mismo fuego, sin fondo ni suelo
+  float a = smoothstep(-0.32, 0.12, f) * 0.30;                  // humo gris
+  vec3 col = vec3(0.50, 0.49, 0.48);
+  float fm = smoothstep(0.0, 0.2, f);                            // fuego negro
+  vec3 ink = mix(vec3(0.22, 0.215, 0.21), vec3(0.0), smoothstep(0.12, 0.75, f));
+  col = mix(col, ink, fm); a = max(a, fm);
+  float hot = smoothstep(0.28, 0.85, core);                      // núcleo blanco incandescente
+  col = mix(col, vec3(0.97, 0.965, 0.95) * (0.88 + 0.12 * dn), hot); a = max(a, hot);
+  float streak = smoothstep(0.74, 0.93, s2) * smoothstep(0.25, 0.7, f) * (1.0 - hot);   // jirones blancos
+  col = mix(col, vec3(1.0), streak * 0.6); a = max(a, streak * 0.6);
+  float rim = smoothstep(0.02, 0.06, f) * (1.0 - smoothstep(0.06, 0.14, f));          // filo pálido
+  col = mix(col, vec3(0.78, 0.77, 0.75), rim * 0.3);
+  gl_FragColor = vec4(col * a, a);
+
+}`;
+/* Ruptura de fuego negro (habilidad de Gordi Mason en La Gorda).
+   Sacado de ruptura-fuego-negro.html: mismos shaders, capa transparente encima del mapa, sin suelo.
+   El juego dice dónde está la ruptura y por dónde van las bolas; esto solo lo dibuja.
+     const r = Ruptura.abrir({ centro: () => ({ x, y }), largo, crece, furia, abre, dura, cierra })   // px de la ventana / segundos
+     Ruptura.bola(() => ({ x, y, r }) | null)      // cada cuadro, dónde va la bola (px); null = se quita
+     Ruptura.explotar({ x, y })                     // estallido (px)
+   Se mueve con el mapa: si centro() cambia de lugar en la pantalla (la cámara se movió), todo se mueve con él. */
+const Ruptura = (() => {
+  const NB = 8, NE = 8, NG = 8;
+  const glc = document.createElement('canvas'), fx = document.createElement('canvas');
+  [glc, fx].forEach(cv => { cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6'; cv.dataset.capaFuego = '1'; document.body.appendChild(cv); });
+  const gl = glc.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  const c2 = fx.getContext('2d');
+  if (!gl) return { abrir: () => ({ cerrar() {} }), bola() {}, explotar() {} };
+  function sh(type, s) { const o = gl.createShader(type); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }
+  const VS = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
+  function program(fs) { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(pr)); return pr; }
+  const hprog = program(HEAT_SRC), pprog = program(PAINT_SRC);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const locs = (pr, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(pr, n)]));
+  const hu = locs(hprog, ['P', 'N', 'TR', 'T', 'K', 'GY', 'RF', 'RX', 'OF', 'S[0]', 'SR[0]', 'E[0]', 'G[0]']);
+  const pu = locs(pprog, ['HT', 'N', 'R', 'T', 'GY', 'RF', 'G[0]']);
+  const sArr = new Float32Array(NB * 4), srArr = new Float32Array(NB * 4), eArr = new Float32Array(NE * 4), gArr = new Float32Array(NG * 4);
+  const noiseTex = (() => {                                          // ruido fbm, 4 canales, una sola vez
+    const S = 256, data = new Uint8Array(S * S * 4);
+    for (let ch = 0; ch < 4; ch++) {
+      const val = new Float32Array(S * S); let amp = 0.5, total = 0;
+      for (let o = 0; o < 5; o++) {
+        const per = 4 << o, cell = S / per, lat = new Float32Array(per * per);
+        for (let i = 0; i < lat.length; i++) lat[i] = Math.random();
+        for (let y = 0; y < S; y++) { const gy = y / cell, y0 = Math.floor(gy), fy = gy - y0, sy = fy * fy * (3 - 2 * fy), y1 = (y0 + 1) % per;
+          for (let x = 0; x < S; x++) { const gx = x / cell, x0 = Math.floor(gx), f = gx - x0, sx = f * f * (3 - 2 * f), x1 = (x0 + 1) % per;
+            const a = lat[y0 * per + x0], b = lat[y0 * per + x1], c = lat[y1 * per + x0], d = lat[y1 * per + x1];
+            val[y * S + x] += amp * ((a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy); } }
+        total += amp; amp *= 0.5;
+      }
+      for (let i = 0; i < S * S; i++) data[i * 4 + ch] = Math.max(0, Math.min(255, Math.round(((val[i] / total - 0.5) * 2.2 + 0.5) * 255)));
+    }
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR));
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.REPEAT));
+    return t;
+  })();
+  let W = 0, H = 0, DPR = 1, heat = [], HW = 0, HH = 0, cur = 0;
+  function makeHeat() {
+    heat.forEach(x => { gl.deleteTexture(x.tex); gl.deleteFramebuffer(x.fb); });
+    HW = Math.max(1, Math.round(W * 0.45)); HH = Math.max(1, Math.round(H * 0.45));
+    heat = [0, 1].map(() => { const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, HW, HH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR));
+      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
+      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return { tex, fb }; });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  function ensureSize() {
+    if ((W === innerWidth && H === innerHeight) || !innerWidth || !innerHeight) return;
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
+    const GLS = Math.min(DPR, 1.25) * 0.7; glc.width = Math.round(W * GLS); glc.height = Math.round(H * GLS);
+    fx.width = Math.round(W * DPR); fx.height = Math.round(H * DPR); makeHeat();
+  }
+  addEventListener('resize', ensureSize); ensureSize();
+  const toW = (sx, sy) => [(sx - W / 2) / H, (H / 2 - sy) / H];
+  const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+  const easeBack = k => { k = Math.min(1, Math.max(0, k)); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function spark(x, y, a, sp, o) { const s = H / 450; return Object.assign({ x, y, vx: Math.cos(a) * sp * s, vy: Math.sin(a) * sp * s, life: 0, max: rnd(40, 90), size: rnd(0.8, 2.2) * s, white: Math.random() < 0.45, drag: 0.96, grav: 0.05, spin: rnd(0, 6) }, o || {}); }
+  const parts = [], bolas = [], booms = [];
+  const addParts = l => { for (const p of l) if (parts.length < 450) parts.push(p); };
+  let rup = null, running = false, prev = 0, quieto = 0, ant = null;
+  const t0 = performance.now();
+
+  function abrir(op) {
+    ensureSize();
+    rup = Object.assign({ crece: 0.8, furia: 0.7, abre: 0.8, dura: 5, cierra: 1.2, encoge: 0.8 }, op, { t: 0, Lw: 0, open: 0, fury: 0, estallo: false });
+    start(); return { cerrar() { if (rup && rup.t < rup.crece + rup.furia + rup.abre + rup.dura) rup.t = rup.crece + rup.furia + rup.abre + rup.dura; } };
+  }
+  function bola(seguir) { const b = { seguir, prev: null }; bolas.push(b); start(); return b; }
+  function explotar({ x, y }) {
+    ensureSize(); if (!H) return;
+    const [wx, wy] = toW(x, y); if (booms.length >= NE) booms.shift(); booms.push({ x: wx, y: wy, k: 0 });
+    addParts(Array.from({ length: 55 }, () => spark(x, y, rnd(0, 6.283), rnd(2, 9), { grav: 0.12, drag: 0.97, max: rnd(50, 110) })));
+    start();
+  }
+  function start() { if (running) return; running = true; prev = performance.now(); requestAnimationFrame(frame); }
+  // la ruptura sigue el guion del original: crece · se enfurece · se abre de golpe · queda abierta · se cierra · se encoge
+  function guion(dt) {
+    if (!rup) return null;
+    const c = rup.centro && rup.centro(); if (!c) { rup = null; return null; }
+    rup.t += dt; const t = rup.t, L = rup.largo / H, a1 = rup.crece, a2 = a1 + rup.furia, a3 = a2 + rup.abre, a4 = a3 + rup.dura, a5 = a4 + rup.cierra, a6 = a5 + rup.encoge;
+    if (t < a1) { rup.Lw = L * ease(t / a1); rup.open = 0; rup.fury = 0.15; }
+    else if (t < a2) { rup.Lw = L; rup.open = 0; rup.fury = 0.15 + 0.85 * ease((t - a1) / rup.furia); }
+    else if (t < a3) {
+      if (!rup.estallo) { rup.estallo = true; addParts(Array.from({ length: 80 }, () => spark(c.x + rnd(-1, 1) * rup.largo, c.y, rnd(0, 6.283), rnd(1, 6), { grav: 0.03 }))); }
+      rup.Lw = L; rup.fury = 1; rup.open = Math.max(0.001, easeBack((t - a2) / rup.abre));
+    }
+    else if (t < a4) { rup.Lw = L; rup.fury = 1; const T = (performance.now() - t0) / 1000; rup.open = 1 + 0.07 * Math.sin(T * 3.1) + 0.04 * Math.sin(T * 7.3); }
+    else if (t < a5) { const k = (t - a4) / rup.cierra; rup.open = Math.max(0, 1 - ease(k)); rup.fury = 1 - 0.7 * k; }
+    else if (t < a6) { rup.open = 0; rup.fury = 0.2; rup.Lw = L * (1 - ease((t - a5) / rup.encoge)); }
+    else { rup = null; return null; }
+    if (rup.Lw > 0.05 && Math.random() < 0.2 + rup.fury * 0.4) addParts([spark(c.x + rnd(-1, 1) * rup.Lw * H * 0.9, c.y - 0.03 * rup.open * H, rnd(-2.2, -0.9), rnd(0.5, 2.2), { grav: -0.01, drag: 0.985, max: rnd(60, 120) })]);
+    return c;
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    const T = (now - t0) / 1000;
+    ensureSize();
+    const c = guion(dt);
+    // la cámara se movió: el humo, las chispas y las explosiones se mueven con el mapa
+    let ofx = 0, ofy = 0;
+    if (c && ant) { const dx = c.x - ant.x, dy = c.y - ant.y; if (dx || dy) { ofx = dx / W; ofy = -dy / H; parts.forEach(p => { p.x += dx; p.y += dy; }); booms.forEach(e => { e.x += dx / H; e.y -= dy / H; }); } }
+    ant = c ? { x: c.x, y: c.y } : null;
+    sArr.fill(0); srArr.fill(0); eArr.fill(0); gArr.fill(0);
+    let n = 0;
+    for (let i = bolas.length - 1; i >= 0; i--) {
+      const b = bolas[i], s = b.seguir(); if (!s) { bolas.splice(i, 1); continue; }
+      const [x, y] = toW(s.x, s.y), r = Math.max(0.002, s.r / H);
+      if (n < NB) { const p0 = b.prev || [x, y]; sArr.set([p0[0], p0[1], x, y], n * 4); srArr.set([r, 1, 1, 0], n * 4); n++; }
+      b.prev = [x, y];
+      if (Math.random() < 0.6) addParts([spark(s.x + rnd(-8, 8), s.y + rnd(-8, 8), rnd(0, 6.283), rnd(0.2, 1.2), { grav: -0.03, max: rnd(30, 60) })]);
+    }
+    for (let i = booms.length - 1; i >= 0; i--) { booms[i].k += dt / 1.5; if (booms[i].k >= 1) booms.splice(i, 1); }
+    booms.forEach((e, i) => eArr.set([e.x, e.y, e.k, 1], i * 4));
+    const rx = c ? toW(c.x, c.y) : [0, 0], RF = rup && c ? [rx[1], rup.Lw, rup.open, rup.fury] : [0, 0, 0, 0];
+    const src = heat[cur], dst = heat[1 - cur];                      // pase 1: calor
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb); gl.viewport(0, 0, HW, HH); gl.useProgram(hprog);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, noiseTex);
+    gl.uniform1i(hu.P, 0); gl.uniform1i(hu.N, 1); gl.uniform2f(hu.TR, HW, HH); gl.uniform1f(hu.T, T); gl.uniform1f(hu.K, dt * 60); gl.uniform1f(hu.GY, -10);
+    gl.uniform4f(hu.RF, RF[0], RF[1], RF[2], RF[3]); gl.uniform1f(hu.RX, rx[0]); gl.uniform2f(hu.OF, ofx, ofy);
+    gl.uniform4fv(hu['S[0]'], sArr); gl.uniform4fv(hu['SR[0]'], srArr); gl.uniform4fv(hu['E[0]'], eArr); gl.uniform4fv(hu['G[0]'], gArr);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); cur = 1 - cur;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glc.width, glc.height);   // pase 2: pintura
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(pprog);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dst.tex);
+    gl.uniform1i(pu.HT, 0); gl.uniform1i(pu.N, 1); gl.uniform2f(pu.R, glc.width, glc.height); gl.uniform1f(pu.T, T); gl.uniform1f(pu.GY, -10);
+    gl.uniform4f(pu.RF, RF[0], RF[1], RF[2], RF[3]); gl.uniform4fv(pu['G[0]'], gArr);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, fx.width, fx.height);   // chispas y ceniza
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.life++; const k = p.life / p.max;
+      if (k >= 1) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+      p.vx *= p.drag; p.vy = p.vy * p.drag + p.grav; p.x += p.vx; p.y += p.vy; p.spin += 0.12;
+      const a = Math.sin(Math.PI * k) * 0.95, X = p.x * DPR, Y = p.y * DPR, sz = p.size * DPR;
+      if (p.white) { c2.fillStyle = `rgba(255,255,255,${a * 0.25})`; c2.beginPath(); c2.arc(X, Y, sz * 2.2, 0, 6.283); c2.fill(); c2.fillStyle = `rgba(255,255,255,${a})`; c2.beginPath(); c2.arc(X, Y, sz * 0.8, 0, 6.283); c2.fill(); }
+      else { const cs = Math.cos(p.spin), sn = Math.sin(p.spin); c2.setTransform(cs, sn, -sn, cs, X, Y); c2.fillStyle = `rgba(10,10,10,${a})`; c2.fillRect(-sz, -sz * 0.5, sz * 2, sz); c2.setTransform(1, 0, 0, 1, 0, 0); }
+    }
+    if (rup || bolas.length || booms.length || parts.length) quieto = T;
+    else if (T - quieto > 2.5) {                                     // nada que dibujar: se detiene
+      running = false; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); c2.clearRect(0, 0, fx.width, fx.height);
+      heat.forEach(x => { gl.bindFramebuffer(gl.FRAMEBUFFER, x.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return;
+    }
+    requestAnimationFrame(frame);
+  }
+  return { abrir, bola, explotar };
+})();
+window.Ruptura = Ruptura;
+})();
+</script>
+<script src="mapa.js?v=2026-12-04q"></script>   <!-- cambia el ?v= cuando actualices mapa.js (igual que en mapa.html) -->
 <script src="mando.js?v=2026-12-02a"></script>   <!-- soporte para mando -->
 </body>
 </html>
