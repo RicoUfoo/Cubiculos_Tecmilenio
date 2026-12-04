@@ -56,6 +56,7 @@ const BASE = {
   urlBaile: "duelo-baile.html",                 // post-game: el duelo de estilo contra Axel Hurtado Nicolás (la Paloma 12) (otro archivo, junto a la página del juego)
   musicaBaile: "Musica/invincible.mp3",          // salón de baile (abajo del gimnasio) · DEAF KEV - Invincible
   videoBaile: "Videos/vato-bailando.mp4",        // las pantallas del salón de baile
+  urlLaGorda: "LaGorda.html",                   // a donde te manda el Gordo después de rugirte (otro archivo, junto a la página del juego)
   urlPlano: "plano-espiritual.html",            // misión final: el plano espiritual de David Pro (otro archivo, junto a la página del juego)
   // Videos de la tele gigante de la explanada (primer piso): se repiten en bucle y cambian cada que regresas al piso
   videosTele: ["Videos/tele-1.mp4", "Videos/tele-2.mp4", "Videos/tele-3.mp4", "Videos/tele-4.mp4", "Videos/tele-5.mp4", "Videos/tele-6.mp4", "Videos/tele-7.mp4", "Videos/tele-8.mp4"],
@@ -361,6 +362,7 @@ function dibujarAvatar(g, ap, o) {                     // (envoltura: contorno d
   const antes = g._linea; if (ESTILO.activo) g._linea = ESTILO.grosorPersonaje;
   try { dibujarAvatar0(g, ap, o); } finally { g._linea = antes; }
 }
+const dibujarAvatarBase = dibujarAvatar;                // montar() la envuelve en La Gorda (solo se dibujan tú, el Gordo y los enemigos)
 function dibujarAvatar0(g, ap, o) {
   if (ap.gordo && !o._capa) {                           // personaje gordo: cuerpo ensanchado + panza, cabeza normal
     const e = o.esc || 1, cuello = o.y - ((o.sentado ? 5 : 13) + 17) * e + 1.5 * e, k = typeof ap.gordo === "number" ? ap.gordo : 1.5;
@@ -578,7 +580,15 @@ function dibujarAvatar0(g, ap, o) {
    =================================================================================== */
 function montar(raiz, opciones = {}) {
   const cfg = Object.assign({}, BASE, opciones);
-  const mundo = cfg.mundo || MUNDO_TECMILENIO;
+  // La Gorda (LaGorda.html): copia del primer piso. Mismo mundo, pero apareces (y reapareces) en la explanada y no puedes cambiar de piso
+  const mundo = cfg.mundo || (cfg.laGorda ? Object.assign({}, MUNDO_TECMILENIO, { inicio: { x: 26.5, y: 159.2 } }) : MUNDO_TECMILENIO);   // en el pasillo, frente al salón 102 (donde está el Gordo)
+  // En La Gorda no hay más NPCs que el Gordo: cualquier otra persona que se intente dibujar en el mapa se salta
+  // (dentro de la lista de dibujo lanza NPC_OCULTO para saltarse también su nombre y su globo de texto)
+  const NPC_OCULTO = { oculto: true }; let enListaDibujo = false;
+  const dibujarAvatar = !cfg.laGorda ? dibujarAvatarBase : (g, ap, o = {}) => {
+    if (g === c && !(ap === avatar || ap === MARRANO.ap || o.enemigo)) { if (enListaDibujo) throw NPC_OCULTO; return; }
+    return dibujarAvatarBase(g, ap, o);
+  };
   const W = mundo.ancho, H = mundo.alto;
   const ac = new AbortController();           // para quitar todos los listeners al destruir
   const sig = { signal: ac.signal };
@@ -885,6 +895,8 @@ function montar(raiz, opciones = {}) {
     <dialog class="ee-dlg" data-r="dlgMisiones" aria-labelledby="eeMisTit"></dialog>`;
   const $ = s => raiz.querySelector(`[data-r="${s}"]`);
   const lienzo = raiz.querySelector(".ee-lienzo"), c = lienzo.getContext("2d");
+  // La Gorda: las capas de fuego negro (las animaciones que están dentro de LaGorda.html) van justo encima del mapa y debajo de las barras
+  if (cfg.laGorda) document.querySelectorAll("canvas[data-capa-fuego]").forEach(cv => { cv.style.zIndex = "auto"; lienzo.after(cv); });
   const barraJefe = document.createElement("div");
   barraJefe.className = "ee-jefe"; barraJefe.hidden = true;
   barraJefe.innerHTML = `<span class="ee-jefe-nombre">${NOMBRE_HOCICO} · Mecánico</span><div class="ee-jefe-barra"><div class="ee-jefe-relleno"></div></div>`;
@@ -987,7 +999,7 @@ function montar(raiz, opciones = {}) {
   let ninjaInvulHasta = 0, ninjaListoEn = 0, ninjaT = -1e9, raquetaHasta = 0, raquetaListoEn = 0, parryAccT = -1e9;
   const defensaAcc = () => Math.min(0.7, Object.entries(ACC_EFECTO.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
   const multVelAcc = () => Object.entries(ACC_EFECTO.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
-  const multDanoJug = () => Object.entries(ACC_EFECTO.danoJug).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
+  const multDanoJug = () => Object.entries(ACC_EFECTO.danoJug).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1) * (cfg.laGorda ? DBG_GORDO.dano : 1);   // (debug del Gordo: daño de tus balas)
   const multDanoVerity = () => Object.entries(ACC_EFECTO.danoVerity).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
   const multRegenAcc = () => Object.entries(ACC_EFECTO.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
   function usarRaqueta() {                         // V: parry con la raqueta de pádel
@@ -1000,10 +1012,31 @@ function montar(raiz, opciones = {}) {
   let raquetaSwingT = -1e9;
   function sonidoParryAcc() { try { const ctx = getAudioCtx(); if (!ctx) return; const t0 = ctx.currentTime, o = ctx.createOscillator(), gg = ctx.createGain(); o.type = "square"; o.frequency.setValueAtTime(1400, t0); o.frequency.exponentialRampToValueAtTime(700, t0 + 0.15); gg.gain.setValueAtTime(0.12 * volumen.sfx + 0.0002, t0); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2); o.connect(gg).connect(ctx.destination); o.start(t0); o.stop(t0 + 0.22); } catch (e) {} }
   // Sonido al morir (va con el volumen de "Efectos")
-  const sonidoMuerte = new Audio(new URL("Efectos/rezeromuerte.mp3", document.baseURI).href); sonidoMuerte.preload = "auto";
+  // Se precarga ya decodificado (Web Audio) para que suene en el instante en que mueres, y se salta el silencio
+  // que traiga el archivo al principio. Si el navegador no puede, se usa el <audio> normal.
+  const urlMuerte = new URL("Efectos/rezeromuerte.mp3", document.baseURI).href;
+  const sonidoMuerte = new Audio(urlMuerte); sonidoMuerte.preload = "auto";
+  let bufMuerte = null, inicioMuerte = 0, fuenteMuerte = null;
+  fetch(urlMuerte).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => {
+    const ctx = getAudioCtx(); return ctx ? ctx.decodeAudioData(ab) : Promise.reject();
+  }).then(buf => {
+    const d = buf.getChannelData(0); let max = 0; for (let i = 0; i < d.length; i++) max = Math.max(max, Math.abs(d[i]));
+    let i0 = 0; while (i0 < d.length && Math.abs(d[i0]) < max * 0.03) i0++;
+    inicioMuerte = Math.max(0, i0 / buf.sampleRate - 0.015); bufMuerte = buf;   // (15 ms antes del primer sonido, para no cortar el ataque)
+  }).catch(() => {});
   function sonarMuerte() {
-    try { sonidoMuerte.pause(); sonidoMuerte.currentTime = 0; sonidoMuerte.volume = acotar(volumen.sfx, 0, 1);
-      if (sonidoMuerte.volume > 0.01) sonidoMuerte.play().catch(() => {}); } catch (e) {}
+    const vol = acotar(volumen.sfx, 0, 1); if (vol <= 0.01) return;
+    const ctx = bufMuerte && getAudioCtx();
+    if (ctx) {
+      try {
+        if (ctx.state === "suspended") ctx.resume();
+        if (fuenteMuerte) { try { fuenteMuerte.stop(); } catch (e) {} }
+        const src = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = vol;
+        src.buffer = bufMuerte; src.connect(g); g.connect(ctx.destination); src.start(0, inicioMuerte); fuenteMuerte = src;
+        return;
+      } catch (e) { /* si falla, abajo va el <audio> normal */ }
+    }
+    try { sonidoMuerte.pause(); sonidoMuerte.currentTime = 0; sonidoMuerte.volume = vol; sonidoMuerte.play().catch(() => {}); } catch (e) {}
   }
   function desmayar() {
     sonarMuerte();
@@ -1013,7 +1046,7 @@ function montar(raiz, opciones = {}) {
     avisar("Te quedaste sin vida. Vuelves a la entrada para recuperarte.");
     anunciar("Vida agotada. Regresas a la entrada con la vida al máximo.");
     jug.x = mundo.inicio.x; jug.y = mundo.inicio.y; ruta = []; cam.px = undefined;
-    reiniciarColiseoTrasDesmayo();
+    reiniciarColiseoTrasDesmayo(); terminarGordoJefe();
     vida = cfg.vidaMax;
     actualizarVida();
   }
@@ -3561,6 +3594,8 @@ function montar(raiz, opciones = {}) {
       rexiVencido(en);
     } else if (en.esGuardian) {
       guardianVencido(en);
+    } else if (en.esGordoJefe) {
+      gordoJefeVencido();
     } else if (en.esColiseo) {
       coliseoVencido();
     } else {
@@ -3630,6 +3665,7 @@ function montar(raiz, opciones = {}) {
       if (en.esColiseo) { actualizarGranHocico(en, dt); return; }
       if (en.esRexi) { actualizarRexi(en, dt); return; }
       if (en.esGuardian) { actualizarGuardian(en, dt); return; }
+      if (en.esGordoJefe) { actualizarGordoJefe(en, dt); return; }
       if (en.esMario) { actualizarMario(en, dt); return; }
       if (en.esJPJefe) { actualizarJPJefe(en, dt); return; }
       if (en.esLiderHV) { actualizarLiderHV(en, dt); return; }
@@ -3769,6 +3805,7 @@ function montar(raiz, opciones = {}) {
     return t.patron || respaldo;
   }
   const solidos = [], estaticos = [], decals = [], HOOKS_DYN = [];
+  let alRomperSolido = null;                          // La Gorda: al romperse algo del mapa, se actualiza la rejilla de caminos (se define más abajo)
   let EXPLANADA_OCUPADA = false; const SOLIDOS_EXPLANADA = [], SOLIDOS_EVENTO = [];   // eventos de Hora Simen: quitan la tele / el ping pong   // HOOKS_DYN: cosas que se mueven y se agregan cada cuadro
   const dentro = {};                                  // id de cuarto -> jugador dentro
   const agregar = (cx, cy, h, fn, extra = {}) => estaticos.push(Object.assign({ k: cx + cy, h, fn, cy }, extra));
@@ -4276,6 +4313,7 @@ function montar(raiz, opciones = {}) {
   /* ----- Portal (hueco del muro): patio -> coliseo y de vuelta ----- */
   function empezarTransicion(destino) {
     if (transicion) return;
+    if (cfg.laGorda) { avisar("En La Gorda solo existe este piso. Usa «Volver a la escuela» para regresar."); return; }
     if (enemigos.some(e => e.esRexi)) { avisar("¡Las puertas están cerradas! Derrota a Rexi."); return; }
     transicion = { t0: performance.now(), dur: 650, destino, hecho: false };
   }
@@ -4734,7 +4772,7 @@ function montar(raiz, opciones = {}) {
     const zona = nombreZona(jug.x, jug.y), enPiso = zona === "Primer piso";
     if (enPiso && zonaTeleAntes !== "Primer piso") siguienteVideoTele();      // llegaste (o regresaste) al primer piso
     zonaTeleAntes = zona;
-    const prendida = enPiso && !EXPLANADA_OCUPADA;                           // en el tianguis / la kermés de Hora Simen quitan la tele: no se oye ni se reproduce
+    const prendida = enPiso && !EXPLANADA_OCUPADA && !TELE_GIGANTE.rota;     // en el tianguis / la kermés de Hora Simen quitan la tele: no se oye ni se reproduce (ni si el Gordo la rompió en La Gorda)
     const d = Math.hypot(jug.x - TELE_GIGANTE.x, jug.y - TELE_GIGANTE.y);
     const vol = prendida ? acotar((1 - d / 14) * volumen.sfx, 0, 1) : 0;
     videoGigante.volume = vol; videoGigante.muted = teleSinAudio || vol <= 0.01;
@@ -4790,6 +4828,7 @@ function montar(raiz, opciones = {}) {
   const INTERACTIVOS_ESCALERA = [SUBIR_LOBBY, BAJADA1, BAJADA2, BAJAR_SOTANO, SUBIR_SOTANO, BAJAR_MENSAJERIA, SUBIR_SOTANO2, BAJADA_EXPLANADA, BAJAR_PISO2, SUBIR_PISO3, BAJAR_PISO3, BAJAR_SALA];
   // El botón de Subir/Bajar sale desde que te acercas a la escalera (no solo cuando estás encima)
   const CERCA_ESCALERA = 1.6;
+  if (cfg.laGorda) INTERACTIVOS_ESCALERA.forEach(it => { it.visible = () => false; });   // La Gorda: no se baja ni se sube a ningún piso
   INTERACTIVOS_ESCALERA.forEach(it => { const z = it.zona; it.zonaCerca = [z[0] - CERCA_ESCALERA, z[1] - CERCA_ESCALERA, z[2] + CERCA_ESCALERA, z[3] + CERCA_ESCALERA]; });
   // Vendedores del Loxo y de El Cremas. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
   // Para cambiar lo que venden, edita la lista `productos` (id único, nombre, precio y energía que recupera).
@@ -5451,7 +5490,7 @@ function montar(raiz, opciones = {}) {
   // Cada cuadro: ¿hay evento? (quita la tele y el ping pong si se pone en la explanada) y el aviso una vez por día
   HOOKS_DYN.push(() => {
     EV_ACTUAL = eventoHS();
-    EXPLANADA_OCUPADA = !!EV_ACTUAL && EV_ACTUAL.lugar === "explanada" && !!PUESTOS_HS[EV_ACTUAL.tipo];
+    EXPLANADA_OCUPADA = !cfg.laGorda && !!EV_ACTUAL && EV_ACTUAL.lugar === "explanada" && !!PUESTOS_HS[EV_ACTUAL.tipo];
     SOLIDOS_EXPLANADA.forEach(([r, orig]) => { const v = EXPLANADA_OCUPADA ? [-99, -99, -98, -98] : orig; r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3]; });
     SOLIDOS_EVENTO.forEach(([r, orig, lugar]) => { const on = EV_ACTUAL && EV_ACTUAL.lugar === lugar && PUESTOS_HS[EV_ACTUAL.tipo]; const v = on ? orig : [-99, -99, -98, -98]; r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3]; });
     if (EV_ACTUAL && HS.avisado !== EV_ACTUAL.dia) { HS.avisado = EV_ACTUAL.dia; guardarHS(); avisar(`📣 ${NOMBRE_EV[EV_ACTUAL.tipo]} en ${LUGARES_HS[EV_ACTUAL.lugar].nombre} (hasta las 11 a. m.)`); }
@@ -5743,6 +5782,9 @@ function montar(raiz, opciones = {}) {
       "Dice que tiene contactos en la comunidad gamer. Su contacto es un bot de Discord."],
   });
   const npcsDelMundo = () => NPCS_TIENDA.concat(NPCS_EXTRA);
+  // Los que de verdad están en el mapa (se les puede hablar, estorban el paso, platican). En La Gorda solo el Gordo
+  // (los demás siguen existiendo en npcsDelMundo porque las misiones los buscan por id al arrancar)
+  const npcsActivos = () => cfg.laGorda ? NPCS_EXTRA.filter(n => n.id === "npc-sillon-marrano") : npcsDelMundo();
 
   /* =============================== SISTEMA DE MISIONES ===============================
      Para añadir una misión, agrega una entrada a MISIONES:
@@ -6853,7 +6895,7 @@ function montar(raiz, opciones = {}) {
     if (segMayte.mov && ahora > charlaEn) { charlaEn = ahora + 22000 + Math.random() * 10000; if (charlaEn > 0 && ahora > 5000) avisar(`Mayrrano: «${CHARLA_MAYTE[Math.floor(Math.random() * CHARLA_MAYTE.length)]}»`); }
     if (segMayte.mov && ahora > burbujaEn) {                            // los NPC cercanos voltean y comentan
       burbujaEn = ahora + 4500 + Math.random() * 3500;
-      const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && !["npc-mayte", "npc-carlos"].includes(n.id) && Math.hypot(n.x - segMayte.x, n.y - segMayte.y) < 7);
+      const cerca = npcsActivos().filter(n => (!n.visible || n.visible()) && !["npc-mayte", "npc-carlos"].includes(n.id) && Math.hypot(n.x - segMayte.x, n.y - segMayte.y) < 7);
       if (cerca.length) { const n = cerca[Math.floor(Math.random() * cerca.length)]; burbujas.push({ n, txt: FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], hasta: ahora + 2200 }); }
     }
   }
@@ -6875,7 +6917,7 @@ function montar(raiz, opciones = {}) {
     if (marranoPasoT <= 0) { marranoPasoT = 0.36; ondasPaso.push({ x, y, t0: ahora }); sonidoPisada(true); }
     if (ahora > marranoBurbujaEn) {
       marranoBurbujaEn = ahora + 3500 + Math.random() * 2500;
-      const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && n.id !== "npc-sillon-marrano" && Math.hypot(n.x - x, n.y - y) < 7);
+      const cerca = npcsActivos().filter(n => (!n.visible || n.visible()) && n.id !== "npc-sillon-marrano" && Math.hypot(n.x - x, n.y - y) < 7);
       if (cerca.length) { const n = cerca[Math.floor(Math.random() * cerca.length)]; burbujas.push({ n, txt: FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], hasta: ahora + 2200 }); }
     }
   }
@@ -6994,6 +7036,547 @@ function montar(raiz, opciones = {}) {
       oscuro.classList.remove("ee-oscuro--on");
     }, 2600);
   }
+  /* ---------- Jefe: EL GORDO (solo en La Gorda) ----------
+     Al llegar a La Gorda el Gordo te reclama que le hablas a Funda y empieza la pelea.
+     Sprites (tiras de cuadros iguales, alineados por los pies; los sprite sheets originales están en Sprites/gordo/fuentes/):
+       gordo-idle.png (8, respira) · gordo-caminar.png (8, mira a la derecha: se voltea al ir a la izquierda) · gordo-firepalm.png (9, el ataque).
+     Ataques: 1) Fire Palm — carga la mano y suelta una llamarada de fuego negro (animación FIRE PALM, dentro de LaGorda.html) hacia donde estabas. */
+  const GORDO_HP = 1400, GORDO_RADIO = 1.0;
+  const GORDO_ALTO = 118;                                              // tamaño en el mapa (todas las tiras miden 204 px de alto)
+  const GORDO_SPR = {
+    idle: { url: "Sprites/gordo/gordo-idle.png", cuadros: 8, w: 200, h: 204, fps: 7 },
+    caminar: { url: "Sprites/gordo/gordo-caminar.png", cuadros: 8, w: 175, h: 204, fps: 13 },
+    firepalm: { url: "Sprites/gordo/gordo-firepalm.png", cuadros: 9, w: 207, h: 204 },
+    fireball: { url: "Sprites/gordo/gordo-fireball.png", cuadros: 12, w: 206, h: 204 },   // carga la bola y la avienta hacia la derecha (se voltea a la izquierda) · también el Flash
+    cae: { url: "Sprites/gordo/gordo-cae.png", cuadros: 12, w: 220, h: 204 },             // 0-3 cayendo (se hace grande) · 4-11 aterriza y se levanta
+  };
+  Object.values(GORDO_SPR).forEach(sp => { sp.img = new Image(); sp.img.src = sp.url; });
+  const FIRE_PALM = { carga: 0.45, dura: 1.0, largo: 12.5, apertura: 0.42, dano: 7, cadaGolpe: 0.25, velocidad: 1.45 };   // largo en unidades del mundo · velocidad: qué tan rápido avanza el fuego
+  const audioFirePalm = new Audio("Efectos/FirePalm.mp3"); audioFirePalm.preload = "auto";
+  // Fire Ball: carga una bola de fuego negro en la mano y la avienta; explota al chocar (contigo o con lo que sea) y rompe lo de alrededor
+  const FIRE_BALL = { carga: 0.75, suelta: 0.45, vel: 28, radio: 0.55, alcance: 22, dano: 16, explota: 2.4, danoExpl: 9, abanico: 0.32 };
+  const audioFBLanzar = new Audio("Efectos/fireballanzar.mp3"), audioFBExplota = new Audio("Efectos/fireballexplotar.mp3");
+  const sonarClip = au => { try { const a = au.cloneNode(); a.volume = acotar(volumen.sfx, 0, 1); if (a.volume > 0.01) a.play().catch(() => {}); } catch (e) {} };
+  let bolasGordo = [], camAnt = null;
+  function sonarFirePalm() {
+    try { const a = audioFirePalm.cloneNode(); a.volume = acotar(volumen.sfx, 0, 1); if (a.volume > 0.01) a.play().catch(() => {}); } catch (e) {}
+  }
+  const gordoJefe = () => enemigos.find(e => e.esGordoJefe);
+  /* Romper el mapa (La Gorda): cada ataque del Gordo rompe paredes, mesas, muebles… lo que alcance.
+     romperZona(x, y, r): quita lo que estorba el paso dentro del círculo (lo chico que toque, o lo grande si su centro cae adentro)
+     y deja de dibujar los objetos cuyo centro cae adentro; suelta escombros. Sirve para cualquier ataque nuevo. */
+  const escombros = [], restos = [], solidosRotos = [];
+  function regenerarMapa() {                                           // se acabó la pelea: todo lo roto vuelve a su lugar
+    let hubo = false;
+    for (const it of estaticos) if (it.roto) { it.fn = it.fnOrig || it.fn; it.roto = false; hubo = true; }
+    solidosRotos.forEach(r => solidos.push(r)); if (solidosRotos.length) hubo = true; solidosRotos.length = 0;
+    escombros.length = 0; restos.length = 0;
+    if (TELE_GIGANTE.rota) { TELE_GIGANTE.rota = false; hubo = true; }  // la tele vuelve a prender sola (actualizarTeleGigante)
+    alRomperSolido?.([0, FY - 16, PW, FY + PH]);
+    if (hubo) { const enMuro = colisiona(jug.x, jug.y); if (enMuro) { jug.x = mundo.inicio.x; jug.y = mundo.inicio.y; ruta = []; } }   // si quedaste dentro de algo, sales
+    return hubo;
+  }
+  let ultCrujido = 0;
+  function romperZona(x, y, r) {
+    if (!cfg.laGorda) return 0;
+    let rotos = 0;
+    for (let i = solidos.length - 1; i >= 0; i--) {
+      const s = solidos[i], cx = (s[0] + s[2]) / 2, cy = (s[1] + s[3]) / 2;
+      if (solidosArena.includes(s)) continue;                          // las paredes de fuego no se rompen
+      const qx = acotar(x, s[0], s[2]), qy = acotar(y, s[1], s[3]);
+      if (Math.hypot(qx - x, qy - y) > r) continue;
+      if (!(Math.hypot(cx - x, cy - y) < r || (s[2] - s[0] < 3 && s[3] - s[1] < 3))) continue;
+      solidos.splice(i, 1); solidosRotos.push(s); alRomperSolido?.(s); rotos++;
+    }
+    for (const it of estaticos) {
+      if (it.roto) continue;
+      const cx = it.k - it.cy;
+      if (Math.hypot(cx - x, it.cy - y) > r) continue;
+      it.fnOrig = it.fnOrig || it.fn; it.roto = true; it.fn = () => {}; rotos++;
+      if (it.esTele) { TELE_GIGANTE.rota = true; try { videoGigante.pause(); videoGigante.muted = true; } catch (e) {} }   // tele rota: se acaban los videos
+      const col = it.colRompe || "#9ca3af";
+      for (let k = 0; k < 6; k++) { const a = Math.random() * TAU, v = 1.5 + Math.random() * 3.5;
+        if (escombros.length < 500) escombros.push({ x: cx, y: it.cy, z: 0.3 + Math.random() * Math.min(2.5, it.h || 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, col, t: 0, tam: 3 + Math.random() * 5 }); }
+    }
+    if (rotos) {
+      temblorEvento = Math.max(temblorEvento, 7);
+      const ahora = performance.now(); if (ahora - ultCrujido > 140) { ultCrujido = ahora; sonidoTono(55 + Math.random() * 30, 0.14); }
+    }
+    return rotos;
+  }
+  HOOKS_DYN.push(dyn => {                                              // escombros volando y restos en el piso
+    if (!escombros.length && !restos.length) return;
+    const dt = 1 / 60;
+    for (let i = escombros.length - 1; i >= 0; i--) {
+      const e = escombros[i]; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.vz -= 14 * dt; e.vx *= 0.98; e.vy *= 0.98;
+      if (e.z <= 0) { escombros.splice(i, 1); if (restos.length > 700) restos.shift(); restos.push({ x: e.x, y: e.y, col: e.col, tam: e.tam * 0.8, rot: Math.random() * TAU }); }
+    }
+    dyn.push({ k: -1e9, h: 1, fn: () => { restos.forEach(r => { const [px, py] = P(r.x, r.y, 0);
+      c.save(); c.translate(px, py); c.rotate(r.rot); c.fillStyle = r.col; c.globalAlpha = 0.9; c.fillRect(-r.tam / 2, -r.tam / 3, r.tam, r.tam * 0.66);
+      c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.strokeRect(-r.tam / 2, -r.tam / 3, r.tam, r.tam * 0.66); c.restore(); }); } });
+    escombros.forEach(e => dyn.push({ k: e.x + e.y, h: 99, fn: () => { const [px, py] = P(e.x, e.y, e.z);
+      c.fillStyle = e.col; c.fillRect(px - e.tam / 2, py - e.tam / 2, e.tam, e.tam); c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 1; c.strokeRect(px - e.tam / 2, py - e.tam / 2, e.tam, e.tam); } }));
+  });
+  /* --- Fase 2 del Gordo (al bajar a 1200 de vida): suelta su risa loca, todo el piso arde en fuego negro medio segundo,
+     se rompe todo y salen paredes de fuego negro (animación FASE 2, dentro de LaGorda.html) que encierran la pelea: de las escaleras del lobby a los baños. */
+  const GORDO_FASE2_HP = 1200;
+  const ARENA_GORDA = { x0: 1.0, y0: FY + 13.5 * K, x1: PW - 1.0, y1: FY + 34 * K };   // (los baños empiezan en FY + 34·K)
+  const QUEMA_MS = 500;
+  const audioRisa = new Audio("Efectos/risalocota.mp3"); audioRisa.preload = "auto";
+  let fase2 = null, solidosArena = [], ultQuemadura = 0;
+  function empezarFase2(en) {                                          // 1) se ríe · 2) al acabar la risa, todo arde ½ s · 3) se rompe todo y salen las paredes
+    if (en.oculto) { if (en.caeObj) { en.x = en.caeObj[0]; en.y = en.caeObj[1]; } ocultarGordo(en, false); } en.aviso = null;
+    en.fase2 = true; en.estado = "transforma"; en.t = 0.6; en.mov = false;
+    const ahora = performance.now(), dura = isFinite(audioRisa.duration) && audioRisa.duration > 0 ? audioRisa.duration : 5;
+    fase2 = { t0: ahora, estado: "risa", finRisa: ahora + dura * 1000 };
+    try { audioRisa.currentTime = 0; audioRisa.volume = acotar(volumen.sfx, 0, 1); if (audioRisa.volume > 0.01) audioRisa.play().catch(() => {}); } catch (e) {}
+    temblorEvento = Math.max(temblorEvento, 16); window.mandoVibrar?.(700, 1, 1);
+  }
+  audioRisa.addEventListener("ended", () => { if (fase2 && fase2.estado === "risa") fase2.finRisa = performance.now(); });
+  const enPisoGorda = y => y >= FY - 16 && y <= FY + PH;
+  function romperTodoElPiso() {                                         // todo lo del primer piso se rompe de golpe
+    for (const it of estaticos) {
+      if (it.roto || !enPisoGorda(it.cy)) continue;
+      it.fnOrig = it.fnOrig || it.fn; it.roto = true; it.fn = () => {};
+      if (it.esTele) { TELE_GIGANTE.rota = true; try { videoGigante.pause(); videoGigante.muted = true; } catch (e) {} }
+      const cx = it.k - it.cy, col = it.colRompe || "#9ca3af";
+      for (let k = 0; k < 3; k++) { const a = Math.random() * TAU, v = 1.5 + Math.random() * 4;
+        if (escombros.length < 900) escombros.push({ x: cx, y: it.cy, z: 0.3 + Math.random() * Math.min(2.5, it.h || 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, col, t: 0, tam: 3 + Math.random() * 5 }); }
+    }
+    for (let i = solidos.length - 1; i >= 0; i--) { const s = solidos[i]; if (enPisoGorda((s[1] + s[3]) / 2) && !solidosArena.includes(s)) { solidos.splice(i, 1); solidosRotos.push(s); } }
+    alRomperSolido?.([0, FY - 16, PW, FY + PH]);
+    temblorEvento = Math.max(temblorEvento, 22); sonidoTono(48, 0.5);
+  }
+  function levantarArena() {                                            // paredes (sólidas) por donde va el fuego
+    const A = ARENA_GORDA, g = 0.5;
+    solidosArena = [[A.x0 - g, A.y0 - g, A.x1 + g, A.y0], [A.x0 - g, A.y1, A.x1 + g, A.y1 + g], [A.x0 - g, A.y0, A.x0, A.y1], [A.x1, A.y0, A.x1 + g, A.y1]];
+    solidosArena.forEach(r => { solidos.push(r); alRomperSolido?.(r); });
+    const meter = o => { o.x = acotar(o.x, A.x0 + 1.2, A.x1 - 1.2); o.y = acotar(o.y, A.y0 + 1.2, A.y1 - 1.2); };
+    meter(jug); ruta = []; const en = gordoJefe(); if (en) meter(en);
+  }
+  function terminarFase2() {
+    bolasGordo = [];                                                   // (también se apagan las bolas de fuego que iban volando)
+    solidosArena.forEach(r => { const i = solidos.indexOf(r); if (i >= 0) solidos.splice(i, 1); alRomperSolido?.(r); });
+    solidosArena = []; fase2 = null; window.ParedFuego?.ocultar();
+  }
+  function actualizarFase2(en) {
+    if (!en.fase2 && en.hp <= GORDO_FASE2_HP && en.hp > 0) empezarFase2(en);
+    if (!fase2) return;
+    const ahora = performance.now();
+    if (fase2.estado === "risa") { temblorEvento = Math.max(temblorEvento, 4); if (ahora >= fase2.finRisa) { fase2.estado = "quema"; fase2.t0 = ahora; } }
+    if (fase2.estado === "quema" && ahora - fase2.t0 >= QUEMA_MS) { fase2.estado = "arena"; romperTodoElPiso(); levantarArena(); }
+    if (fase2.estado === "arena") {                                     // tocar la pared de fuego quema
+      const A = ARENA_GORDA, borde = Math.min(jug.x - A.x0, A.x1 - jug.x, jug.y - A.y0, A.y1 - jug.y);
+      if (borde < 0.9 && ahora - ultQuemadura > 500) { ultQuemadura = ahora; golpear(6); }
+    }
+  }
+  HOOKS_DYN.push(dyn => {
+    if (!fase2) return;
+    if (fase2.estado === "arena") {                                     // la pared de fuego sigue al mapa aunque la cámara se mueva
+      const A = ARENA_GORDA, a = aVentana(A.x0, A.y0), b = aVentana(A.x1, A.y1), g = aVentana(A.x0 + 0.45, A.y0), tope = aVentana(A.x0 + 2.0, A.y0);
+      window.ParedFuego?.mostrar({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ancho: b.x - a.x, alto: b.y - a.y, grosor: acotar((g.x - a.x) / innerHeight, 0.012, 0.03), enfria: 2.6,
+        alcance: tope.x - a.x });                                       // las llamas no entran más de ~2 m hacia adentro
+      return;
+    }
+    if (fase2.estado !== "quema") return;                               // (durante la risa todavía no arde nada)
+    // quema: cada objeto del piso arde en fuego negro antes de romperse
+    const ahora = performance.now(), p = Math.min(1, (ahora - fase2.t0) / QUEMA_MS), vx = ancho / 2 / zoom + 80, vy = alto / 2 / zoom + 120;
+    dyn.push({ k: 1e9, h: 99.6, fn: () => {
+      for (const it of estaticos) {
+        if (it.roto || !enPisoGorda(it.cy)) continue;
+        const [px, py] = P(it.k - it.cy, it.cy, 0);
+        if (Math.abs(px - cam.px) > vx || Math.abs(py - cam.py) > vy) continue;
+        const sem = (it.k * 7.3) % 1, alto2 = (16 + 26 * p) * (0.7 + sem * 0.6) * (it.h > 2 ? 1.5 : 1);
+        for (let j = 0; j < 3; j++) {
+          const ox = (j - 1) * 7 + Math.sin(ahora / 60 + sem * 9 + j) * 3, hh = alto2 * (0.65 + 0.35 * Math.sin(ahora / 45 + j * 2 + sem * 5));
+          c.beginPath(); c.moveTo(px + ox - 7, py); c.quadraticCurveTo(px + ox - 6, py - hh * 0.6, px + ox, py - hh); c.quadraticCurveTo(px + ox + 6, py - hh * 0.6, px + ox + 7, py); c.closePath();
+          c.fillStyle = "rgba(8,8,10,.88)"; c.fill(); c.strokeStyle = "rgba(235,235,230,.55)"; c.lineWidth = 1.2; c.stroke();
+        }
+      }
+    } });
+  });
+
+  /* --- Modo debug del Gordo (F2 en La Gorda), como el de los otros jefes --- */
+  const DBG_GORDO = { vel: 1, dano: 1, repetir: false, atq: null };
+  const ATAQUES_GORDO = [{ id: "firepalm", nombre: "🔥 Fire Palm" }, { id: "fireball", nombre: "☄️ Fire Ball" }, { id: "flash", nombre: "⚡ Flash" }, { id: "cae", nombre: "⬇️ Gordo Cae" }];
+  const SOLO_FASE2 = ["flash", "cae"];                                  // Flash y Gordo Cae solo los usa en la fase 2 (ya con todo roto)
+  function elegirAtaqueGordo() {
+    if (DBG_GORDO.repetir && DBG_GORDO.atq) return DBG_GORDO.atq;
+    const enFase2 = !!(fase2 && fase2.estado === "arena");
+    const lista = ATAQUES_GORDO.filter(a => enFase2 || !SOLO_FASE2.includes(a.id));
+    return lista[Math.floor(Math.random() * lista.length)].id;
+  }
+  let panelDbgGorda = null;
+  function alternarDebugGorda() {
+    if (!panelDbgGorda) {
+      const st = document.createElement("style");
+      st.textContent = `.dbg-gorda{position:fixed;left:14px;bottom:70px;z-index:20;width:270px;max-height:calc(100vh - 100px);overflow:auto;padding:14px 16px;border-radius:12px;
+        background:rgba(17,10,32,.95);border:2px solid #6d28d9;color:#e9e3ff;font:13px system-ui,sans-serif}
+        .dbg-gorda[hidden]{display:none}.dbg-gorda h3{margin:0 0 8px;font-size:15px}.dbg-gorda label{display:block;margin:10px 0 4px;font-weight:600}
+        .dbg-gorda input[type=range]{width:100%}.dbg-gorda .fila{display:flex;flex-wrap:wrap;gap:6px}
+        .dbg-gorda button{margin:0;padding:7px 11px;font:700 12px system-ui;color:#e9e3ff;cursor:pointer;background:rgba(17,10,32,.82);border:2px solid #6d28d9;border-radius:10px}
+        .dbg-gorda button:hover{background:#2e1065}.dbg-gorda button.on{background:#6d28d9;color:#fff}.dbg-gorda .estado{margin-top:10px;font:12px ui-monospace,monospace;opacity:.85;white-space:pre-line}`;
+      document.head.appendChild(st);
+      const d = document.createElement("div"); d.className = "dbg-gorda"; d.hidden = true;
+      d.innerHTML = `<h3>🐞 Debug · El Gordo <small style="opacity:.7">(F2)</small></h3>
+        <label>Empezar / saltar a la fase</label>
+        <div class="fila"><button data-d="fase1">Fase 1</button><button data-d="fase2">Fase 2 · ${GORDO_FASE2_HP} de vida</button></div>
+        <label>Velocidad del juego: <b data-t="vel">1×</b></label><input type="range" data-r="vel" min="0.25" max="2" step="0.25" value="1">
+        <label>Daño de tus balas: <b data-t="dano">1×</b></label><input type="range" data-r="dano" min="1" max="20" step="1" value="1">
+        <div class="fila" style="margin-top:10px"><button data-d="curar">Curarme</button><button data-d="limpiar">Quitar ataques</button><button data-d="dios">🛡 Modo dios: NO</button></div>
+        <label>Ataques (clic = lo hace ya)</label>
+        <div class="fila">${ATAQUES_GORDO.map(a => `<button data-atq="${a.id}">${a.nombre}</button>`).join("")}</div>
+        <label><input type="checkbox" data-r="repetir"> Repetir siempre el último ataque elegido</label>
+        <div class="estado" data-t="estado"></div>`;
+      document.body.appendChild(d); panelDbgGorda = d;
+      const q = s => d.querySelector(s);
+      q('[data-r="vel"]').addEventListener("input", e => { DBG_GORDO.vel = +e.target.value; q('[data-t="vel"]').textContent = DBG_GORDO.vel + "×"; });
+      q('[data-r="dano"]').addEventListener("input", e => { DBG_GORDO.dano = +e.target.value; q('[data-t="dano"]').textContent = DBG_GORDO.dano + "×"; });
+      q('[data-r="repetir"]').addEventListener("change", e => { DBG_GORDO.repetir = e.target.checked; });
+      d.addEventListener("click", e => {
+        const b = e.target.closest("button"); if (!b) return;
+        const en = gordoJefe();
+        if (b.dataset.d === "fase1") { if (en) { enemigos.splice(enemigos.indexOf(en), 1); } terminarFase2(); regenerarMapa(); MARRANO.peleando = false; iniciarGordoJefe(); }
+        if (b.dataset.d === "fase2") { if (!en) iniciarGordoJefe(); const g = gordoJefe(); if (g && !g.fase2) { g.hp = g.hpPrev = GORDO_FASE2_HP; } }
+        if (b.dataset.d === "curar") { vida = cfg.vidaMax; actualizarVida(); }
+        if (b.dataset.d === "limpiar" && en) { en.estado = "mover"; en.t = 2; bolasGordo = []; }
+        if (b.dataset.d === "dios") { adminDios = !adminDios; b.classList.toggle("on", adminDios); b.textContent = `🛡 Modo dios: ${adminDios ? "SÍ" : "NO"}`; }
+        if (b.dataset.atq) {
+          DBG_GORDO.atq = b.dataset.atq;
+          d.querySelectorAll("[data-atq]").forEach(x => x.classList.toggle("on", x === b));
+          if (!gordoJefe()) iniciarGordoJefe();
+          const g = gordoJefe(); if (g && g.estado === "mover") { g.forzar = b.dataset.atq; g.t = 0; }
+        }
+      });
+      setInterval(() => { if (d.hidden) return; const g = gordoJefe();
+        q('[data-t="estado"]').textContent = g ? `Vida: ${Math.ceil(g.hp)} / ${g.hpMax}\nEstado: ${g.estado}\nFase: ${g.fase2 ? 2 : 1}${fase2 ? " (" + fase2.estado + ")" : ""}` : "Sin pelea (Fase 1 la empieza)"; }, 250);
+    }
+    panelDbgGorda.hidden = !panelDbgGorda.hidden;
+  }
+
+  // El cono del Fire Palm rompe todo lo que toca (se revisa por tramos a lo largo del chorro)
+  function romperCono(x0, y0, ax, ay, largo, apertura) {
+    for (let al = 0.6; al <= largo; al += 0.9) romperZona(x0 + ax * al, y0 + ay * al, 0.55 + al * apertura * 0.85);
+  }
+  // De coordenadas del mundo a píxeles de la ventana (para la capa de la llamarada, que va encima del juego)
+  function aVentana(x, y, z = 0) {
+    const [px, py] = P(x, y, z), r = lienzo.getBoundingClientRect();
+    return { x: r.left + ancho / 2 + (px - cam.px) * zoom, y: r.top + alto / 2 + (py - cam.py) * zoom };
+  }
+  function retarGordo() {
+    if (gordoJefe()) return;
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: MARRANO.ap, idTitulo: "eePersTit", sinMision: true,
+      paginas: ["*El Gordo se levanta de su banca. Está rojo de coraje y le tiembla todo.*",
+        "Gordo: «¿OTRA VEZ TÚ? ¿Y SIGUES HABLÁNDOLE A FUNDA?»",
+        "Gordo: «Te lo dije, mano. Te dije que no le hablaras. Ahora sí estoy BIEN enojado.»",
+        "Gordo: «Aquí no hay maestros que te salven.»",
+        ["JEFE", "EL GORDO"]],
+      botones: [{ texto: "⚔️ ¡Pelear!", accion: "gordoPelear" }] });
+  }
+  MARRANO.retarGordo = retarGordo;
+  function iniciarGordoJefe() {
+    if (gordoJefe()) return;
+    cerrarDlg(el.dlgPersonaje);
+    const g = NPCS_EXTRA.find(n => n.id === "npc-sillon-marrano");
+    MARRANO.peleando = true;
+    // sale de su lugar de un brinco y cae en el pasillo, frente a ti (si se quedara en el salón se atoraría con las bancas)
+    const sitio = [[0, -5], [0, 5], [5, 0], [-5, 0], [0, -3.5], [3.5, 0]].map(([ox, oy]) => [jug.x + ox, jug.y + oy]).find(([x, y]) => !colisiona(x, y, 1.0)) || (g ? [g.x, g.y + 1.4] : [jug.x, jug.y - 3]);
+    enemigos.push({ esGordoJefe: true, nombreJefe: "El Gordo", hp: GORDO_HP, hpMax: GORDO_HP, hpPrev: GORDO_HP, radio: GORDO_RADIO,
+      x: sitio[0], y: sitio[1], estado: "mover", t: 1.8, paso: 0, mov: false, anim: 0, golpeT: 0, palmas: 0 });
+    temblorEvento = Math.max(temblorEvento, 14); window.mandoVibrar?.(400, 0.8, 0.8);
+    avisar(tienePistola ? "¡PELEA! El Gordo está furioso." : "¡PELEA! …y no traes arma. Esquiva sus ataques.");
+    anunciar("Pelea contra el Gordo. Esquiva sus llamaradas de fuego negro.");
+  }
+  function terminarGordoJefe() {                                       // te desmayaste: el Gordo se vuelve a sentar
+    const en = gordoJefe(); if (!en) return;
+    enemigos.splice(enemigos.indexOf(en), 1); MARRANO.peleando = false; terminarFase2(); regenerarMapa();
+    setTimeout(() => avisar("El Gordo te ganó. Háblale otra vez para la revancha."), 1200);
+  }
+  function gordoJefeVencido() {
+    MARRANO.peleando = false; terminarFase2(); escribir("espacio.gordoVencido.v1", true);
+    setTimeout(() => { if (regenerarMapa()) avisar("Todo lo que rompió el Gordo vuelve a su lugar."); }, 400);
+    temblorEvento = Math.max(temblorEvento, 12);
+    avisar("¡Derrotaste al Gordo!"); anunciar("Jefe derrotado: el Gordo.");
+    setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: MARRANO.ap, idTitulo: "eePersTit", sinMision: true,
+      paginas: ["*El Gordo cae sentado en su banca, sin aire.*", "Gordo: «Ya… ya estuvo, mano…»", "Gordo: «Pero a Funda ni la voltees a ver, ¿eh?»"] }), 700);
+  }
+  // --- Fire Ball ---
+  function empezarFireBall(en, ux, uy) {
+    en.estado = "fbCarga"; en.t = FIRE_BALL.carga; en.mov = false; en.ax = ux; en.ay = uy; en.lado = ux < 0 ? -1 : 1;
+    sonarClip(audioFBLanzar);
+    const n = fase2 && fase2.estado === "arena" ? 3 : 1;                // ya con todo roto avienta tres en abanico
+    for (let i = 0; i < n; i++) {
+      const b = { en, ang: (i - (n - 1) / 2) * FIRE_BALL.abanico, x: 0, y: 0, vx: 0, vy: 0, carga: 0, vuela: false, viaje: 0, vivo: true };
+      const a = Math.atan2(uy, ux) + b.ang; b.dx = Math.cos(a); b.dy = Math.sin(a);   // apunta desde que empieza a cargar (así ves a dónde va)
+      bolasGordo.push(b); actualizarBolasGordo(0); b.destino = puntoImpacto(b);
+      window.BolaFuego?.crear(() => {
+        if (!b.vivo || !bolasGordo.includes(b)) return null;
+        const a = aVentana(b.x, b.y, 1.0), f = aVentana(b.x + (b.vx || en.ax) * 0.2, b.y + (b.vy || en.ay) * 0.2, 1.0), rr0 = aVentana(b.x + FIRE_BALL.radio, b.y, 1.0);
+        const r = Math.max(4, (rr0.x - a.x) * (0.35 + 0.65 * b.carga));
+        return { x: a.x, y: a.y, dx: f.x - a.x, dy: f.y - a.y, r, L: r * (b.vuela ? 5 : 1.4), carga: b.vuela ? 1 : b.carga };
+      });
+    }
+  }
+  // hasta dónde llega: lo primero con que choca en línea recta (o el alcance máximo)
+  function puntoImpacto(b) {
+    let x = b.x, y = b.y;
+    for (let d = 0; d < FIRE_BALL.alcance; d += 0.25) { const nx = b.x + b.dx * d, ny = b.y + b.dy * d; if (colisiona(nx, ny, 0.2)) break; x = nx; y = ny; }
+    return [x, y];
+  }
+  function soltarBolas(en) {                                           // la avienta por donde marcó al cargar
+    bolasGordo.forEach(b => { if (b.en !== en || b.vuela) return;
+      b.destino = puntoImpacto(b); b.vx = b.dx * FIRE_BALL.vel; b.vy = b.dy * FIRE_BALL.vel; b.vuela = true; b.carga = 1; });
+    temblorEvento = Math.max(temblorEvento, 6); window.mandoVibrar?.(200, 0.6, 0.4);
+  }
+  function explotarBola(b) {
+    b.vivo = false; bolasGordo = bolasGordo.filter(x => x !== b);
+    sonarClip(audioFBExplota);
+    window.BolaFuego?.explotar(aVentana(b.x, b.y, 0.8));
+    if (Math.hypot(jug.x - b.x, jug.y - b.y) < FIRE_BALL.explota) golpear(FIRE_BALL.danoExpl);
+    romperZona(b.x, b.y, FIRE_BALL.explota);                          // la explosión rompe lo que haya alrededor
+    temblorEvento = Math.max(temblorEvento, 12); window.mandoVibrar?.(300, 1, 0.8);
+  }
+  function actualizarBolasGordo(dt) {
+    for (const b of bolasGordo.slice()) {
+      if (!b.vuela) {                                                   // se está formando en la mano
+        const en = b.en; b.carga = Math.min(1, b.carga + dt / FIRE_BALL.carga);
+        const [hx, hy] = manoGordo(en);                               // las del abanico se forman un poco separadas, cada una hacia su lado
+        b.x = hx + b.dx * 0.6; b.y = hy + b.dy * 0.6;
+        if (dt) b.destino = puntoImpacto(b);
+        continue;
+      }
+      const pasos = Math.max(1, Math.ceil(FIRE_BALL.vel * dt / 0.25));
+      for (let k = 0; k < pasos && b.vivo; k++) {
+        b.x += b.vx * dt / pasos; b.y += b.vy * dt / pasos; b.viaje += FIRE_BALL.vel * dt / pasos;
+        if (Math.hypot(jug.x - b.x, jug.y - b.y) < FIRE_BALL.radio + 0.45) { golpear(FIRE_BALL.dano); explotarBola(b); }
+        else if (colisiona(b.x, b.y, 0.2) || b.viaje > FIRE_BALL.alcance) explotarBola(b);
+      }
+    }
+  }
+  // Aviso del Fire Ball: la línea por donde va y el círculo rojo del área donde va a explotar
+  HOOKS_DYN.push(dyn => {
+    if (!bolasGordo.length) return;
+    const ahora = performance.now();
+    bolasGordo.forEach(b => { if (!b.destino) return; const [tx, ty] = b.destino;
+      dyn.push({ k: tx + ty - 0.3, h: 60, fn: () => {
+        const [ax, ay] = P(b.x, b.y, 0), [px, py] = P(tx, ty, 0), [ex] = P(tx + FIRE_BALL.explota, ty, 0), [, ey] = P(tx, ty + FIRE_BALL.explota, 0);
+        const rx = Math.abs(ex - px), ry = Math.abs(ey - py), p = b.vuela ? 1 : b.carga, lat = 0.5 + 0.5 * Math.sin(ahora / 70);
+        c.save();
+        c.strokeStyle = `rgba(220,38,38,${0.35 + 0.35 * p})`; c.lineWidth = 3; c.setLineDash([10, 8]); c.lineDashOffset = -ahora / 25;
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
+        c.fillStyle = `rgba(220,38,38,${0.12 + 0.18 * p + (b.vuela ? 0.1 * lat : 0)})`; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.fill();
+        c.strokeStyle = "rgba(220,38,38,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.stroke();
+        c.beginPath(); c.ellipse(px, py, rx * p, ry * p, 0, 0, TAU); c.stroke();
+        c.restore();
+      } });
+    });
+  });
+  /* --- Flash y Gordo Cae (habilidades separadas; el Flash termina en un Gordo Cae) ---
+     Flash: carga (sprite del Fire Ball) · suena flash1 · una bolita sale de su mano hacia donde estabas (animación FLASH, dentro de LaGorda.html),
+            al llegar suena flash2, explota (daña y rompe alrededor) y la pantalla arde; el Gordo desaparece y, en cuanto
+            se apaga el fuego, cae del cielo.
+     Gordo Cae: brinca al cielo · una marca roja te sigue · se fija y cae ahí (sprite gordo-cae, animación GORDO CAE, dentro de LaGorda.html) · suena gordocae. */
+  const FLASH = { carga: 0.55, viaje: 0.45, llena: 0.9, radio: 4.0, dano: 14 };
+  const CAE = { sube: 0.35, apunta: 0.7, apuntaRapido: 0.35, caida: 0.6, aterriza: 0.9, radio: 3.0, dano: 22, alto: 520 };
+  const audioFlash1 = new Audio("Efectos/flash1.mp3"), audioFlash2 = new Audio("Efectos/flash2.mp3"), audioCae = new Audio("Efectos/gordocae.mp3");
+  [audioFlash1, audioFlash2, audioCae].forEach(a => { a.preload = "auto"; });
+  function ocultarGordo(en, si) { if (si && !en.oculto) { en.oculto = true; en.radioOrig = en.radio; en.radio = 0.001; } else if (!si && en.oculto) { en.oculto = false; en.radio = en.radioOrig || GORDO_RADIO; } }
+  const dentroArena = (x, y) => (fase2 && fase2.estado === "arena") ? [acotar(x, ARENA_GORDA.x0 + 1.2, ARENA_GORDA.x1 - 1.2), acotar(y, ARENA_GORDA.y0 + 1.2, ARENA_GORDA.y1 - 1.2)] : [x, y];
+  function empezarFlash(en, ux, uy) {
+    en.estado = "flashCarga"; en.t = FLASH.carga; en.mov = false; en.ax = ux; en.ay = uy; en.lado = ux < 0 ? -1 : 1;
+    sonarClip(audioFlash1);
+  }
+  function lanzarFlash(en) {
+    const obj = [jug.x, jug.y]; en.flashObj = obj; en.aviso = { x: obj[0], y: obj[1], r: FLASH.radio, t0: performance.now(), dura: FLASH.viaje * 1000 };
+    en.estado = "flashLanza"; en.t = FLASH.viaje + FLASH.llena + 1.2;      // (por si la animación no avisa: se sigue solo)
+    en.lado = jug.x < en.x ? -1 : 1;
+    let exploto = false;
+    const explota = () => { if (exploto || gordoJefe() !== en) return; exploto = true; explotaFlash(en, obj); };
+    const apaga = () => { if (gordoJefe() === en && en.estado === "flashFuego") empezarCae(en, true); };
+    en.flashExplota = explota; en.flashApaga = apaga;
+    const [hx, hy] = manoGordo(en);
+    if (window.FuegoNegro) window.FuegoNegro.lanzar({ origen: aVentana(hx, hy, 1.0), ...aVentanaXY(obj[0], obj[1]), viaje: FLASH.viaje, llena: FLASH.llena, alLlegar: explota, alApagarse: apaga });
+  }
+  const aVentanaXY = (x, y) => { const p = aVentana(x, y, 0.4); return { x: p.x, y: p.y }; };
+  function explotaFlash(en, [x, y]) {
+    sonarClip(audioFlash2); en.aviso = null;
+    if (Math.hypot(jug.x - x, jug.y - y) < FLASH.radio) golpear(FLASH.dano);
+    romperZona(x, y, FLASH.radio);
+    temblorEvento = Math.max(temblorEvento, 18); window.mandoVibrar?.(500, 1, 1);
+    ocultarGordo(en, true); en.estado = "flashFuego"; en.t = FLASH.llena + 0.6;   // desaparece entre el fuego (y cae cuando se apague)
+  }
+  function empezarCae(en, rapido) {                                    // rapido: viene del Flash (ya está en el cielo)
+    if (rapido) { ocultarGordo(en, true); en.estado = "caeApunta"; en.t = CAE.apuntaRapido; }
+    else { en.estado = "caeSube"; en.t = CAE.sube; en.mov = false; }
+    en.caeObj = [jug.x, jug.y];
+  }
+  function aterrizaGordo(en) {
+    const [x, y] = en.caeObj; en.x = x; en.y = y; ocultarGordo(en, false); en.aviso = null;
+    sonarClip(audioCae);
+    if (Math.hypot(jug.x - x, jug.y - y) < CAE.radio) golpear(CAE.dano);
+    romperZona(x, y, CAE.radio);
+    temblorEvento = Math.max(temblorEvento, 24); window.mandoVibrar?.(600, 1, 1);
+    en.estado = "caeAterriza"; en.t = CAE.aterriza;
+  }
+  // devuelve true si el Gordo está en una de estas habilidades (y ya se encargó de este cuadro)
+  function actualizarFlashCae(en, dt) {
+    const e = en.estado;
+    if (!["flashCarga", "flashLanza", "flashFuego", "caeSube", "caeApunta", "cae", "caeAterriza"].includes(e)) return false;
+    en.t -= dt; en.mov = false;
+    if (e === "flashCarga" && en.t <= 0) lanzarFlash(en);
+    else if (e === "flashLanza" && en.t <= 0) { en.flashExplota?.(); }                       // (respaldo si no hay WebGL)
+    else if (e === "flashFuego" && en.t <= 0) empezarCae(en, true);                          // (respaldo)
+    else if (e === "caeSube" && en.t <= 0) { ocultarGordo(en, true); en.estado = "caeApunta"; en.t = CAE.apunta; }
+    else if (e === "caeApunta") {
+      en.caeObj = dentroArena(jug.x, jug.y);                                                  // la marca te sigue…
+      en.aviso = { x: en.caeObj[0], y: en.caeObj[1], r: CAE.radio, sigue: true };
+      if (en.t <= 0) {                                                                         // …y se fija: cae ahí
+        en.estado = "cae"; en.t = CAE.caida; en.aviso = { x: en.caeObj[0], y: en.caeObj[1], r: CAE.radio, t0: performance.now(), dura: CAE.caida * 1000 };
+        const [tx, ty] = en.caeObj, a = aVentana(tx, ty, 0), b = aVentana(tx + 4.5, ty, 0);
+        window.CaidaFuego?.lanzar({ punto: () => gordoJefe() === en || en.estado === "caeAterriza" ? aVentana(tx, ty, 0) : aVentana(tx, ty, 0), caida: CAE.caida / (cfg.laGorda ? DBG_GORDO.vel : 1),
+          ancho: b.x - a.x, escala: Math.max(0.5, (b.x - a.x) / 160) });
+      }
+    }
+    else if (e === "cae" && en.t <= 0) aterrizaGordo(en);
+    else if (e === "caeAterriza" && en.t <= 0) { en.estado = "mover"; en.t = (en.hp < en.hpMax * 0.4 ? 1.3 : 2.0) + Math.random(); }
+    return true;
+  }
+  // aviso rojo en el piso (dónde explota el Flash / dónde va a caer el Gordo)
+  HOOKS_DYN.push(dyn => {
+    const en = gordoJefe(); if (!en || !en.aviso) return;
+    const av = en.aviso, ahora = performance.now();
+    dyn.push({ k: av.x + av.y - 0.3, h: 60, fn: () => {
+      const [px, py] = P(av.x, av.y, 0), [ex] = P(av.x + av.r, av.y, 0), [, ey] = P(av.x, av.y + av.r, 0), rx = Math.abs(ex - px), ry = Math.abs(ey - py);
+      const p = av.sigue ? 0.35 + 0.15 * Math.sin(ahora / 90) : Math.min(1, (ahora - av.t0) / av.dura);
+      c.save();
+      c.fillStyle = `rgba(220,38,38,${0.14 + 0.22 * p})`; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.fill();
+      c.strokeStyle = "rgba(220,38,38,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.stroke();
+      if (!av.sigue) { c.beginPath(); c.ellipse(px, py, rx * p, ry * p, 0, 0, TAU); c.stroke(); }
+      if (en.estado === "cae" || en.estado === "caeApunta") {          // sombra del Gordo que crece mientras baja
+        const k = en.estado === "cae" ? 1 - Math.max(0, en.t) / CAE.caida : 0.2;
+        c.fillStyle = `rgba(0,0,0,${0.15 + 0.3 * k})`; c.beginPath(); c.ellipse(px, py + 2, 34 * (0.3 + 0.7 * k), 11 * (0.3 + 0.7 * k), 0, 0, TAU); c.fill();
+      }
+      c.restore();
+    } });
+  });
+
+  // la cámara se movió: el rastro de las bolas se mueve con el mapa (la animación FIRE BALL de LaGorda.html dibuja en la pantalla)
+  HOOKS_DYN.push(() => { if (!cfg.laGorda || !window.BolaFuego) return; const p = aVentana(0, FY); if (camAnt) window.BolaFuego.camara(p.x - camAnt.x, p.y - camAnt.y); camAnt = p; });
+  // Fire Palm: punta de la mano, dirección y alcance (en el espacio de dibujo, igual que la llamarada en pantalla)
+  function manoGordo(en) { return [en.x + en.ax * 0.7, en.y + en.ay * 0.7]; }
+  function actualizarGordoJefe(en, dt) {
+    const ahora = performance.now(), furia = en.hp < en.hpMax * 0.4;
+    en.anim += dt;
+    if (en.hp < en.hpPrev) { en.golpeT = ahora; en.hpPrev = en.hp; }
+    actualizarFase2(en);
+    actualizarBolasGordo(dt);
+    if (actualizarFlashCae(en, dt)) return;
+    if (en.estado === "fbCarga" || en.estado === "fbSuelta") { en.t -= dt; en.mov = false;
+      if (en.estado === "fbCarga" && en.t <= 0) { en.estado = "fbSuelta"; en.t = FIRE_BALL.suelta; soltarBolas(en); }
+      else if (en.estado === "fbSuelta" && en.t <= 0) { en.estado = "mover"; en.t = (en.hp < en.hpMax * 0.4 ? 1.4 : 2.1) + Math.random(); }
+      return; }
+    if (en.estado === "transforma") { en.mov = false; if (fase2 && fase2.estado !== "arena") return; en.t -= dt; if (en.t <= 0) { en.estado = "mover"; en.t = 1.0; } return; }   // no ataca hasta que salen las paredes
+    const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
+    if (!en.oculto && d < en.radio + 0.45 && ahora - (en.ultimoContacto || 0) > 900) { en.ultimoContacto = ahora; golpear(8); }
+    en.t -= dt;
+    if (en.estado === "mover") {
+      const vel = (furia ? 3.1 : 2.2) * (fase2 && fase2.estado === "arena" ? 1.55 : 1) * dt;   // ya con todo roto, se mueve más rápido
+      if (d > 3.5) {
+        const vx = dx / d * vel, vy = dy / d * vel;
+        if (!colisiona(en.x + vx, en.y, 0.8)) en.x += vx;
+        if (!colisiona(en.x, en.y + vy, 0.8)) en.y += vy;
+        en.mov = true; en.paso += dt; if (Math.abs(vx) > 0.001) en.izq = vx < 0;
+      } else en.mov = false;
+      if (en.t <= 0) {                                                  // toca atacar (por ahora solo hay Fire Palm: apunta a donde estás ahorita)
+        const atq = en.forzar || elegirAtaqueGordo(); en.forzar = null;
+        if (atq === "fireball") { empezarFireBall(en, dx / d, dy / d); return; }
+        if (atq === "flash") { empezarFlash(en, dx / d, dy / d); return; }
+        if (atq === "cae") { empezarCae(en, false); return; }
+        en.estado = "carga"; en.t = FIRE_PALM.carga * (furia ? 0.75 : 1); en.mov = false;
+        en.ax = dx / d; en.ay = dy / d; en.lado = dx < 0 ? -1 : 1;
+        sonarFirePalm();
+      }
+    } else if (en.estado === "carga") {
+      temblorEvento = Math.max(temblorEvento, 3);
+      if (en.t <= 0) {
+        en.estado = "llamarada"; en.t = FIRE_PALM.dura; en.ultGolpe = 0;
+        temblorEvento = Math.max(temblorEvento, 12); window.mandoVibrar?.(500, 1, 0.6);
+        const desde = () => { const [hx, hy] = manoGordo(en); return aVentana(hx, hy, 1.0); };
+        const hacia = () => { const [hx, hy] = manoGordo(en); return aVentana(hx + en.ax * FIRE_PALM.largo, hy + en.ay * FIRE_PALM.largo, 1.0); };
+        const a = desde(), b = hacia();
+        window.Llamarada?.lanzar({ desde: a, hacia: b, largo: Math.hypot(b.x - a.x, b.y - a.y) / innerHeight * 1.05,
+          duracion: FIRE_PALM.dura, apertura: FIRE_PALM.apertura, velocidad: FIRE_PALM.velocidad, seguir: () => gordoJefe() === en && en.estado === "llamarada" ? { desde: desde(), hacia: hacia() } : null });
+      }
+    } else if (en.estado === "llamarada") {
+      if (ahora - (en.ultRompe || 0) > 80) {                            // rompe el mapa conforme el fuego avanza
+        en.ultRompe = ahora; const [rx, ry] = manoGordo(en), avance = Math.min(1, (FIRE_PALM.dura - en.t) / 0.45 + 0.15);
+        romperCono(rx, ry, en.ax, en.ay, FIRE_PALM.largo * avance, FIRE_PALM.apertura);
+      }
+      // ¿estás dentro del cono? (en el espacio de dibujo, para que coincida con lo que ves)
+      const [hx, hy] = manoGordo(en), [mx, my] = P(hx, hy, 1.0), [fx, fy] = P(hx + en.ax * FIRE_PALM.largo, hy + en.ay * FIRE_PALM.largo, 1.0), [jx, jy] = P(jug.x, jug.y, 0.9);
+      const L = Math.hypot(fx - mx, fy - my) || 1, ux = (fx - mx) / L, uy = (fy - my) / L;
+      const al = (jx - mx) * ux + (jy - my) * uy, pe = Math.abs(-(jx - mx) * uy + (jy - my) * ux);
+      if (al > -10 && al < L && pe < 14 + Math.max(al, 0) * FIRE_PALM.apertura && ahora - en.ultGolpe > FIRE_PALM.cadaGolpe * 1000) { en.ultGolpe = ahora; golpear(FIRE_PALM.dano); }
+      if (en.t <= 0) {
+        en.palmas++;
+        if (furia && en.palmas % 2 === 1) { en.estado = "mover"; en.t = 0.35; }            // furioso: la segunda va casi pegada
+        else { en.estado = "mover"; en.t = (furia ? 1.6 : 2.4) + Math.random() * 1.2; }
+      }
+    }
+  }
+  function dibujarGordoJefe(en) {
+    const ahora = performance.now(), [px, py] = P(en.x, en.y, 0), furia = en.hp < en.hpMax * 0.4;
+    if (!en.oculto && en.estado !== "caeSube") { c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(px, py + 2, 34, 11, 0, 0, TAU); c.fill(); }   // (en el aire, la sombra la pone el aviso)
+    if (en.estado === "carga") {                                        // aviso: el cono por donde va a salir el fuego
+      const [hx, hy] = manoGordo(en), [mx, my] = P(hx, hy, 0), [fx, fy] = P(hx + en.ax * FIRE_PALM.largo, hy + en.ay * FIRE_PALM.largo, 0);
+      const L = Math.hypot(fx - mx, fy - my), ang = Math.atan2(fy - my, fx - mx), p = 1 - Math.max(0, en.t) / FIRE_PALM.carga;
+      c.save(); c.translate(mx, my); c.rotate(ang); c.fillStyle = `rgba(17,17,17,${0.12 + 0.22 * p})`; c.strokeStyle = `rgba(239,68,68,${0.35 + 0.5 * p})`; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, -14); c.lineTo(L, -14 - L * FIRE_PALM.apertura); c.lineTo(L, 14 + L * FIRE_PALM.apertura); c.lineTo(0, 14); c.closePath(); c.fill(); c.stroke(); c.restore();
+    }
+    // animación: idle (quieto) · caminar (volteado si va a la izquierda) · firepalm (carga + llamarada, volteado si ataca a la izquierda)
+    let sp, k, voltear = false;
+    let alza = 0, alfa = 1, sx0 = px, sy0 = py;
+    if (en.oculto && en.estado !== "cae") return;                      // en el cielo (o entre el fuego del Flash): no se ve
+    if (en.estado === "flashCarga" || en.estado === "flashLanza") {
+      sp = GORDO_SPR.fireball; voltear = en.lado < 0;
+      k = en.estado === "flashCarga" ? Math.floor((1 - Math.max(0, en.t) / FLASH.carga) * 6) : 6 + Math.min(5, Math.floor((FLASH.viaje + FLASH.llena + 1.2 - Math.max(0, en.t)) / FLASH.viaje * 6));
+      k = Math.min(sp.cuadros - 1, Math.max(0, k));
+    } else if (en.estado === "caeSube") {                              // brinca: se hace chiquito y se va para arriba
+      sp = GORDO_SPR.cae; const p = 1 - Math.max(0, en.t) / CAE.sube; k = Math.max(0, 3 - Math.floor(p * 4)); alza = p * p * CAE.alto; alfa = 1 - p * 0.6;
+    } else if (en.estado === "cae") {                                  // cae del cielo donde marcó (se hace grande)
+      sp = GORDO_SPR.cae; const p = 1 - Math.max(0, en.t) / CAE.caida; k = Math.min(3, Math.floor(p * 4)); alza = (1 - p) * (1 - p) * CAE.alto;
+      [sx0, sy0] = P(en.caeObj[0], en.caeObj[1], 0);
+    } else if (en.estado === "caeAterriza") {
+      sp = GORDO_SPR.cae; k = 4 + Math.min(7, Math.floor((1 - Math.max(0, en.t) / CAE.aterriza) * 8));
+    } else if (en.estado === "fbCarga" || en.estado === "fbSuelta") {
+      sp = GORDO_SPR.fireball; voltear = en.lado < 0;
+      const total = FIRE_BALL.carga + FIRE_BALL.suelta, pasado = en.estado === "fbCarga" ? FIRE_BALL.carga - Math.max(0, en.t) : FIRE_BALL.carga + FIRE_BALL.suelta - Math.max(0, en.t);
+      k = Math.min(sp.cuadros - 1, Math.floor(pasado / total * sp.cuadros));
+    } else if (en.estado === "carga" || en.estado === "llamarada") {
+      sp = GORDO_SPR.firepalm; voltear = en.lado < 0;
+      const total = FIRE_PALM.carga + FIRE_PALM.dura, pasado = en.estado === "carga" ? FIRE_PALM.carga - Math.max(0, en.t) : FIRE_PALM.carga + FIRE_PALM.dura - Math.max(0, en.t);
+      k = Math.min(sp.cuadros - 1, Math.floor(pasado / total * sp.cuadros));
+    } else if (en.mov) { sp = GORDO_SPR.caminar; voltear = !!en.izq; k = Math.floor(en.paso * sp.fps) % sp.cuadros; }
+    else { sp = GORDO_SPR.idle; k = Math.floor(en.anim * sp.fps) % sp.cuadros; }
+    const h = GORDO_ALTO, w = h * sp.w / sp.h, tiembla = en.estado === "carga" ? (Math.random() - 0.5) * 4 : en.estado === "transforma" ? (Math.random() - 0.5) * 7 : 0;
+    c.save(); c.globalAlpha = alfa;
+    if (furia) { c.shadowColor = "rgba(239,68,68,.8)"; c.shadowBlur = 14; }
+    if (ahora - en.golpeT < 90) c.filter = "brightness(1.9)";
+    c.translate(sx0 + tiembla, sy0 + 6 - alza); if (voltear) c.scale(-1, 1);
+    if (sp.img.complete && sp.img.naturalWidth) c.drawImage(sp.img, k * sp.w, 0, sp.w, sp.h, -w / 2, -h, w, h);
+    c.restore();
+    if (!(sp.img.complete && sp.img.naturalWidth) && MARRANO.ap) {        // respaldo: si falta el sprite (archivo movido o borrado) se dibuja su muñeco normal
+      if (!sp.avisado && sp.img.complete) { sp.avisado = true; console.warn("No se encontró el sprite del Gordo:", sp.url); }
+      dibujarAvatar(c, MARRANO.ap, { x: px, y: py, dir: en.izq ? "left" : "down", mov: en.mov, paso: en.paso * 10, esc: 1.6 });
+    }
+    if (en.estado === "carga") {                                        // la mano se carga de fuego negro
+      const [hx, hy] = manoGordo(en), [mx, my] = P(hx, hy, 1.0), r = 10 + 8 * Math.sin(ahora / 50);
+      const gr = c.createRadialGradient(mx, my, 1, mx, my, r * 1.8); gr.addColorStop(0, "rgba(255,255,255,.95)"); gr.addColorStop(0.35, "rgba(20,20,22,.9)"); gr.addColorStop(1, "rgba(20,20,22,0)");
+      c.fillStyle = gr; c.beginPath(); c.arc(mx, my, r * 1.8, 0, TAU); c.fill();
+    }
+    c.font = `${Math.round(22 + Math.sin(ahora / 125) * 2)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💢", sx0 + 30, sy0 - h + 4 - alza);
+  }
+
   // --- El jefe: El Guardián del Banquete
   const GUARDIAN_HP = 1300, GUARDIAN_RADIO = 1.25;
   const AP_GUARDIAN = { nombre: "Guardián", piel: "#a8a29e", pelo: "#57534e", peinado: "rapado", ropa: "#f5f5f4", pantalon: "#44403c", accesorio: "ninguno", gordo: 1.7 };
@@ -8699,7 +9282,7 @@ function montar(raiz, opciones = {}) {
     }
     const flash = ahora - en.golpeT < 90 && !en.caido;
     if (flash) c.filter = "brightness(1.9)";
-    dibujarAvatar(c, en.ap, { x: px, y: en.caido ? py + 14 : py, dir: en.caido ? "down" : en.dir, mov: en.mov, paso: en.paso, esc: 1.45, sentado: !!en.caido });
+    dibujarAvatar(c, en.ap, { x: px, y: en.caido ? py + 14 : py, dir: en.caido ? "down" : en.dir, mov: en.mov, paso: en.paso, esc: 1.45, sentado: !!en.caido, enemigo: true });
     c.filter = "none";
     c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
     const w = c.measureText(en.nombreJefe).width + 12; rr(c, px - w / 2, py - 96, w, 16, 8, "rgba(76,5,25,.88)"); c.fillStyle = "#fecdd3"; c.fillText(en.nombreJefe, px, py - 87.5);
@@ -10297,6 +10880,15 @@ function montar(raiz, opciones = {}) {
     const xa = Math.min(x1, x2), xb = Math.max(x1, x2), ya = Math.min(y1, y2), yb = Math.max(y1, y2);
     const ox = horiz ? xa : xa - t / 2, oy = horiz ? ya - t / 2 : ya;
     const w = horiz ? xb - xa : t, d = horiz ? t : yb - ya;
+    if (cfg.laGorda) {                                   // La Gorda: la pared va en tramos de ~1.2 m para que cada ataque del Gordo abra un hueco
+      const n = Math.max(1, Math.round((horiz ? w : d) / 1.2));
+      for (let i = 0; i < n; i++) {
+        const sx = horiz ? ox + w * i / n : ox, sy = horiz ? oy : oy + d * i / n, sw = horiz ? w / n : w, sd = horiz ? d : d / n;
+        solidos.push([sx, sy, sx + sw, sy + sd]);
+        agregar(sx + sw / 2, sy + sd / 2, h, () => caja(sx, sy, sw, sd, 0, h, col), { colRompe: col });
+      }
+      return;
+    }
     solidos.push([ox, oy, ox + w, oy + d]);
     agregar(ox + w / 2, oy + d / 2, h, () => caja(ox, oy, w, d, 0, h, col));
   }
@@ -10656,7 +11248,7 @@ function montar(raiz, opciones = {}) {
         } else { c.fillStyle = "#64748b"; c.font = "600 12px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Sin señal", bx, sy + H2 / 2); }
         c.fillStyle = "rgba(255,255,255,.06)"; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + W2 * 0.45, sy); c.lineTo(sx, sy + H2 * 0.6); c.fill();
         c.fillStyle = "#22c55e"; c.beginPath(); c.arc(sx + W2 + marco - 5, sy + H2 + marco - 4, 2, 0, TAU); c.fill();
-      });
+      }, { esTele: true });                                  // (La Gorda: si el Gordo la rompe, se apagan los videos)
     }
     // Explanada: sofás y mesas redondas repartidas por toda la zona central
     const sx1 = PL(14.6, 23.7), sx2 = PL(19.2, 23.7);
@@ -10723,6 +11315,7 @@ function montar(raiz, opciones = {}) {
           return [P1, "Gordo: «¡¡YA DÉJAME EN PAZ!! ¡ME VOY A CLASE!»", "*El Gordo se levanta temblando de puro coraje.*"];
         } });
       let marranoVeces = 0, marranoUltima = 0, marranoSeVa = false, marranoSalon = -1;
+      MARRANO.ap = NPC_MARRANO.apariencia;                                 // (La Gorda solo dibuja esta apariencia de entre los NPCs)
       const SILLON_XY = [NPC_MARRANO.x, NPC_MARRANO.y];
       const [mxS, myS] = RECT(4.9, 16.7, 9.9, 22.5), ASIENTO_XY = [mxS + 0.8 + MARRANO_ASIENTO[1] * 2.2 + 0.65, myS + 1.6 + MARRANO_ASIENTO[0] * 2.2 + 1.3];
       // camino: se para hacia abajo, se va al pasillo, sube por el pasillo, entra al salón 102 y se sienta en su lugar
@@ -10730,6 +11323,8 @@ function montar(raiz, opciones = {}) {
       let marranoS = 0, marranoT = performance.now();
       const moverNPC = (x, y) => { const n = NPC_MARRANO; n.x = x; n.y = y; n.ancla = [x, y + 1.1]; n.zona = [x - 2.6, y - 2.4, x + 2.6, y + 2.8]; n.hit = [x - 1.2, y - 1.2, x + 1.2, y + 1.2]; };
       NPC_MARRANO.visible = () => MARRANO.estado === "salon" || (MARRANO.estado === "sillon" && !EXPLANADA_OCUPADA);
+      if (cfg.laGorda) { MARRANO.estado = "salon"; moverNPC(...ASIENTO_XY); NPC_MARRANO.alHablar = () => MARRANO.retarGordo(); setTimeout(() => MARRANO.retarGordo(), 900); }
+      { const v = NPC_MARRANO.visible; NPC_MARRANO.visible = () => v() && !MARRANO.peleando; }   // mientras pelea (La Gorda) se levanta de su lugar   // La Gorda: sigue donde se quedó en la escuela, sentado en el salón 102
       const etiqueta = (px, py) => { c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
         const w = c.measureText(NPC_MARRANO.nombre).width + 12; rr(c, px - w / 2, py, w, 16, 8, "rgba(7,48,31,.86)"); c.fillStyle = "#eaf6ef"; c.fillText(NPC_MARRANO.nombre, px, py + 8.5); };
       const coraje = (px, py, tam) => { c.font = `${Math.round(tam + Math.sin(performance.now() / 125) * 2)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💢", px, py); };
@@ -10752,7 +11347,7 @@ function montar(raiz, opciones = {}) {
             coraje(px + 14, py - 76, 20); etiqueta(px, py - 66);
           } }); }
         }
-        if (MARRANO.estado === "salon") {                                  // sentado en el salón 102, todavía enojado
+        if (MARRANO.estado === "salon" && !MARRANO.peleando) {             // sentado en el salón 102, todavía enojado
           const [x, y] = ASIENTO_XY;
           dyn.push({ k: x + y, h: 97, fn: () => { const [px, py] = P(x, y);
             const habla = MARRANO.hablando ? Math.abs(Math.sin(performance.now() / 90)) * 1.5 : 0;   // cuando le habla a Fundadores se mueve un poquito
@@ -10834,6 +11429,14 @@ function montar(raiz, opciones = {}) {
           paginas: ["*Le enseñas los boletos mojados.*", "Fundadores: «¿Eso es… ¿BJÖRK? ¿En primera fila? ¡Sí, sí v—»", "*El Gordo se levanta de golpe y le tapa la boca a Fundadores.*"] });
       }
       MARRANO.invitarBjork = invitarBjork;
+      function irALaGorda() {                                              // como la barbería o el duelo de baile: otra página, con ?volver= para regresar
+        if (cfg.laGorda) { avisar("El rugido del Gordo te sacude… pero ya estás en La Gorda."); return; }
+        const destino = new URL(cfg.urlLaGorda, document.baseURI);
+        destino.searchParams.set("volver", location.href.split("#")[0]);
+        try { destino.searchParams.set("av", JSON.stringify(avatar)); } catch (e) {}
+        avisar("El rugido del Gordo te manda volando…");
+        setTimeout(() => { location.href = destino.href; }, 400);
+      }
       MARRANO.hablarFundNormal = () => { cerrarDlg(el.dlgPersonaje); MARRANO.saltarBjork = true; NPC_FUNDADORES.alHablar(); };
       NPC_FUNDADORES.alHablar = () => {                                    // con el Gordo en el salón: sin cuadro de diálogo, solo voltea y platican
         // la opción solo sale con el Gordo a un lado, después de que ya te dijo que no le hablaras, y si traes los boletos
@@ -10877,7 +11480,7 @@ function montar(raiz, opciones = {}) {
             dura: isFinite(audioRugido.duration) && audioRugido.duration > 0 ? acotar(audioRugido.duration, 2.6, 6) : 2.6 };   // dura lo que el audio (de 2.6 a 6 s)
           MARRANO.furioso = true; MARRANO.mira = "down"; MARRANO.hablando = true;
           sonidoRugido(); temblorEvento = Math.max(temblorEvento, 34); window.mandoVibrar?.(900, 1, 1);
-          const cerca = npcsDelMundo().filter(n => (!n.visible || n.visible()) && !["npc-sillon-marrano", "npc-fundadores"].includes(n.id) && Math.hypot(n.x - ASIENTO_GORDO[0], n.y - ASIENTO_GORDO[1]) < 12);
+          const cerca = npcsActivos().filter(n => (!n.visible || n.visible()) && !["npc-sillon-marrano", "npc-fundadores"].includes(n.id) && Math.hypot(n.x - ASIENTO_GORDO[0], n.y - ASIENTO_GORDO[1]) < 12);
           cerca.slice(0, 4).forEach((n, i) => setTimeout(() => burbujas.push({ n, txt: ["¡¿QUÉ FUE ESO?!", "¡GODZILLA!", "*se esconde abajo de la mesa*", "¡Ya despertó el Gordo!"][i], hasta: performance.now() + 2400 }), 400 + i * 350));
         }
         if (rugido) {
@@ -10900,12 +11503,14 @@ function montar(raiz, opciones = {}) {
                 c.strokeStyle = `rgba(148,163,184,${0.85 * (1 - q)})`; c.lineWidth = 2 + 5 * (1 - q);   // grises
                 c.beginPath(); c.ellipse(ox - rx, oy, rx, ry, 0, -1.15, 1.15); c.stroke();
               } } });
+          } else if (rugido.dialogo && !el.dlgPersonaje.open) {            // leíste el regaño: te manda a La Gorda (sin volver a rugir)
+            if (!rugido.yendo) { rugido.yendo = true; irALaGorda(); }
           } else if (!rugido.dialogo) {                                    // ya que se calmó tantito, te regaña
             rugido.dialogo = true;
             const gordo = NPCS_EXTRA.find(n => n.id === "npc-sillon-marrano");
             dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: gordo.apariencia, idTitulo: "eePersTit", sinMision: true,
               paginas: ["*El Gordo suelta un rugido que hace temblar toda la escuela.*", "Gordo: «¡¿LA ESTÁS INVITANDO A BJÖRK?! ¡TE DIJE QUE NO LE HABLARAS!»", "Gordo: «¡YO LA IBA A INVITAR! ¡NOMÁS ME FALTABAN LOS BOLETOS!»", "Gordo: «Primero el ping pong, luego le hablas, y ahora ESTO.»", "*El Gordo te arrebata los boletos y los guarda en su bolsa.*", "Gordo: «Lárgate de mi vista, mano. Ya no te hablo.»"] });
-          } else if (!el.dlgPersonaje.open) { rugido = null; MARRANO.mira = null; MARRANO.hablando = false; }
+          }
         }
         let miraF = "up";
         if (charla) {
@@ -10990,7 +11595,7 @@ function montar(raiz, opciones = {}) {
     mueble(19.3, 19.6, 22.4, 20.1, 1.0, "#e7a6c0");     // mostrador de El Cremas
     mueble(18.8, 19.9, 19.2, 21.4, 1.4, "#f3d9a4");     // vitrinas de El Cremas
     mueble(22.5, 19.9, 22.9, 21.4, 1.4, "#f3d9a4");
-    npcsDelMundo().forEach(n => {
+    npcsActivos().forEach(n => {
       if (!n.visible) solidos.push([n.x - 0.3, n.y - 0.3, n.x + 0.3, n.y + 0.3]);
       agregar(n.x, n.y, 3.5,   // por encima de las escaleras del 2do piso, que tapaban la etiqueta
         () => {
@@ -12280,6 +12885,10 @@ function montar(raiz, opciones = {}) {
   const bloq = new Uint8Array(cols * filas);
   for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) bloq[j * cols + i] = colisiona((i + 0.5) * CELDA, (j + 0.5) * CELDA, 0.31) ? 1 : 0;
   const celdaDe = (x, y) => [acotar(Math.floor(x / CELDA), 0, cols - 1), acotar(Math.floor(y / CELDA), 0, filas - 1)];
+  alRomperSolido = r => {                                  // se rompió algo: esas celdas se vuelven a revisar
+    const [i0, j0] = celdaDe(r[0] - 0.4, r[1] - 0.4), [i1, j1] = celdaDe(r[2] + 0.4, r[3] + 0.4);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bloq[j * cols + i] = colisiona((i + 0.5) * CELDA, (j + 0.5) * CELDA, 0.31) ? 1 : 0;
+  };
   function lineaLibre(a, b) {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 0.15);
     for (let i = 1; i < n; i++) { const t = i / n; if (colisiona(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.3)) return false; }
@@ -12484,6 +13093,7 @@ function montar(raiz, opciones = {}) {
   addEventListener("keydown", ev => {
     if (ev.key === "F2") {                                           // modo admin (cambia "F2" si tu teclado la ocupa)
       ev.preventDefault();
+      if (cfg.laGorda) { alternarDebugGorda(); return; }              // La Gorda: F2 abre el debug del Gordo (no el menú admin)
       if (el.dlgAdmin.open) cerrarDlg(el.dlgAdmin); else abrirAdmin();
       return;
     }
@@ -12687,7 +13297,7 @@ function montar(raiz, opciones = {}) {
     if (jug.x >= NPC_JP.zona[0] && jug.x <= NPC_JP.zona[2] && jug.y >= NPC_JP.zona[1] && jug.y <= NPC_JP.zona[3]) {
       const d = Math.hypot(jug.x - NPC_JP.ancla[0], jug.y - NPC_JP.ancla[1]); if (d < md) { md = d; mejor = NPC_JP; esNPC = true; }
     }
-    for (const t of npcsDelMundo()) {
+    for (const t of npcsActivos()) {
       if (t.visible && !t.visible()) continue;
       if (jug.x >= t.zona[0] && jug.x <= t.zona[2] && jug.y >= t.zona[1] && jug.y <= t.zona[3]) {
         const d = Math.hypot(jug.x - t.ancla[0], jug.y - t.ancla[1]); if (d < md) { md = d; mejor = t; esNPC = true; }
@@ -12843,6 +13453,7 @@ function montar(raiz, opciones = {}) {
       }
       if (en.esRexi) { dibujarRexi(en); return; }
       if (en.esGuardian) { dibujarGuardian(en); return; }
+      if (en.esGordoJefe) { dibujarGordoJefe(en); return; }
       if (en.esMario) { dibujarMarioJefe(en); return; }
       if (en.esJPJefe) { dibujarJPJefe(en); return; }
       if (en.esLiderHV) { dibujarLiderHV(en); return; }
@@ -12855,7 +13466,7 @@ function montar(raiz, opciones = {}) {
         return;
       }
       const [epx, epy] = P(en.x, en.y, 0);
-      dibujarAvatar(c, en.apariencia, { x: epx, y: epy, dir: en.dir, paso: en.paso, mov: en.mov });
+      dibujarAvatar(c, en.apariencia, { x: epx, y: epy, dir: en.dir, paso: en.paso, mov: en.mov, enemigo: true });
       const wB = 30, hB = 5, pct = acotar(en.hp / en.hpMax, 0, 1);
       rr(c, epx - wB / 2, epy - 78, wB, hB, 2, "rgba(0,0,0,.45)");
       rr(c, epx - wB / 2, epy - 78, wB * pct, hB, 2, pct > 0.4 ? "#6ee07a" : "#e5534b");
@@ -12941,7 +13552,10 @@ function montar(raiz, opciones = {}) {
     const camY = cam.py / S2, mediaVista = alto / 2 / zoom / S2 + 36;
     const lista = estaticos.filter(it => it.cy === undefined || Math.abs(it.cy - camY) < mediaVista).concat(dyn);
     lista.sort((a, b) => a.h - b.h || a.k - b.k);
-    lista.forEach(it => it.fn());
+    if (!cfg.laGorda) lista.forEach(it => it.fn());
+    else { enListaDibujo = true;                                     // La Gorda: los NPCs ocultos se saltan sin dejar el lienzo a medias
+      lista.forEach(it => { c.save(); try { it.fn(); } catch (e) { if (e !== NPC_OCULTO) { enListaDibujo = false; c.restore(); throw e; } } c.restore(); });
+      enListaDibujo = false; }
     c.restore();
     dibujarNieblaHV();
     dibujarNocheLDP();
@@ -12993,7 +13607,11 @@ function montar(raiz, opciones = {}) {
   const nombreBarraJefe = barraJefe.querySelector(".ee-jefe-nombre");
   function actualizarBarraJefe() {
     const rexi = enemigos.find(e => e.esRexi), guardian = enemigos.find(e => e.esGuardian), mario = enemigos.find(e => e.esMario);
-    const jpj = enemigos.find(e => e.esJPJefe);
+    const jpj = enemigos.find(e => e.esJPJefe), gj = enemigos.find(e => e.esGordoJefe);
+    if (gj) { barraJefe.hidden = false;
+      const tg = `EL GORDO · «Te dije que no le hablaras»` + (gj.hp < gj.hpMax * 0.4 ? " · ¡FURIOSO!" : "") + ` · ${Math.max(0, Math.ceil(gj.hp))} / ${gj.hpMax}`;
+      if (nombreBarraJefe.textContent !== tg) nombreBarraJefe.textContent = tg;
+      jefeRelleno.style.background = ""; jefeRelleno.style.width = (acotar(gj.hp / gj.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     if (jpj) { barraJefe.hidden = false;
       const tj = `JP, EL BARBERO ENFURECIDO · «Con todo el respeto del mundo, hermano» · Fase ${jpj.fase}/3 · ${Math.max(0, Math.ceil(jpj.hp))} / ${jpj.hpMax}`;
       if (nombreBarraJefe.textContent !== tj) nombreBarraJefe.textContent = tj;
@@ -13011,7 +13629,7 @@ function montar(raiz, opciones = {}) {
     jefeRelleno.style.width = (acotar(j.hp / j.hpMax, 0, 1) * 100).toFixed(1) + "%";
   }
   function bucle(t) {
-    const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
+    const dt = Math.min(0.05, (t - ultimo) / 1000) * (cfg.laGorda ? DBG_GORDO.vel : 1); ultimo = t;   // (debug del Gordo: velocidad del juego)
     if (t - tickEstado > 500) { tickEstado = t; refrescarEstados(); }
     if (desmayoPendiente) { desmayoPendiente = false; desmayar(); }   // te quedaste sin vida el cuadro anterior
     actualizar(dt); dibujar(t); actualizarBarraJefe(); actualizarTP(); actualizarTortaHUD();
@@ -13174,6 +13792,7 @@ function montar(raiz, opciones = {}) {
     else if (a === "mayteEntrar") { cerrarDlg(el.dlgPersonaje); avisar("Usas la Llave del Coliseo… ¡se abre!"); empezarTransicion("coliseo"); }
     else if (a === "mayteInvocar") invocarGuardian();
     else if (a === "guardianPelear") iniciarGuardian();
+    else if (a === "gordoPelear") iniciarGordoJefe();
     else if (a === "agloFusion") fusionAglomeracion();
     else if (a === "venderPesca") venderPesca(b.dataset.id, b.dataset.n);
     else if (a === "chinCubre") entregarCubrebocasChin();
@@ -14012,4 +14631,4 @@ global.EspacioExplorable = { montar, MUNDO_TECMILENIO, dibujarAvatar, AVATAR_BAS
 })(window);
 
 /* Arranque de esta página */
-window.mapa = EspacioExplorable.montar(document.getElementById("app"));
+window.mapa = EspacioExplorable.montar(document.getElementById("app"), window.MAPA_OPCIONES || {});   // LaGorda.html pone MAPA_OPCIONES = { laGorda: true, ... }
