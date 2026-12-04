@@ -51,6 +51,7 @@ const BASE = {
   musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Simen
   musicaRexi: "Musica/stains-of-time.mp3",      // pelea contra Rexi en la sala de estudio
   musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Luigi (Stream Meme Messiah)
+  musicaGordo: "Musica/godskin-apostles.mp3",   // pelea contra el Gordo en La Gorda (Godskin Apostles)
   musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Simen (misión «El Mata Bebés»; cámbiala por la que quieras)
   urlBarberia: "barberia-jp.html",             // la pelea contra JP vive en otro archivo, junto a la página del juego
   urlBaile: "duelo-baile.html",                 // post-game: el duelo de estilo contra Axel Hurtado Nicolás (la Paloma 12) (otro archivo, junto a la página del juego)
@@ -895,6 +896,7 @@ function montar(raiz, opciones = {}) {
     <dialog class="ee-dlg" data-r="dlgMisiones" aria-labelledby="eeMisTit"></dialog>`;
   const $ = s => raiz.querySelector(`[data-r="${s}"]`);
   const lienzo = raiz.querySelector(".ee-lienzo"), c = lienzo.getContext("2d");
+  if (cfg.laGorda) raiz.querySelectorAll('.ee-controles [data-a="lista"], .ee-controles [data-a="partidas"]').forEach(b => b.remove());   // La Gorda: sin "Espacios" (ir a otros lugares) ni "Partidas"
   // La Gorda: las capas de fuego negro (las animaciones que están dentro de LaGorda.html) van justo encima del mapa y debajo de las barras
   if (cfg.laGorda) document.querySelectorAll("canvas[data-capa-fuego]").forEach(cv => { cv.style.zIndex = "auto"; lienzo.after(cv); });
   const barraJefe = document.createElement("div");
@@ -3994,7 +3996,7 @@ function montar(raiz, opciones = {}) {
     cargarPistasJefe();
     const mecha = new URL(cfg.musicaMecha, document.baseURI).href;
     const fuera = [mecha, cfg.musicaBaile, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane, cfg.musicaPianoSoul, cfg.musicaPianoZelda, cfg.musicaPianoNhelv, cfg.musicaPianoDam]
-      .concat(cfg.musicaPrimerPiso, cfg.musicaPlantaBaja, cfg.musicaPesca).filter(Boolean).map(u => new URL(u, document.baseURI).href);   // estas no salen como música de jefe
+      .concat(cfg.musicaPrimerPiso, cfg.musicaPlantaBaja, cfg.musicaPesca, cfg.musicaGordo).filter(Boolean).map(u => new URL(u, document.baseURI).href);   // estas no salen como música de jefe
     const lista = (pistasJefe || [new URL("Musica/CoryBoss.mp3", document.baseURI).href]).filter(u => !fuera.includes(u));
     return lista[Math.floor(Math.random() * lista.length)];
   }
@@ -4389,6 +4391,7 @@ function montar(raiz, opciones = {}) {
     mensajeria: { url: new URL(cfg.musicaMensajeria, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     rexi: { url: new URL(cfg.musicaRexi, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     mario: { url: new URL(cfg.musicaMario, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
+    gordo: { url: new URL(cfg.musicaGordo, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },   // La Gorda
     hv: { url: new URL(cfg.musicaHoraVive, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     baile: { url: new URL(cfg.musicaBaile, document.baseURI).href, audio: null, nivel: 0, fallo: false }
   };
@@ -4396,7 +4399,7 @@ function montar(raiz, opciones = {}) {
     actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = enemigos.some(e => e.esGordoJefe) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando ? 1 : 0;
@@ -13318,6 +13321,11 @@ function montar(raiz, opciones = {}) {
     }
     if (jug.x >= ESTATUA.zona[0] && jug.x <= ESTATUA.zona[2] && jug.y >= ESTATUA.zona[1] && jug.y <= ESTATUA.zona[3]) {
       const d = Math.hypot(jug.x - ESTATUA.ancla[0], jug.y - ESTATUA.ancla[1]); if (d < md) { md = d; mejor = ESTATUA; esNPC = true; }
+    }
+    if (cfg.laGorda && mejor && mejor.id !== "npc-sillon-marrano") {   // La Gorda: nada te manda a otro lado ni a un minijuego; solo el Gordo
+      mejor = null; esNPC = false;
+      for (const t of npcsActivos()) { if (t.visible && !t.visible()) continue;
+        if (jug.x >= t.zona[0] && jug.x <= t.zona[2] && jug.y >= t.zona[1] && jug.y <= t.zona[3]) { mejor = t; esNPC = true; } }
     }
     if (mejor !== cercano) {
       cercano = mejor; cercanoEsNPC = esNPC;
