@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡PUGBERTO SHOW! · ¿Fue suerte lo de Axel?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0614; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #lienzo { position: absolute; inset: 0; margin: auto; display: block; touch-action: none; }
+  #vol { position: fixed; right: 10px; bottom: 10px; display: flex; gap: 10px; background: rgba(20,10,35,.82); border: 2px solid #7c3aed; border-radius: 12px; padding: 6px 10px; color: #f5f3ff; font: 700 12px system-ui; z-index: 2; }
+  #vol label { display: flex; align-items: center; gap: 6px; }
+  #vol input { width: 90px; accent-color: #f43f5e; }
+</style>
+</head>
+<body>
+<canvas id="lienzo" width="1280" height="720" aria-label="PugBerto Show"></canvas>
+<div id="vol"><label>🎵 Música <input id="vMus" type="range" min="0" max="100"></label><label>🔊 Efectos <input id="vEfe" type="range" min="0" max="100"></label></div>
+<script>
+/* =====================================================================================
+   ¡PUGBERTO SHOW! — el game show del Lic. PugBerto Kawasaki Treviño: te escogió porque le ganaste a Axel y quiere ver qué tan bueno eres de verdad
+   Se abre desde mapa.html (misión obligatoria después de ganarle a Axel). Al terminar guarda el resultado en
+   localStorage["espacio.pugberto.v1"] = { pendiente: true, resultado: { calif, aprobado, puntos } } y regresa al mapa.
+   Pruebas (inspiradas en los game shows japoneses más raros):
+     1) ¡La llanta voladora!        — adivina cuántos metros salta una llanta en un trampolín de esquí
+     2) El muro del flujo de efectivo — haz la forma del hueco o el muro te tira al agua
+     3) ¡Curling humano!            — te avientan acostado en traje blanco hacia la diana (y puedes barrer)
+     4) Escaleras con lubricante   — sube machacando ↑ en verde sin resbalarte (contra los de Diseño)
+     5) Los vasos de PugBerto       — sigue tu bolita mientras las patitas de PugBerto revuelven 4 vasos
+     6) Sumo de Diseño              — saca del círculo a Luigi, Don Carlos y Mayrrano
+     7) La ruleta del despido + ronda relámpago (verdadero o falso con castigo)
+   Las pruebas 1–6 viven en su propio HTML: el show te manda allá (?volver=…&regreso=…) y al regresar suma tus puntos.
+   ===================================================================================== */
+(() => {
+"use strict";
+
+/* ---------- mando (mando.js): la cruceta/stick son las flechas, A = Espacio, Start = Enter, Select = H ---------- */
+window.mandoModoShow = () => ({ teclas: {}, ayuda: [["CRUZ", "Elegir / ← → verdadero o falso"], ["A", "Aceptar / siguiente"], ["START", "Aceptar"]] });
+const mandoOn = () => !!(window.mandoActivo && window.mandoActivo());
+const MANDO_TXT = Object.assign({ "ESPACIO": "Ⓐ", "← →": "✚ ← →", "↑ ↓": "✚ ↑ ↓", "↑↓←→": "✚ / stick", "Clic": "Ⓐ" }, {});
+const W = 1280, H = 720, TAU = Math.PI * 2;
+const cv = document.getElementById("lienzo"), mainC = cv.getContext("2d"); let c = mainC;
+const q = new URLSearchParams(location.search);
+const VOLVER = q.get("volver") || "mapa.html";
+let AV = {}; try { AV = JSON.parse(q.get("av") || "{}") || {}; } catch (e) {}
+const PIEL = AV.piel || "#d9a679", ROPA = AV.ropa || "#2f7d57", PANT = AV.pantalon || "#1f2937", PELO = AV.pelo || "#2b1d14";
+const CLAVE = "espacio.pugberto.v1";
+const leer = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const lerp = (a, b, t) => a + (b - a) * t, acotar = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function ajustar() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; }
+addEventListener("resize", ajustar); ajustar();
+const aLienzo = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+
+/* ---------- PugBerto (Sprites/pugberto/pugberto.webp: celdas de 95×109, una animación por fila, 8 cuadros) ---------- */
+const PUG = { cw: 95, ch: 109, anim: { idle: [0, 6], walk: [1, 8], run: [2, 8], jump: [3, 8], talk: [4, 8], point: [5, 8], react: [6, 8], celebrate: [7, 8], sad: [8, 8], thinking: [9, 8], announce: [10, 8], lose: [11, 8], win: [12, 8], wave: [13, 8], hurt: [14, 8], fx: [15, 8] } };
+// fx: 0 mareado · 1 en shock · 2 duda · 3 llorando · 4 enojado · 5 ¿? · 6 humo · 7 brillos
+const IMG = new Image(); IMG.src = "Sprites/pugberto/pugberto.webp";
+
+// todas las animaciones de PugBerto del mismo tamaño que su «idle» (se mide el ancho del cuerpo de cada fila del sprite)
+let ESC_FILAS_PUG = null;
+function escalaFilaPug(fila) {
+  if (!ESC_FILAS_PUG) { try { const cv2 = document.createElement("canvas"); cv2.width = IMG.naturalWidth; cv2.height = IMG.naturalHeight; const g2 = cv2.getContext("2d"); g2.drawImage(IMG, 0, 0);
+      const d = g2.getImageData(0, 0, cv2.width, cv2.height).data, filas = Math.floor(cv2.height / PUG.ch), cols = Math.floor(cv2.width / PUG.cw), anchos = [];
+      for (let f = 0; f < filas; f++) { const a = []; for (let k = 0; k < cols; k++) { let x0 = 1e9, x1 = -1;
+          for (let y = 0; y < PUG.ch; y += 2) for (let x = 0; x < PUG.cw; x++) if (d[((f * PUG.ch + y) * cv2.width + k * PUG.cw + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+          if (x1 > 0) a.push(x1 - x0); }
+        a.sort((p, q) => p - q); anchos[f] = a.length ? a[Math.floor(a.length / 2)] : 0; }
+      const base = anchos[0] || 65; ESC_FILAS_PUG = anchos.map(w => w ? Math.max(0.7, Math.min(1.5, base / w)) : 1);
+    } catch (e) { ESC_FILAS_PUG = []; } }
+  return ESC_FILAS_PUG[fila] || 1;
+}
+const pug = { anim: "idle", t0: 0, x: 250, y: 560, esc: 2.95, fps: 9, cuadro: null };
+function pugAnim(a, fps = 10, cuadro = null) { if (pug.anim !== a || pug.cuadro !== cuadro) { pug.anim = a; pug.t0 = ahora; } pug.fps = fps; pug.cuadro = cuadro; }
+function dibujarPug(x, y, esc, anim, t, fps, flip = false, cuadro = null) {
+  if (!IMG.complete || !IMG.naturalWidth) return;
+  const [fila, n] = PUG.anim[anim] || PUG.anim.idle, k = cuadro != null ? cuadro : Math.floor(t * fps) % n; esc *= escalaFilaPug(fila);
+  const w = PUG.cw * esc, h = PUG.ch * esc;
+  c.save(); c.imageSmoothingEnabled = false;
+  c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(x, y - 3, w * 0.3, 5 * esc, 0, 0, TAU); c.fill();
+  c.translate(x, y); if (flip) c.scale(-1, 1);
+  c.drawImage(IMG, k * PUG.cw, fila * PUG.ch, PUG.cw, PUG.ch, -w / 2, -h, w, h);
+  c.restore();
+}
+
+/* ---------- audio ---------- */
+const VOL = Object.assign({ mus: 35, efe: 80 }, leer("espacio.pugberto.vol", {}));
+const vMus = document.getElementById("vMus"), vEfe = document.getElementById("vEfe"); vMus.value = VOL.mus; vEfe.value = VOL.efe;
+const MUSICA = { intro: "Musica/pugberto-intro.mp3", rondas: "Musica/pugberto-rondas.mp3", final: "Musica/pugberto-final.mp3" };
+const pistas = {}; let pistaActual = null;
+function musica(nombre) {
+  if (pistaActual === nombre) return;
+  if (pistaActual && pistas[pistaActual]) pistas[pistaActual].pause();
+  pistaActual = nombre; if (!nombre) return;
+  const a = pistas[nombre] || (pistas[nombre] = Object.assign(new Audio(MUSICA[nombre]), { loop: true }));
+  a.volume = VOL.mus / 100 * 0.8; a.currentTime = 0; a.play().catch(() => {});
+}
+vMus.oninput = vEfe.oninput = () => { VOL.mus = +vMus.value; VOL.efe = +vEfe.value; escribir("espacio.pugberto.vol", VOL);
+  Object.values(pistas).forEach(a => a.volume = VOL.mus / 100 * 0.8); if (efectos) efectos.gain.value = VOL.efe / 100; };
+let AC = null, efectos = null;
+function audioListo() { if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); efectos = AC.createGain(); efectos.gain.value = VOL.efe / 100; efectos.connect(AC.destination); } catch (e) {} }
+function tono(f, dur, tipo = "sine", vol = 0.3, f2 = null, cuando = 0) {
+  if (!AC) return; const t = AC.currentTime + cuando, o = AC.createOscillator(), g = AC.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(efectos); o.start(t); o.stop(t + dur + 0.02);
+}
+function ruido(dur, vol = 0.3, filtro = 1200, cuando = 0, tipo = "lowpass") {
+  if (!AC) return; const t = AC.currentTime + cuando, n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = tipo; f.frequency.value = filtro; g.gain.value = vol;
+  s.connect(f).connect(g).connect(efectos); s.start(t);
+}
+const SFX = {
+  gong() { tono(98, 3.2, "sine", 0.55); tono(147, 2.6, "sine", 0.25); tono(207, 2.0, "triangle", 0.15); ruido(0.35, 0.35, 900); },
+  ding() { tono(1046, 0.35, "triangle", 0.3); tono(1568, 0.5, "triangle", 0.25, null, 0.09); },
+  buzz() { tono(110, 0.6, "sawtooth", 0.22); tono(116, 0.6, "square", 0.12); },
+  aplauso() { for (let i = 0; i < 26; i++) ruido(0.06, 0.18, 2600 + Math.random() * 2000, Math.random() * 1.4, "bandpass"); },
+  splat() { ruido(0.4, 0.5, 500); tono(180, 0.3, "sine", 0.3, 60); },
+  chapuzon() { ruido(0.7, 0.6, 700); ruido(1.2, 0.25, 3000, 0.1, "highpass"); tono(300, 0.5, "sine", 0.2, 80); },
+  golpe() { ruido(0.25, 0.6, 300); tono(90, 0.4, "square", 0.3, 40); },
+  tic() { tono(1800, 0.04, "square", 0.08); },
+  boing() { tono(180, 0.35, "sine", 0.3, 520); },
+  rodar() { ruido(1.6, 0.18, 220); },
+  silbido() { tono(1200, 1.1, "sine", 0.12, 400); },
+  resbalon() { tono(700, 0.4, "triangle", 0.2, 150); },
+  ladrido() { tono(520, 0.12, "sawtooth", 0.25, 300); tono(560, 0.14, "sawtooth", 0.22, 320, 0.16); },
+  risa() { for (let i = 0; i < 6; i++) tono(380 + (i % 2) * 70, 0.09, "triangle", 0.2, null, i * 0.11); },
+  redoble() { for (let i = 0; i < 22; i++) ruido(0.05, 0.12 + i * 0.008, 3000, i * 0.06, "highpass"); },
+  ay() { tono(900, 0.25, "sawtooth", 0.18, 1300); tono(1100, 0.3, "sawtooth", 0.16, 700, 0.28); },
+};
+
+/* ---------- entrada ---------- */
+const teclas = {};
+addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Enter"].includes(e.key)) e.preventDefault();
+  if (!teclas[e.key]) { teclas[e.key] = true; alPresionar(e.key); }
+});
+addEventListener("keyup", e => { teclas[e.key] = false; });
+cv.addEventListener("pointerdown", e => { const [x, y] = aLienzo(e); alPresionar("__clic", x, y); });
+
+/* ---------- estado ---------- */
+let ahora = 0, ultimo = performance.now(), sacudida = 0, pastel = 0, destellos = [], confeti = [], vapor = [];
+let puntos = 0; const MAX_PUNTOS = 53;
+const FRASES_PP = ["¡Interrumpimos el examen! Te estoy viendo desde la cabina. Sigue, sigue.", "¿Sabías que en Japón esto cuenta como posgrado? Bueno, no.",
+  "Mi mamá en Kawasaki dice hola. Y que te concentres.", "Esto también viene en el examen extraordinario. Nomás digo.", "¡Sugoi! Bueno, más o menos sugoi. Tú sigue."];
+let escena = "portada";      // portada · dialogo · llanta · muro · curling · escaleras · silencio · ruleta · relampago · final
+let dlg = null, castigo = null, resultado = null, finMenu = false;
+let R1 = null, R2 = null, R3 = null, R4 = null, R5 = null, R6 = null, R7 = null;
+const barajar = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sumar = n => { puntos += n; };
+
+function hablar(lineas, alFinal) { dlg = { lineas, i: 0, letras: 0, alFinal }; escena = "dialogo"; aplicarLinea(); }
+function aplicarLinea() { const [anim, txt, ef, fn] = dlg.lineas[dlg.i]; pugAnim(anim, 10); if (fn) fn(); gritarPalabrasJP(txt); if (ef) (Array.isArray(ef) ? ef : [ef]).forEach(n => SFX[n] && SFX[n]()); }
+function avanzarDialogo() {
+  const txt = dlg.lineas[dlg.i][1];
+  if (dlg.letras < txt.length) { dlg.letras = txt.length; return; }
+  dlg.i++; dlg.letras = 0;
+  if (dlg.i >= dlg.lineas.length) { const f = dlg.alFinal; dlg = null; f && f(); return; }
+  aplicarLinea();
+}
+function chispas(x, y, col, n = 28) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 120 + Math.random() * 260; destellos.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: 0, col }); } }
+
+/* ---------- TELOPS (letreros gigantes en japonés, como en la tele), SUBTÍTULOS de PugBerto e INSTRUCCIONES ---------- */
+const FUENTE_JP = "'Yu Gothic UI','Yu Gothic','Meiryo','Hiragino Sans','Noto Sans JP','MS Gothic',system-ui,sans-serif";
+let telops = [], subtitulo = null, cartel = null;
+// telop("成功！", "¡ÉXITO!", "#22c55e") → letrero gigante que rebota en medio de la pantalla
+/* ---------- las palabras japonesas: PugBerto las grita, suena un ¡DON! y salen en arcoíris con otra fuente ---------- */
+const FUENTE_ARCOIRIS = "'Dela Gothic One'," + FUENTE_JP;
+try { document.fonts.load("80px 'Dela Gothic One'", "あア漢"); } catch (e) {}
+let vozJP = null;
+function buscarVozJP() { try { const v = speechSynthesis.getVoices().filter(x => /^ja/i.test(x.lang)); vozJP = v.find(x => /google|natural|nanami|online/i.test(x.name)) || v[0] || null; } catch (e) {} }
+try { buscarVozJP(); speechSynthesis.addEventListener("voiceschanged", buscarVozJP); } catch (e) {}
+function decirJP(t, enCola = false) {          // el anunciador japonés: fuerte, agudo y emocionado (y baja la música mientras grita)
+  try { if (!t || !window.speechSynthesis) return; if (!vozJP) buscarVozJP(); if (!vozJP) return;
+    if (!enCola) speechSynthesis.cancel();
+    let txt = t.replace(/[「」・…]/g, " ").replace(/[！!？?]+$/, "").trim(); if (!txt) return; txt = txt + "！";
+    const u = new SpeechSynthesisUtterance(txt); u.voice = vozJP; u.lang = vozJP.lang; u.rate = 1.22; u.pitch = 1.75; u.volume = 1;
+    speechSynthesis.speak(u); } catch (e) {}
+}
+function sonidoJP() { tono(70, 0.45, "sine", 0.55, 40); ruido(0.1, 0.4, 900); tono(70, 0.35, "sine", 0.4, 40, 0.13); ruido(0.08, 0.3, 900, 0.13);      // ¡DO-DON! de taiko
+  [1318, 1760, 2349, 3136].forEach((f, i) => tono(f, 0.25, "triangle", 0.1, null, 0.2 + i * 0.05)); }                                         // ✨ kira-kira
+/* ---------- palabras japonesas dentro de lo que dice PugBerto: salen en arcoíris (y las grita) ---------- */
+const RX_JP = /[぀-ヿ㐀-鿿ｦ-ﾟ][぀-ヿ㐀-鿿ｦ-ﾟー〜！？]*|\b(?:sugoi|kiai|banzai|kawaii|nokotta|hakkeyoi|henka|yokozuna|oshidashi|yorikiri|dohyo|gy[oō]ji|tsuppari|sensei|senpai|ganbatte|yatta|arigat[oō]|kampai|d[oō]mo|nani|itadakimasu|omedet[oō]|tachiai|mawashi|chonmage|kawasaki)\b/gi;
+const ROMAJI_KANA = { sugoi: "すっごーい", kiai: "気合いだー", banzai: "ばんざーい", kawaii: "かわいいー", nokotta: "のこった", hakkeyoi: "はっけよい", henka: "変化", yokozuna: "横綱", oshidashi: "押し出し", yorikiri: "寄り切り",
+  dohyo: "土俵", gyoji: "行司", "gyōji": "行司", tsuppari: "突っ張り", sensei: "先生", senpai: "先輩", ganbatte: "がんばって", yatta: "やったー", arigato: "ありがとう", "arigatō": "ありがとう", kampai: "かんぱーい",
+  domo: "どうも", "dōmo": "どうも", nani: "なに", itadakimasu: "いただきます", omedeto: "おめでとう", "omedetō": "おめでとう", tachiai: "立ち合い", mawashi: "まわし", chonmage: "ちょんまげ", kawasaki: "川崎" };
+function partesJP(t) { const partes = []; let ult = 0; for (const m of t.matchAll(RX_JP)) { if (m.index > ult) partes.push([t.slice(ult, m.index), false]); partes.push([m[0], true]); ult = m.index + m[0].length; } if (ult < t.length) partes.push([t.slice(ult), false]); return partes; }
+function textoRico(t, x, y, tam, col = "#fff", alin = "center", peso = 900, borde = 0, colBorde = "#111") {
+  const partes = partesJP(t); if (!partes.some(p => p[1])) return texto(t, x, y, tam, col, alin, peso, borde, colBorde);
+  const fN = `${peso} ${tam}px system-ui, sans-serif`, fJ = `400 ${Math.round(tam * 1.1)}px ${FUENTE_ARCOIRIS}`;
+  const anchos = partes.map(([s, j]) => { c.font = j ? fJ : fN; return c.measureText(s).width; }), total = anchos.reduce((a, b) => a + b, 0);
+  let cx = alin === "center" ? x - total / 2 : alin === "right" ? x - total : x;
+  c.save(); c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+  partes.forEach(([s, j], k) => { c.font = j ? fJ : fN; const w = anchos[k];
+    if (j) { const g = c.createLinearGradient(cx, 0, cx + w, 0); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(i * 60 - ahora * 260) % 360 + 360},100%,62%)`);
+      c.lineWidth = Math.max(5, borde || tam * 0.3); c.strokeStyle = "#111"; c.strokeText(s, cx, y + Math.sin(ahora * 8 + k) * 1.5); c.fillStyle = g; c.fillText(s, cx, y + Math.sin(ahora * 8 + k) * 1.5); }
+    else { if (borde) { c.lineWidth = borde; c.strokeStyle = colBorde; c.strokeText(s, cx, y); } c.fillStyle = col; c.fillText(s, cx, y); }
+    cx += w; });
+  c.restore();
+}
+function gritarPalabrasJP(txt) { const p = partesJP(txt || "").filter(q => q[1]).map(q => ROMAJI_KANA[q[0].toLowerCase()] || q[0]); if (p.length) decirJP(p.join("、"), true); }
+function telop(jp, es, col = "#facc15") { telops = [{ jp, es, col, t: 0, rot: (Math.random() - 0.5) * 0.18 }]; sonidoJP(); decirJP(jp); }
+// comenta("…") → subtítulo de lo que dice PugBerto durante las pruebas
+function comenta(txt) { subtitulo = { txt: Array.isArray(txt) ? txt[Math.floor(Math.random() * txt.length)] : txt, t: 0 }; gritarPalabrasJP(subtitulo.txt); }
+// instrucciones antes de cada prueba (la prueba no arranca hasta que lo cierras)
+function instrucciones(jp, titulo, lineas, color = "#f43f5e") { cartel = { jp, titulo, lineas, color, t: 0 }; SFX.gong(); }
+function dibujarTelops() {
+  telops = telops.filter(k => k.t < 1.6);
+  telops.forEach(k => { const e = k.t < 0.18 ? 0.4 + k.t / 0.18 * 0.9 : k.t < 0.3 ? 1.3 - (k.t - 0.18) / 0.12 * 0.3 : 1, a = k.t > 1.25 ? 1 - (k.t - 1.25) / 0.35 : 1;
+    c.save(); c.globalAlpha = Math.max(0, a); c.translate(640, 330); c.rotate(k.rot); c.scale(e, e);
+    c.font = `400 120px ${FUENTE_ARCOIRIS}`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    c.lineWidth = 26; c.strokeStyle = "#fff"; c.strokeText(k.jp, 0, 0); c.lineWidth = 12; c.strokeStyle = "#111"; c.strokeText(k.jp, 0, 0);
+    const anchoJ = c.measureText(k.jp).width / 2 + 1, g = c.createLinearGradient(-anchoJ, 0, anchoJ, 0); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `hsl(${(i * 45 - ahora * 260) % 360 + 360},100%,${i % 2 ? 62 : 56}%)`); c.fillStyle = g; c.fillText(k.jp, 0, 0);
+    c.font = "900 30px system-ui"; c.lineWidth = 8; c.strokeStyle = "#111"; c.strokeText(k.es, 0, 82); c.fillStyle = "#fff"; c.fillText(k.es, 0, 82);
+    c.restore(); });
+}
+function dibujarSubtitulo() {
+  if (!subtitulo || dlg) return; const a = subtitulo.t > 2.8 ? 1 - (subtitulo.t - 2.8) / 0.4 : 1; if (a <= 0) { subtitulo = null; return; }
+  c.save(); c.globalAlpha = a; const lin = envolver("🎤 PugBerto: " + subtitulo.txt, 1000, 26, 900);
+  lin.forEach((l, i) => { const y = 612 + i * 32 - (lin.length - 1) * 16; textoRico(l, 640, y, 26, "#fde047", "center", 900, 8, "#111"); });
+  c.restore();
+}
+function dibujarCartel() {
+  if (!cartel) return; const e = Math.min(1, cartel.t * 5);
+  c.save(); c.fillStyle = `rgba(10,4,20,${0.55 * e})`; c.fillRect(0, 0, W, H); c.translate(640, 360); c.scale(0.7 + e * 0.3, 0.7 + e * 0.3);
+  caja(-430, -200, 860, 400, 26, "#fff7ed", cartel.color, 10);
+  caja(-430, -200, 860, 92, [26, 26, 0, 0], cartel.color, null);
+  c.font = `900 44px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.lineWidth = 8; c.strokeStyle = "#111"; c.lineJoin = "round";
+  c.strokeText(cartel.jp, 0, -172); c.fillText(cartel.jp, 0, -172);
+  texto(cartel.titulo, 0, -128, 26, "#fff", "center", 900, 6, "#111");
+  texto("📋 CÓMO SE JUEGA", 0, -76, 22, cartel.color, "center", 900);
+  let yy = -40; cartel.lineas.forEach(l => { envolver(l, 760, 22, 700).forEach(ll => { texto(ll, 0, yy, 22, "#1f2937", "center", 700); yy += 28; }); yy += 14; });
+  if (cartel.t > 0.8) texto(Math.sin(ahora * 6) > 0 ? "▶ ESPACIO / clic para empezar" : "▷ ESPACIO / clic para empezar", 0, 170, 22, "#be123c", "center", 900);
+  c.restore();
+}
+
+/* ======================= 1) ¡LA LLANTA VOLADORA! ======================= */
+// Trampolín de esquí visto de lado: rampa → labio → colina de aterrizaje con marcas de metros
+const LL = { metroX: m => 560 + (m - 10) * 15, colinaY: x => 470 + (x - 520) * 0.13 };
+function iniciarLlanta() { instrucciones("タイヤ・ジャンプ", "PRUEBA 1 · ¡LA LLANTA VOLADORA!", ["Vamos a soltar una llanta en un trampolín de esquí.", "Mueve tu banderita con ← → para adivinar cuántos METROS va a saltar.", "Suéltala con ESPACIO. Mientras más cerca le atines, más puntos (2 llantas)."], "#2563eb"); R1 = { tiro: 0, tiros: 2, fase: "apuesta", apuesta: 25, t: 0, real: 0, ang: 0, x: 0, y: 0, msg: "" }; escena = "llanta"; pugAnim("thinking", 8); }
+function lanzarLlanta() {
+  R1.fase = "rueda"; R1.t = 0; R1.real = Math.round(acotar(27 + (Math.random() + Math.random() + Math.random() - 1.5) * 18, 11, 48)); SFX.rodar(); pugAnim("point", 9);
+  telop("発進！", "¡ALLÁ VA!", "#38bdf8"); comenta(["¡Ahí va la llanta! ¡Vuela, vuela!", "¡Rueda, llantita, rueda! ¡Por la economía nacional!", "¡Esta llanta es de mi carro! ¡Ya no tengo carro!"]);
+}
+function posRampa(f) { // curva de la rampa (de arriba a la izquierda al labio)
+  const p0 = [150, 236], p1 = [330, 470], p2 = [500, 420];
+  return [(1 - f) ** 2 * p0[0] + 2 * (1 - f) * f * p1[0] + f * f * p2[0], (1 - f) ** 2 * p0[1] + 2 * (1 - f) * f * p1[1] + f * f * p2[1]];
+}
+function actualizarLlanta(dt) {
+  if (R1.fase === "rueda") { R1.t += dt; const f = Math.min(1, (R1.t / 1.8) ** 1.7); [R1.x, R1.y] = posRampa(f); R1.ang += dt * (4 + f * 14);
+    if (f >= 1) { R1.fase = "vuela"; R1.t = 0; SFX.silbido(); } }
+  else if (R1.fase === "vuela") { R1.t += dt; const dur = 0.6 + R1.real / 40, f = Math.min(1, R1.t / dur), x1 = LL.metroX(R1.real);
+    R1.x = lerp(500, x1, f); R1.y = lerp(420, LL.colinaY(x1), f) - Math.sin(f * Math.PI) * (40 + R1.real * 2.2) * (1 - f * 0.2); R1.ang += dt * 16;
+    if (f >= 1) { R1.fase = "cae"; R1.t = 0; SFX.boing(); sacudida = 6;
+      const dif = Math.abs(R1.real - R1.apuesta), p = dif <= 2 ? 4 : dif <= 5 ? 3 : dif <= 9 ? 1 : 0; sumar(p);
+      R1.msg = p === 4 ? "¡PRONÓSTICO PERFECTO! +4" : p ? `¡Cerca! +${p}` : "¡Ni cerca! +0";
+      if (p >= 3) { SFX.ding(); SFX.aplauso(); pugAnim("celebrate", 11); chispas(x1, R1.y - 20, "#facc15"); } else if (p) { SFX.ding(); pugAnim("wave", 9); } else { SFX.buzz(); pugAnim("fx", 1, 1); }
+      if (p === 4) { telop("完璧！", "¡PRONÓSTICO PERFECTO! +4", "#facc15"); comenta("¡SUGOI! ¡Le atinaste clavado!"); }
+      else if (p) { telop("惜しい！", `¡CASI! +${p}`, "#fb923c"); comenta(["¡Cerquita! Como mi diplomado: casi lo termino.", "¡Nada mal! Las llantas tienen vida propia."]); }
+      else { telop("残念！", "¡QUÉ LÁSTIMA! +0", "#94a3b8"); comenta(["Ni cerca… pero bonito intento.", "¡Uy! Se te fue por mucho."]); } } }
+  else if (R1.fase === "cae") { R1.t += dt; R1.x += dt * 60 * Math.max(0, 1 - R1.t); R1.y = LL.colinaY(R1.x) - Math.abs(Math.sin(R1.t * 9)) * 14 * Math.max(0, 1 - R1.t * 0.8); R1.ang += dt * 6 * Math.max(0, 1 - R1.t);
+    if (R1.t > 2.6) { R1.tiro++; if (R1.tiro >= R1.tiros) finLlanta(); else { R1.fase = "apuesta"; R1.t = 0; R1.msg = ""; pugAnim("thinking", 8); } } }
+}
+function dibujarLlanta() {
+  // cielo, montaña y la rampa de esquí
+  c.save(); c.beginPath(); c.roundRect(110, 226, 1060, 330, 18); c.clip();
+  const g = c.createLinearGradient(0, 226, 0, 556); g.addColorStop(0, "#7dd3fc"); g.addColorStop(1, "#e0f2fe"); c.fillStyle = g; c.fillRect(110, 226, 1060, 330);
+  c.fillStyle = "#94a3b8"; c.beginPath(); c.moveTo(110, 360); c.lineTo(300, 250); c.lineTo(520, 330); c.lineTo(760, 270); c.lineTo(1170, 360); c.lineTo(1170, 556); c.lineTo(110, 556); c.fill();
+  c.fillStyle = "#f8fafc"; c.fillRect(170, 250, 90, 70); c.fillStyle = "#64748b"; for (let i = 0; i < 4; i++) c.fillRect(180 + i * 20, 262, 12, 10);   // la torre de jueces
+  // colina de aterrizaje (pasto verde chillón, como en la tele)
+  c.fillStyle = "#4ade80"; c.beginPath(); c.moveTo(500, 470); for (let x = 500; x <= 1170; x += 10) c.lineTo(x, LL.colinaY(x)); c.lineTo(1170, 556); c.lineTo(500, 556); c.fill();
+  c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 2; for (let x = 520; x < 1170; x += 34) { c.beginPath(); c.moveTo(x, LL.colinaY(x)); c.lineTo(x - 30, 556); c.stroke(); }
+  // rampa
+  c.strokeStyle = "#16a34a"; c.lineWidth = 26; c.lineCap = "round"; c.beginPath(); for (let f = 0; f <= 1.001; f += 0.05) { const [x, y] = posRampa(f); f ? c.lineTo(x, y + 14) : c.moveTo(x, y + 14); } c.stroke();
+  c.strokeStyle = "#e5e7eb"; c.lineWidth = 3; c.beginPath(); for (let f = 0; f <= 1.001; f += 0.05) { const [x, y] = posRampa(f); f ? c.lineTo(x, y - 2) : c.moveTo(x, y - 2); } c.stroke();
+  // marcas de metros
+  for (let m = 15; m <= 45; m += 5) { const x = LL.metroX(m), y = LL.colinaY(x); c.fillStyle = "#dc2626"; c.fillRect(x - 2, y - 26, 4, 26);
+    c.fillStyle = "rgba(15,23,42,.75)"; c.beginPath(); c.roundRect(x - 26, y - 50, 52, 22, 6); c.fill(); texto(m + "m", x, y - 39, 15, "#fff", "center", 900); }
+  // tu apuesta (banderita)
+  { const x = LL.metroX(R1.apuesta), y = LL.colinaY(x); c.strokeStyle = "#111"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 60); c.stroke();
+    c.fillStyle = "#f43f5e"; c.beginPath(); c.moveTo(x, y - 60); c.lineTo(x + 30, y - 52); c.lineTo(x, y - 44); c.fill(); texto("TÚ", x + 13, y - 52, 9, "#fff", "center", 900); }
+  // la llanta
+  if (R1.fase !== "apuesta") { c.save(); c.translate(R1.x, R1.y - 14); c.rotate(R1.ang);
+    c.fillStyle = "#111827"; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.fillStyle = "#6b7280"; c.beginPath(); c.arc(0, 0, 7, 0, TAU); c.fill();
+    c.strokeStyle = "#374151"; c.lineWidth = 2; for (let k = 0; k < 6; k++) { c.beginPath(); c.moveTo(Math.cos(k) * 9, Math.sin(k) * 9); c.lineTo(Math.cos(k) * 15, Math.sin(k) * 15); c.stroke(); } c.restore(); }
+  else { c.save(); c.translate(150, 222); c.fillStyle = "#111827"; c.beginPath(); c.arc(0, 0, 16, 0, TAU); c.fill(); c.fillStyle = "#6b7280"; c.beginPath(); c.arc(0, 0, 7, 0, TAU); c.fill(); c.restore(); }
+  c.restore();
+  // letrero estilo tele japonesa
+  caja(760, 236, 396, 64, 10, "rgba(255,255,255,.92)", "#1d4ed8", 4);
+  texto("スキージャンプ台でタイヤを転がしたら", 958, 256, 16, "#1d4ed8", "center", 900);
+  texto(`¿Cuántos metros salta? (llanta ${R1.tiro + 1}/${R1.tiros})`, 958, 282, 16, "#1e3a8a", "center", 800);
+  caja(122, 238, 56, 56, 10, "#fff", "#111", 3); texto("⛷️", 150, 266, 32, "#111", "center", 400);
+  if (R1.fase === "apuesta") { caja(380, 500, 520, 50, 14, "rgba(26,11,46,.92)", "#facc15", 4); texto(`◀  Tu pronóstico: ${R1.apuesta} m  ▶   ·  Espacio para soltarla`, 640, 526, 20, "#fff", "center", 800);
+    BOTONES.push([380, 500, 520, 50, () => alPresionar(" ")]); }
+  if (R1.fase === "cae") { const x = LL.metroX(R1.real); caja(x - 70, 420, 140, 60, 8, "#b91c1c", "#fff", 4); texto(`${R1.real}m`, x, 451, 40, "#fff", "center", 900, 6, "#7f1d1d");
+  }
+}
+function finLlanta() {
+  hablar([
+    ["talk", `¡Qué buen arranque! Llevas ${puntos} puntos.`],
+    ["announce", "PRUEBA 2: ¡EL MURO DEL FLUJO DE EFECTIVO! Se apagan las luces… y un muro sale de las sombras con un hueco en forma de persona.", "gong"],
+    ["point", "Haz la MISMA pose con A, D y S, y no pierdas el equilibrio con ← →. Si no cabes… ¡a la alberca!"],
+  ], () => irAMinijuego("muro"));
+}
+
+/* ======================= 2) EL MURO (versión vieja, ya no se usa: ahora está en muro-flujo-efectivo.html) ======================= */
+const POSES = { up: "Brazos arriba", left: "Inclinado ←", right: "Inclinado →", down: "Agachado" };
+function iniciarMuro() { instrucciones("脳カベ", "PRUEBA 2 · ¡EL MURO DEL FLUJO DE EFECTIVO!", ["Viene un muro con un hueco en forma de persona.", "Con las FLECHAS haz la MISMA FORMA del hueco: ↑ brazos arriba · ← → inclinado · ↓ agachado.", "Si no cabes… el muro te tira a la alberca."], "#db2777"); R2 = { muros: barajar(["up", "left", "right", "down", "up", "down"]).slice(0, 4), i: 0, pose: "none", t: 0, dur: 3.3, res: null, tr: 0 }; escena = "muro"; pugAnim("point", 8); }
+function actualizarMuro(dt) {
+  if (!R2.res) { R2.t += dt;
+    if (R2.t >= R2.dur) { const ok = R2.pose === R2.muros[R2.i]; R2.res = ok ? "ok" : "mal"; R2.tr = 0;
+      if (ok) { sumar(2); SFX.ding(); SFX.aplauso(); pugAnim("celebrate", 11); chispas(640, 420, "#38bdf8"); telop("成功！", "¡CUPISTE! +2", "#22c55e"); comenta(["¡Perfecto! ¡Cupiste justito!", "¡Eso es flexibilidad organizacional!", "¡Cupiste! Como yo en este saco. Apenitas."]); }
+      else { SFX.golpe(); SFX.ay(); sacudida = 16; pugAnim("react", 10); telop("ドボン！", "¡AL AGUA!", "#38bdf8"); comenta(["¡NOOO! ¡Esa no era la forma!", "¡Al agua! ¡Splash!", "¡Al agua! ¡Ni modo, a nadar!"]);
+        setTimeout(() => { SFX.chapuzon(); telop("びしょ濡れ！", "¡EMPAPADO!", "#38bdf8"); }, 650); } } }
+  else if ((R2.tr += dt) > (R2.res === "mal" ? 2.4 : 1.4)) { R2.i++; R2.res = null; R2.t = 0; R2.pose = "none"; R2.dur = Math.max(1.7, R2.dur - 0.45); pugAnim("point", 8); if (R2.i >= R2.muros.length) finMuro(); }
+  if (R2.res === "mal" && R2.tr > 0.7 && Math.random() < dt * 30) vapor.push({ x: 1080 + Math.random() * 140, y: 520, t: 0 });
+}
+function dibujarSilueta(p) {
+  c.save(); c.fillStyle = "#000"; const inc = p === "left" ? -0.35 : p === "right" ? 0.35 : 0, ag = p === "down" ? 22 : 0; c.rotate(inc);
+  c.beginPath(); c.roundRect(-26, -86 + ag, 52, 90 - ag, 12); c.fill(); c.beginPath(); c.arc(0, -96 + ag, 27, 0, TAU); c.fill();
+  c.lineWidth = 22; c.lineCap = "round"; c.strokeStyle = "#000"; c.beginPath();
+  if (p === "up") { c.moveTo(-14, -72); c.lineTo(-26, -126); c.moveTo(14, -72); c.lineTo(26, -126); } else { c.moveTo(-18, -72 + ag); c.lineTo(-30, -40 + ag); c.moveTo(18, -72 + ag); c.lineTo(30, -40 + ag); }
+  c.stroke(); c.restore();
+}
+function dibujarAlberca() {
+  c.fillStyle = "#facc15"; c.fillRect(1030, 470, 230, 82); c.fillStyle = "#7dd3fc"; c.fillRect(1042, 480, 206, 66);
+    for (let i = 0; i < 6; i++) { const x = 1060 + i * 34, y = 492 + Math.sin(ahora * 6 + i) * 4; c.fillStyle = "rgba(255,255,255,.55)"; c.beginPath(); c.arc(x, y, 5 + Math.sin(ahora * 9 + i) * 2, 0, TAU); c.fill(); }
+  caja(1050, 404, 200, 40, 6, "#dc2626", "#fff", 3); texto("プール ALBERCA", 1150, 424, 15, "#fff", "center", 900);
+  c.fillStyle = "#dc2626"; c.beginPath(); c.moveTo(1140, 446); c.lineTo(1160, 446); c.lineTo(1150, 466); c.fill();
+  if (ahora % 1 < 0.6) for (let k = 0; k < 3; k++) vapor.push({ x: 1060 + Math.random() * 180, y: 480, t: 0 });
+}
+function dibujarMuro() {
+  const p = R2.muros[R2.i]; if (!p) return;
+  dibujarAlberca();
+  const f = Math.min(1, R2.t / R2.dur), esc = 0.12 + f * f * 1.05, cx = 640, cy = 470;
+  // el concursante (se cae a la alberca si no cupo)
+  if (R2.res === "mal") { const k = Math.min(1, R2.tr / 0.65), x = lerp(cx, 1160, k), y = 530 - Math.sin(k * Math.PI) * 190;
+    if (k < 1) { c.save(); c.translate(x, y); c.rotate(k * 7); dibujarConcursante(0, 0, 1.0, "up"); c.restore(); }
+    else { const b = Math.sin(ahora * 10) * 3; c.save(); c.beginPath(); c.rect(1042, 400, 206, 100); c.clip(); dibujarConcursante(1150, 600 + b, 1.0, "up"); c.restore();
+      texto("¡AY AY AY!", 1150, 380 + b, 30, "#fef08a", "center", 900, 6); } }
+  else dibujarConcursante(cx, cy + 60, 1.15, R2.pose);
+  // muro que se acerca (con el hueco recortado)
+  if (!(R2.res === "ok" && R2.tr > 0.3)) {
+    const ee = Math.min(1.3, R2.res ? esc + R2.tr * 0.5 : esc);
+    const cvM = muroCanvas(p); c.save(); c.globalAlpha = R2.res === "ok" ? Math.max(0, 1 - R2.tr * 3) : R2.res === "mal" ? Math.max(0, 1 - Math.max(0, R2.tr - 0.4) * 2) : 1;
+    c.drawImage(cvM, cx - 260 * ee, cy - 330 * ee + 40 * ee, 520 * ee, 380 * ee); c.restore();
+  }
+  caja(130, 236, 400, 150, 16, "rgba(26,11,46,.92)", "#38bdf8", 5);
+  texto(`MURO ${R2.i + 1}/${R2.muros.length}`, 330, 266, 26, "#7dd3fc", "center", 900);
+  texto("Flechas: cambia de pose", 330, 302, 20, "#fff", "center", 700);
+  texto(`Tu pose: ${POSES[R2.pose] || "—"}`, 330, 340, 22, "#facc15", "center", 800);
+  barraTiempo(140, 400, 380, f, "#38bdf8");
+}
+const murosCache = {};
+function muroCanvas(p) {
+  if (murosCache[p]) return murosCache[p];
+  const m = document.createElement("canvas"); m.width = 520; m.height = 380; const g = m.getContext("2d");
+  g.fillStyle = "#f472b6"; g.fillRect(0, 0, 520, 380); g.fillStyle = "#ec4899"; g.fillRect(0, 340, 520, 40); g.strokeStyle = "#9d174d"; g.lineWidth = 12; g.strokeRect(0, 0, 520, 380);
+  g.font = "900 34px system-ui"; g.textAlign = "center"; g.fillStyle = "#fff"; g.fillText("💲 FLUJO DE EFECTIVO 💲", 260, 44);
+  g.globalCompositeOperation = "destination-out"; g.translate(260, 330); g.scale(1.25, 1.25);
+  dibujarSiluetaEn(g, p); return (murosCache[p] = m);
+}
+function dibujarSiluetaEn(g, p) {
+  g.save(); g.fillStyle = "#000"; const inc = p === "left" ? -0.35 : p === "right" ? 0.35 : 0, ag = p === "down" ? 22 : 0; g.rotate(inc);
+  g.beginPath(); g.roundRect(-26, -86 + ag, 52, 90 - ag, 12); g.fill(); g.beginPath(); g.arc(0, -96 + ag, 27, 0, TAU); g.fill();
+  g.lineWidth = 22; g.lineCap = "round"; g.strokeStyle = "#000"; g.beginPath();
+  if (p === "up") { g.moveTo(-14, -72); g.lineTo(-26, -126); g.moveTo(14, -72); g.lineTo(26, -126); } else { g.moveTo(-18, -72 + ag); g.lineTo(-30, -40 + ag); g.moveTo(18, -72 + ag); g.lineTo(30, -40 + ag); }
+  g.stroke(); g.restore();
+}
+function finMuro() {
+  hablar([
+    ["talk", `¡Sobreviviste al muro! Más o menos. Sigues todo mojado. Llevas ${puntos} puntos.`],
+    ["announce", "PRUEBA 3: ¡CURLING HUMANO! Te ponemos un traje blanco, te acostamos y te aventamos por el hielo hacia la diana.", "gong"],
+    ["point", "Es Administración contra Diseño, dos entradas. Tú tiras al último: el martillo. Si ganan, te llevas todos los puntos."],
+    ["thinking", "Buena dirección, buena fuerza… y que alguien te barra el camino. ¡A la pista de hielo!"],
+  ], () => irAMinijuego("curling"));
+}
+
+/* ======================= 3) ¡CURLING HUMANO! ======================= */
+const CU = { x0: 200, cy: 390, diana: 1010, r: [34, 68, 102] };
+function iniciarCurling() { instrucciones("人間カーリング", "PRUEBA 3 · ¡CURLING HUMANO!", ["Te ponen un traje blanco y te avientan acostado por el hielo.", "ESPACIO una vez para fijar la DIRECCIÓN, otra vez para la FUERZA.", "Mientras te deslizas, machaca ESPACIO para que PugBerto barra y llegues más lejos. Al centro = +3."], "#0ea5e9"); R3 = { tiro: 0, tiros: 3, fase: "dir", osc: 0, ang: 0, fuerza: 0, x: CU.x0, y: CU.cy, vx: 0, vy: 0, barre: 0, quietos: [], msg: "", t: 0 }; escena = "curling"; pugAnim("idle", 8); }
+function curlingEspacio() {
+  if (R3.fase === "dir") { R3.ang = Math.sin(R3.osc) * 0.13; R3.fase = "fuerza"; R3.osc = 0; SFX.tic(); }
+  else if (R3.fase === "fuerza") { R3.fuerza = (1 - Math.cos(R3.osc)) / 2; const v = 300 + R3.fuerza * 720; R3.vx = Math.cos(R3.ang) * v; R3.vy = Math.sin(R3.ang) * v; R3.fase = "desliza"; SFX.silbido(); pugAnim("run", 14); }
+  else if (R3.fase === "desliza") { R3.barre = 0.35; SFX.tic(); if (!R3.barrio) { R3.barrio = true; comenta(["¡BARRO! ¡BARRO! ¡Soy un pug con escoba!", "¡Hielo limpio, futuro brillante!", "¡Barrer también es liderazgo, chavo!"]); } }
+}
+function actualizarCurling(dt) {
+  if (R3.fase === "dir" || R3.fase === "fuerza") R3.osc += dt * (R3.fase === "dir" ? 2.4 : 3.2);
+  if (R3.fase === "desliza") {
+    R3.barre = Math.max(0, R3.barre - dt); const fr = R3.barre > 0 ? 150 : 290, v = Math.hypot(R3.vx, R3.vy);
+    if (v > 0) { const nv = Math.max(0, v - fr * dt); R3.vx *= nv / v; R3.vy *= nv / v; }
+    R3.x += R3.vx * dt; R3.y += R3.vy * dt;
+    if (Math.abs(R3.y - CU.cy) > 92 || R3.x > 1150) { R3.fase = "fin"; R3.t = 0; R3.msg = "¡SE SALIÓ DEL HIELO! +0"; SFX.golpe(); SFX.ay(); pugAnim("fx", 1, 0); telop("アウト！", "¡FUERA!", "#ef4444"); comenta("¡Se salió del hielo! Adiós, amigo."); }
+    else if (Math.hypot(R3.vx, R3.vy) < 4) { R3.fase = "fin"; R3.t = 0; const d = Math.hypot(R3.x - CU.diana, R3.y - CU.cy), p = d <= CU.r[0] ? 3 : d <= CU.r[1] ? 2 : d <= CU.r[2] ? 1 : 0; sumar(p);
+      R3.msg = p === 3 ? "¡AL CENTRO! +3" : p ? `¡En la diana! +${p}` : "Te quedaste corto… +0";
+      if (p) { SFX.ding(); if (p === 3) SFX.aplauso(); pugAnim("celebrate", 11); chispas(R3.x, R3.y, "#f43f5e"); } else { SFX.buzz(); pugAnim("sad", 8); }
+      if (p === 3) { telop("命中！", "¡AL CENTRO! +3", "#f43f5e"); comenta("¡AL CENTRO! ¡Eso es enfoque estratégico!"); } else if (p) { telop("セーフ！", `¡DENTRO! +${p}`, "#22c55e"); comenta("¡Quedaste en la diana! Medio chueco, pero cuenta."); }
+      else { telop("残念！", "¡TE QUEDASTE CORTO!", "#94a3b8"); comenta("Te faltó fuerza. Y barrer. Y fe."); } }
+  }
+  if (R3.fase === "fin" && (R3.t += dt) > 2.2) {
+    if (R3.fase === "fin" && !(Math.abs(R3.y - CU.cy) > 92 || R3.x > 1150)) R3.quietos.push([R3.x, R3.y]);
+    R3.tiro++; if (R3.tiro >= R3.tiros) { finCurling(); return; }
+    Object.assign(R3, { fase: "dir", osc: 0, x: CU.x0, y: CU.cy, vx: 0, vy: 0, msg: "", barrio: false }); pugAnim("idle", 8);
+  }
+}
+function concursanteAcostado(x, y, rot, mio = true) {
+  c.save(); c.translate(x, y); c.rotate(rot);
+  c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.ellipse(4, 6, 46, 16, 0, 0, TAU); c.fill();
+  c.fillStyle = "#f8fafc"; c.beginPath(); c.roundRect(-40, -13, 70, 26, 13); c.fill(); c.strokeStyle = "#cbd5e1"; c.lineWidth = 2; c.stroke();
+  c.lineWidth = 9; c.lineCap = "round"; c.strokeStyle = "#f1f5f9"; c.beginPath(); c.moveTo(-36, -8); c.lineTo(-58, -14); c.moveTo(-36, 8); c.lineTo(-58, 14); c.moveTo(28, -8); c.lineTo(48, -18); c.moveTo(28, 8); c.lineTo(48, 18); c.stroke();
+  c.fillStyle = "#f8fafc"; c.beginPath(); c.arc(40, 0, 15, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = PIEL; c.beginPath(); c.arc(42, 0, 9, 0, TAU); c.fill();                       // cara (lo único que se ve)
+  c.fillStyle = "#111"; c.fillRect(44, -4, 3, 3); c.fillRect(44, 2, 3, 3);
+  c.fillStyle = mio ? "#dc2626" : "#2563eb"; c.beginPath(); c.arc(-4, 0, 9, 0, TAU); c.fill();   // el círculo rojo del traje
+  c.restore();
+}
+function dibujarCurling() {
+  // pista de hielo vista desde arriba (como en la tele)
+  c.save(); c.fillStyle = "#0f172a"; c.fillRect(110, 270, 1060, 240);
+  const g = c.createLinearGradient(0, 296, 0, 484); g.addColorStop(0, "#f8fafc"); g.addColorStop(0.5, "#e2e8f0"); g.addColorStop(1, "#f8fafc"); c.fillStyle = g; c.fillRect(130, CU.cy - 94, 1030, 188);
+  c.strokeStyle = "rgba(148,163,184,.5)"; c.lineWidth = 1; for (let x = 150; x < 1160; x += 40) { c.beginPath(); c.moveTo(x, CU.cy - 94); c.lineTo(x + 20, CU.cy + 94); c.stroke(); }
+  [[CU.r[2], "#1e3a8a"], [CU.r[1], "#f8fafc"], [CU.r[0], "#fecdd3"]].forEach(([r, col]) => { c.fillStyle = col; c.beginPath(); c.arc(CU.diana, CU.cy, r, 0, TAU); c.fill(); });
+  c.fillStyle = "#dc2626"; c.beginPath(); c.arc(CU.diana, CU.cy, 12, 0, TAU); c.fill();
+  c.strokeStyle = "#ef4444"; c.lineWidth = 3; c.beginPath(); c.moveTo(260, CU.cy - 94); c.lineTo(260, CU.cy + 94); c.stroke();
+  R3.quietos.forEach(([x, y]) => concursanteAcostado(x, y, 0, true));
+  // flecha de dirección y medidor de fuerza
+  if (R3.fase === "dir" || R3.fase === "fuerza") {
+    const a = R3.fase === "dir" ? Math.sin(R3.osc) * 0.13 : R3.ang; c.strokeStyle = "#f43f5e"; c.lineWidth = 6; c.setLineDash([14, 10]);
+    c.beginPath(); c.moveTo(R3.x + 60, R3.y); c.lineTo(R3.x + 60 + Math.cos(a) * 760, R3.y + Math.sin(a) * 760); c.stroke(); c.setLineDash([]);
+    if (R3.fase === "fuerza") { const fz = (1 - Math.cos(R3.osc)) / 2; caja(140, 520, 300, 24, 10, "#1e1b4b", "#1a0b2e", 3); caja(143, 523, 294 * fz, 18, 8, fz > 0.8 ? "#ef4444" : fz > 0.45 ? "#f59e0b" : "#22c55e", null); texto("FUERZA", 290, 506, 16, "#fff", "center", 900, 4); }
+  }
+  if (R3.fase === "desliza" && R3.barre > 0) { for (let k = 0; k < 3; k++) { c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.arc(R3.x + 70 + Math.random() * 30, R3.y - 30 + Math.random() * 60, 4, 0, TAU); c.fill(); }
+    texto("¡BARRE! ¡BARRE!", R3.x + 80, R3.y - 60, 22, "#be123c", "center", 900, 5, "#fff"); }
+  concursanteAcostado(R3.x, R3.y, Math.atan2(R3.vy, R3.vx || 1) * (R3.fase === "desliza" ? 1 : 0), true);
+  c.restore();
+  // nombre estilo tele
+  caja(130, 230, 380, 40, 20, "#fbcfe8", "#be185d", 4); texto(`CURLING HUMANO · tiro ${Math.min(R3.tiro + 1, R3.tiros)}/${R3.tiros}`, 320, 250, 18, "#831843", "center", 900);
+  const ayuda = { dir: "ESPACIO: fija la dirección", fuerza: "ESPACIO: fija la fuerza", desliza: "¡Machaca ESPACIO para barrer!", fin: "" }[R3.fase];
+  if (ayuda) texto(ayuda, 840, 250, 20, "#fef08a", "center", 900, 6);
+  BOTONES.push([110, 270, 1060, 240, () => alPresionar(" ")]);
+}
+function finCurling() {
+  hablar([
+    ["talk", `¡Curling humano completado! Ese traje ya no se lava. Llevas ${puntos} puntos.`],
+    ["announce", "PRUEBA 4: ¡LAS ESCALERAS CON LUBRICANTE! Les echamos un garrafón entero. Sube SOLO cuando el semáforo te deje.", "gong"],
+    ["point", "Compites contra cuatro de Diseño. Si uno se cae y estás abajo de él… te lleva con todo. ¡Agárrate bien!"],
+  ], () => irAMinijuego("escaleras"));
+}
+
+/* ======================= 4) ¡LAS ESCALERAS CON LUBRICANTE! ======================= */
+const ES = { n: 12, x0: 250, y0: 545, dx: 62, dy: 24, dur: 20 };
+function iniciarEscaleras() {
+  instrucciones("ヌルヌル階段", "PRUEBA 4 · ¡ESCALERAS CON LUBRICANTE!", ["Las escaleras están llenas de lubricante. Tienes 20 segundos para llegar arriba.", "Sube presionando ← y → ALTERNADAS (← → ← → …).", "Si repites la misma tecla te resbalas. Si te quedas quieto, también te vas para abajo."], "#ca8a04");
+  R4 = { t: 0, p: 0, ult: null, resb: 0, fin: null, tr: 0,
+    rivales: [["#dc2626", 0], ["#16a34a", 0], ["#eab308", 0]].map(([col], i) => ({ col, p: 0, v: 0.55 + i * 0.1 + Math.random() * 0.2, resb: 0 })) };
+  escena = "escaleras"; pugAnim("point", 8);
+}
+function escalonPos(p, carril = 0) { const x = ES.x0 + p * ES.dx + carril * 26, y = ES.y0 - p * ES.dy - carril * 6; return [x, y]; }
+function escalerasTecla(k) {
+  if (R4.fin) return;
+  if (k !== "ArrowLeft" && k !== "ArrowRight") return;
+  if (R4.ult === k) { R4.p = Math.max(0, R4.p - 1.4); R4.resb = 0.5; SFX.resbalon(); R4.ult = null;
+    if (!telops.length || telops[0].t > 0.8) { telop("ツルッ！", "¡SE RESBALÓ!", "#38bdf8"); comenta(["¡Alterna, chavo! ¡ALTERNA!", "¡Ese lubricante es industrial!", "¡Resbalón! Como mi carrera en Japón."]); } return; }
+  R4.ult = k; R4.p = Math.min(ES.n, R4.p + 0.28); SFX.tic();
+}
+function actualizarEscaleras(dt) {
+  if (!R4.fin) {
+    R4.t += dt; R4.resb = Math.max(0, R4.resb - dt);
+    R4.p = Math.max(0, R4.p - dt * (0.45 + R4.p * 0.03));                // el lubricante te jala para abajo
+    R4.rivales.forEach(r => { r.resb = Math.max(0, r.resb - dt); if (r.resb <= 0) { r.p += dt * r.v * 1.4 * (0.7 + Math.random() * 0.6); if (Math.random() < dt * 0.6) { r.resb = 0.8; r.p = Math.max(0, r.p - 2); if (Math.random() < 0.5 && (!subtitulo || subtitulo.t > 2)) comenta(["¡Uno de Diseño se resbaló! Jaja.", "¡Uno de rojo se fue hasta abajo! ¡Qué bonito!", "¡El amarillo está llorando! ¡Siguiente!"]); } }
+      r.p = Math.max(0, Math.min(ES.n, r.p - dt * 0.2)); });
+    if (R4.p >= ES.n) { R4.fin = "arriba"; sumar(6); telop("登頂！", "¡LLEGASTE A LA CIMA! +6", "#facc15"); comenta("¡LLEGASTE A LA CIMA! ¡Qué crack!"); SFX.ding(); SFX.aplauso(); pugAnim("win", 11); chispas(escalonPos(ES.n)[0], escalonPos(ES.n)[1] - 60, "#facc15", 40); }
+    else if (R4.t >= ES.dur) { R4.fin = "tiempo"; const p = Math.floor(R4.p / ES.n * 5); sumar(p); R4.parcial = p; telop("時間切れ！", `¡SE ACABÓ EL TIEMPO! +${p}`, "#fb923c"); comenta("Se acabó el tiempo. Casi, casi."); SFX.buzz(); pugAnim(p >= 3 ? "wave" : "sad", 9); }
+  } else if ((R4.tr += dt) > 2.4) finEscaleras();
+}
+function dibujarEscaleras() {
+  c.save(); c.beginPath(); c.roundRect(110, 226, 1060, 330, 18); c.clip();
+  c.fillStyle = "#fb7185"; c.fillRect(110, 226, 1060, 330);
+  for (let k = 0; k < 10; k++) { c.fillStyle = k % 2 ? "#e11d48" : "#be123c"; c.fillRect(110 + k * 106, 226, 53, 330); }            // telón rojo de fondo
+  // escalones blancos y resbalosos
+  for (let i = ES.n; i >= 0; i--) { const [x, y] = escalonPos(i, 0); c.fillStyle = "#f8fafc"; c.fillRect(x - 40, y, ES.dx + 4 + 120, ES.dy + 8); c.fillStyle = "#cbd5e1"; c.fillRect(x - 40, y + ES.dy, ES.dx + 4 + 120, 8); }
+  for (let i = 0; i <= ES.n; i++) { const [x, y] = escalonPos(i, 0), f = (ahora * 0.5 + i * 0.37) % 1;                 // lubricante escurriendo
+    c.fillStyle = "rgba(186,230,253,.55)"; c.beginPath(); c.roundRect(x - 30 + (i * 37) % 120, y + 2, 10, 10 + f * 22, 5); c.fill();
+    c.fillStyle = "rgba(255,255,255,.75)"; c.fillRect(x - 36, y + 3, ES.dx + 110, 3); c.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * Math.sin(ahora * 5 + i)})`; c.fillRect(x + 20 + (i * 23) % 60, y + 6, 14, 3); }
+  { const [x, y] = escalonPos(ES.n, 2.5); caja(x + 70, y - 20, 56, 70, 10, "#bae6fd", "#0369a1", 3); texto("🧴", x + 98, y + 8, 30, "#fff", "center", 400); texto("LUBRI", x + 98, y + 40, 11, "#0369a1", "center", 900); }
+  { const [x, y] = escalonPos(ES.n, 1); caja(x - 20, y - 76, 120, 46, 8, "#facc15", "#1a0b2e", 4); texto("🏆 META", x + 40, y - 53, 20, "#1a0b2e", "center", 900); }
+  // rivales y tú
+  R4.rivales.forEach((r, i) => { const [x, y] = escalonPos(r.p, i === 1 ? 2 : i === 2 ? 3 : 0.4); trepador(x, y, r.col, r.resb > 0, i); });
+  const [x, y] = escalonPos(R4.p, 1.2); trepador(x, y, ROPA, R4.resb > 0, 9, true);
+  c.restore();
+  caja(130, 236, 330, 70, 14, "rgba(26,11,46,.9)", "#fde047", 4);
+  texto("¡Alterna ← → !", 295, 258, 22, "#fde047", "center", 900); texto(`Escalón ${Math.floor(R4.p)}/${ES.n} · ${Math.max(0, Math.ceil(ES.dur - R4.t))} s`, 295, 286, 18, "#fff", "center", 800);
+}
+function trepador(x, y, col, resb, sem, yo = false) {
+  c.save(); c.translate(x, y); const t = ahora * 8 + sem;
+  if (resb) c.rotate(-0.9 + Math.sin(ahora * 30) * 0.1); else c.rotate(-0.35);
+  c.fillStyle = "rgba(0,0,0,.2)"; c.beginPath(); c.ellipse(0, 4, 24, 6, 0, 0, TAU); c.fill();
+  c.strokeStyle = col; c.lineWidth = 9; c.lineCap = "round"; c.beginPath();
+  c.moveTo(-6, -22); c.lineTo(-18 + Math.sin(t) * 6, 0); c.moveTo(6, -22); c.lineTo(14 - Math.sin(t) * 6, 0);             // piernas a gatas
+  c.moveTo(-2, -38); c.lineTo(22 + Math.cos(t) * 5, -16); c.moveTo(4, -38); c.lineTo(28 - Math.cos(t) * 5, -20); c.stroke();  // brazos
+  c.fillStyle = col; c.beginPath(); c.roundRect(-10, -46, 22, 28, 9); c.fill();
+  c.beginPath(); c.arc(8, -54, 11, 0, TAU); c.fill();                                                       // casco del traje
+  c.fillStyle = yo ? PIEL : "rgba(255,255,255,.85)"; c.beginPath(); c.arc(12, -53, 6, 0, TAU); c.fill();
+  c.restore();
+  if (yo) texto("TÚ", x + 4, y - 86, 16, "#fff", "center", 900, 5);
+  if (resb) texto("💦", x - 20, y - 50, 22, "#fff", "center", 400);
+}
+function finEscaleras() {
+  hablar([
+    ["talk", `¡Las escaleras con lubricante! Nadie sale limpio de ahí. Llevas ${puntos} puntos.`],
+    ["announce", "PRUEBA 5: ¡LOS VASOS DE PUGBERTO! Cada quien tiene una bolita con su cara. Yo la tapo con un vaso… y los revuelvo con mis patitas.", "gong"],
+    ["point", "Tú solo síguele la pista a TU bolita, la azul. Son 5 rondas y la última vale doble. ¡No parpadees!"],
+  ], () => irAMinijuego("vasos"));
+}
+function finVasos() {
+  hablar([
+    ["talk", `¡Mis patitas quedaron cansadas! Llevas ${puntos} puntos.`],
+    ["announce", "PRUEBA 6: ¡SUMO DE DISEÑO! Tres luchadores de Diseño te esperan en el dohyo. La última es… Mayrrano.", "gong"],
+    ["point", "La regla es fácil: el que salga del círculo, pierde. Yo seré el réferi. ¡Hakkeyoi!"],
+  ], () => irAMinijuego("sumo"));
+}
+function finSumo() {
+  hablar([
+    ["talk", `¡Qué combates! Todavía tiembla el piso. Llevas ${puntos} puntos.`],
+    ["announce", "¡Y AHORA… LA RULETA DEL DESPIDO! Gírala y decide tu castigo para la ronda final.", ["gong", "redoble"]],
+  ], iniciarRuleta);
+}
+
+/* ======================= 6) LA RULETA DEL DESPIDO + RONDA RELÁMPAGO ======================= */
+const CASTIGOS = [
+  { id: "reves", txt: "CONTROLES AL REVÉS", corto: "AL REVÉS", col: "#ef4444" }, { id: "nada", txt: "¡SIN CASTIGO!", corto: "SIN CASTIGO", col: "#22c55e" },
+  { id: "cabeza", txt: "PANTALLA DE CABEZA", corto: "DE CABEZA", col: "#3b82f6" }, { id: "narra", txt: "PUGBERTO NARRA ENCIMA", corto: "NARRACIÓN", col: "#f59e0b" },
+  { id: "reves", txt: "CONTROLES AL REVÉS", corto: "AL REVÉS", col: "#a855f7" }, { id: "cabeza", txt: "PANTALLA DE CABEZA", corto: "DE CABEZA", col: "#ec4899" },
+  { id: "narra", txt: "PUGBERTO NARRA ENCIMA", corto: "NARRACIÓN", col: "#14b8a6" }, { id: "nada", txt: "¡SIN CASTIGO!", corto: "SIN CASTIGO", col: "#84cc16" },
+];
+function iniciarRuleta() { instrucciones("運命のルーレット", "LA RULETA DEL DESPIDO", ["Gira la ruleta con ESPACIO.", "Lo que salga es tu castigo para la ronda final: controles al revés, pantalla de cabeza, PugBerto narrando… o nada."], "#7c3aed"); R6 = { ang: Math.random() * TAU, vel: 0, girando: false, listo: false }; escena = "ruleta"; pugAnim("announce", 10); }
+function actualizarRuleta(dt) {
+  if (!R6.girando) return;
+  const antes = Math.floor(R6.ang / (TAU / 8)); R6.ang += R6.vel * dt; R6.vel *= Math.pow(0.55, dt);
+  if (Math.floor(R6.ang / (TAU / 8)) !== antes) SFX.tic();
+  if (R6.vel < 0.25) { R6.girando = false; R6.listo = true;
+    const a = ((-Math.PI / 2 - R6.ang) % TAU + TAU) % TAU; R6.idx = Math.floor(a / (TAU / 8)) % 8; castigo = CASTIGOS[R6.idx].id; SFX.gong(); telop("運命！", CASTIGOS[R6.idx].txt, CASTIGOS[R6.idx].col); setTimeout(finRuleta, 1000); }
+}
+function dibujarRuleta() {
+  const cx = 840, cy = 418, R = 145, seg = TAU / 8;
+  c.save(); c.translate(cx, cy); c.rotate(R6.ang);
+  for (let i = 0; i < 8; i++) { const C = CASTIGOS[i]; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, i * seg, (i + 1) * seg); c.closePath(); c.fillStyle = C.col; c.fill(); c.strokeStyle = "#1a0b2e"; c.lineWidth = 4; c.stroke();
+    c.save(); c.rotate(i * seg + seg / 2); c.font = "900 13px system-ui"; c.textAlign = "right"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.strokeStyle = "#1a0b2e"; c.lineWidth = 3;
+    c.font = "900 16px system-ui"; c.strokeText(C.corto, R - 12, 0); c.fillText(C.corto, R - 12, 0); c.restore(); }
+  c.beginPath(); c.arc(0, 0, 24, 0, TAU); c.fillStyle = "#fbbf24"; c.fill(); c.stroke(); c.restore();
+  c.fillStyle = "#fff"; c.strokeStyle = "#1a0b2e"; c.lineWidth = 4; c.beginPath(); c.moveTo(cx, cy - R + 18); c.lineTo(cx - 18, cy - R - 22); c.lineTo(cx + 18, cy - R - 22); c.closePath(); c.fill(); c.stroke();
+  texto("🎡 LA RULETA DEL DESPIDO", cx, 240, 26, "#fde68a", "center", 900, 6);
+  if (!R6.girando && !R6.listo) { texto("Espacio / clic para girar", cx, cy + R + 34, 22, "#fff", "center", 800, 5); BOTONES.push([cx - R, cy - R, R * 2, R * 2, () => alPresionar(" ")]); }
+  if (R6.listo) texto(CASTIGOS[R6.idx].txt, cx, cy + R + 34, 30, CASTIGOS[R6.idx].col, "center", 900, 6);
+}
+function finRuleta() {
+  const C = CASTIGOS[R6.idx];
+  const extra = { reves: "Ahora las respuestas están cruzadas. ← es FALSO y → es VERDADERO. ¿O era al revés? Exacto.", cabeza: "El set se pone de cabeza. Como mi vida desde Japón.",
+    narra: "Voy a narrar encima de todo. No me voy a callar. No puedo. Es mi naturaleza.", nada: "¡Te salvaste! La ruleta te quiere. Yo también." }[castigo];
+  hablar([
+    ["point", `¡La ruleta dice… ${C.txt}!`, castigo === "nada" ? "aplauso" : "buzz"], ["talk", extra],
+    ["announce", "RONDA FINAL: ¡RELÁMPAGO! Verdadero o falso. Seis segundos por pregunta. Si fallas… PASTELAZO.", "gong"],
+  ], iniciarRelampago);
+}
+const VF = [
+  ["Un pug puede dar clases de Administración.", true], ["El dinero crece en los árboles del patio.", false],
+  ["Los gastos fijos cambian cada vez que vendes algo.", false], ["Una marca es solo el logo.", false],
+  ["PugBerto tiene un plan de negocios de 140 páginas para su show.", true], ["Contabilidad y finanzas son exactamente lo mismo.", false],
+  ["Invertir en algo que no entiendes es buena idea.", false], ["Ventas menos costos es (más o menos) la utilidad.", true],
+  ["Un organigrama sirve para ver quién reporta a quién.", true], ["La comida del Loxo es 100 % segura.", false],
+  ["FODA significa Fortalezas, Oportunidades, Debilidades y Amenazas.", true], ["CEO significa «Comedor Escolar Oficial».", false],
+];
+const NARRACION = ["¡Y el concursante piensa, piensa, PIENSA!", "¡Esto es más tenso que un cierre de trimestre!", "Sugoi… sugoi… ¡SUGOIII!", "¡El público no respira! Bueno, uno sí. Huele.",
+  "¡Mi mamá está viendo esto desde Kawasaki!", "¡Liderazgo! ¡Visión! ¡Sinergia! ¡…Sinergia otra vez!", "¿Esa fue una decisión estratégica o un estornudo?", "¡GUAU! …tos. Fue tos."];
+function iniciarRelampago() { instrucciones("早押しクイズ", "RONDA FINAL · ¡RELÁMPAGO!", ["5 preguntas de verdadero o falso. 6 segundos cada una.", "← VERDADERO · → FALSO (cuidado con tu castigo).", "Si fallas… PASTELAZO."], "#f43f5e"); R7 = { lista: barajar(VF.slice()).slice(0, 5), i: 0, t: 0, lim: 6, resp: null, tr: 0, narr: 0 }; escena = "relampago"; pugAnim("talk", 12); }
+function responderR7(v) {
+  if (R7.resp != null) return; if (castigo === "reves") v = !v;
+  const ok = v === R7.lista[R7.i][1]; R7.resp = ok ? "ok" : "mal"; R7.tr = 0;
+  if (ok) { sumar(2); SFX.ding(); pugAnim("celebrate", 11); chispas(840, 320, "#4ade80"); telop("正解！", "¡CORRECTO! +2", "#22c55e"); comenta(["¡Correcto! ¡Sugoi!", "¡Eso! ¡Ese es mi alumno!", "¡Correctísimo! ¡Mi mamá aplaude desde Kawasaki!"]); } else { telop("不正解！", "¡INCORRECTO!", "#ef4444"); comenta(["¡INCORRECTAAA! ¡Pastel!", "No, chavo. No. Pastel.", "¿Eso estudiaste? Pastel."]); SFX.buzz(); pugAnim("point", 9); setTimeout(() => { SFX.splat(); pastel = 1; sacudida = 10; }, 300); }
+}
+function actualizarRelampago(dt) {
+  R7.narr += dt;
+  if (R7.resp == null) { R7.t += dt; if (R7.t >= R7.lim) { R7.resp = "mal"; R7.tr = 0; SFX.buzz(); pugAnim("sad", 8); SFX.splat(); pastel = 1; telop("時間切れ！", "¡TIEMPO!", "#fb923c"); comenta("¡Se te acabó el tiempo! Pastel de consolación."); } }
+  else if ((R7.tr += dt) > 1.8) { R7.i++; R7.resp = null; R7.t = 0; pugAnim("talk", 12); if (R7.i >= R7.lista.length) finShow(); }
+}
+function dibujarRelampago() {
+  const Q = R7.lista[R7.i]; if (!Q) return;
+  caja(130, 236, 1020, 92, 16, "rgba(26,11,46,.92)", "#f43f5e", 5);
+  caja(560, 218, 160, 30, 10, "#f43f5e", "#1a0b2e", 3); texto(`⚡ ${R7.i + 1}/5`, 640, 233, 18, "#fff", "center", 900);
+  envolver(Q[0], 980, 28, 800).forEach((l, i, a) => texto(l, 640, 282 + (i - (a.length - 1) / 2) * 32, 28, "#fff", "center", 800));
+  barraTiempo(390, 336, 500, R7.resp == null ? R7.t / R7.lim : 1, "#f43f5e");
+  const rv = castigo === "reves";
+  boton(560, 380, 250, 80, rv ? "← ¿FALSO?" : "← VERDADERO", () => responderR7(true), false, "#16a34a");
+  boton(840, 380, 250, 80, rv ? "¿VERDADERO? →" : "FALSO →", () => responderR7(false), false, "#dc2626");
+  if (castigo === "narra") { const t = NARRACION[Math.floor(R7.narr / 1.6) % NARRACION.length];
+    c.save(); c.globalAlpha = 0.92; c.translate(640, 330 + Math.sin(R7.narr * 2) * 60); c.rotate(Math.sin(R7.narr) * 0.08); texto("🎤 " + t, 0, 0, 40, "#fef08a", "center", 900, 9); c.restore(); }
+}
+
+/* ======================= GUION GENERAL ======================= */
+/* ---------- las pruebas grandes viven en su propio HTML: te mandamos allá y regresas con tu resultado ---------- */
+const EN_CURSO = "espacio.pugberto.enCurso";
+const MINIJUEGOS = {
+  llanta: { archivo: "llanta-voladora.html", clave: "espacio.llanta.v1", jp: "タイヤ・ジャンプ！", es: "¡AL TRAMPOLÍN!", col: "#2563eb",
+    puntos: r => r.mejor ? [8, 6, 4, 2][(r.lugar || 4) - 1] : 0,
+    texto: (r, p) => !r ? "¡Te saliste del trampolín! Cero puntos, ni modo." : r.mejor ? `¡${r.mejor} metros! Quedaste en ${r.lugar || "?"}º lugar contra Diseño. ¡+${p} puntos!` : "Tu llanta no llegó a ningún lado… 0 puntos. *snif*" },
+  muro: { archivo: "muro-flujo-efectivo.html", clave: "espacio.muro.v1", jp: "脳カベ！", es: "¡AL MURO!", col: "#db2777",
+    puntos: r => Math.round((r.pasados || 0) / (r.total || 5) * 8),
+    texto: (r, p) => !r ? "Te saliste del muro. Cero puntos. El agua sigue ahí, esperándote." : r.pasados >= 4 ? `¡Pasaste ${r.pasados} de ${r.total} muros! ¡Eres de hule! +${p} puntos.` : r.pasados >= 2 ? `${r.pasados} de ${r.total} muros. Saliste medio cocido. +${p} puntos.` : `${r.pasados || 0} de ${r.total || 5}… Pareces camarón. +${p} puntos.` },
+  sumo: { archivo: "sumo-diseno.html", clave: "espacio.sumo.v1", jp: "相撲！", es: "¡AL DOHYO!", col: "#be185d",
+    puntos: r => Math.max(0, Math.min(3, r.victorias || 0)) * 2,
+    texto: (r, p) => !r ? "Te saliste del dohyo antes de tiempo. Cero puntos." : r.victorias === 3 ? `¡Les ganaste a los tres! ¡Eres yokozuna! +${p} puntos.` : r.victorias > 0 ? `Ganaste ${r.victorias} de 3 combates. ¡Sugoi! +${p} puntos.` : `Cero de tres… Mayrrano te mandó a volar. +${p} puntos.` },
+  vasos: { archivo: "vasos-pugberto.html", clave: "espacio.vasos.v1", jp: "カップシャッフル！", es: "¡A LOS VASOS!", col: "#ca8a04",
+    puntos: r => Math.max(0, Math.min(6, r.puntos || 0)),
+    texto: (r, p) => !r ? "Te fuiste de los vasos. Cero puntos. Mis patitas te extrañan." : (r.lugar || 4) === 1 ? `¡Encontraste tu bolita ${r.aciertos} de ${r.total} veces! ¡Ganaste contra Diseño! +${p} puntos.` : p >= 3 ? `${r.aciertos} de ${r.total} aciertos. Nada mal. +${p} puntos.` : `${r.aciertos || 0} de ${r.total || 5}… Mis patitas fueron más rápidas. +${p} puntos.` },
+  curling: { archivo: "curling-humano.html", clave: "espacio.curling.v1", jp: "人間カーリング！", es: "¡A LA PISTA DE HIELO!", col: "#0ea5e9",
+    puntos: r => { const m = r.marcador || [0, 0]; return m[0] > m[1] ? 9 : m[0] === m[1] ? 6 : m[0] > 0 ? 3 : 1; },
+    texto: (r, p) => { if (!r) return "Te saliste de la pista. Cero puntos. El hielo te extraña."; const m = r.marcador || [0, 0];
+      return m[0] > m[1] ? `¡Administración ${m[0]} – ${m[1]} Diseño! ¡GANAMOS! ¡+${p} puntos!` : m[0] === m[1] ? `Empate ${m[0]} – ${m[1]}. Nadie gana, nadie pierde. +${p} puntos.` : `Diseño nos ganó ${m[1]} – ${m[0]}… Pero te esforzaste. +${p} puntos.`; } },
+  escaleras: { archivo: "escaleras-lubricante.html", clave: "espacio.escaleras.v1", jp: "ヌルヌル階段！", es: "¡A LAS ESCALERAS!", col: "#ca8a04",
+    puntos: r => { const u = r.ultimo || {}; return u.llego ? [6, 5, 4, 3, 3][(u.lugar || 5) - 1] : Math.floor((u.escalon || 0) / 14 * 3); },
+    texto: (r, p) => { if (!r) return "Te bajaste de las escaleras. Cero puntos. Ni los de Diseño hacen eso."; const u = r.ultimo || {};
+      return u.llego ? `¡Llegaste a la cima en ${u.lugar}º lugar! ¡+${p} puntos!` : `Te quedaste en el escalón ${u.escalon || 0}. Algo es algo. +${p} puntos.`; } },
+};
+function irAMinijuego(nombre) {
+  const M = MINIJUEGOS[nombre]; escribir(EN_CURSO, { puntos, paso: nombre, t: Date.now() });
+  const r = leer(M.clave, {}) || {}; r.pendiente = false; escribir(M.clave, r);      // que no cuente un resultado viejo
+  escena = "viaje"; pugAnim("point", 10); telop(M.jp, M.es, M.col); SFX.gong(); musica(null);
+  const u = new URLSearchParams(location.search); u.set("regreso", nombre);
+  const regreso = "pugberto-show.html?" + u.toString(), av = q.get("av");
+  setTimeout(() => { document.body.style.transition = "opacity .6s"; document.body.style.opacity = 0;
+    setTimeout(() => { location.href = `${M.archivo}?volver=${encodeURIComponent(regreso)}${av ? "&av=" + encodeURIComponent(av) : ""}`; }, 650); }, 1500);
+}
+let musicaPendiente = null;
+function regresarDeMinijuego(nombre) {
+  const M = MINIJUEGOS[nombre], est = leer(EN_CURSO, null); if (!M || !est) return false;
+  puntos = est.puntos || 0;
+  const r = leer(M.clave, null), valido = r && r.pendiente, p = valido ? M.puntos(r) : 0;
+  if (valido) { sumar(p); r.pendiente = false; escribir(M.clave, r); escribir(EN_CURSO, Object.assign(est, { puntos, paso: nombre + "-hecho" })); }
+  else if (est.paso === nombre + "-hecho") { /* recargaste la página: ya se habían contado */ }
+  const linea = M.texto(valido ? r : (est.paso === nombre + "-hecho" ? leer(M.clave, null) : null), p);
+  const bien = p >= 5, festejo = bien ? () => { telop("おかえり！", "¡DE REGRESO EN EL ESTUDIO!", "#f43f5e"); chispas(640, 300, "#facc15"); } : () => telop("おかえり…", "De regreso en el estudio", "#94a3b8");
+  // la rola arranca en cuanto regresas; si el navegador la bloquea, arranca con lo primero que toques
+  musica("rondas"); musicaPendiente = "rondas";
+  const a = pistas.rondas; if (a) a.play().then(() => { musicaPendiente = null; }).catch(() => {});
+  const despertar = () => { if (musicaPendiente) { audioListo(); const p = pistas.rondas; if (p && p.paused) p.play().catch(() => {}); musicaPendiente = null; } removeEventListener("pointerdown", despertar, true); removeEventListener("keydown", despertar, true); };
+  addEventListener("pointerdown", despertar, true); addEventListener("keydown", despertar, true);
+  const sigue = { llanta: finLlanta, muro: finMuro, curling: finCurling, escaleras: finEscaleras, vasos: finVasos, sumo: finSumo }[nombre];
+  hablar([["announce", "¡Y REGRESAMOS AL ESTUDIO! ¿Cómo le fue a nuestro concursante?", ["gong", "aplauso"], festejo],
+          [bien ? "celebrate" : "sad", linea, bien ? "aplauso" : "buzz"]], sigue);
+  return true;
+}
+function empezarShow() {
+  audioListo(); musica("intro"); escribir(EN_CURSO, { puntos: 0, paso: "inicio", t: Date.now() });
+  hablar([
+    ["announce", "¡BIEEENVENIDOOOS AL… PUGBERTO SHOOOW!", ["gong", "aplauso"], () => telop("パグベルト・ショー！", "¡EL PUGBERTO SHOW!", "#f43f5e")],
+    ["talk", "Soy su anfitrión: el Licenciado PugBerto Kawasaki Treviño. 23 años dando Administración de Empresas."],
+    ["wave", "Hace unos años me fui de intercambio a Japón. Me metí a un game show por error… y gané. Regresé con un amor enorme por los concursos japoneses. Por eso hoy… ¡ESTO!"],
+    ["point", "¡Y nuestro concursante de hoy es… TÚ! Te vi ganarle a Axel en su propia pista. Desde ese día no dejo de pensar en ti… como concursante.", "aplauso"],
+    ["talk", "Todos dicen que lo de Axel fue suerte. Yo quiero ver qué tan bueno eres DE VERDAD, comparado con los demás. Por eso estás aquí."],
+    ["thinking", "Seis pruebas contra los de Diseño y una ronda relámpago. Si sacas 6 o más… me demuestras que no fue casualidad."],
+    ["announce", "PRUEBA 1: ¡LA LLANTA VOLADORA! Te vamos a llevar al trampolín de esquí de verdad. Corres con la llanta, la sueltas… y que vuele.", "gong"],
+    ["thinking", "Los de Diseño ya saltaron. Mientras mejor lugar quedes contra ellos, más puntos. ¡Producción, mándenlo al trampolín!"],
+  ], () => irAMinijuego("llanta"));
+}
+function finShow() {
+  escribir(EN_CURSO, null);
+  const calif = acotar(Math.round(3 + puntos / MAX_PUNTOS * 7.5), 5, 10), aprobado = calif >= 6;
+  musica("final"); resultado = { calif, aprobado, puntos }; escena = "final"; pastel = 0;
+  hablar(aprobado ? [
+    ["announce", "Y la calificación final de nuestro concursante es…", "redoble"],
+    ["win", `¡¡¡UN ${calif}!!! ¡LO DE AXEL NO FUE SUERTE!`, ["gong", "aplauso"], () => telop("本物！", "¡ERES EL BUENO!", "#facc15")],
+    ["celebrate", calif >= 9 ? "¡Esto es lo más SUGOI que he visto desde Japón! ¡Mi mamá está llorando en Kawasaki!" : "¡Lo lograste! No fue bonito, pero lo lograste."],
+    ["wave", "¡Gracias por ver el PUGBERTO SHOOOW! ¡Nos vemos la próxima!"],
+  ] : [
+    ["announce", "Y la calificación final de nuestro concursante es…", "redoble"],
+    ["sad", `…un ${calif}. *snif* A lo mejor sí fue suerte, chavo.`, "buzz", () => telop("まだまだ…", "TODAVÍA NO", "#94a3b8")],
+    ["lose", "Pero yo sé que tienes algo. Ven a verme a la explanada cuando quieras la revancha."],
+    ["talk", "Recuerda: ¡el que no arriesga, no gana! …y el que arriesga a veces tampoco. Pero se ve más bonito."],
+  ], () => { finMenu = true; escena = "final"; pugAnim(aprobado ? "celebrate" : "sad", 9); });
+}
+function volverAlMapa(repetir) {
+  if (repetir) { location.reload(); return; }
+  escribir(CLAVE, Object.assign(leer(CLAVE, {}) || {}, { pendiente: true, resultado, t: Date.now() }));
+  document.body.style.transition = "opacity .6s"; document.body.style.opacity = 0;
+  setTimeout(() => { location.href = VOLVER; }, 650);
+}
+
+/* ======================= ENTRADA POR ESCENA ======================= */
+const BOTONES = [];
+function alPresionar(k, mx, my) {
+  if (musicaPendiente) { audioListo(); const p = pistas[musicaPendiente]; if (p && p.paused) p.play().catch(() => {}); musicaPendiente = null; }
+  if (k === "Escape") { if (confirm("¿Salirte del examen? Se cuenta como que no terminaste.")) location.href = VOLVER; return; }
+  if (k === "__clic" && !cartel) { const b = [...BOTONES].reverse().find(([x, y, w, h]) => mx >= x && mx <= x + w && my >= y && my <= y + h); if (b) { b[4](); return; } }
+  const acepta = k === " " || k === "Enter" || k === "__clic";
+  if (cartel) { if (acepta && cartel.t > 0.5) { cartel = null; SFX.ding(); telop("開始！", "¡EMPIEZA!", "#f43f5e"); } return; }
+  if (escena === "portada") { if (acepta) empezarShow(); return; }
+  if (escena === "dialogo" || (escena === "final" && dlg)) { if (acepta) avanzarDialogo(); return; }
+  if (escena === "final") { if (finMenu && (k === " " || k === "Enter")) volverAlMapa(false); return; }
+  if (escena === "llanta" && R1.fase === "apuesta") {
+    if (k === "ArrowLeft") { R1.apuesta = Math.max(10, R1.apuesta - 1); SFX.tic(); } else if (k === "ArrowRight") { R1.apuesta = Math.min(50, R1.apuesta + 1); SFX.tic(); }
+    else if (k === " " || k === "Enter") lanzarLlanta(); return; }
+  if (escena === "muro" && !R2.res) { const m = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[k]; if (m) { R2.pose = m; SFX.tic(); } return; }
+  if (escena === "curling" && (k === " " || k === "Enter")) { curlingEspacio(); return; }
+  if (escena === "escaleras") { escalerasTecla(k); return; }
+  if (escena === "ruleta" && !R6.girando && !R6.listo && acepta) { R6.girando = true; R6.vel = 14 + Math.random() * 6; SFX.redoble(); pugAnim("thinking", 9); return; }
+  if (escena === "relampago" && R7.resp == null) { if (k === "ArrowLeft") responderR7(true); else if (k === "ArrowRight") responderR7(false); }
+}
+
+/* ======================= BUCLE ======================= */
+function actualizar(dt) {
+  sacudida = Math.max(0, sacudida - dt * 30); pastel = Math.max(0, pastel - dt * 0.33);
+  telops.forEach(k => k.t += dt); if (subtitulo) subtitulo.t += dt;
+  destellos = destellos.filter(p => (p.t += dt) < 1.1); destellos.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; });
+  vapor = vapor.filter(p => (p.t += dt) < 1.6).slice(-120); vapor.forEach(p => { p.y -= 50 * dt; p.x += Math.sin(p.t * 3 + p.y) * 20 * dt; });
+  if (Math.random() < dt * 3) confeti.push({ x: Math.random() * W, y: -10, v: 40 + Math.random() * 60, r: Math.random() * TAU, c: ["#f43f5e", "#facc15", "#22d3ee", "#a3e635", "#c084fc"][Math.floor(Math.random() * 5)] });
+  confeti = confeti.filter(p => (p.y += p.v * dt) < H + 10); confeti.forEach(p => p.r += dt * 3);
+  if (dlg) { const txt = dlg.lineas[dlg.i][1]; if (dlg.letras < txt.length) dlg.letras = Math.min(txt.length, dlg.letras + dt * 55); else if (pug.anim === "talk" || pug.anim === "announce") pugAnim("idle", 8); }
+  actualizarPantallaPug(dt, !cartel && ["curling", "escaleras", "llanta"].includes(escena), FRASES_PP);
+  if (cartel) { cartel.t += dt; return; }
+  if (escena === "llanta") actualizarLlanta(dt);
+  if (escena === "muro") actualizarMuro(dt);
+  if (escena === "curling") actualizarCurling(dt);
+  if (escena === "escaleras") actualizarEscaleras(dt);
+  if (escena === "ruleta") actualizarRuleta(dt);
+  if (escena === "relampago") actualizarRelampago(dt);
+}
+
+/* ---------- 📺 PANTALLA GRANDE DE PUGBERTO (pantalla dividida, como en la tele japonesa) ----------
+   De vez en cuando, mientras juegas, el juego se encoge a la izquierda y a la derecha sale PugBerto en grande
+   hablándote desde el estudio. El juego sigue corriendo: puedes seguir jugando en el cuadro chico. */
+const bufPP = document.createElement("canvas"); bufPP.width = W; bufPP.height = H; const ctxPP = bufPP.getContext("2d");
+const PP = { k: 0, on: false, t: 0, dur: 0, txt: "", prox: 9, unaVez: false };
+const azarPP = a => a[Math.floor(Math.random() * a.length)];
+function pantallaPug(txt, dur = 4.8) { if (PP.on) return; Object.assign(PP, { on: true, t: 0, dur, txt }); comenta(txt); }
+function actualizarPantallaPug(dt, activo, frases) {
+  if (PP.on) { PP.t += dt; if (PP.t > PP.dur || !activo) PP.on = false; }
+  PP.k = Math.max(0, Math.min(1, PP.k + (PP.on ? dt : -dt) * 3.2));
+  if (!activo || PP.on) return;
+  PP.prox -= dt; if (PP.prox <= 0) { PP.prox = PP.unaVez ? 999 : 16 + Math.random() * 9; pantallaPug(azarPP(frases)); }
+}
+function conPantallaPug(dibujarJuego) {
+  const k = PP.k * PP.k * (3 - 2 * PP.k);
+  if (k <= 0.001) { dibujarJuego(); return; }
+  c = ctxPP; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); dibujarJuego(); c = mainC;
+  c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+  const gx = 40 * k, gy = 128 * k, gw = W + (760 - W) * k, gh = gw * H / W;
+  c.drawImage(bufPP, gx, gy, gw, gh); c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 3; c.strokeRect(gx, gy, gw, gh);
+  // el cuadro de PugBerto
+  const px = W + 30 + (816 - W - 30) * k, py = 128, pw = 430, ph = 428;
+  c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
+  const g = c.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, "#581c87"); g.addColorStop(1, "#1e1b4b"); c.fillStyle = g; c.fillRect(px, py, pw, ph);
+  c.globalAlpha = 0.12; c.fillStyle = "#facc15"; c.font = `900 30px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle";
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) c.fillText((i + j) % 2 ? "パグ" : "先生", px + 40 + i * 76 + (j % 2) * 38, py + 24 + j * 52);
+  c.globalAlpha = 1;
+  const rg = c.createRadialGradient(px + pw / 2, py + ph * 0.55, 20, px + pw / 2, py + ph * 0.55, 260); rg.addColorStop(0, "rgba(253,224,71,.45)"); rg.addColorStop(1, "rgba(253,224,71,0)"); c.fillStyle = rg; c.fillRect(px, py, pw, ph);
+  pugGrandePP(px + pw / 2, py + ph + 18, 3.9);
+  c.restore();
+  c.strokeStyle = "#facc15"; c.lineWidth = 6; c.strokeRect(px, py, pw, ph);
+  c.fillStyle = "rgba(0,0,0,.75)"; c.fillRect(px, py + ph - 44, pw, 44);
+  c.font = `900 22px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fde047"; c.fillText("パグベルト先生 · Lic. PugBerto", px + pw / 2, py + ph - 22);
+  // letrero de arriba (estilo programa japonés)
+  c.save(); c.globalAlpha = k; c.font = `900 30px ${FUENTE_JP}`; c.textAlign = "right"; c.lineJoin = "round";
+  c.lineWidth = 9; c.strokeStyle = "#fff"; c.strokeText("先生からの緊急メッセージ", W - 34, py - 22); c.lineWidth = 4; c.strokeStyle = "#111"; c.strokeText("先生からの緊急メッセージ", W - 34, py - 22);
+  c.fillStyle = "#d946ef"; c.fillText("先生からの緊急メッセージ", W - 34, py - 22); c.restore();
+}
+function pugGrandePP(x, y, esc) { dibujarPug(x, y, esc, "talk", ahora, 10); }
+function texto(t, x, y, tam, col = "#fff", alin = "center", peso = 900, borde = 0, colBorde = "#1a0b2e") {
+  c.font = `${peso} ${tam}px system-ui, sans-serif`; c.textAlign = alin; c.textBaseline = "middle";
+  if (borde) { c.lineWidth = borde; c.strokeStyle = colBorde; c.lineJoin = "round"; c.strokeText(t, x, y); }
+  c.fillStyle = col; c.fillText(t, x, y);
+}
+function envolver(t, maxW, tam, peso = 700) {
+  c.font = `${peso} ${tam}px system-ui, sans-serif`; const pal = t.split(" "), lin = []; let l = "";
+  pal.forEach(p => { const pr = l ? l + " " + p : p; if (c.measureText(pr).width > maxW && l) { lin.push(l); l = p; } else l = pr; }); if (l) lin.push(l); return lin;
+}
+function caja(x, y, w, h, r, fondo, borde, gros = 4) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fondo; c.fill(); if (borde) { c.lineWidth = gros; c.strokeStyle = borde; c.stroke(); } }
+function boton(x, y, w, h, t, accion, activo = false, col = "#7c3aed") {
+  if (h < 1) return; caja(x, y, w, h, 14, activo ? "#facc15" : col, "#1a0b2e", 4); texto(t, x + w / 2, y + h / 2 + 1, 22, activo ? "#1a0b2e" : "#fff", "center", 800);
+  BOTONES.push([x, y, w, h, accion]);
+}
+function barraTiempo(x, y, w, f, col = "#22d3ee") { caja(x, y, w, 14, 7, "#1e1b4b", "#1a0b2e", 3); caja(x + 2, y + 2, Math.max(0, (w - 4) * (1 - f)), 10, 5, f > 0.75 ? "#ef4444" : col, null); }
+
+function dibujarSet() {
+  // fondo del estudio
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#12051f"); g.addColorStop(1, "#2a0838"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // pantalla LED gigante con rayos de sol giratorios (estilo tele japonesa)
+  const lx = 170, ly = 54, lw = 940, lh = 470;
+  c.save(); c.beginPath(); c.roundRect(lx, ly, lw, lh, 26); c.clip();
+  const cx = W / 2, cy = 300, giro = ahora * 0.15;
+  for (let k = 0; k < 24; k++) { const a0 = giro + k / 24 * TAU, a1 = a0 + TAU / 48; c.fillStyle = k % 2 ? "#be185d" : "#7e22ce"; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, 900, a0, a1); c.fill(); }
+  const rg = c.createRadialGradient(cx, cy, 20, cx, cy, 520); rg.addColorStop(0, "rgba(253,224,71,.55)"); rg.addColorStop(0.35, "rgba(244,114,182,.15)"); rg.addColorStop(1, "rgba(18,5,31,.75)"); c.fillStyle = rg; c.fillRect(lx, ly, lw, lh);
+  c.fillStyle = "rgba(0,0,0,.18)"; for (let y = ly; y < ly + lh; y += 4) c.fillRect(lx, y, lw, 1.5);                           // líneas de la pantalla LED
+  // estrellitas que parpadean
+  for (let k = 0; k < 26; k++) { const sx = lx + 30 + (k * 197) % (lw - 60), sy = ly + 20 + (k * 131) % (lh - 140), b = 0.5 + 0.5 * Math.sin(ahora * 3 + k); c.fillStyle = `rgba(255,255,255,${0.3 + 0.6 * b})`; texto("★", sx, sy, 10 + 10 * b, c.fillStyle, "center", 900); }
+  // cinta de texto japonés que corre abajo de la pantalla
+  c.fillStyle = "rgba(15,5,25,.85)"; c.fillRect(lx, ly + lh - 46, lw, 46);
+  const cinta = "パグベルト・ショー ★ ¿FUE SUERTE LO DE AXEL? ★ すごい！ ★ ¡EN VIVO DESDE TECMILENIO! ★ がんばって！ ★ ", off = (ahora * 90) % 1350;
+  for (let k = -1; k < 2; k++) textoRico(cinta, lx + k * 1350 - off, ly + lh - 23, 20, "#fde68a", "left", 900);
+  c.restore();
+  // marco de focos alrededor de la pantalla
+  c.strokeStyle = "#f59e0b"; c.lineWidth = 6; c.beginPath(); c.roundRect(lx - 6, ly - 6, lw + 12, lh + 12, 30); c.stroke();
+  const per = 2 * (lw + lh), nf = 64; for (let k = 0; k < nf; k++) { let d = k / nf * per, x, y; if (d < lw) { x = lx + d; y = ly - 6; } else if ((d -= lw) < lh) { x = lx + lw + 6; y = ly + d; } else if ((d -= lh) < lw) { x = lx + lw - d; y = ly + lh + 6; } else { d -= lw; x = lx - 6; y = ly + lh - d; }
+    const on = (k + Math.floor(ahora * 8)) % 3 === 0; c.fillStyle = on ? "#fff7d6" : "#92400e"; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); if (on) { c.fillStyle = "rgba(254,240,138,.35)"; c.beginPath(); c.arc(x, y, 11, 0, TAU); c.fill(); } }
+  // armazón (truss) con reflectores arriba
+  c.fillStyle = "#334155"; c.fillRect(0, 8, W, 10); c.fillRect(0, 30, W, 6); c.strokeStyle = "#475569"; c.lineWidth = 3; c.beginPath(); for (let x = 0; x < W; x += 30) { c.moveTo(x, 18); c.lineTo(x + 15, 30); c.lineTo(x + 30, 18); } c.stroke();
+  [[120, "#f472b6"], [330, "#22d3ee"], [640, "#facc15"], [950, "#a78bfa"], [1160, "#4ade80"]].forEach(([x, col], k) => { c.fillStyle = "#1e293b"; c.beginPath(); c.roundRect(x - 16, 30, 32, 26, 6); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x, 54, 9, 0, TAU); c.fill(); });
+  // telones a los lados
+  for (const lado of [0, 1]) { c.save(); if (lado) { c.translate(W, 0); c.scale(-1, 1); }
+    for (let k = 0; k < 7; k++) { const gr = c.createLinearGradient(k * 22, 0, k * 22 + 30, 0); gr.addColorStop(0, "#7f1d1d"); gr.addColorStop(0.5, "#e11d48"); gr.addColorStop(1, "#7f1d1d"); c.fillStyle = gr;
+      c.beginPath(); c.moveTo(k * 22, 0); c.quadraticCurveTo(k * 22 + 14 + Math.sin(ahora + k) * 3, 300, k * 22 + 6, 600); c.lineTo(k * 22 + 30, 600); c.quadraticCurveTo(k * 22 + 38, 300, k * 22 + 26, 0); c.fill(); }
+    c.fillStyle = "#facc15"; c.fillRect(0, 230, 150, 10); c.restore(); }
+  // reflectores de colores que barren
+  c.save(); c.globalCompositeOperation = "lighter";
+  [[120, "#f472b6"], [330, "#22d3ee"], [640, "#facc15"], [950, "#a78bfa"], [1160, "#4ade80"]].forEach(([x, col], k) => { const a = Math.sin(ahora * 0.8 + k * 1.7) * 0.4;
+    c.save(); c.translate(x, 54); c.rotate(a); const gr = c.createLinearGradient(0, 0, 0, 620); gr.addColorStop(0, col + "66"); gr.addColorStop(1, col + "00");
+    c.fillStyle = gr; c.beginPath(); c.moveTo(-12, 0); c.lineTo(12, 0); c.lineTo(150, 620); c.lineTo(-150, 620); c.fill(); c.restore(); });
+  c.restore();
+  // logo de neón
+  const parp = Math.sin(ahora * 9) > -0.85, k2 = 1 + Math.sin(ahora * 2.2) * 0.025;
+  c.save(); c.translate(W / 2, 158); c.scale(k2, k2); c.shadowColor = "#f43f5e"; c.shadowBlur = parp ? 34 : 6; texto("PUGBERTO SHOW", 0, 0, 70, parp ? "#fff1f2" : "#fda4af", "center", 900, 12, "#9f1239"); c.restore();
+  caja(W / 2 - 250, 190, 500, 28, 14, "rgba(15,5,25,.8)", "#fde68a", 2); texto("📺 EN VIVO · ¿QUÉ TAN BUENO ERES DE VERDAD?", W / 2, 204, 16, "#fde68a", "center", 800);
+  // piso del escenario brilloso con reflejo
+  const pis = c.createLinearGradient(0, 540, 0, 600); pis.addColorStop(0, "#3b0764"); pis.addColorStop(1, "#0f0518"); c.fillStyle = pis; c.fillRect(0, 540, W, 60);
+  c.save(); c.globalAlpha = 0.18; c.fillStyle = "#f472b6"; c.fillRect(lx, 548, lw, 12); c.restore();
+  for (let k = 0; k < 14; k++) { c.strokeStyle = "rgba(244,114,182,.18)"; c.lineWidth = 1; c.beginPath(); c.moveTo(W / 2 + (k - 7) * 60, 540); c.lineTo(W / 2 + (k - 7) * 160, 600); c.stroke(); }
+  const pg = c.createLinearGradient(0, 594, 0, 604); pg.addColorStop(0, "#f59e0b"); pg.addColorStop(1, "#92400e"); c.fillStyle = pg; c.fillRect(0, 594, W, 8);
+  for (let i = 0; i < 40; i++) { const on = (i + Math.floor(ahora * 6)) % 4 === 0; c.fillStyle = on ? "#fef9c3" : "#78350f"; c.beginPath(); c.arc(16 + i * 32, 598, 3.5, 0, TAU); c.fill(); }
+  // público con barritas de luz
+  for (let k = 0; k < 34; k++) { const x = k * 39 + 8, b = Math.abs(Math.sin(ahora * 3 + k * 1.1)) * 6, y = 712 - b; c.fillStyle = "#07030d";
+    c.beginPath(); c.arc(x, y - 22, 15, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x, y + 8, 24, 20, 0, Math.PI, 0); c.fill();
+    if (k % 3 === 1) { const a = Math.sin(ahora * 4 + k) * 0.5, col = ["#f472b6", "#22d3ee", "#facc15", "#4ade80"][k % 4]; c.save(); c.translate(x + 14, y - 10); c.rotate(a); c.strokeStyle = col; c.lineWidth = 6; c.lineCap = "round"; c.shadowColor = col; c.shadowBlur = 14; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -34); c.stroke(); c.restore(); } }
+  // el gong
+  const gx = 1170, gy = 420; c.fillStyle = "#451a03"; c.fillRect(gx - 70, gy - 90, 10, 230); c.fillRect(gx + 60, gy - 90, 10, 230); c.fillRect(gx - 70, gy - 96, 140, 12);
+  const gg = c.createRadialGradient(gx - 12, gy - 12, 6, gx, gy, 58); gg.addColorStop(0, "#fde68a"); gg.addColorStop(0.6, "#d97706"); gg.addColorStop(1, "#78350f");
+  c.fillStyle = gg; c.beginPath(); c.arc(gx, gy + Math.sin(ahora * 3) * 1.5, 54, 0, TAU); c.fill(); c.strokeStyle = "#451a03"; c.lineWidth = 4; c.stroke(); texto("銅鑼", gx, gy + 2, 22, "#78350f", "center", 900);
+}
+function dibujarPublico() {
+  const fiesta = escena === "final" || pug.anim === "celebrate" || pug.anim === "win";
+  for (let i = 0; i < 24; i++) { const x = 20 + i * 54, b = Math.abs(Math.sin(ahora * 4 + i)) * (fiesta ? 14 : 4), y = H - 22 - b;
+    c.fillStyle = ["#2e1065", "#3b0764", "#1e1b4b"][i % 3]; c.beginPath(); c.arc(x, y, 24, Math.PI, 0); c.fill(); c.fillRect(x - 24, y, 48, 40); c.beginPath(); c.arc(x, y - 30, 15, 0, TAU); c.fill(); }
+}
+function dibujarConcursante(x, y, esc, pose = "none", golpe = 0) {
+  c.save(); c.translate(x, y); c.scale(esc, esc);
+  c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(0, 0, 26, 7, 0, 0, TAU); c.fill();
+  const inc = pose === "left" ? -0.35 : pose === "right" ? 0.35 : 0, ag = pose === "down" ? 22 : 0;
+  c.rotate(inc + golpe * Math.sin(ahora * 40) * 0.1);
+  c.fillStyle = PANT; c.fillRect(-12, -36 + ag, 10, 36 - ag); c.fillRect(2, -36 + ag, 10, 36 - ag);
+  c.fillStyle = ROPA; c.beginPath(); c.roundRect(-17, -78 + ag, 34, 44, 8); c.fill();
+  c.strokeStyle = ROPA; c.lineWidth = 9; c.lineCap = "round"; c.beginPath();
+  if (pose === "up") { c.moveTo(-14, -72 + ag); c.lineTo(-24, -118 + ag); c.moveTo(14, -72 + ag); c.lineTo(24, -118 + ag); }
+  else { c.moveTo(-15, -72 + ag); c.lineTo(-24, -44 + ag); c.moveTo(15, -72 + ag); c.lineTo(24, -44 + ag); }
+  c.stroke();
+  c.fillStyle = PIEL; c.beginPath(); c.arc(0, -96 + ag, 19, 0, TAU); c.fill();
+  c.fillStyle = PELO; c.beginPath(); c.arc(0, -101 + ag, 19, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+  c.fillStyle = "#111"; c.fillRect(-8, -97 + ag, 4, 5); c.fillRect(4, -97 + ag, 4, 5);
+  c.restore();
+}
+function dibujarDialogo() {
+  if (!dlg) return; const [, txt] = dlg.lineas[dlg.i], vis = txt.slice(0, Math.floor(dlg.letras));
+  caja(140, 590, 1000, 116, 18, "rgba(26,11,46,.95)", "#f43f5e", 5);
+  caja(160, 572, 250, 36, 10, "#f43f5e", "#1a0b2e", 4); texto("🎤 LIC. PUGBERTO", 285, 591, 19, "#fff", "center", 900);
+  envolver(vis, 950, 23, 700).forEach((l, i) => textoRico(l, 168, 632 + i * 29, 23, "#f5f3ff", "left", 700));
+  if (dlg.letras >= txt.length && Math.sin(ahora * 6) > 0) texto("▼ Espacio", 1120, 692, 15, "#fda4af", "right", 800);
+}
+function dibujarFinal() {
+  if (!resultado) return;
+  caja(700, 240, 420, 290, 18, "#fef9c3", "#1a0b2e", 6);
+  texto("CALIFICACIÓN DEL SHOW", 910, 272, 22, "#7c2d12", "center", 900); texto("¿Fue suerte lo de Axel?", 910, 302, 18, "#7c2d12", "center", 700);
+  texto(String(resultado.calif), 910, 392, 120, resultado.aprobado ? "#15803d" : "#b91c1c", "center", 900, 8, "#fff");
+  texto(resultado.aprobado ? "¡NO FUE SUERTE!" : "TODAVÍA NO… (revancha)", 910, 474, 24, resultado.aprobado ? "#15803d" : "#b91c1c", "center", 900);
+  texto(`${resultado.puntos} / ${MAX_PUNTOS} puntos · Firma: 🐾 Lic. PugBerto`, 910, 506, 14, "#7c2d12", "center", 700);
+  if (finMenu) { boton(700, 542, 420, 50, "🏫 Volver a la escuela", () => volverAlMapa(false), true, "#16a34a");
+    if (!resultado.aprobado) boton(700, 600, 420, 44, "🔁 Pedir la revancha", () => volverAlMapa(true), false); }
+}
+function dibujarPastel() {
+  if (pastel <= 0) return; c.save(); c.globalAlpha = Math.min(1, pastel * 1.6);
+  c.fillStyle = "#fff7ed"; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, r = 260 + Math.sin(i * 7) * 60; c.beginPath(); c.arc(640 + Math.cos(a) * r * 0.6, 360 + Math.sin(a) * r * 0.5, 120, 0, TAU); c.fill(); }
+  c.beginPath(); c.arc(640, 360, 300, 0, TAU); c.fill();
+  c.fillStyle = "#fecaca"; [[560, 300], [720, 420], [680, 260], [520, 430]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 26, 0, TAU); c.fill(); });
+  c.fillStyle = "#dc2626"; c.beginPath(); c.arc(640, 330, 22, 0, TAU); c.fill();
+  for (let i = 0; i < 9; i++) { const x = 380 + i * 64, l = 60 + ((1 - pastel) * 220) * (0.6 + (i % 3) * 0.3); c.fillStyle = "#fff7ed"; c.beginPath(); c.roundRect(x, 520, 26, l, 13); c.fill(); }
+  texto("¡PASTELAZO!", 640, 360, 70, "#9a3412", "center", 900); c.restore();
+}
+function dibujar() {
+  BOTONES.length = 0;
+  conPantallaPug(dibujarEscenario);
+  c.save();
+  dibujarPublico();
+  dibujarDialogo();
+  dibujarSubtitulo();
+  dibujarTelops();
+  c.restore();
+  dibujarPastel();
+  dibujarCartel();
+  if (escena !== "portada") { caja(16, 16, 190, 44, 12, "rgba(26,11,46,.88)", "#facc15", 3); texto(`⭐ ${puntos} / ${MAX_PUNTOS} pts`, 111, 39, 20, "#fde68a", "center", 900); }
+}
+function dibujarEscenario() {
+  c.save();
+  if (sacudida > 0) c.translate((Math.random() - 0.5) * sacudida, (Math.random() - 0.5) * sacudida);
+  if (escena === "relampago" && castigo === "cabeza") { c.translate(W, H); c.rotate(Math.PI); }
+  dibujarSet();
+  confeti.forEach(p => { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-4, -2, 8, 4); c.restore(); });
+  if (escena === "llanta") dibujarLlanta();
+  if (escena === "muro") dibujarMuro();
+  if (escena === "curling") dibujarCurling();
+  if (escena === "escaleras") dibujarEscaleras();
+  if (escena === "ruleta" || (escena === "dialogo" && R6 && R6.listo && !R7)) dibujarRuleta();
+  if (escena === "relampago") dibujarRelampago();
+  if (escena === "final") dibujarFinal();
+  vapor.forEach(p => { c.fillStyle = `rgba(255,255,255,${0.45 * (1 - p.t / 1.6)})`; c.beginPath(); c.arc(p.x, p.y, 10 + p.t * 14, 0, TAU); c.fill(); });
+  // PugBerto: grande a la izquierda (en las pruebas con pista se hace chiquito en la esquina)
+  const enPista = ["llanta", "curling", "escaleras"].includes(escena);
+  const px = enPista ? 70 : pug.x, py = enPista ? 560 : pug.y, pe = enPista ? 1.6 : pug.esc;
+  if (PP.k < 0.05) dibujarPug(px, py, pe, pug.anim, ahora - pug.t0, pug.fps, false, pug.cuadro);
+  if (escena === "portada") {
+    caja(380, 236, 780, 300, 22, "rgba(26,11,46,.92)", "#f43f5e", 6);
+    texto("🎤 ¡PUGBERTO SHOW! 🎤", 770, 290, 46, "#fff1f2", "center", 900, 8, "#9f1239");
+    texto("¿Lo de Axel fue suerte? Vamos a ver…", 770, 340, 24, "#fde68a", "center", 800);
+    texto("con el Lic. PugBerto Kawasaki Treviño", 770, 372, 20, "#e9d5ff", "center", 700);
+    texto("Espacio, Enter o clic para entrar al set", 770, 450, 24, Math.sin(ahora * 5) > 0 ? "#fff" : "#fda4af", "center", 900, 5);
+    texto("Esc: salir del examen", 770, 496, 16, "#c4b5fd", "center", 700);
+  }
+  destellos.forEach(p => { c.globalAlpha = 1 - p.t / 1.1; c.fillStyle = p.col; c.fillRect(p.x - 4, p.y - 4, 8, 8); }); c.globalAlpha = 1;
+  c.restore();
+}
+if (q.get("regreso")) { if (!regresarDeMinijuego(q.get("regreso"))) escena = "portada"; }
+function bucle(t) { const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t; ahora += dt; actualizar(dt); dibujar(); requestAnimationFrame(bucle); }
+requestAnimationFrame(bucle);
+// (para probar desde la consola)
+window.__show = { get escena() { return escena; }, get puntos() { return puntos; }, set puntos(v) { puntos = v; },
+  ir(n) { audioListo(); dlg = null; ({ 1: iniciarLlanta, 2: iniciarMuro, 3: iniciarCurling, 4: iniciarEscaleras, 6: iniciarRuleta, 7: () => { castigo = castigo || "narra"; iniciarRelampago(); }, 8: finShow })[n](); },
+  castigo: v => { castigo = v; }, get R() { return { R1, R2, R3, R4, R5, R6, R7 }; } };
+})();
+</script>
+<script src="mando.js"></script>
+</body>
+</html>

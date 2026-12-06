@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡La llanta voladora! · PugBerto Show</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #050308; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #lienzo { position: absolute; inset: 0; margin: auto; display: block; touch-action: none; }
+  #vol { position: fixed; right: 10px; bottom: 10px; display: flex; gap: 10px; background: rgba(20,10,35,.82); border: 2px solid #7c3aed; border-radius: 12px; padding: 6px 10px; color: #f5f3ff; font: 700 12px system-ui; z-index: 2; }
+  #vol label { display: flex; align-items: center; gap: 6px; }
+  #vol input { width: 90px; accent-color: #f43f5e; }
+</style>
+</head>
+<body>
+<canvas id="lienzo" width="1280" height="720" aria-label="La llanta voladora"></canvas>
+<div id="vol"><label>🎵 Música <input id="vMus" type="range" min="0" max="100"></label><label>🔊 Efectos <input id="vEfe" type="range" min="0" max="100"></label></div>
+<script>
+/* =====================================================================================
+   ¡LA LLANTA VOLADORA! (スキージャンプ台でタイヤを転がしたら □mジャンプする)
+   Segmento del PugBerto Show, como en la tele japonesa: personalizas tu llanta en el taller (tipo, rin, estampado,
+   nombre, FUERZA y SENSIBILIDAD), la empujas desde la cima del trampolín de esquí, la mantienes derechita en la bajada
+   (← →), le gritas «¡KIAI!» en la raya roja (ESPACIO) y la equilibras en el aire para que aterrice rodando.
+   Cámaras: CAM 1 (tú en la salida) · CAM 2 (siguiendo la llanta) · CAM 3 (lateral en cámara lenta) · CAM 4 (aérea del
+   aterrizaje) · repetición. 3 intentos; cuenta el mejor.
+   Si se abre con ?volver=URL, al terminar guarda en localStorage["espacio.llanta.v1"] = { pendiente: true, mejor, intentos }
+   y regresa ahí.
+   ===================================================================================== */
+(() => {
+"use strict";
+
+/* ---------- mando (mando.js): la cruceta/stick son las flechas, A = Espacio, Start = Enter, Select = H ---------- */
+window.mandoModoShow = () => ({ teclas: {}, ayuda: [["CRUZ", "Correr ← → · equilibrio · taller"], ["A", "Soltar / ¡KIAI! / aceptar"], ["SELECT", "Ver controles"]] });
+const mandoOn = () => !!(window.mandoActivo && window.mandoActivo());
+const MANDO_TXT = Object.assign({ "ESPACIO": "Ⓐ", "← →": "✚ ← →", "↑ ↓": "✚ ↑ ↓", "↑↓←→": "✚ / stick", "Clic": "Ⓐ" }, {});
+const W = 1280, H = 720, TAU = Math.PI * 2;
+const cv = document.getElementById("lienzo"), mainC = cv.getContext("2d"); let c = mainC;
+const q = new URLSearchParams(location.search);
+const VOLVER = q.get("volver");
+let AV = {}; try { AV = JSON.parse(q.get("av") || "{}") || {}; } catch (e) {}
+const PIEL = AV.piel || "#d9a679", ROPA = AV.ropa || "#2f7d57", PANT = AV.pantalon || "#1f2937", PELO = AV.pelo || "#2b1d14";
+const CLAVE = "espacio.llanta.v1";
+const leer = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const lerp = (a, b, t) => a + (b - a) * t, acotar = (v, a, b) => Math.max(a, Math.min(b, v)), suave = t => t * t * (3 - 2 * t);
+const FUENTE_JP = "'Yu Gothic UI','Yu Gothic','Meiryo','Hiragino Sans','Noto Sans JP','MS Gothic',system-ui,sans-serif";
+
+function ajustar() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; }
+addEventListener("resize", ajustar); ajustar();
+const aLienzo = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+
+/* ---------- PugBerto (para la ventanita de reacción, la «wipe» ワイプ) ---------- */
+const PUG = { cw: 95, ch: 109, anim: { idle: [0, 6], walk: [1, 8], run: [2, 8], jump: [3, 8], talk: [4, 8], point: [5, 8], react: [6, 8], celebrate: [7, 8], sad: [8, 8], thinking: [9, 8], announce: [10, 8], lose: [11, 8], win: [12, 8], wave: [13, 8], hurt: [14, 8], fx: [15, 8] } };
+const IMG = new Image(); IMG.src = "Sprites/pugberto/pugberto.webp";
+
+// todas las animaciones de PugBerto del mismo tamaño que su «idle» (se mide el ancho del cuerpo de cada fila del sprite)
+let ESC_FILAS_PUG = null;
+function escalaFilaPug(fila) {
+  if (!ESC_FILAS_PUG) { try { const cv2 = document.createElement("canvas"); cv2.width = IMG.naturalWidth; cv2.height = IMG.naturalHeight; const g2 = cv2.getContext("2d"); g2.drawImage(IMG, 0, 0);
+      const d = g2.getImageData(0, 0, cv2.width, cv2.height).data, filas = Math.floor(cv2.height / PUG.ch), cols = Math.floor(cv2.width / PUG.cw), anchos = [];
+      for (let f = 0; f < filas; f++) { const a = []; for (let k = 0; k < cols; k++) { let x0 = 1e9, x1 = -1;
+          for (let y = 0; y < PUG.ch; y += 2) for (let x = 0; x < PUG.cw; x++) if (d[((f * PUG.ch + y) * cv2.width + k * PUG.cw + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+          if (x1 > 0) a.push(x1 - x0); }
+        a.sort((p, q) => p - q); anchos[f] = a.length ? a[Math.floor(a.length / 2)] : 0; }
+      const base = anchos[0] || 65; ESC_FILAS_PUG = anchos.map(w => w ? Math.max(0.7, Math.min(1.5, base / w)) : 1);
+    } catch (e) { ESC_FILAS_PUG = []; } }
+  return ESC_FILAS_PUG[fila] || 1;
+}
+const pug = { anim: "idle", t0: 0, cuadro: null };
+const pugAnim = (a, cuadro = null) => { if (pug.anim !== a || pug.cuadro !== cuadro) { pug.anim = a; pug.t0 = ahora; pug.cuadro = cuadro; } };
+function dibujarPug(x, y, esc, anim, t, cuadro = null) {
+  if (!IMG.complete || !IMG.naturalWidth) return; const [fila, n] = PUG.anim[anim] || PUG.anim.idle, k = cuadro != null ? cuadro : Math.floor(t * 10) % n; esc *= escalaFilaPug(fila);
+  c.save(); c.imageSmoothingEnabled = false; c.drawImage(IMG, k * PUG.cw, fila * PUG.ch, PUG.cw, PUG.ch, x - PUG.cw * esc / 2, y - PUG.ch * esc, PUG.cw * esc, PUG.ch * esc); c.restore();
+}
+
+/* ---------- audio ---------- */
+const VOL = Object.assign({ mus: 35, efe: 80 }, leer("espacio.pugberto.vol", {}));
+const vMus = document.getElementById("vMus"), vEfe = document.getElementById("vEfe"); vMus.value = VOL.mus; vEfe.value = VOL.efe;
+const MUSICA = { taller: "Musica/pugberto-llanta-taller.mp3", juego: "Musica/pugberto-llanta-juego.mp3", final: "Musica/pugberto-final.mp3" };
+const pistas = {}; let pistaActual = null, duck = 1;
+function musica(n) {
+  if (pistaActual === n) return; if (pistaActual && pistas[pistaActual]) pistas[pistaActual].pause(); pistaActual = n; if (!n) return;
+  const a = pistas[n] || (pistas[n] = Object.assign(new Audio(MUSICA[n]), { loop: true })); a.volume = VOL.mus / 100 * 0.7 * duck; if (n === "podio" && !a._ok) { a._ok = 1; a.loop = false; a.addEventListener("ended", () => { if (pistaActual === "podio") { a.currentTime = 5; a.play().catch(() => {}); } }); } a.currentTime = n === "podio" ? 5 : 0; a.play().catch(() => {});
+}
+const volMusica = () => Object.values(pistas).forEach(a => a.volume = VOL.mus / 100 * 0.7 * duck);
+vMus.oninput = vEfe.oninput = () => { VOL.mus = +vMus.value; VOL.efe = +vEfe.value; escribir("espacio.pugberto.vol", VOL); volMusica(); if (efectos) efectos.gain.value = VOL.efe / 100; };
+let AC = null, efectos = null, rodada = null, viento = null;
+function audioListo() {
+  if (AC) return;
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); efectos = AC.createGain(); efectos.gain.value = VOL.efe / 100; efectos.connect(AC.destination);
+    const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const bucle = (tipo, f) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; s.loop = true; fl.type = tipo; fl.frequency.value = f; g.gain.value = 0; s.connect(fl).connect(g).connect(efectos); s.start(); return { fl, g }; };
+    rodada = bucle("lowpass", 200); viento = bucle("bandpass", 900);
+  } catch (e) {}
+}
+function tono(f, dur, tipo = "sine", vol = 0.3, f2 = null, cuando = 0) {
+  if (!AC) return; const t = AC.currentTime + cuando, o = AC.createOscillator(), g = AC.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(efectos); o.start(t); o.stop(t + dur + 0.02);
+}
+function ruido(dur, vol = 0.3, filtro = 1200, cuando = 0, tipo = "lowpass") {
+  if (!AC) return; const t = AC.currentTime + cuando, n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = tipo; f.frequency.value = filtro; g.gain.value = vol; s.connect(f).connect(g).connect(efectos); s.start(t);
+}
+const SFX = {
+  gong() { tono(98, 3, "sine", 0.5); tono(147, 2.4, "sine", 0.22); ruido(0.3, 0.3, 900); },
+  ding() { tono(1046, 0.35, "triangle", 0.28); tono(1568, 0.5, "triangle", 0.22, null, 0.09); },
+  buzz() { tono(110, 0.6, "sawtooth", 0.2); tono(116, 0.6, "square", 0.1); },
+  aplauso() { for (let i = 0; i < 30; i++) ruido(0.06, 0.16, 2600 + Math.random() * 2000, Math.random() * 1.6, "bandpass"); },
+  corte() { ruido(0.18, 0.25, 4000, 0, "highpass"); tono(2400, 0.05, "square", 0.05); },
+  tic() { tono(1800, 0.04, "square", 0.07); },
+  boing() { tono(160, 0.4, "sine", 0.35, 480); ruido(0.2, 0.3, 300); },
+  golpe() { ruido(0.3, 0.5, 300); tono(90, 0.4, "square", 0.25, 40); },
+  chispa() { ruido(0.15, 0.25, 5000, 0, "highpass"); },
+  kiai() { tono(500, 0.12, "sawtooth", 0.25, 900); tono(900, 0.35, "sawtooth", 0.2, 700, 0.1); },
+  rafaga() { ruido(0.8, 0.3, 700, 0, "bandpass"); },
+  redoble() { for (let i = 0; i < 24; i++) ruido(0.05, 0.1 + i * 0.008, 3000, i * 0.055, "highpass"); },
+  empuje() { ruido(0.25, 0.35, 400); tono(200, 0.2, "triangle", 0.2, 120); },
+  paso() { tono(220 + Math.random() * 60, 0.06, "triangle", 0.14, 160); ruido(0.05, 0.1, 900); },
+};
+function sonidoRodar(v, aire) {
+  if (!rodada) return; const t = AC.currentTime;
+  rodada.g.gain.setTargetAtTime(aire ? 0 : acotar(v / 35, 0, 1) * 0.35, t, 0.05); rodada.fl.frequency.setTargetAtTime(120 + v * 18, t, 0.05);
+  viento.g.gain.setTargetAtTime(acotar((v - 10) / 30, 0, 1) * (aire ? 0.25 : 0.12), t, 0.08); viento.fl.frequency.setTargetAtTime(500 + v * 25, t, 0.08);
+}
+
+/* ---------- entrada ---------- */
+const teclas = {};
+addEventListener("keydown", e => { if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Enter"].includes(e.key)) e.preventDefault(); if (!teclas[e.key]) { teclas[e.key] = true; alPresionar(e.key); } });
+addEventListener("keyup", e => { teclas[e.key] = false; });
+cv.addEventListener("pointerdown", e => { const [x, y] = aLienzo(e); alPresionar("__clic", x, y); });
+const BOTONES = [];
+
+/* ---------- la llanta (personalización) ---------- */
+const TIPOS = [
+  { id: "chica", nombre: "Chica (de bici de carga)", radio: 0.78, ancho: 0.75, masa: 0.7, estab: 0.65, aero: 1.12 },
+  { id: "normal", nombre: "Normal (de vocho)", radio: 1, ancho: 1, masa: 1, estab: 1, aero: 1 },
+  { id: "tractor", nombre: "De tractor (pesadísima)", radio: 1.32, ancho: 1.45, masa: 1.6, estab: 1.55, aero: 0.84 },
+];
+const RINES = [["Plata", "#cbd5e1"], ["Dorado", "#facc15"], ["Rojo", "#ef4444"], ["Rosa PugBerto", "#f472b6"], ["Cian", "#22d3ee"], ["Verde neón", "#a3e635"], ["Negro mate", "#334155"]];
+const ESTAMPADOS = ["Ninguno", "Llamas", "Estrellas", "Cara de pug", "魂 (alma)", "Rayo"];
+const NOMBRES = ["La Veloz", "Doña Rodada", "Sugoi Wheels", "El Michelin de Kawasaki", "Llantita Feliz", "La Ponchada", "Goodyear Jr.", "La Neumática", "Rin Rin Renacuajo", "La Que No Frena"];
+const LL = Object.assign({ tipo: 1, rin: 3, est: 3, nombre: 2, fuerza: 6, sens: 5 }, leer("espacio.llanta.config", {}));
+const tipoLL = () => TIPOS[LL.tipo];
+const stats = () => { const t = tipoLL(); return {
+  vel: acotar((0.45 + LL.fuerza * 0.06) * t.aero / Math.pow(t.masa, 0.25), 0, 1),
+  estab: acotar(t.estab * 0.55 - LL.fuerza * 0.02 + 0.25, 0, 1),
+  control: acotar(0.25 + LL.sens * 0.075, 0, 1) }; };
+
+function dibujarLlantaLado(x, y, r, giro, squash = 1, sombra = true) {     // vista lateral: rin + estampado que giran
+  const t = tipoLL(), rin = RINES[LL.rin][1];
+  c.save(); c.translate(x, y);
+  if (sombra) { c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(0, r + 4, r * 0.9 * Math.max(0.4, squash), r * 0.16, 0, 0, TAU); c.fill(); }
+  c.scale(squash, 1);
+  c.fillStyle = "#111827"; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();                              // hule
+  c.save(); c.rotate(giro); c.fillStyle = "#020617"; for (let k = 0; k < 18; k++) { c.save(); c.rotate(k / 18 * TAU); c.fillRect(-r * 0.07, -r, r * 0.14, r * 0.12); c.restore(); } c.restore();   // cocada
+  c.strokeStyle = "#374151"; c.lineWidth = r * 0.05; c.beginPath(); c.arc(0, 0, r * 0.82, 0, TAU); c.stroke();
+  c.save(); c.rotate(giro); c.fillStyle = "rgba(255,255,255,.5)"; c.font = `900 ${Math.max(7, r * 0.13)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle";
+  for (let k = 0; k < 2; k++) { c.save(); c.rotate(k * Math.PI); c.fillText(NOMBRES[LL.nombre].toUpperCase().slice(0, 16), 0, -r * 0.71); c.restore(); } c.restore();   // nombre en el costado
+  const rr0 = r * 0.56; const g = c.createRadialGradient(-rr0 * 0.3, -rr0 * 0.3, 2, 0, 0, rr0); g.addColorStop(0, "#fff"); g.addColorStop(0.35, rin); g.addColorStop(1, sombrear(rin, -0.35));
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, rr0, 0, TAU); c.fill();
+  c.save(); c.rotate(giro);
+  c.strokeStyle = sombrear(rin, -0.45); c.lineWidth = r * 0.07; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(0, 0); const a = k / 5 * TAU; c.lineTo(Math.cos(a) * rr0 * 0.92, Math.sin(a) * rr0 * 0.92); c.stroke(); }
+  estampado(rr0);
+  c.restore();
+  c.restore();
+}
+function estampado(R) {
+  const e = LL.est;
+  if (e === 1) { for (let k = 0; k < 6; k++) { c.save(); c.rotate(k / 6 * TAU); c.fillStyle = "#f97316"; c.beginPath(); c.moveTo(-R * 0.12, -R * 0.35); c.quadraticCurveTo(0, -R * 1.05, R * 0.18, -R * 0.4); c.quadraticCurveTo(R * 0.02, -R * 0.62, -R * 0.12, -R * 0.35); c.fill();
+      c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(-R * 0.05, -R * 0.4); c.quadraticCurveTo(0, -R * 0.8, R * 0.09, -R * 0.42); c.fill(); c.restore(); } }
+  if (e === 2) { c.fillStyle = "#fef08a"; for (let k = 0; k < 5; k++) { c.save(); c.rotate(k / 5 * TAU + 0.6); c.translate(0, -R * 0.68); estrella(R * 0.16); c.restore(); } }
+  if (e === 3) { c.fillStyle = "#d4a373"; c.beginPath(); c.arc(0, 0, R * 0.42, 0, TAU); c.fill(); c.fillStyle = "#5b3a29"; c.beginPath(); c.ellipse(-R * 0.36, -R * 0.25, R * 0.12, R * 0.2, -0.5, 0, TAU); c.ellipse(R * 0.36, -R * 0.25, R * 0.12, R * 0.2, 0.5, 0, TAU); c.fill();
+    c.fillStyle = "#3b2418"; c.beginPath(); c.ellipse(0, R * 0.12, R * 0.22, R * 0.16, 0, 0, TAU); c.fill(); c.fillStyle = "#111"; c.beginPath(); c.arc(-R * 0.15, -R * 0.08, R * 0.06, 0, TAU); c.arc(R * 0.15, -R * 0.08, R * 0.06, 0, TAU); c.fill(); }
+  if (e === 4) { c.font = `900 ${R * 0.62}px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = R * 0.08; c.strokeStyle = "#111"; c.strokeText("魂", 0, R * 0.04); c.fillStyle = "#fff"; c.fillText("魂", 0, R * 0.04); }
+  if (e === 5) { c.fillStyle = "#facc15"; c.strokeStyle = "#111"; c.lineWidth = R * 0.04; c.beginPath(); c.moveTo(R * 0.1, -R * 0.55); c.lineTo(-R * 0.22, R * 0.05); c.lineTo(0, R * 0.05); c.lineTo(-R * 0.12, R * 0.55); c.lineTo(R * 0.25, -R * 0.08); c.lineTo(R * 0.02, -R * 0.08); c.closePath(); c.fill(); c.stroke(); }
+}
+function estrella(r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); }
+function sombrear(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  const f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+
+/* ---------- utilidades de dibujo ---------- */
+/* ---------- 📺 PANTALLA GRANDE DE PUGBERTO (pantalla dividida, como en la tele japonesa) ----------
+   De vez en cuando, mientras juegas, el juego se encoge a la izquierda y a la derecha sale PugBerto en grande
+   hablándote desde el estudio. El juego sigue corriendo: puedes seguir jugando en el cuadro chico. */
+const bufPP = document.createElement("canvas"); bufPP.width = W; bufPP.height = H; const ctxPP = bufPP.getContext("2d");
+const PP = { k: 0, on: false, t: 0, dur: 0, txt: "", prox: 9, unaVez: false };
+const azarPP = a => a[Math.floor(Math.random() * a.length)];
+function pantallaPug(txt, dur = 4.8) { if (PP.on) return; Object.assign(PP, { on: true, t: 0, dur, txt }); comenta(txt); }
+function actualizarPantallaPug(dt, activo, frases) {
+  if (PP.on) { PP.t += dt; if (PP.t > PP.dur || !activo) PP.on = false; }
+  PP.k = Math.max(0, Math.min(1, PP.k + (PP.on ? dt : -dt) * 3.2));
+  if (!activo || PP.on) return;
+  PP.prox -= dt; if (PP.prox <= 0) { PP.prox = PP.unaVez ? 999 : 16 + Math.random() * 9; pantallaPug(azarPP(frases)); }
+}
+function conPantallaPug(dibujarJuego) {
+  const k = PP.k * PP.k * (3 - 2 * PP.k);
+  if (k <= 0.001) { dibujarJuego(); return; }
+  c = ctxPP; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); dibujarJuego(); c = mainC;
+  c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+  const gx = 40 * k, gy = 128 * k, gw = W + (760 - W) * k, gh = gw * H / W;
+  c.drawImage(bufPP, gx, gy, gw, gh); c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 3; c.strokeRect(gx, gy, gw, gh);
+  // el cuadro de PugBerto
+  const px = W + 30 + (816 - W - 30) * k, py = 128, pw = 430, ph = 428;
+  c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
+  const g = c.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, "#581c87"); g.addColorStop(1, "#1e1b4b"); c.fillStyle = g; c.fillRect(px, py, pw, ph);
+  c.globalAlpha = 0.12; c.fillStyle = "#facc15"; c.font = `900 30px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle";
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) c.fillText((i + j) % 2 ? "パグ" : "先生", px + 40 + i * 76 + (j % 2) * 38, py + 24 + j * 52);
+  c.globalAlpha = 1;
+  const rg = c.createRadialGradient(px + pw / 2, py + ph * 0.55, 20, px + pw / 2, py + ph * 0.55, 260); rg.addColorStop(0, "rgba(253,224,71,.45)"); rg.addColorStop(1, "rgba(253,224,71,0)"); c.fillStyle = rg; c.fillRect(px, py, pw, ph);
+  pugGrandePP(px + pw / 2, py + ph + 18, 3.9);
+  c.restore();
+  c.strokeStyle = "#facc15"; c.lineWidth = 6; c.strokeRect(px, py, pw, ph);
+  c.fillStyle = "rgba(0,0,0,.75)"; c.fillRect(px, py + ph - 44, pw, 44);
+  c.font = `900 22px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fde047"; c.fillText("パグベルト先生 · Lic. PugBerto", px + pw / 2, py + ph - 22);
+  // letrero de arriba (estilo programa japonés)
+  c.save(); c.globalAlpha = k; c.font = `900 30px ${FUENTE_JP}`; c.textAlign = "right"; c.lineJoin = "round";
+  c.lineWidth = 9; c.strokeStyle = "#fff"; c.strokeText("先生からの緊急メッセージ", W - 34, py - 22); c.lineWidth = 4; c.strokeStyle = "#111"; c.strokeText("先生からの緊急メッセージ", W - 34, py - 22);
+  c.fillStyle = "#d946ef"; c.fillText("先生からの緊急メッセージ", W - 34, py - 22); c.restore();
+}
+function pugGrandePP(x, y, esc) { dibujarPug(x, y, esc, "talk", ahora); }
+
+/* ---------- FIN: el segmento termina aquí (ya no se repite solo) ---------- */
+let yaTermino = false;
+function dibujarFin(lineas) {
+  c.fillStyle = "#0b0614"; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 22; k++) { c.fillStyle = k % 2 ? "#4c0519" : "#3b0764"; c.fillRect(k * 60, 0, 30, H); }
+  caja(300, 110, 680, 470, 26, "rgba(26,11,46,.95)", "#facc15", 6);
+  texto("終", 640, 190, 110, "#fde047", "center", 900, 12, "#111", FUENTE_JP);
+  texto("FIN DEL SEGMENTO", 640, 278, 40, "#fff1f2", "center", 900, 8, "#9f1239");
+  lineas.forEach((l, i) => texto(l, 640, 336 + i * 34, 22, "#e9d5ff", "center", 800));
+  texto("¡Gracias por jugar! · PUGBERTO SHOW", 640, 540, 20, "#fda4af", "center", 900);
+  dibujarPug(1110, 700, 3.2, "wave", ahora);
+}
+function texto(t, x, y, tam, col = "#fff", alin = "center", peso = 900, borde = 0, colBorde = "#111", fuente = "system-ui, sans-serif") {
+  c.font = `${peso} ${tam}px ${fuente}`; c.textAlign = alin; c.textBaseline = "middle";
+  if (borde) { c.lineWidth = borde; c.strokeStyle = colBorde; c.lineJoin = "round"; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y);
+}
+function envolver(t, maxW, tam, peso = 700) { c.font = `${peso} ${tam}px system-ui, sans-serif`; const pal = t.split(" "), lin = []; let l = "";
+  pal.forEach(p => { const pr = l ? l + " " + p : p; if (c.measureText(pr).width > maxW && l) { lin.push(l); l = p; } else l = pr; }); if (l) lin.push(l); return lin; }
+function caja(x, y, w, h, r, fondo, borde, gros = 4) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fondo; c.fill(); if (borde) { c.lineWidth = gros; c.strokeStyle = borde; c.stroke(); } }
+function boton(x, y, w, h, t, accion, col = "#7c3aed", tam = 20) { caja(x, y, w, h, 12, col, "#111", 3); texto(t, x + w / 2, y + h / 2 + 1, tam, "#fff", "center", 900); BOTONES.push([x, y, w, h, accion]); }
+
+/* ---------- TV: telops, subtítulos, wipe, cortes de cámara ---------- */
+let telops = [], subtitulo = null, flash = 0, corteT = 0, camNombre = "", sacudida = 0, ahora = 0, ultimo = performance.now();
+/* ---------- las palabras japonesas: PugBerto las grita, suena un ¡DON! y salen en arcoíris con otra fuente ---------- */
+const FUENTE_ARCOIRIS = "'Dela Gothic One'," + FUENTE_JP;
+try { document.fonts.load("80px 'Dela Gothic One'", "あア漢"); } catch (e) {}
+let vozJP = null;
+function buscarVozJP() { try { const v = speechSynthesis.getVoices().filter(x => /^ja/i.test(x.lang)); vozJP = v.find(x => /google|natural|nanami|online/i.test(x.name)) || v[0] || null; } catch (e) {} }
+try { buscarVozJP(); speechSynthesis.addEventListener("voiceschanged", buscarVozJP); } catch (e) {}
+function decirJP(t, enCola = false) {          // el anunciador japonés: fuerte, agudo y emocionado (y baja la música mientras grita)
+  try { if (!t || !window.speechSynthesis) return; if (!vozJP) buscarVozJP(); if (!vozJP) return;
+    if (!enCola) speechSynthesis.cancel();
+    let txt = t.replace(/[「」・…]/g, " ").replace(/[！!？?]+$/, "").trim(); if (!txt) return; txt = txt + "！";
+    const u = new SpeechSynthesisUtterance(txt); u.voice = vozJP; u.lang = vozJP.lang; u.rate = 1.22; u.pitch = 1.75; u.volume = 1;
+    speechSynthesis.speak(u); } catch (e) {}
+}
+function sonidoJP() { tono(70, 0.45, "sine", 0.55, 40); ruido(0.1, 0.4, 900); tono(70, 0.35, "sine", 0.4, 40, 0.13); ruido(0.08, 0.3, 900, 0.13);      // ¡DO-DON! de taiko
+  [1318, 1760, 2349, 3136].forEach((f, i) => tono(f, 0.25, "triangle", 0.1, null, 0.2 + i * 0.05)); }                                         // ✨ kira-kira
+/* ---------- palabras japonesas dentro de lo que dice PugBerto: salen en arcoíris (y las grita) ---------- */
+const RX_JP = /[぀-ヿ㐀-鿿ｦ-ﾟ][぀-ヿ㐀-鿿ｦ-ﾟー〜！？]*|\b(?:sugoi|kiai|banzai|kawaii|nokotta|hakkeyoi|henka|yokozuna|oshidashi|yorikiri|dohyo|gy[oō]ji|tsuppari|sensei|senpai|ganbatte|yatta|arigat[oō]|kampai|d[oō]mo|nani|itadakimasu|omedet[oō]|tachiai|mawashi|chonmage|kawasaki)\b/gi;
+const ROMAJI_KANA = { sugoi: "すっごーい", kiai: "気合いだー", banzai: "ばんざーい", kawaii: "かわいいー", nokotta: "のこった", hakkeyoi: "はっけよい", henka: "変化", yokozuna: "横綱", oshidashi: "押し出し", yorikiri: "寄り切り",
+  dohyo: "土俵", gyoji: "行司", "gyōji": "行司", tsuppari: "突っ張り", sensei: "先生", senpai: "先輩", ganbatte: "がんばって", yatta: "やったー", arigato: "ありがとう", "arigatō": "ありがとう", kampai: "かんぱーい",
+  domo: "どうも", "dōmo": "どうも", nani: "なに", itadakimasu: "いただきます", omedeto: "おめでとう", "omedetō": "おめでとう", tachiai: "立ち合い", mawashi: "まわし", chonmage: "ちょんまげ", kawasaki: "川崎" };
+function partesJP(t) { const partes = []; let ult = 0; for (const m of t.matchAll(RX_JP)) { if (m.index > ult) partes.push([t.slice(ult, m.index), false]); partes.push([m[0], true]); ult = m.index + m[0].length; } if (ult < t.length) partes.push([t.slice(ult), false]); return partes; }
+function textoRico(t, x, y, tam, col = "#fff", alin = "center", peso = 900, borde = 0, colBorde = "#111") {
+  const partes = partesJP(t); if (!partes.some(p => p[1])) return texto(t, x, y, tam, col, alin, peso, borde, colBorde);
+  const fN = `${peso} ${tam}px system-ui, sans-serif`, fJ = `400 ${Math.round(tam * 1.1)}px ${FUENTE_ARCOIRIS}`;
+  const anchos = partes.map(([s, j]) => { c.font = j ? fJ : fN; return c.measureText(s).width; }), total = anchos.reduce((a, b) => a + b, 0);
+  let cx = alin === "center" ? x - total / 2 : alin === "right" ? x - total : x;
+  c.save(); c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+  partes.forEach(([s, j], k) => { c.font = j ? fJ : fN; const w = anchos[k];
+    if (j) { const g = c.createLinearGradient(cx, 0, cx + w, 0); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(i * 60 - ahora * 260) % 360 + 360},100%,62%)`);
+      c.lineWidth = Math.max(5, borde || tam * 0.3); c.strokeStyle = "#111"; c.strokeText(s, cx, y + Math.sin(ahora * 8 + k) * 1.5); c.fillStyle = g; c.fillText(s, cx, y + Math.sin(ahora * 8 + k) * 1.5); }
+    else { if (borde) { c.lineWidth = borde; c.strokeStyle = colBorde; c.strokeText(s, cx, y); } c.fillStyle = col; c.fillText(s, cx, y); }
+    cx += w; });
+  c.restore();
+}
+function gritarPalabrasJP(txt) { const p = partesJP(txt || "").filter(q => q[1]).map(q => ROMAJI_KANA[q[0].toLowerCase()] || q[0]); if (p.length) decirJP(p.join("、"), true); }
+function telop(jp, es, col = "#facc15", grande = true) { telops = [{ jp, es, col, t: 0, rot: (Math.random() - 0.5) * 0.16, grande }]; sonidoJP(); decirJP(jp); }
+function comenta(txt) { subtitulo = { txt: Array.isArray(txt) ? txt[Math.floor(Math.random() * txt.length)] : txt, t: 0 }; gritarPalabrasJP(subtitulo.txt); }
+function corte(nombre) { camNombre = nombre; corteT = 0; flash = 0.35; SFX.corte(); }
+function dibujarTelops() {
+  telops = telops.filter(k => k.t < 1.7);
+  telops.forEach(k => { const e = k.t < 0.16 ? 0.3 + k.t / 0.16 * 1 : k.t < 0.28 ? 1.3 - (k.t - 0.16) / 0.12 * 0.3 : 1, a = k.t > 1.3 ? 1 - (k.t - 1.3) / 0.4 : 1, tam = k.grande ? 118 : 72;
+    c.save(); c.globalAlpha = Math.max(0, a); c.translate(640, k.grande ? 300 : 210); c.rotate(k.rot); c.scale(e, e);
+    c.font = `400 ${tam}px ${FUENTE_ARCOIRIS}`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    c.lineWidth = tam * 0.22; c.strokeStyle = "#fff"; c.strokeText(k.jp, 0, 0); c.lineWidth = tam * 0.1; c.strokeStyle = "#111"; c.strokeText(k.jp, 0, 0);
+    const anchoJ = c.measureText(k.jp).width / 2 + 1, g = c.createLinearGradient(-anchoJ, 0, anchoJ, 0); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `hsl(${(i * 45 - ahora * 260) % 360 + 360},100%,${i % 2 ? 62 : 56}%)`); c.fillStyle = g; c.fillText(k.jp, 0, 0);
+    c.font = `900 ${tam * 0.27}px system-ui`; c.lineWidth = 8; c.strokeStyle = "#111"; c.strokeText(k.es, 0, tam * 0.72); c.fillStyle = "#fff"; c.fillText(k.es, 0, tam * 0.72); c.restore(); });
+}
+function dibujarSubtitulo() {
+  if (!subtitulo) return; const a = subtitulo.t > 3.2 ? 1 - (subtitulo.t - 3.2) / 0.4 : 1; if (a <= 0) { subtitulo = null; return; }
+  c.save(); c.globalAlpha = a; const lin = envolver(subtitulo.txt, 820, 27, 900);
+  { c.font = "900 27px system-ui, sans-serif"; const ancho = Math.max(...lin.map(l => c.measureText(l).width)) + 50, alto = lin.length * 32 + 22; caja(690 - ancho / 2, 662 - (lin.length - 1) * 16 - 27, ancho, alto, 16, "rgba(12,5,24,.82)", "rgba(253,224,71,.5)", 2); }
+  lin.forEach((l, i) => textoRico(l, 690, 662 + i * 32 - (lin.length - 1) * 16, 27, "#fde047", "center", 900, 8, "#111")); c.restore();
+}
+function dibujarWipe() {                         // la ventanita con la reacción de PugBerto (ワイプ)
+  const x = 22, y = 538, w = 196, h = 160;
+  c.save(); c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 12; caja(x, y, w, h, 22, "#3b0764", "#fff", 5); c.restore();
+  c.save(); c.beginPath(); c.roundRect(x + 4, y + 4, w - 8, h - 8, 18); c.clip();
+  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#7e22ce"); g.addColorStop(1, "#3b0764"); c.fillStyle = g; c.fillRect(x, y, w, h);
+  for (let i = 0; i < 8; i++) { c.fillStyle = (i + Math.floor(ahora * 3)) % 2 ? "rgba(253,224,71,.5)" : "rgba(255,255,255,.12)"; c.beginPath(); c.arc(x + 14 + i * 24, y + 14, 4, 0, TAU); c.fill(); }
+  dibujarPug(x + w / 2, y + h + 8, 1.7, pug.anim, ahora - pug.t0, pug.cuadro); c.restore();
+  caja(x + 10, y - 14, 120, 26, 13, "#f43f5e", "#fff", 3); texto("🎤 PugBerto", x + 70, y - 1, 14, "#fff", "center", 900);
+}
+let caraYo = { tipo: "normal", t: 0 };
+const cara = tipo => { caraYo = { tipo, t: 0 }; };
+function dibujarWipeYo() {                       // otra ventanita: la cámara que te graba a ti (本人)
+  const x = 1066, y = 104, w = 196, h = 150, fa = estado.fase; if (!["bajada", "labio", "cayo", "vuelo", "aterriza"].includes(fa) || !F) return;
+  let tipo = caraYo.t < 1.6 ? caraYo.tipo : "normal"; if (tipo === "normal" && Math.abs(F.lean) > 0.6) tipo = "miedo";
+  c.save(); c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 12; caja(x, y, w, h, 22, "#0c4a6e", "#fff", 5); c.restore();
+  c.save(); c.beginPath(); c.roundRect(x + 4, y + 4, w - 8, h - 8, 18); c.clip();
+  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#7dd3fc"); g.addColorStop(1, "#e0f2fe"); c.fillStyle = g; c.fillRect(x, y, w, h);
+  const tb = tipo === "miedo" ? Math.sin(ahora * 40) * 3 : tipo === "grito" ? Math.sin(ahora * 60) * 4 : 0, cx = x + w / 2 + tb, cy = y + 92;
+  c.fillStyle = ROPA; c.beginPath(); c.roundRect(cx - 52, cy + 26, 104, 60, 20); c.fill();
+  c.fillStyle = PIEL; c.beginPath(); c.arc(cx, cy, 40, 0, TAU); c.fill();
+  c.fillStyle = "#fde047"; c.beginPath(); c.arc(cx, cy - 8, 46, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.fillRect(cx - 46, cy - 14, 92, 9);
+  c.fillStyle = "#111";
+  if (tipo === "feliz") { c.lineWidth = 4; c.strokeStyle = "#111"; c.beginPath(); c.arc(cx - 15, cy + 4, 6, Math.PI, 0); c.arc(cx + 15, cy + 4, 6, Math.PI, 0); c.stroke(); c.beginPath(); c.arc(cx, cy + 16, 14, 0, Math.PI); c.fill(); }
+  else if (tipo === "miedo") { c.fillStyle = "#fff"; c.beginPath(); c.arc(cx - 15, cy, 9, 0, TAU); c.arc(cx + 15, cy, 9, 0, TAU); c.fill(); c.fillStyle = "#111"; c.beginPath(); c.arc(cx - 15, cy, 3, 0, TAU); c.arc(cx + 15, cy, 3, 0, TAU); c.fill(); c.beginPath(); c.ellipse(cx, cy + 22, 8, 11, 0, 0, TAU); c.fill(); c.fillStyle = "#60a5fa"; c.beginPath(); c.ellipse(cx + 32, cy - 6, 4, 7, 0, 0, TAU); c.fill(); }
+  else if (tipo === "grito") { c.fillRect(cx - 20, cy - 2, 10, 4); c.fillRect(cx + 10, cy - 2, 10, 4); c.beginPath(); c.ellipse(cx, cy + 20, 16, 14, 0, 0, TAU); c.fill(); c.fillStyle = "#ef4444"; c.beginPath(); c.ellipse(cx, cy + 26, 9, 5, 0, 0, TAU); c.fill(); }
+  else if (tipo === "triste") { c.fillRect(cx - 19, cy, 9, 3); c.fillRect(cx + 10, cy, 9, 3); c.lineWidth = 4; c.strokeStyle = "#111"; c.beginPath(); c.arc(cx, cy + 28, 10, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); c.fillStyle = "#60a5fa"; c.fillRect(cx - 17, cy + 5, 4, 14); }
+  else { c.fillRect(cx - 18, cy - 3, 6, 8); c.fillRect(cx + 12, cy - 3, 6, 8); c.fillRect(cx - 9, cy + 18, 18, 4); }
+  c.restore();
+  caja(x + w - 108, y - 14, 98, 26, 13, "#0ea5e9", "#fff", 3); texto("本人 TÚ", x + w - 59, y - 1, 14, "#fff", "center", 900, 0, "#111", FUENTE_JP);
+  if (tipo === "grito") texto("KIAAAI!", x + w / 2, y + h - 12, 22, "#fde047", "center", 900, 6);
+}
+/* ---------- panelito de controles (H para ocultar/mostrar) ---------- */
+let verCtrl = leer("espacio.pugberto.ctrl", true);
+function alternarCtrl() { verCtrl = !verCtrl; escribir("espacio.pugberto.ctrl", verCtrl); SFX.tic && SFX.tic(); }
+function dibujarControles(lista, x, y) {
+  if (!lista || !lista.length) return;
+  if (!verCtrl) { caja(x, y, 132, 26, 13, "rgba(10,8,25,.55)", "rgba(255,255,255,.35)", 1.5); texto(mandoOn() ? "SELECT · controles" : "H · ver controles", x + 66, y + 13, 12, "#e5e7eb", "center", 800); return; }
+  const w = 218, h = 50 + lista.length * 27;
+  caja(x, y, w, h, 14, "rgba(10,8,25,.58)", "rgba(255,255,255,.35)", 1.5);
+  texto("操作 · CONTROLES", x + w / 2, y + 15, 12, "#fde68a", "center", 900, 0, "#111", FUENTE_JP);
+  lista.forEach(([k0, t], i) => { const k = mandoOn() ? (MANDO_TXT[k0] ?? k0) : k0, yy = y + 40 + i * 27; c.font = "900 13px system-ui, sans-serif"; const kw = Math.max(28, c.measureText(k).width + 14);
+    caja(x + 10, yy - 11, kw, 22, 6, "rgba(255,255,255,.92)", null); texto(k, x + 10 + kw / 2, yy + 1, 13, "#111", "center", 900);
+    texto(t, x + 18 + kw, yy + 1, 13, "#fff", "left", 800, 3, "#111"); });
+  texto(mandoOn() ? "SELECT · ocultar" : "H · ocultar", x + w / 2, y + h - 9, 11, "rgba(255,255,255,.6)", "center", 800);
+}
+function dibujarMarcoTV() {                       // logo, título de la sección, cámara, en vivo
+  caja(20, 18, 74, 74, 12, "#fff", "#111", 3); dibujarSaltador(57, 55);
+  caja(830, 16, 430, 70, 10, "rgba(255,255,255,.93)", "#1d4ed8", 4);
+  texto("スキージャンプ台でタイヤを転がしたら", 1045, 38, 19, "#1d4ed8", "center", 900, 0, "#111", FUENTE_JP);
+  const m = estado.distFinal != null && estado.fase !== "vuelo" ? String(estado.distFinal) : "□";
+  texto(`${m}mジャンプする`, 1045, 66, 19, "#1d4ed8", "center", 900, 0, "#111", FUENTE_JP);
+  if (camNombre) { caja(108, 22, 120, 30, 6, "rgba(0,0,0,.6)", null); c.fillStyle = Math.sin(ahora * 6) > 0 ? "#ef4444" : "#7f1d1d"; c.beginPath(); c.arc(124, 37, 6, 0, TAU); c.fill(); texto(camNombre, 172, 38, 15, "#fff", "center", 900); }
+  caja(108, 58, 120, 26, 6, "#dc2626", null); texto("生放送 EN VIVO", 168, 72, 13, "#fff", "center", 900, 0, "#111", FUENTE_JP);
+  if (estado.intento) { caja(240, 22, 170, 30, 6, "rgba(0,0,0,.6)", null); texto(`Intento ${Math.min(estado.intento, 3)}/3 · récord ${estado.mejor || 0} m`, 325, 38, 14, "#fde68a", "center", 900); }
+}
+function dibujarSaltador(x, y) { c.save(); c.translate(x, y); c.strokeStyle = "#111"; c.lineCap = "round"; c.lineWidth = 5; c.beginPath(); c.moveTo(-22, 22); c.lineTo(20, -6); c.moveTo(-18, 26); c.lineTo(24, -2); c.stroke();
+  c.lineWidth = 6; c.beginPath(); c.moveTo(-6, 10); c.lineTo(6, -10); c.lineTo(14, -20); c.stroke(); c.fillStyle = "#111"; c.beginPath(); c.arc(17, -24, 5, 0, TAU); c.fill(); c.restore(); }
+
+/* =====================================================================================
+   ESTADO / FASES:  intro → taller → impulso (CAM 1: corres empujando la llanta y la sueltas) → bajada (CAM 2)
+                    → labio (CAM 3: «¡KIAI!» en cámara lenta) → vuelo (varias cámaras; aquí NO controlas nada)
+                    → aterriza (CAM 7) → resultado … → final
+   ===================================================================================== */
+const estado = { fase: "portada", intento: 0, mejor: 0, distancias: [], distFinal: null, t: 0 };
+let F = null;                // datos del intento actual
+const FRASES_PP = ["¡Interrumpimos la transmisión! Mantén la llanta derechita con ← →.", "Te hablo desde el estudio: esa llanta es de mi carro. Cuídala, por favor.",
+  "¿Sabías que estas llantas las compramos en un tianguis? Por eso vuelan raro.", "¡Que no se te olvide el KIAI en la raya roja! ¡Con todo el pulmón!", "Mi mamá en Kawasaki está viendo esto. Saluda. No, no sueltes la llanta."];
+
+/* ---------- geometría del trampolín (metros; el labio está en x = 0, z = 0; x hacia adelante, y de lado, z arriba) ---------- */
+const RAMPA = 70, LINEA_KIAI = RAMPA - 1.6;
+const RAMPA_PTS = (() => { const pts = []; let x = 0, z = 0;
+  for (let s = 0; s <= RAMPA + 0.001; s += 0.5) { const th = (s < 46 ? 34 : lerp(34, 9, (s - 46) / (RAMPA - 46))) * Math.PI / 180; pts.push({ s, x, z, th }); x += Math.cos(th) * 0.5; z -= Math.sin(th) * 0.5; }
+  const L = pts[pts.length - 1]; pts.forEach(p => { p.x -= L.x; p.z -= L.z; }); return pts; })();
+function enRampa(s) { s = acotar(s, 0, RAMPA); const i = Math.min(RAMPA_PTS.length - 2, Math.floor(s / 0.5)), a = RAMPA_PTS[i], b = RAMPA_PTS[i + 1], f = (s - a.s) / 0.5;
+  return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), th: lerp(a.th, b.th, f) }; }
+const DECK = { x0: RAMPA_PTS[0].x - 9, x1: RAMPA_PTS[0].x, z: RAMPA_PTS[0].z };            // plataforma plana de salida
+const ZONA_SOLTAR = 2.4;                                                                 // metros antes del borde donde conviene soltar
+const colina = x => x < 95 ? -3 - 0.58 * x : -3 - 0.58 * 95 - 0.06 * (x - 95);         // colina de aterrizaje (y terreno)
+const terreno = x => x < 0 ? Math.min(colina(x), zRampaEnX(x) - 2.6) : colina(x);
+function zRampaEnX(x) { if (x <= RAMPA_PTS[0].x) return DECK.z; for (let i = 1; i < RAMPA_PTS.length; i++) if (RAMPA_PTS[i].x >= x) { const a = RAMPA_PTS[i - 1], b = RAMPA_PTS[i]; return lerp(a.z, b.z, (x - a.x) / (b.x - a.x)); } return 0; }
+const RADIO = () => 0.55 * tipoLL().radio, ANCHO = () => 0.3 * tipoLL().ancho;
+
+function nuevoIntento() {
+  estado.intento++; estado.distFinal = null;
+  F = { fase: "impulso", t: 0, xd: DECK.x0 + 1.6, v: 0, ult: null, soltada: false, bonus: 0, conc: { x: DECK.x0 + 0.6, cae: false, s: 0 }, pasos: 0,
+    s: 0, x: 0, lean: 0, w: 0, giro: 0, rafaga: null, proxRaf: 1.2 + Math.random(), bache: 2 + Math.random() * 2, kiai: null, chispas: [], cayo: false, vuelo: null, hist: [] };
+  estado.fase = "impulso"; pugAnim("point"); PP.on = false; PP.unaVez = true; PP.prox = Math.random() < 0.6 ? 1 + Math.random() * 2 : 999;
+  comenta(estado.intento === 1 ? ["¡Ahí está nuestro concursante en la salida! ¡Alterna ← → para correr empujando la llanta!", "¡Cámara uno! Corre con ← → y suéltala con ESPACIO justo antes del borde."] : ["¡Otro intento! ¡Corre, corre, CORRE!", "¡Vamos otra vez! Suéltala en la zona verde, cerquita del borde."]);
+}
+/* --- impulso: corres alternando ← → y sueltas con ESPACIO en la zona verde, justo antes del borde --- */
+const VMAX_IMPULSO = () => 5.2 + LL.fuerza * 0.5;
+function impulsoTecla(k) {
+  if (!F || F.fase !== "impulso" || F.soltada) return;
+  if (k === "ArrowLeft" || k === "ArrowRight") {
+    if (F.ult === k) { F.v *= 0.78; SFX.golpe(); telop("つまずき！", "¡Tropezaste! (alterna ← →)", "#fb923c", false); F.ult = null; return; }
+    F.ult = k; F.v += (0.75 + LL.fuerza * 0.07) * Math.max(0, 1 - F.v / VMAX_IMPULSO()); F.pasos++; SFX.paso();
+  }
+  if (k === " " || k === "Enter" || k === "__clic") soltar();
+}
+function soltar() {
+  F.soltada = true; const d = DECK.x1 - (F.xd + RADIO());
+  if (d <= ZONA_SOLTAR) { const q = 1 - d / ZONA_SOLTAR; F.bonus = q * (1.4 + LL.fuerza * 0.16); SFX.empuje();
+    if (q > 0.8) { telop("ナイス！", "¡SOLTADA PERFECTA!", "#facc15"); comenta("¡En el último centímetro! ¡Eso es tomar riesgos calculados!"); pugAnim("celebrate"); }
+    else { telop("発進！", "¡ALLÁ VA!", "#38bdf8", false); comenta("¡Ahí va! ¡Rueda, llantita, rueda!"); pugAnim("announce"); } }
+  else { F.bonus = 0; telop("早い！", "¡La soltaste muy pronto!", "#94a3b8", false); comenta("¿Ya? ¿Tan pronto? Va a llegar al borde rodando como tortuga."); pugAnim("fx", 2); }
+}
+function actualizarImpulso(dt) {
+  F.v = Math.max(0, F.v - (F.soltada ? 0.35 : 0.7) * dt); if (F.soltada) F.v = Math.max(F.v, 0.7);
+  F.xd += F.v * dt; F.giro += F.v * dt / RADIO();
+  if (!F.soltada) { F.conc.x = F.xd - RADIO() - 0.45; if (F.xd + RADIO() >= DECK.x1) {           // ¡no la soltaste! te vas con todo y llanta
+      F.soltada = true; F.bonus = 0; F.conc.cae = true; SFX.golpe(); SFX.buzz(); telop("落ちた！", "¡TE FUISTE CON TODO Y LLANTA!", "#ef4444"); comenta("¡NOOO! ¡El concursante se fue por la rampa! ¡Que alguien llame al seguro escolar!"); pugAnim("react"); cara("miedo"); } }
+  if (F.conc.cae) F.conc.s = Math.min(9, F.conc.s + dt * 6);
+  if (F.xd >= DECK.x1) {                                                                          // empieza la bajada
+    F.v = F.v + F.bonus; F.s = 0; F.fase = "bajada"; estado.fase = "bajada"; F.t = 0;
+    if (F.v < 3) comenta("Va lentita… pero la bajada la va a acelerar. Ten fe.");
+  }
+}
+/* --- física de la bajada (CAM 2): mantén la llanta derechita con ← → --- */
+function fisicaBajada(dt, input) {
+  const t = tipoLL(), inestable = (0.55 + LL.fuerza * 0.05) / t.estab;
+  F.v += (3.2 - 0.003 * F.v * F.v) * dt;
+  F.proxRaf -= dt; if (F.proxRaf <= 0) { F.rafaga = { dir: Math.random() < 0.5 ? -1 : 1, t: 0, fuerza: 1.1 + Math.random() * 0.9 }; F.proxRaf = 1.8 + Math.random() * 1.8; SFX.rafaga();
+    telop("突風！", F.rafaga.dir < 0 ? "¡RÁFAGA ← !" : "¡RÁFAGA → !", "#7dd3fc", false); }
+  let empujeViento = 0; if (F.rafaga) { F.rafaga.t += dt; empujeViento = F.rafaga.dir * F.rafaga.fuerza * Math.sin(Math.min(1, F.rafaga.t / 0.9) * Math.PI); if (F.rafaga.t > 0.9) F.rafaga = null; }
+  F.bache -= dt; if (F.bache <= 0) { F.bache = 2 + Math.random() * 2.2; F.w += (Math.random() - 0.5) * 1.6 / t.estab; sacudida = 8; SFX.golpe(); telop("ガタン！", "¡BACHE!", "#fb923c", false); }
+  const ruidoTor = (Math.sin(ahora * 3.1) * 0.6 + Math.sin(ahora * 7.3 + 1) * 0.4) * 0.35 * (F.v / 25);
+  const control = (0.9 + LL.sens * 0.38) * input;
+  F.w += (F.lean * inestable * (0.6 + F.v / 30) + ruidoTor + empujeViento * 0.9 + control) * dt; F.w *= Math.pow(0.55, dt); F.lean += F.w * dt;
+  F.x += Math.sin(F.lean) * F.v * dt * 0.045;
+  if (Math.abs(F.x) > 1) { F.x = Math.sign(F.x); F.v *= 0.88; F.w -= Math.sign(F.x) * 1.2; F.lean *= 0.6; sacudida = 12; SFX.golpe(); SFX.chispa();
+    for (let k = 0; k < 14; k++) F.chispas.push({ t: 0, vx: (Math.random() - 0.5) * 4, vz: Math.random() * 3, lado: Math.sign(F.x) });
+    telop("ガン！", "¡CONTRA EL BARANDAL!", "#ef4444", false); cara("miedo"); comenta(["¡Se dio contra el barandal! ¡Ese golpe le dolió a la llanta!", "¡Uy! ¡Barandal! Eso dolió."]); pugAnim("hurt"); }
+  if (Math.abs(F.lean) > 1.15) caer();
+  F.s += F.v * dt; F.giro += F.v * dt / RADIO();
+}
+function caer() {
+  F.cayo = true; F.fase = "cayo"; estado.fase = "cayo"; F.t = 0; SFX.golpe(); SFX.buzz(); sacudida = 18; cara("triste");
+  telop("転倒！", "¡SE CAYÓ LA LLANTA!", "#ef4444"); comenta(["¡NOOO! ¡Se acostó la llanta! ¡Descalificada!", "¡Se cayó! ¡Como mi diplomado en Japón!"]); pugAnim("lose");
+}
+function hacerKiai() {
+  if (F.kiai != null || estado.fase !== "labio") return;
+  const d = Math.abs(F.s - LINEA_KIAI), qk = acotar(1 - d / 4.5, 0, 1); F.kiai = qk; SFX.kiai(); cara("grito");
+  if (qk > 0.8) { telop("気合い！", "¡KIAI PERFECTO!", "#f43f5e"); comenta("¡KIAAAI! ¡Esa llanta siente tu espíritu!"); pugAnim("celebrate"); }
+  else if (qk > 0.3) { telop("気合い", "¡Kiai!", "#fb923c", false); comenta("¡Buen grito! Un poquito a destiempo, pero con amor."); }
+  else { telop("早い！", "¡GRITASTE A DESTIEMPO!", "#94a3b8", false); comenta("La llanta se asustó con ese grito."); pugAnim("fx", 2); }
+}
+function despegar() {
+  const t = tipoLL(), qk = F.kiai == null ? 0.2 : F.kiai, rect = Math.sqrt(Math.max(0, Math.cos(F.lean)));
+  if (F.kiai == null) { telop("無言…", "¡Ni un grito!", "#94a3b8", false); comenta("¿No gritaste? Ni modo. La llanta va sola."); }
+  const viento = (Math.random() - 0.5) * 4;                                       // el viento de la montaña (nadie lo controla)
+  const D = acotar(F.v * F.v / 14 * t.aero * (0.72 + 0.4 * qk) * rect + viento, 4, 78);
+  F.vuelo = { D, t: 0, dur: 1.5 + D / 26, apex: 2.2 + D * 0.11, y0: F.x * 1.1, yD: F.x * 1.1 + (Math.random() - 0.5) * 2 };
+  F.fase = "vuelo"; estado.fase = "vuelo"; F.t = 0; SFX.boing();
+  telop(D > 42 ? "大ジャンプ！" : "ジャンプ！", D > 42 ? "¡GRAN SALTO!" : "¡SALTÓ!", "#22d3ee");
+  comenta(D > 42 ? ["¡VUELAAA! ¡Esa llanta tiene alas!", "¡Mira esa altura! ¡Sugoi, sugoi, SUGOI!"] : ["¡Saltó! ¡Ahora solo nos queda rezar!", "¡En el aire! Ya no hay nada que hacer. Como en mis inversiones."]); pugAnim("react");
+}
+function posVuelo() { const v = F.vuelo, f = acotar(v.t / v.dur, 0, 1), x = v.D * f, z = lerp(RADIO() + 0.05, colina(v.D) + RADIO(), f) + Math.sin(f * Math.PI) * v.apex; return { x, y: lerp(v.y0, v.yD, f), z, f }; }
+function aterrizar() {
+  const v = F.vuelo, al = Math.abs(F.lean); let extra = 0, txt;
+  if (al < 0.32) { extra = Math.round(4 + F.v * 0.22); txt = ["着地成功！", `¡ATERRIZAJE PERFECTO! +${extra} m rodando`, "#22c55e"]; comenta("¡CAYÓ DERECHITA Y SIGUE RODANDO! ¡Qué bonito!"); pugAnim("win"); cara("feliz"); }
+  else if (al < 0.75) { extra = Math.round(1 + F.v * 0.06); txt = ["バウンド！", `¡Rebotó! +${extra} m`, "#fb923c"]; comenta("¡Rebotó chueca, pero siguió! Como la economía."); pugAnim("wave"); }
+  else { extra = -2; txt = ["ベチャ！", "¡CAYÓ DE LADO! −2 m", "#ef4444"]; comenta("¡Cayó acostada! ¡PLAF! Eso no rueda, chavo."); pugAnim("hurt"); cara("triste"); }
+  v.extra = extra; v.final = Math.max(0, Math.round(v.D + extra)); SFX.boing(); sacudida = 14; telop(...txt, false);
+  F.fase = "aterriza"; estado.fase = "aterriza"; F.t = 0;
+}
+function terminarIntento(dist) {
+  estado.distFinal = dist; estado.distancias.push(dist);
+  const record = dist > estado.mejor; if (record) estado.mejor = dist;
+  const r = leer(CLAVE, {}) || {}; const hist = Math.max(r.historico || 0, dist); escribir(CLAVE, Object.assign(r, { historico: hist }));
+  setTimeout(() => { if (record && dist > 0) { telop("新記録！", `¡NUEVO RÉCORD: ${dist} m!`, "#facc15"); SFX.aplauso(); } }, 1200);
+}
+
+let filaTaller = 0;
+function alPresionar(k, mx, my) {
+  if (PODIO.on) { audioListo(); if (k === " " || k === "Enter" || k === "__clic") podioListo(); return; }
+  if (k === "h" || k === "H") { alternarCtrl(); return; }
+  audioListo();
+  if (k === "Escape") { if (VOLVER && confirm("¿Salir de la llanta voladora?")) location.href = VOLVER; return; }
+  if (k === "__clic") { const b = [...BOTONES].reverse().find(([x, y, w, h]) => mx >= x && mx <= x + w && my >= y && my <= y + h); if (b) { b[4](); return; } }
+  const acepta = k === " " || k === "Enter" || k === "__clic";
+  if (estado.fase === "portada") { if (acepta) iniciarIntro(); return; }
+  if (estado.fase === "intro") { if (acepta) avanzarIntro(); return; }
+  if (estado.fase === "rivales") { if (acepta) avanzarRivales(); return; }
+  if (estado.fase === "taller") {
+    if (k === "ArrowUp") { filaTaller = (filaTaller + 6) % 7; SFX.tic(); } else if (k === "ArrowDown") { filaTaller = (filaTaller + 1) % 7; SFX.tic(); }
+    else if (k === "ArrowLeft" || k === "ArrowRight") cambiarTaller(filaTaller, k === "ArrowLeft" ? -1 : 1);
+    else if ((k === " " || k === "Enter") && filaTaller === 6) salirTaller();
+    return;
+  }
+  if (estado.fase === "impulso") { impulsoTecla(k); return; }
+  if (estado.fase === "labio" && (k === " " || k === "Enter" || k === "__clic")) { hacerKiai(); return; }
+  if (estado.fase === "resultado" && (k === " " || k === "Enter")) { siguiente(); return; }
+  if (estado.fase === "final" && (k === " " || k === "Enter")) { terminarTodo(); return; }
+  if (estado.fase === "fin") return;
+}
+function inputLR() { return (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0); }
+function cambiarTaller(fila, d) {
+  SFX.tic();
+  if (fila === 0) LL.tipo = (LL.tipo + d + TIPOS.length) % TIPOS.length;
+  if (fila === 1) LL.rin = (LL.rin + d + RINES.length) % RINES.length;
+  if (fila === 2) LL.est = (LL.est + d + ESTAMPADOS.length) % ESTAMPADOS.length;
+  if (fila === 3) LL.nombre = (LL.nombre + d + NOMBRES.length) % NOMBRES.length;
+  if (fila === 4) LL.fuerza = acotar(LL.fuerza + d, 1, 10);
+  if (fila === 5) LL.sens = acotar(LL.sens + d, 1, 10);
+  escribir("espacio.llanta.config", LL);
+  if (fila === 0) comenta(["¡La " + TIPOS[LL.tipo].nombre.split(" ")[0].toLowerCase() + "! " + ["Ligerita, vuela más pero se tambalea.", "Clásica. Equilibrada. Como mi plan de vida.", "¡Pesadota! No se cae fácil, pero no vuela tanto."][LL.tipo]]);
+  if (fila === 4) comenta(LL.fuerza >= 8 ? "¡Mucha fuerza! Va a salir disparada… pero se va a tambalear más." : LL.fuerza <= 3 ? "Poquita fuerza. Muy estable, muy lenta. Muy funcionario público." : "Fuerza media. Prudente. Me gusta.");
+  if (fila === 5) comenta(LL.sens >= 8 ? "¡Sensibilidad alta! La corriges rapidísimo… y también la volteas rapidísimo." : LL.sens <= 3 ? "Sensibilidad baja: se mueve poquito cuando la corriges. Tranquilita." : "Sensibilidad media. Ni mucha ni poca.");
+}
+function salirTaller() { SFX.ding(); telop("準備完了！", "¡LLANTA LISTA!", "#22c55e"); musica("juego"); setTimeout(nuevoIntento, 300); estado.fase = "espera"; }
+function siguiente() { if (estado.intento >= 3) { podioLlanta(); return; } nuevoIntento(); }
+/* ---------- los otros concursantes ya saltaron antes que tú ---------- */
+const RIVALES_LL = (() => {
+  const nivel = [[38, 48], [27, 37], [16, 27]].sort(() => Math.random() - 0.5);
+  return [["Kenji", "#2563eb", "¡Kenji saltó como si le debieran dinero! Diseñó su llanta en Figma, dice."], ["Doña Chuy", "#db2777", "¡Doña Chuy! Maestra de Diseño, 70 años, y le avienta la llanta a la gravedad."], ["Brayan", "#f59e0b", "Brayan… de Diseño. Seguro ya subió su salto a TikTok."]]
+    .map(([nombre, col, frase], i) => { const [a, b] = nivel[i], d = Math.round(a + Math.random() * (b - a)), saltos = [0, 1, 2].map(() => Math.random() < 0.25 ? 0 : Math.round(d * (0.55 + Math.random() * 0.4)));
+      saltos[Math.floor(Math.random() * 3)] = d; return { nombre, col, frase, d, saltos }; })
+    .sort((x, y) => x.d - y.d);            // se presentan del peor al mejor
+})();
+const lider = () => RIVALES_LL.reduce((m, r) => (r.d > m.d ? r : m));
+function lugarActual(m) { return 1 + RIVALES_LL.filter(r => r.d > m).length; }
+let rivI = 0;
+function iniciarRivales() { estado.fase = "rivales"; rivI = 0; corte("記録 RÉCORDS"); telop("管理 VS デザイン", "ADMINISTRACIÓN VS DISEÑO", "#f59e0b"); pugAnim("announce");
+  comenta("¡Hoy es ADMINISTRACIÓN contra DISEÑO! Los tres de Diseño ya saltaron. Vamos a ver sus récords…"); }
+function avanzarRivales() {
+  rivI++; SFX.tic();
+  if (rivI <= RIVALES_LL.length) { const r = RIVALES_LL[rivI - 1]; SFX.ding(); pugAnim(rivI === RIVALES_LL.length ? "point" : "talk"); comenta(`${r.nombre}: ${r.d} metros. ${r.frase}`);
+    if (rivI === RIVALES_LL.length) telop("トップ！", `LÍDER: ${r.nombre} · ${r.d} m`, "#facc15"); return; }
+  if (rivI === RIVALES_LL.length + 1) { const l = lider(); pugAnim("thinking"); comenta(`El récord a vencer es de ${l.d} metros. ¿Lo puedes superar? ¡Al taller!`); return; }
+  estado.fase = "taller"; corte("工房 TALLER"); telop("タイヤ工房", "EL TALLER DE LLANTAS", "#f43f5e"); comenta("¡Bienvenido al taller! ↑ ↓ para escoger, ← → para cambiar."); pugAnim("wave");
+}
+function dibujarRivales() {
+  c.fillStyle = "#1e1033"; c.fillRect(0, 0, W, H); estudioFondo();
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(59,10,69,0)"); g.addColorStop(1, "rgba(59,10,69,.9)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  texto("デザイン学科 · LOS DE DISEÑO YA SALTARON", 640, 150, 30, "#fde68a", "center", 900, 6, "#3b0764", FUENTE_JP);
+  RIVALES_LL.forEach((r, i) => { const x = 330 + i * 310, vis = i < rivI;
+    caja(x - 135, 180, 270, 380, 20, vis ? "rgba(15,23,42,.8)" : "rgba(15,23,42,.45)", vis ? r.col : "#475569", 5);
+    if (!vis) { texto("？", x, 360, 120, "#64748b", "center", 900); return; }
+    const esLider = r === lider() && rivI >= RIVALES_LL.length;
+    dibujarMii(x, 434, 0.8, r.col, r.nombre, esLider ? 1 : 3, 9, false, -1);
+    texto(r.nombre, x, 210, 26, "#fff", "center", 900, 5, r.col); caja(x + 58, 186, 70, 20, 6, r.col, null); texto("DISEÑO", x + 93, 196, 11, "#fff", "center", 900);
+    caja(x - 90, 440, 180, 66, 8, "#b91c1c", "#fff", 4); texto(`${r.d} m`, x, 474, 44, "#fff", "center", 900, 6, "#7f1d1d");
+    texto(r.saltos.map((d, k) => `#${k + 1}: ${d ? d + " m" : "✕"}`).join("  "), x, 532, 15, "#e5e7eb", "center", 800);
+    if (esLider) { texto("👑 LÍDER", x, 242, 18, "#facc15", "center", 900, 4); } });
+  if (rivI > RIVALES_LL.length) { caja(440, 580, 400, 46, 14, "#facc15", "#111", 3); texto(`RÉCORD A VENCER: ${lider().d} m`, 640, 604, 24, "#111", "center", 900); }
+  texto("▼ ESPACIO", 1150, 560, 18, "#fda4af", "center", 900, 4);
+  BOTONES.push([0, 0, W, H, () => alPresionar(" ")]);
+}
+function podioLlanta() {          // tú contra los récords de los otros 3
+  estado.fase = "podio"; corte("");
+  const riv = RIVALES_LL.map(r => ({ nombre: r.nombre, col: r.col, d: r.d }));
+  const lista = [...riv, { nombre: "TÚ", col: ROPA, d: estado.mejor, tu: true }].sort((x, y) => y.d - x.d || (x.tu ? -1 : 1)).map(q => Object.assign(q, { valor: (q.d ? q.d + " m" : "se cayó") + (q.tu ? " · Admin." : " · Diseño") }));
+  iniciarPodio("La llanta voladora", lista, iniciarFinal);
+}
+
+/* ---------- intro con PugBerto ---------- */
+const INTRO = [
+  ["announce", "¡La llanta voladora! Suéltala en el trampolín y que vuele lo más lejos posible."],
+  ["point", "Primero escoges tu llanta en el taller. Luego, ← → alternadas para correr."],
+  ["talk", "En la zona VERDE: ESPACIO para soltarla. En la bajada: ← → para mantenerla derecha."],
+  ["wave", "En la RAYA ROJA: ESPACIO para el ¡KIAI! Y ya. ¡Sugoi!"],
+]
+let introI = 0;
+function iniciarIntro() { audioListo(); musica("taller"); estado.fase = "intro"; introI = 0; corte("ESTUDIO"); SFX.gong(); pugAnim(INTRO[0][0]); comenta(INTRO[0][1]); }
+function avanzarIntro() { introI++; if (introI >= INTRO.length) { iniciarRivales(); return; } pugAnim(INTRO[introI][0]); comenta(INTRO[introI][1]); SFX.tic(); }
+function iniciarFinal() {
+  estado.fase = "final"; musica("final"); corte("ESTUDIO"); const m = estado.mejor;
+  if (m >= 45) { telop("伝説！", "¡LEGENDARIO!", "#facc15"); comenta(`¡${m} metros! ¡Esto va directo al museo de Kawasaki!`); pugAnim("win"); }
+  else if (m >= 30) { telop("合格！", "¡BIEN HECHO!", "#22c55e"); comenta(`¡${m} metros! ¡Eso sí fue un salto!`); pugAnim("celebrate"); }
+  else { telop("残念…", "La llanta no quiso volar", "#94a3b8"); comenta(`${m} metros… La llanta tenía miedo a las alturas. Como yo.`); pugAnim("sad"); }
+  SFX.aplauso();
+}
+function terminarTodo() {
+  if (yaTermino) return; yaTermino = true;
+  const r = leer(CLAVE, {}) || {}; escribir(CLAVE, Object.assign(r, { pendiente: !!VOLVER, mejor: estado.mejor, lugar: lugarActual(estado.mejor || 0), distancias: estado.distancias, t: Date.now() }));
+  if (VOLVER) { document.body.style.transition = "opacity .6s"; document.body.style.opacity = 0; setTimeout(() => { location.href = VOLVER; }, 650); }
+  else { estado.fase = "fin"; corte("ESTUDIO"); pugAnim("wave"); comenta("¡Eso fue «La llanta voladora»! ¡Gracias por jugar!"); }
+}
+
+/* =====================================================================================
+   ACTUALIZAR
+   ===================================================================================== */
+function actualizar(dt) {
+  telops.forEach(k => k.t += dt); if (subtitulo && !["intro", "rivales", "taller", "resultado", "final", "fin"].includes(estado.fase)) subtitulo.t += dt; caraYo.t += dt; flash = Math.max(0, flash - dt * 1.6); corteT += dt; sacudida = Math.max(0, sacudida - dt * 30);
+  const inp = inputLR();
+  actualizarPantallaPug(dt, estado.fase === "bajada", FRASES_PP);
+  if (!F) { sonidoRodar(0, false); director(dt); return; }
+  F.t += dt; F.chispas = F.chispas.filter(p => (p.t += dt) < 0.6);
+  const fa = estado.fase;
+  if (fa === "impulso") { actualizarImpulso(dt); sonidoRodar(F.v * 2.5, false); }
+  else if (fa === "bajada") { fisicaBajada(dt, inp); sonidoRodar(F.v, false); F.hist.push(F.lean); if (estado.fase === "bajada" && F.s >= RAMPA - 13) { estado.fase = "labio"; F.t = 0; comenta(["¡Llega a la raya roja! ¡Grítale «KIAI» con ESPACIO!", "¡Ahora! ¡En la raya roja! ¡KIAAAI!"]); pugAnim("announce"); } }
+  else if (fa === "labio") { const d2 = dt * 0.42; fisicaBajada(d2, inp * 0.7); sonidoRodar(F.v * 0.6, false); if (estado.fase === "labio" && F.s >= RAMPA) despegar(); }
+  else if (fa === "cayo") {
+    sonidoRodar(0, false); F.lean = Math.sign(F.lean || 1) * Math.min(Math.PI / 2, Math.abs(F.lean) + dt * 3); F.v *= Math.pow(0.15, dt); F.s = Math.min(RAMPA, F.s + F.v * dt); F.x = acotar(F.x + Math.sign(F.lean) * dt * 0.4, -1, 1);
+    if (F.t > 2.8) { estado.fase = "resultado"; terminarIntento(0); corte("ESTUDIO"); }
+  }
+  else if (fa === "vuelo") {
+    const f = F.vuelo.t / F.vuelo.dur, lenta = f < 0.3 ? 0.33 : f < 0.62 ? 0.7 : 0.9, d2 = dt * lenta;
+    F.w += F.lean * 0.5 / tipoLL().estab * d2; F.w *= Math.pow(0.6, d2); F.lean = acotar(F.lean + F.w * d2, -1.5, 1.5);      // sin control: la inclinación sigue su curso
+    F.giro += 20 * d2; F.vuelo.t += d2; sonidoRodar(F.v, true);
+    if (F.vuelo.t >= F.vuelo.dur) aterrizar();
+  }
+  else if (fa === "aterriza") { sonidoRodar(0, true); F.giro += dt * 14 * Math.max(0, 1 - F.t / 2.2); if (F.t > 4.6) { estado.fase = "resultado"; corte("ESTUDIO"); terminarIntento(F.vuelo.final); } }
+  director(dt);
+}
+
+/* =====================================================================================
+   DIBUJO EN 3D (proyección en perspectiva hecha a mano): trampolín, colina con marcas de metros, torre de jueces,
+   árboles, público abajo… y la llanta como un disco con grosor que gira e inclina.
+   ===================================================================================== */
+const C3 = { pos: [-80, -12, 50], tgt: [0, 0, 0], fov: 50 };
+let B3 = null;
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm3 = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const mas3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+function prepararCam() { const f = norm3(sub3(C3.tgt, C3.pos)); let r = cruz(f, [0, 0, 1]); if (Math.hypot(...r) < 1e-4) r = [0, -1, 0]; r = norm3(r);
+  B3 = { f, r, u: cruz(r, f), F: 640 / Math.tan(C3.fov * Math.PI / 360), p: C3.pos }; }
+function P(x, y, z = 0) { const d = [x - B3.p[0], y - B3.p[1], z - B3.p[2]], cz = dot3(d, B3.f); if (cz < 0.15) return null;
+  return { x: 640 + dot3(d, B3.r) / cz * B3.F, y: 360 - dot3(d, B3.u) / cz * B3.F, s: B3.F / cz, z: cz }; }
+function poli(pts, fill, stroke, lw = 1) { const q = pts.map(p => P(p[0], p[1], p[2])); if (q.some(v => !v)) return false;
+  c.beginPath(); q.forEach((v, i) => i ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y)); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } return true; }
+// dibuja algo plano en el espacio: el dibujo usa pixeles donde 100 px = 1 m, con su eje x = ex y su eje y (hacia abajo) = -ey
+function enEjes(o, ex, ey, dib) { const p0 = P(...o); if (!p0) return; const s = 0.3, a = P(...mas3(o, ex, s)), b = P(...mas3(o, ey, -s)); if (!a || !b) return;
+  c.save(); c.transform((a.x - p0.x) / s * 0.01, (a.y - p0.y) / s * 0.01, (b.x - p0.x) / s * 0.01, (b.y - p0.y) / s * 0.01, p0.x, p0.y); dib(); c.restore(); }
+const ARBOLES = []; for (let i = 0; i < 90; i++) { const x = -70 + Math.random() * 200, lado = Math.random() < 0.5 ? -1 : 1, y = lado * (16 + Math.random() * 30); ARBOLES.push({ x, y, h: 5 + Math.random() * 6 }); }
+const PUBLICO = []; for (let f = 0; f < 5; f++) for (let y = -16; y <= 16; y += 1.1) if (Math.random() < 0.85) PUBLICO.push({ x: 108 + f * 1.3, y: y + Math.random() * 0.4, z: colina(108) + 0.8 + f * 0.8, col: ["#f472b6", "#60a5fa", "#facc15", "#a78bfa", "#34d399", "#fb923c", "#e5e7eb"][Math.floor(Math.random() * 7)], fase: Math.random() * 6 });
+
+function posLlanta() {                       // centro de la llanta, dirección y "arriba" del suelo donde está
+  const fa = estado.fase, r = RADIO();
+  if (fa === "impulso") return { o: [F.xd, 0, DECK.z + r], fwd: [1, 0, 0], up: [0, 0, 1] };
+  if (fa === "bajada" || fa === "labio" || fa === "cayo") { const p = enRampa(F.s), fwd = [Math.cos(p.th), 0, -Math.sin(p.th)], up = [Math.sin(p.th), 0, Math.cos(p.th)];
+    return { o: mas3([p.x, F.x * 1.1, p.z], up, r), fwd, up }; }
+  if (fa === "vuelo") { const v = posVuelo(); return { o: [v.x, v.y, v.z], fwd: norm3([1, 0, -0.35 * v.f]), up: [0, 0, 1] }; }
+  const v = F.vuelo, k = acotar((F.t - 0.15) / 2.2, 0, 1), x = lerp(v.D, v.final, 1 - Math.pow(1 - k, 2)), up = norm3([0.58, 0, 1]);
+  return { o: [x, v.yD, colina(x) + r], fwd: norm3([1, 0, -0.58]), up };
+}
+function dibujarLlanta3D() {
+  const L = posLlanta(), r = RADIO(), w = ANCHO(); let lean = F.lean; if (estado.fase === "aterriza" && F.vuelo.extra < 0) lean = Math.sign(lean || 1) * Math.PI / 2 * 0.96;
+  const lado = norm3(cruz(L.up, L.fwd)), up2 = norm3(mas3(L.up.map(v => v * Math.cos(lean)), lado, Math.sin(lean))), ex = L.fwd, ey = up2, n = norm3(cruz(ex, ey));
+  // sombra en el suelo
+  const zs = estado.fase === "vuelo" ? colina(L.o[0]) : L.o[2] - r; const ps = P(L.o[0], L.o[1], zs + 0.02);
+  if (ps) { c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(ps.x, ps.y, r * ps.s * 0.9, r * ps.s * 0.25, 0, 0, TAU); c.fill(); }
+  const aCam = sub3(C3.pos, L.o), sgn = dot3(n, aCam) > 0 ? 1 : -1, oLejos = mas3(L.o, n, -sgn * w / 2), oCerca = mas3(L.o, n, sgn * w / 2);
+  enEjes(oLejos, ex, ey, () => { c.fillStyle = "#020617"; c.beginPath(); c.arc(0, 0, r * 100, 0, TAU); c.fill(); });
+  // banda de rodadura: tiras alrededor del cilindro, de la más lejana a la más cercana, con dibujo de taquitos que giran
+  const N = 28, tiras = [];
+  for (let i = 0; i < N; i++) { const a0 = i / N * TAU, a1 = (i + 1) / N * TAU, rad = a => mas3(ex.map(v => v * Math.cos(a) * r), ey, Math.sin(a) * r), d0 = rad(a0), d1 = rad(a1), dm = rad((a0 + a1) / 2);
+    tiras.push({ d: dot3(dm, aCam), i, pts: [mas3(oLejos, d0), mas3(oLejos, d1), mas3(oCerca, d1), mas3(oCerca, d0)] }); }
+  const fase = Math.floor((-F.giro / TAU) * N * 2);
+  tiras.sort((p, q) => p.d - q.d).forEach(t => { const luz = acotar(t.d / (Math.hypot(...aCam) * r) * 0.5 + 0.5, 0, 1), taco = (t.i + fase) & 1;
+    const g = Math.round(14 + luz * 30 + (taco ? 10 : 0)); poli(t.pts, `rgb(${g},${g + 2},${g + 8})`, `rgba(0,0,0,.5)`, 1); });
+  enEjes(oCerca, ex, ey, () => dibujarLlantaLado(0, 0, r * 100, F.giro, 1, false));
+  F.chispas.forEach(p => { const q = P(L.o[0] + p.vx * p.t * 0.3, p.lado * 1.35, L.o[2] - r + p.vz * p.t); if (q) { c.fillStyle = `rgba(253,224,71,${1 - p.t / 0.6})`; c.fillRect(q.x, q.y, 5, 5); } });
+}
+function dibujarConcursante3D() {
+  if (!F || estado.fase === "taller") return; let x = F.conc.x, z = DECK.z, pose = estado.fase === "impulso" && !F.soltada ? "empuja" : "normal";
+  if (F.conc.cae) { const p = enRampa(F.conc.s); x = p.x; z = p.z; pose = "cae"; }
+  const p = P(x, F.conc.cae ? 0.5 : -0.2, z); if (!p) return; const esc = p.s * 1.75 / 125; if (esc < 0.05) return;
+  if (pose === "cae") { c.save(); c.translate(p.x, p.y); c.rotate(ahora * 9); dibujarConcursante(0, 0, esc, "normal"); c.restore(); }
+  else dibujarConcursante(p.x, p.y, esc, pose, F.pasos);
+}
+function dibujarMundo() {
+  prepararCam();
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#38bdf8"); g.addColorStop(1, "#e0f2fe"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // horizonte (por si algo queda sin piso) y montañas lejanas
+  const hz = P(B3.p[0] + B3.f[0] * 2000, B3.p[1] + B3.f[1] * 2000, B3.p[2] - 60); if (hz) { c.fillStyle = "#166534"; c.fillRect(0, hz.y, W, H - hz.y); }
+  c.fillStyle = "#64748b"; c.beginPath(); let empezo = false;
+  for (let a = -1.2; a <= 1.2; a += 0.05) { const X = 260 + Math.cos(a) * 600, Y = Math.sin(a) * 600, Z = -40 + 60 + Math.sin(a * 7) * 28 + Math.sin(a * 17) * 10; const p = P(X, Y, Z); if (!p) continue; empezo ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); empezo = true; }
+  if (empezo) { for (let a = 1.2; a >= -1.2; a -= 0.2) { const p = P(260 + Math.cos(a) * 600, Math.sin(a) * 600, -80); if (p) c.lineTo(p.x, p.y); } c.fill(); }
+  // terreno y colina de aterrizaje (en tiras para que no se rompa la perspectiva)
+  for (let x = -70; x < 150; x += 3) for (const [y0, y1] of [[-60, -14], [-14, -7], [-7, 0], [0, 7], [7, 14], [14, 60]]) {
+    const enColina = x >= 0 && Math.abs(y0 + y1) < 30 && y1 - y0 < 10, raya = Math.floor(x / 3) % 2;
+    poli([[x, y0, terreno(x)], [x + 3, y0, terreno(x + 3)], [x + 3, y1, terreno(x + 3)], [x, y1, terreno(x)]], enColina ? (raya ? "#4ade80" : "#22c55e") : (raya ? "#15803d" : "#166534")); }
+  // TODO lo que tiene altura va en una sola lista ordenada por profundidad (así los árboles ya no se meten encima de la rampa)
+  const objs = [], prof = (x, y, z) => dot3(sub3([x, y, z], B3.p), B3.f), add = (z, f) => { if (z > -2) objs.push({ z, f }); };
+  RIVALES_LL.forEach((r, i) => { const a = P(r.d, -14.3, colina(r.d) + 0.03), b = P(r.d, 14.3, colina(r.d) + 0.03); if (!a || !b) return;
+    c.strokeStyle = r.col; c.lineWidth = Math.max(2, 0.18 * Math.min(a.s, b.s)); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+    const f = P(r.d, 10.5, colina(r.d) + 1.8), f0 = P(r.d, 10.5, colina(r.d)); if (f && f0 && f.s > 3) { c.strokeStyle = "#e5e7eb"; c.lineWidth = 2; c.beginPath(); c.moveTo(f0.x, f0.y); c.lineTo(f.x, f.y); c.stroke();
+      const t = acotar(f.s * 0.5, 9, 22); caja(f.x, f.y, t * ((r.nombre.length + 5) * 0.62 + 1), t * 1.6, 4, r.col, "#fff", 2); texto(`${r.nombre} ${r.d}m`, f.x + t * 0.5, f.y + t * 0.82, t, "#fff", "left", 900); } });
+  if (estado.mejor) { const a = P(estado.mejor, -14.3, colina(estado.mejor)), b = P(estado.mejor, 14.3, colina(estado.mejor)); if (a && b) { c.strokeStyle = "#facc15"; c.lineWidth = 3; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.setLineDash([]); } }
+  // marcas de metros a los lados de la colina
+  for (let m = 10; m <= 75; m += 5) for (const lado of [-1, 1]) { const y = lado * 14.3, z = colina(m);
+    add(prof(m, y, z + 1), () => { const a = P(m, y, z), b = P(m, y, z + 2.2); if (!a || !b) return;
+      c.strokeStyle = "#dc2626"; c.lineWidth = Math.max(1.5, 0.12 * a.s); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+      if (b.s > 6) { const tam = acotar(b.s * 0.9, 9, 34); caja(b.x - tam * 1.3, b.y - tam * 1.15, tam * 2.6, tam * 1.1, 6, "rgba(15,23,42,.82)", null); texto(m + "m", b.x, b.y - tam * 0.6, tam * 0.8, "#fff", "center", 900); } }); }
+  // torre de jueces
+  add(prof(26, -21.5, colina(22) + 7), () => caja3([22, -24, colina(22)], [30, -19, colina(22) + 14], "#f8fafc", "#cbd5e1"));
+  // la plataforma de arriba
+  add(prof((DECK.x0 + DECK.x1) / 2, 0, DECK.z) + 1, () => {
+    poli([[DECK.x0, -2.4, DECK.z], [DECK.x1, -2.4, DECK.z], [DECK.x1, 2.4, DECK.z], [DECK.x0, 2.4, DECK.z]], "#e2e8f0");
+    poli([[DECK.x0, -2.4, DECK.z], [DECK.x1, -2.4, DECK.z], [DECK.x1, -2.4, DECK.z - 1.5], [DECK.x0, -2.4, DECK.z - 1.5]], "#94a3b8");
+    poli([[DECK.x1 - ZONA_SOLTAR, -1.4, DECK.z + 0.01], [DECK.x1, -1.4, DECK.z + 0.01], [DECK.x1, 1.4, DECK.z + 0.01], [DECK.x1 - ZONA_SOLTAR, 1.4, DECK.z + 0.01]], "rgba(34,197,94,.55)");
+    poli([[DECK.x1 - 0.12, -1.4, DECK.z + 0.02], [DECK.x1, -1.4, DECK.z + 0.02], [DECK.x1, 1.4, DECK.z + 0.02], [DECK.x1 - 0.12, 1.4, DECK.z + 0.02]], "#dc2626");
+    const pStart = P(DECK.x0 + 1, 0, DECK.z + 3.2); if (pStart && pStart.s > 4) { const t = acotar(pStart.s * 0.6, 10, 40); caja(pStart.x - t * 3, pStart.y - t * 0.7, t * 6, t * 1.4, 8, "#dc2626", "#fff", 3); texto("START スタート", pStart.x, pStart.y, t * 0.75, "#fff", "center", 900, 0, "#111", FUENTE_JP); } });
+  // pilares
+  for (let i = 0; i < RAMPA_PTS.length - 1; i += 6) { const a = RAMPA_PTS[i]; for (const y of [-1.6, 1.6]) add(prof(a.x, y, (a.z + terreno(a.x)) / 2), () => {
+    const p = P(a.x, y, a.z), q = P(a.x, y, terreno(a.x)); if (p && q) { c.strokeStyle = "#94a3b8"; c.lineWidth = Math.max(1, 0.25 * p.s); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke(); } }); }
+  // carril de la rampa por tramos (con barandales y la raya roja)
+  const kA = enRampa(LINEA_KIAI - 0.4), kB = enRampa(LINEA_KIAI + 0.4);
+  for (let i = 0; i < RAMPA_PTS.length - 1; i++) { const a = RAMPA_PTS[i], b = RAMPA_PTS[i + 1];
+    add(prof((a.x + b.x) / 2, 0, (a.z + b.z) / 2) + 0.6, () => {
+      poli([[a.x, -1.4, a.z], [b.x, -1.4, b.z], [b.x, 1.4, b.z], [a.x, 1.4, a.z]], Math.floor(i / 3) % 2 ? "#86efac" : "#4ade80");
+      if (kA.x <= b.x + 0.01 && kB.x >= a.x - 0.01) poli([[kA.x, -1.4, kA.z + 0.02], [kB.x, -1.4, kB.z + 0.02], [kB.x, 1.4, kB.z + 0.02], [kA.x, 1.4, kA.z + 0.02]], "#dc2626");
+      for (const y of [-1.5, 1.5]) poli([[a.x, y, a.z], [b.x, y, b.z], [b.x, y, b.z + 0.7], [a.x, y, a.z + 0.7]], "rgba(226,232,240,.92)"); }); }
+  // árboles, público, concursante, llanta
+  ARBOLES.forEach(t => { const z = terreno(t.x); add(prof(t.x, t.y, z + t.h * 0.3), () => { const p = P(t.x, t.y, z); if (p && p.x > -300 && p.x < W + 300) arbol(t, p); }); });
+  PUBLICO.forEach(h => { const p = P(h.x, h.y, h.z + 0.45); if (p && p.z > 2 && p.x > -60 && p.x < W + 60) add(p.z, () => cabeza(h, p)); });
+  if (F) { const L = posLlanta(); add(prof(...L.o) - 0.3, dibujarLlanta3D);
+    const cx = F.conc.cae ? enRampa(F.conc.s) : { x: F.conc.x, z: DECK.z }; add(prof(cx.x, 0, cx.z + 0.8) - 0.2, dibujarConcursante3D); }
+  objs.sort((a, b) => b.z - a.z).forEach(o => o.f());
+  // letrero gigante del show al fondo de la salida
+  const pb = P(125, 0, colina(108) + 9); if (pb && pb.s > 1.5) { const t = acotar(pb.s * 2.2, 14, 120); caja(pb.x - t * 4, pb.y - t * 0.75, t * 8, t * 1.5, t * 0.2, "#be123c", "#fff", 3); texto("PUGBERTO SHOW", pb.x, pb.y, t, "#fff1f2", "center", 900); }
+}
+function caja3(a, b, col, lin) {
+  const [x0, y0, z0] = a, [x1, y1, z1] = b;
+  [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]]
+    .map(f => ({ f, d: dot3(sub3([(f[0][0] + f[2][0]) / 2, (f[0][1] + f[2][1]) / 2, (f[0][2] + f[2][2]) / 2], B3.p), B3.f) })).sort((p, q) => q.d - p.d).forEach(({ f }) => poli(f, col, lin, 2));
+  for (let k = 0; k < 4; k++) poli([[x0 - 0.01, y0 + 1 + k * 1.1, z1 - 3], [x0 - 0.01, y0 + 1.8 + k * 1.1, z1 - 3], [x0 - 0.01, y0 + 1.8 + k * 1.1, z1 - 1.6], [x0 - 0.01, y0 + 1 + k * 1.1, z1 - 1.6]], "#475569");
+}
+function arbol(t, p) { const top = P(t.x, t.y, terreno(t.x) + t.h); if (!top) return; const w = Math.max(2, t.h * 0.32 * p.s);
+  c.fillStyle = "#14532d"; c.beginPath(); c.moveTo(top.x, top.y); c.lineTo(p.x - w, p.y); c.lineTo(p.x + w, p.y); c.fill(); c.fillStyle = "#166534"; c.beginPath(); c.moveTo(top.x, top.y); c.lineTo(p.x - w * 0.2, p.y); c.lineTo(p.x + w, p.y); c.fill(); }
+function cabeza(h, p) { const fiesta = estado.fase === "aterriza", bob = Math.abs(Math.sin(ahora * (fiesta ? 9 : 2) + h.fase)) * (fiesta ? 0.18 : 0.04) * p.s, r = 0.22 * p.s; if (r < 0.7) return;
+  c.fillStyle = h.col; c.beginPath(); c.ellipse(p.x, p.y + r * 1.6 - bob, r * 1.2, r * 1.1, 0, Math.PI, 0); c.fill(); c.fillStyle = "#e7c7a5"; c.beginPath(); c.arc(p.x, p.y - bob, r, 0, TAU); c.fill(); }
+
+/* ---------- el director de cámaras ---------- */
+const objetivo = { pos: [0, 0, 0], tgt: [0, 0, 0], fov: 50, nombre: "", suave: 6 };
+function toma(nombre, pos, tgt, fov = 50, suave = 6) { Object.assign(objetivo, { nombre, pos, tgt, fov, suave }); }
+function director(dt) {
+  const fa = estado.fase;
+  if (!F || ["taller", "portada", "intro", "resultado", "final", "fin", "espera"].includes(fa)) { const a = ahora * 0.08; toma("", [20 + Math.cos(a) * 90, Math.sin(a) * 70, 45], [10, 0, -5], 50, 99); }
+  else if (fa === "impulso") toma("CAM 1 スタート", [F.xd - 2.5, -10, DECK.z + 3.4], [F.xd + 2.2, 0, DECK.z + 0.4], 50, 4);
+  else if (fa === "bajada" || fa === "cayo") { const L = posLlanta();
+    if (F.s < 34 || fa === "cayo") toma("CAM 2 追跡", mas3(mas3(L.o, L.fwd, -5.5), [0, 0, 1], 2.4), mas3(L.o, L.fwd, 9), 54, 99);
+    else toma("CAM 2B 横", [L.o[0] - 2, -9, L.o[2] + 4.5], [L.o[0] + 2, 0, L.o[2] - 0.5], 52, 99); }
+  else if (fa === "labio") toma("CAM 3 リップ", [4.5, -6.5, 1.1], [-5, 0, 1.6], 50, 99);
+  else if (fa === "vuelo") { const v = posVuelo(), xl = F.vuelo.D;
+    if (v.f < 0.3) toma("CAM 4 スロー", [v.x - 2.5, -13, v.z + 1.2], [v.x + 1.5, 0, v.z - 0.5], 46, 99);
+    else if (v.f < 0.62) { const cx = Math.min(F.vuelo.D * 0.62 + 4, xl); toma("CAM 5 真下", [cx, -2.8, colina(cx) + 1.3], [v.x, v.y, v.z + 1], 62, 99); }
+    else toma("CAM 6 正面", [xl + 16, 3, colina(xl + 16) + 4], [v.x, v.y, v.z], 44, 99); }
+  else if (fa === "aterriza") { const xf = F.vuelo.final; toma("CAM 7 着地", [xf - 4, -19, colina(xf) + 10], [xf + 1, 0, colina(xf + 1)], 48, 3); }
+  if (objetivo.nombre !== camNombre) { if (objetivo.nombre) corte(objetivo.nombre); else camNombre = ""; C3.pos = objetivo.pos.slice(); C3.tgt = objetivo.tgt.slice(); C3.fov = objetivo.fov; return; }
+  const k = objetivo.suave >= 99 ? 1 : Math.min(1, dt * objetivo.suave);
+  for (let i = 0; i < 3; i++) { C3.pos[i] += (objetivo.pos[i] - C3.pos[i]) * k; C3.tgt[i] += (objetivo.tgt[i] - C3.tgt[i]) * k; } C3.fov += (objetivo.fov - C3.fov) * k;
+}
+
+/* ---------- HUD de cada fase ---------- */
+function dibujarHUD() {
+  const fa = estado.fase;
+  if (fa === "impulso" || fa === "bajada" && PP.k < 0.05) {          // marcador con los récords a vencer
+    const fil = [...RIVALES_LL, { nombre: "TÚ", d: estado.mejor || 0, col: ROPA, tu: true }].sort((x, y) => y.d - x.d);
+    caja(20, 128, 220, 36 + fil.length * 30, 12, "rgba(10,8,25,.82)", "#fff", 2); texto("記録 · A VENCER", 130, 148, 15, "#fde68a", "center", 900, 0, "#111", FUENTE_JP);
+    fil.forEach((r, i) => { const y = 180 + i * 30; c.fillStyle = r.col; c.fillRect(34, y - 10, 10, 20);
+      texto(`${i + 1}. ${r.nombre}`, 54, y, 16, r.tu ? "#facc15" : "#fff", "left", 900); texto(r.d ? `${r.d} m` : "—", 226, y, 16, r.tu ? "#facc15" : "#fff", "right", 900); });
+  }
+  if (fa === "impulso") {
+    const vel = F.v * 3.6, d = Math.max(0, DECK.x1 - (F.xd + RADIO()));
+    c.save(); c.translate(0, -112);
+    caja(250, 556, 780, 108, 18, "rgba(10,8,25,.88)", "#fff", 3);
+    texto("← → ALTERNA para correr", 400, 580, 16, "#fde68a", "center", 900); texto(`${vel.toFixed(0)} km/h`, 400, 620, 30, "#fff", "center", 900);
+    const x = 540, y = 600, w = 300; caja(x, y, w, 28, 10, "#1e1b4b", null); caja(x, y, w * acotar(F.v / VMAX_IMPULSO(), 0, 1), 28, 10, "#f43f5e", null); texto("力 IMPULSO", x + w / 2, y - 16, 14, "#fde68a", "center", 900, 0, "#111", FUENTE_JP);
+    texto(F.soltada ? "¡SOLTADA!" : "ESPACIO: ¡suéltala!", 935, 580, 16, "#fde68a", "center", 900);
+    texto(F.soltada ? "" : `${d.toFixed(1)} m al borde`, 935, 620, 22, d <= ZONA_SOLTAR ? "#4ade80" : "#fff", "center", 900); c.restore();
+    if (!F.soltada && d <= ZONA_SOLTAR) { c.save(); c.strokeStyle = `rgba(74,222,128,${0.5 + 0.3 * Math.sin(ahora * 16)})`; c.lineWidth = 14; c.strokeRect(7, 7, W - 14, H - 14); c.restore(); texto("¡SUÉLTALA!", 640, 380, 44, "#4ade80", "center", 900, 9, "#111"); }
+    BOTONES.push([0, 100, W, 440, () => alPresionar(" ")]);
+  }
+  if (fa === "bajada" || fa === "labio") {
+    caja(1050, 520, 200, 110, 16, "rgba(0,0,0,.6)", "#fff", 3);
+    texto(String(Math.round(F.v * 3.6)), 1130, 568, 54, "#fde047", "center", 900, 6); texto("km/h", 1212, 586, 16, "#fff", "center", 900);
+    texto(fa === "labio" ? "スロー ▶ 0.4×" : `${Math.max(0, Math.round(LINEA_KIAI - F.s))} m a la raya roja`, 1150, 612, 14, "#e5e7eb", "center", 800, 0, "#111", FUENTE_JP);
+    const x = 640, y = 110; caja(x - 210, y - 26, 420, 52, 26, "rgba(0,0,0,.55)", "#fff", 3);
+    c.fillStyle = "rgba(34,197,94,.45)"; c.fillRect(x - 40, y - 16, 80, 32); c.fillStyle = "rgba(239,68,68,.45)"; c.fillRect(x - 200, y - 16, 50, 32); c.fillRect(x + 150, y - 16, 50, 32);
+    const px = x + acotar(F.lean / 1.15, -1, 1) * 190; c.fillStyle = Math.abs(F.lean) > 0.8 ? "#ef4444" : "#fff"; c.beginPath(); c.arc(px, y, 14, 0, TAU); c.fill(); c.strokeStyle = "#111"; c.lineWidth = 3; c.stroke();
+    texto("← → ¡mantenla derechita!", x, y + 44, 17, "#fff", "center", 900, 5);
+    if (fa === "labio") { caja(400, 520, 480, 50, 14, "rgba(0,0,0,.7)", "#ef4444", 4); texto(F.kiai == null ? "ESPACIO en la RAYA ROJA: ¡KIAI!" : "¡Ya gritaste! Mantenla derechita…", 640, 546, 21, "#fff", "center", 900); BOTONES.push([0, 100, W, 440, () => alPresionar(" ")]); }
+  }
+  if (fa === "vuelo") { caja(36, 120, 170, 40, 10, "rgba(0,0,0,.6)", null); texto(posVuelo().f < 0.3 ? "スロー ▶ 0.3×" : "▶ EN EL AIRE", 121, 140, 17, "#fff", "center", 900, 0, "#111", FUENTE_JP);
+    caja(470, 150, 340, 40, 14, "rgba(0,0,0,.6)", null); texto("…ya no puedes hacer nada. Solo reza.", 640, 170, 17, "#e5e7eb", "center", 800); }
+  if (fa === "aterriza") { const v = F.vuelo, L = posLlanta(), p = P(L.o[0], L.o[1], L.o[2] + 1.6); if (F.t > 2.4 && p) { const b = Math.min(1, (F.t - 2.4) * 5); c.save(); c.translate(p.x, p.y - 40); c.scale(b, b);
+      caja(-120, -44, 240, 88, 8, "#b91c1c", "#fff", 5); texto(`${v.final}m`, 0, 2, 62, "#fff", "center", 900, 8, "#7f1d1d"); c.restore(); } }
+}
+function dibujarJuego() {
+  c.save(); if (sacudida > 0) c.translate((Math.random() - 0.5) * sacudida, (Math.random() - 0.5) * sacudida);
+  dibujarMundo(); dibujarHUD(); c.restore();
+  const fa = estado.fase; dibujarControles(fa === "impulso" ? [["← →", "alternar para correr"], ["ESPACIO", "soltar la llanta"]] : fa === "bajada" ? [["← →", "mantenerla derecha"]] : fa === "labio" ? [["ESPACIO", "¡KIAI! en la raya"], ["← →", "mantenerla derecha"]] : null, fa === "impulso" ? 1046 : 16, fa === "impulso" ? 120 : 300);
+}
+
+function dibujarConcursante(x, y, esc, pose = "normal", pasos = 0) {
+  c.save(); c.translate(x, y); c.scale(esc, esc);
+  c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(0, 0, 28, 7, 0, 0, TAU); c.fill();
+  const inc = pose === "empuja" ? 0.35 : 0; c.rotate(inc);
+  const zanc = pose === "empuja" ? Math.sin(pasos * Math.PI / 2 + ahora * 3) * 6 : 0;
+  c.fillStyle = PANT; c.fillRect(-12 + zanc, -36, 10, 36); c.fillRect(2 - zanc, -36, 10, 36);
+  c.fillStyle = ROPA; c.beginPath(); c.roundRect(-17, -78, 34, 44, 8); c.fill();
+  c.fillStyle = "#fff"; c.font = "900 9px system-ui"; c.textAlign = "center"; c.fillText("ﾀｲﾔ", 0, -54);
+  c.strokeStyle = ROPA; c.lineWidth = 9; c.lineCap = "round"; c.beginPath();
+  if (pose === "abraza") { c.moveTo(12, -70); c.lineTo(50, -62); c.moveTo(12, -60); c.lineTo(50, -46); } else if (pose === "empuja") { c.moveTo(12, -70); c.lineTo(46, -66); c.moveTo(12, -60); c.lineTo(46, -54); } else { c.moveTo(-15, -72); c.lineTo(-24, -44); c.moveTo(15, -72); c.lineTo(24, -44); }
+  c.stroke();
+  c.fillStyle = "#fde047"; c.beginPath(); c.arc(0, -98, 22, Math.PI, 0); c.fill(); c.fillRect(-22, -100, 44, 6);                 // casco amarillo
+  c.fillStyle = PIEL; c.beginPath(); c.arc(0, -92, 18, 0, TAU); c.fill();
+  c.fillStyle = "#111"; c.fillRect(-8, -94, 4, 5); c.fillRect(4, -94, 4, 5); c.fillRect(-5, -83, 10, 2);
+  c.restore();
+}
+function dibujarResultado() {
+  c.fillStyle = "#1e1033"; c.fillRect(0, 0, W, H); estudioFondo();
+  const d = estado.distFinal;
+  caja(330, 150, 620, 360, 22, "#fef9c3", "#111", 6);
+  texto(`INTENTO ${estado.intento} · ${NOMBRES[LL.nombre]}`, 640, 190, 26, "#7c2d12", "center", 900);
+  dibujarLlantaLado(470, 340, 80, ahora * 2, 1, true);
+  texto(d ? `${d} m` : "転倒", 760, 320, d ? 96 : 80, d ? "#b91c1c" : "#475569", "center", 900, 8, "#fff", d ? "system-ui, sans-serif" : FUENTE_JP);
+  texto(d ? (d === estado.mejor ? "¡TU MEJOR SALTO!" : `Récord: ${estado.mejor} m`) : "Descalificada: se cayó en la bajada", 760, 400, 22, "#7c2d12", "center", 900);
+  texto(estado.distancias.map((x, i) => `#${i + 1}: ${x} m`).join("   ·   "), 640, 446, 20, "#7c2d12", "center", 800);
+  { const l = lugarActual(estado.mejor || 0), ld = lider(); texto(l === 1 ? `👑 ¡Vas en 1er lugar! Le ganas a ${ld.nombre} (${ld.d} m)` : `Vas en ${l}º lugar · Líder: ${ld.nombre} con ${ld.d} m`, 640, 482, 19, l === 1 ? "#15803d" : "#b91c1c", "center", 900); }
+  boton(470, 530, 340, 56, estado.intento >= 3 ? "🏆 Ver resultado final" : "🛞 Siguiente intento", siguiente, "#16a34a", 22);
+  if (estado.intento < 3) boton(830, 530, 140, 56, "🔧 Taller", () => { estado.fase = "taller"; corte("工房 TALLER"); musica("taller"); }, "#7c3aed", 18);
+}
+function dibujarFinal() {
+  c.fillStyle = "#1e1033"; c.fillRect(0, 0, W, H); estudioFondo();
+  caja(300, 130, 680, 400, 24, "#fef9c3", "#111", 6);
+  texto("最終結果 · RESULTADO FINAL", 640, 172, 28, "#7c2d12", "center", 900, 0, "#111", FUENTE_JP);
+  dibujarLlantaLado(470, 330, 92, ahora * 3, 1, true);
+  texto(`${estado.mejor} m`, 770, 300, 110, "#b91c1c", "center", 900, 8, "#fff");
+  texto("tu mejor salto", 770, 372, 22, "#7c2d12", "center", 900);
+  const hist = (leer(CLAVE, {}) || {}).historico || estado.mejor; texto(`Récord histórico: ${hist} m`, 770, 410, 18, "#7c2d12", "center", 800);
+  texto(estado.distancias.map((x, i) => `#${i + 1}: ${x} m`).join("   ·   "), 640, 470, 20, "#7c2d12", "center", 800);
+  boton(470, 548, 340, 58, VOLVER ? "🏫 Volver" : "🏁 Terminar", terminarTodo, "#16a34a", 22);
+}
+function pisoEstudio(y0) {            // el escenario de abajo: piso brilloso, orilla con foquitos y público (para que nadie flote)
+  const g = c.createLinearGradient(0, y0, 0, H); g.addColorStop(0, "#4c1d95"); g.addColorStop(0.35, "#2e1065"); g.addColorStop(1, "#0f0518"); c.fillStyle = g; c.fillRect(0, y0, W, H - y0);
+  c.strokeStyle = "rgba(244,114,182,.22)"; c.lineWidth = 1.5; for (let k = -12; k <= 12; k++) { c.beginPath(); c.moveTo(640 + k * 60, y0); c.lineTo(640 + k * 190, H); c.stroke(); }
+  for (let k = 1; k < 5; k++) { const yy = y0 + (H - y0) * (k / 5) ** 1.6; c.beginPath(); c.moveTo(0, yy); c.lineTo(W, yy); c.stroke(); }
+  c.fillStyle = "#f59e0b"; c.fillRect(0, y0, W, 8);
+  for (let i = 0; i < 40; i++) { const on = (i + Math.floor(ahora * 6)) % 4 === 0; c.fillStyle = on ? "#fef9c3" : "#78350f"; c.beginPath(); c.arc(16 + i * 32, y0 + 4, 3.5, 0, TAU); c.fill(); }
+  for (let k = 0; k < 34; k++) { const x = k * 39 + 8, b = Math.abs(Math.sin(ahora * 3 + k * 1.1)) * 5, y = H + 6 - b; c.fillStyle = "#07030d";
+    c.beginPath(); c.arc(x, y - 30, 15, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x, y, 24, 20, 0, Math.PI, 0); c.fill(); }
+}
+function estudioFondo() {
+  for (let i = 0; i < 26; i++) for (let j = 0; j < 4; j++) { const on = (Math.floor(ahora * 6) + i + j * 3) % 4 === 0; c.fillStyle = on ? "#fde047" : "#4c1d95"; c.beginPath(); c.arc(30 + i * 48.5, 30 + j * 28, 7, 0, TAU); c.fill(); }
+  for (const lado of [0, 1]) { c.save(); if (lado) { c.translate(W, 0); c.scale(-1, 1); } for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? "#9f1239" : "#be123c"; c.fillRect(k * 22, 0, 22, 720); } c.restore(); }
+}
+/* --- el taller de llantas --- */
+function dibujarTaller() {
+  c.fillStyle = "#1e1033"; c.fillRect(0, 0, W, H);
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#312e81"); g.addColorStop(1, "#1e1b4b"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 16; i++) { c.fillStyle = "rgba(255,255,255,.04)"; c.fillRect(i * 90, 0, 40, H); }
+  // la llanta girando en su pedestal con reflector
+  c.save(); c.globalCompositeOperation = "lighter"; const rg = c.createRadialGradient(360, 380, 10, 360, 380, 300); rg.addColorStop(0, "rgba(253,224,71,.35)"); rg.addColorStop(1, "rgba(253,224,71,0)"); c.fillStyle = rg; c.fillRect(0, 0, 720, H); c.restore();
+  caja(200, 560, 320, 40, 20, "#475569", "#111", 3); caja(240, 530, 240, 36, 12, "#64748b", "#111", 3);
+  const r = 150 * tipoLL().radio * 0.9, giro = ahora * 1.2, sq = 0.82 + Math.sin(ahora * 0.8) * 0.18;
+  dibujarLlantaLado(360, 525 - r, r, giro, sq, true);
+  caja(150, 112, 420, 52, 12, "#f43f5e", "#fff", 4); texto(`「${NOMBRES[LL.nombre]}」`, 360, 138, 26, "#fff", "center", 900, 0, "#111", FUENTE_JP);
+  // panel de opciones
+  const px = 700, py = 112, filas = [
+    ["タイプ", "Tipo", tipoLL().nombre], ["ホイール", "Rin", RINES[LL.rin][0]], ["デザイン", "Estampado", ESTAMPADOS[LL.est]], ["名前", "Nombre", NOMBRES[LL.nombre]],
+    ["パワー", "Fuerza", LL.fuerza], ["感度", "Sensibilidad", LL.sens]];
+  caja(px - 20, py - 16, 580, 560, 20, "rgba(15,10,40,.85)", "#a78bfa", 4);
+  filas.forEach(([jp, es, val], i) => { const y = py + 18 + i * 66, sel = filaTaller === i;
+    caja(px, y - 26, 540, 54, 12, sel ? "#facc15" : "rgba(255,255,255,.08)", sel ? "#fff" : null, 3);
+    texto(jp, px + 18, y - 8, 13, sel ? "#713f12" : "#c4b5fd", "left", 900, 0, "#111", FUENTE_JP); texto(es, px + 18, y + 11, 18, sel ? "#1f2937" : "#fff", "left", 900);
+    if (i >= 4) { for (let k = 0; k < 10; k++) caja(px + 230 + k * 24, y - 10, 20, 20, 4, k < val ? (i === 4 ? "#ef4444" : "#22d3ee") : "rgba(255,255,255,.15)", null); texto(String(val), px + 485, y, 20, sel ? "#1f2937" : "#fff", "center", 900); }
+    else { if (i === 1) { c.fillStyle = RINES[LL.rin][1]; c.beginPath(); c.arc(px + 236, y, 11, 0, TAU); c.fill(); } texto(String(val), px + 380, y, 18, sel ? "#1f2937" : "#fff", "center", 800); }
+    caja(px + 196, y - 16, 28, 32, 8, "rgba(0,0,0,.35)", null); texto("◀", px + 210, y, 16, "#fff"); caja(px + 500, y - 16, 28, 32, 8, "rgba(0,0,0,.35)", null); texto("▶", px + 514, y, 16, "#fff");
+    BOTONES.push([px + 190, y - 22, 40, 44, () => { filaTaller = i; cambiarTaller(i, -1); }]); BOTONES.push([px + 494, y - 22, 40, 44, () => { filaTaller = i; cambiarTaller(i, 1); }]);
+    BOTONES.push([px, y - 26, 180, 54, () => { filaTaller = i; SFX.tic(); }]);
+  });
+  // stats
+  const st = stats(), sy0 = py + 18 + 6 * 66 - 6;
+  [["Velocidad", st.vel, "#ef4444"], ["Estabilidad", st.estab, "#22c55e"], ["Control", st.control, "#22d3ee"]].forEach(([n, v, col], i) => { const x = px + i * 180;
+    texto(n, x + 80, sy0, 14, "#e9d5ff", "center", 900); caja(x + 10, sy0 + 12, 140, 14, 7, "rgba(255,255,255,.15)", null); caja(x + 10, sy0 + 12, 140 * v, 14, 7, col, null); });
+  const sel = filaTaller === 6; caja(px + 120, sy0 + 46, 300, 56, 16, sel ? "#22c55e" : "#16a34a", sel ? "#fff" : "#111", 4); texto("¡LISTO! → A LA RAMPA", px + 270, sy0 + 74, 22, "#fff", "center", 900);
+  BOTONES.push([px + 120, sy0 + 46, 300, 56, () => { filaTaller = 6; salirTaller(); }]);
+  texto("↑ ↓ escoger  ·  ← → cambiar  ·  ESPACIO en «¡LISTO!»", 360, 640, 17, "#c4b5fd", "center", 800);
+}
+function dibujarPortada() {
+  c.fillStyle = "#0b0614"; c.fillRect(0, 0, W, H); estudioFondo();
+  caja(260, 150, 760, 420, 26, "rgba(26,11,46,.94)", "#f43f5e", 6);
+  texto("スキージャンプ台でタイヤを転がしたら", 640, 205, 28, "#fde68a", "center", 900, 0, "#111", FUENTE_JP);
+  texto("¡LA LLANTA VOLADORA!", 640, 262, 58, "#fff1f2", "center", 900, 9, "#9f1239");
+  dibujarLlantaLado(640, 380, 70, ahora * 3, 1, true);
+  texto("Un segmento del PUGBERTO SHOW", 640, 488, 22, "#e9d5ff", "center", 800);
+  texto("ESPACIO / clic para empezar", 640, 530, 24, Math.sin(ahora * 5) > 0 ? "#fff" : "#fda4af", "center", 900, 5);
+}
+function dibujarIntro() {
+  c.fillStyle = "#1e1033"; c.fillRect(0, 0, W, H); estudioFondo();
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(59,10,69,0)"); g.addColorStop(1, "rgba(59,10,69,.9)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  pisoEstudio(560);
+  { const sp = c.createRadialGradient(420, 568, 10, 420, 568, 190); sp.addColorStop(0, "rgba(253,224,71,.35)"); sp.addColorStop(1, "rgba(253,224,71,0)"); c.fillStyle = sp; c.beginPath(); c.ellipse(420, 572, 200, 40, 0, 0, TAU); c.fill(); }
+  c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(420, 568, 120, 14, 0, 0, TAU); c.fill();
+  dibujarPug(420, 566, 4, pug.anim, ahora - pug.t0, pug.cuadro);
+  dibujarLlantaLado(880, 430, 120, ahora * 1.5, 1, true);
+  texto("▼ ESPACIO", 1150, 600, 18, "#fda4af", "center", 900, 4);
+  BOTONES.push([0, 0, W, H, () => alPresionar(" ")]);
+}
+
+/* =====================================================================================
+   BUCLE
+   ===================================================================================== */
+function dibujar() {
+  BOTONES.length = 0;
+  c.save(); if (sacudida > 0) c.translate((Math.random() - 0.5) * sacudida, (Math.random() - 0.5) * sacudida);
+  const fa = estado.fase;
+  if (fa === "portada") dibujarPortada();
+  else if (fa === "intro") dibujarIntro();
+  else if (fa === "rivales") dibujarRivales();
+  else if (fa === "taller") dibujarTaller();
+  else if (fa === "espera") dibujarTaller();
+  else if (fa === "bajada") conPantallaPug(dibujarJuego);
+  else if (["impulso", "labio", "cayo", "vuelo", "aterriza"].includes(fa)) dibujarJuego();
+  else if (fa === "resultado") dibujarResultado();
+  else if (fa === "final") dibujarFinal();
+  else if (fa === "fin") dibujarFin([`Tu mejor salto: ${estado.mejor} m`, estado.distancias.map((x, i) => `#${i + 1}: ${x} m`).join("   ·   ")]);
+  c.restore();
+  if (fa !== "portada" && fa !== "fin") { dibujarMarcoTV(); if (fa !== "intro" && PP.k < 0.05) dibujarWipe(); if (PP.k < 0.05) dibujarWipeYo(); }
+  dibujarTelops(); dibujarSubtitulo();
+  if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 1.6})`; c.fillRect(0, 0, W, H); }
+  // franjas de cine al cambiar de cámara
+  if (corteT < 0.5 && fa !== "portada") { const k = 1 - corteT / 0.5; c.fillStyle = "#000"; c.fillRect(0, 0, W, 40 * k); c.fillRect(0, H - 40 * k, W, 40 * k); }
+}
+/* =====================================================================================
+   PODIO estilo «Wii Party»: todos formados, el 1º brinca con el puño arriba, el último triste,
+   y abajo los lugares gigantes 1º 2º 3º… en oro, plata, bronce y morado. Rola: Game Show Winner desde el segundo 5.
+   iniciarPodio(titulo, lista, alTerminar) — lista ya ordenada: [{ nombre, valor, col, tu }]
+   ===================================================================================== */
+const PODIO = { on: false, t: 0, titulo: "", lista: [], alTerminar: null, fondo: null, sonados: 0 };
+function iniciarPodio(titulo, lista, alTerminar) {
+  Object.assign(PODIO, { on: true, t: 0, titulo, lista: lista.slice(0, 6), alTerminar, sonados: 0 });
+  MUSICA.podio = "Musica/pugberto-podio.mp3"; musica("podio"); SFX.gong && SFX.gong();
+}
+function podioListo() { if (PODIO.t < 1.6) { PODIO.t = 9; return; } PODIO.on = false; const f = PODIO.alTerminar; PODIO.alTerminar = null; if (f) f(); }
+function fondoPodio() {
+  if (PODIO.fondo) return PODIO.fondo;
+  const cv2 = document.createElement("canvas"); cv2.width = W; cv2.height = H; const g = cv2.getContext("2d");
+  const k = g.createLinearGradient(0, 0, 0, H); k.addColorStop(0, "#1d6fd1"); k.addColorStop(0.55, "#7fc3f2"); k.addColorStop(1, "#d7f0ff"); g.fillStyle = k; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(255,255,255,.85)"; [[930, 210, 90], [1040, 240, 70], [180, 150, 60], [1200, 330, 80], [320, 190, 50]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.arc(x + r * 0.9, y + 12, r * 0.75, 0, TAU); g.arc(x - r * 0.9, y + 16, r * 0.65, 0, TAU); g.fill(); });
+  // la tribuna
+  g.fillStyle = "#8fa6c4"; g.beginPath(); g.moveTo(300, 150); g.lineTo(1010, 260); g.lineTo(1010, 520); g.lineTo(300, 520); g.fill();
+  g.fillStyle = "#5d7da8"; g.beginPath(); g.moveTo(300, 150); g.lineTo(1010, 260); g.lineTo(1010, 285); g.lineTo(300, 185); g.fill();
+  for (let i = 0; i < 9; i++) { const y = 300 + i * 24; g.fillStyle = i % 2 ? "#3f5f8f" : "#4f74a6"; g.fillRect(330, y, 670, 14); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = "#e2e8f0"; g.fillRect(345 + i * 78, 205 + i * 12, 6, 300); }
+  g.fillStyle = "#be123c"; g.fillRect(420, 228, 380, 46); g.fillStyle = "#fff"; g.font = "900 34px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("PUGBERTO SHOW", 610, 252);
+  // árboles, setos, pasto y barandal
+  g.fillStyle = "#2f6b2f"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(60 + i * 45, 330 + (i % 2) * 30, 110, 0, TAU); g.fill(); } g.beginPath(); g.arc(1240, 420, 120, 0, TAU); g.fill();
+  g.fillStyle = "#3f7d34"; g.fillRect(0, 500, W, 60);
+  const p = g.createLinearGradient(0, 540, 0, H); p.addColorStop(0, "#4b8a3a"); p.addColorStop(1, "#2f6b26"); g.fillStyle = p; g.fillRect(0, 540, W, H - 540);
+  g.strokeStyle = "#e5e7eb"; g.lineWidth = 10; g.beginPath(); g.moveTo(900, 560); g.quadraticCurveTo(1100, 600, 1280, 700); g.stroke();
+  // borroso, como de fondo de cámara
+  const cv3 = document.createElement("canvas"); cv3.width = W; cv3.height = H; const g3 = cv3.getContext("2d"); g3.filter = "blur(5px)"; g3.drawImage(cv2, 0, 0); g3.filter = "none";
+  g3.fillStyle = "rgba(255,255,255,.08)"; g3.fillRect(0, 0, W, H);
+  return (PODIO.fondo = cv3);
+}
+const PELOS = ["#3b2314", "#111827", "#7c4a1e", "#a16207", "#1f2937", "#5b3a29"], PIELES = ["#f5d0b0", "#e8b88e", "#f1c27d", "#d9a679", "#c68642", "#a86b3c"];
+function hashNom(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+// algunos concursantes con su look fijo (para que no salgan muy pálidos ni «puro pelo»)
+const APARIENCIA_MII = {
+  "Brayan": { piel: "#f1c27d", pelo: "#111827", largo: false, lentes: true }, "Doña Chuy": { piel: "#c68642", pelo: "#d1d5db", largo: true, lentes: false },
+  "Kenji": { piel: "#e8b88e", pelo: "#0f172a", largo: false, lentes: false }, "Pau": { piel: "#d9a679", pelo: "#3b2314", largo: true }, "Dani": { piel: "#e0ac69", pelo: "#7c4a1e" },
+  "Mau": { piel: "#c68642", pelo: "#111827", lentes: true }, "Sofi": { piel: "#f1c27d", pelo: "#5b3a29", largo: true },
+  "Luigi": { piel: "#e0ac69", pelo: "#3b2a1a" }, "Don Carlos": { piel: "#c68642", pelo: "#d6d3d1", largo: true, lentes: true }, "Mayrrano": { piel: "#e8b88e", pelo: "#3b2416", largo: true },
+};
+function dibujarMii(x, y, esc, col, nombre, lugar, total, tu, t) {
+  const h = hashNom(nombre), iP = (h >> 3) % PIELES.length, ap = APARIENCIA_MII[nombre] || {};
+  const piel = ap.piel || PIELES[iP], pelo = ap.pelo || (iP >= 3 ? ["#111827", "#1c1917", "#27150c"][h % 3] : PELOS[h % PELOS.length]),
+    peloLargo = ap.largo != null ? ap.largo : (h >> 6) % 3 === 0, lentes = ap.lentes != null ? ap.lentes : (h >> 9) % 4 === 0;
+  const ultimo = lugar === total && total > 2;
+  // salto por lugar: 1º grande, 2º mediano, 3º brinquito, los demás quietos
+  const alto = [95, 70, 22][lugar - 1] || 0, dur = 0.55 + alto / 300, salto = alto && t > 0 && t < dur ? Math.sin(t / dur * Math.PI) * alto : 0;   // un solo brinco
+  const puno = lugar <= 3, triste = ultimo;
+  c.save(); c.translate(x, y); c.scale(esc, esc);
+  c.fillStyle = `rgba(0,0,0,${0.28 - salto / 600})`; c.beginPath(); c.ellipse(0, 4, 34 - salto / 8, 8, 0, 0, TAU); c.fill();
+  c.translate(0, -salto); if (triste) c.rotate(0.05);
+  // piernas: pantalón blanco y botas negras con raya roja
+  const abre = salto > 10 ? 6 : 0;
+  c.fillStyle = "#f8fafc"; c.fillRect(-15 - abre, -70, 12, 52); c.fillRect(3 + abre, -70, 12, 52);
+  c.fillStyle = "#dc2626"; c.fillRect(-15 - abre, -26, 12, 6); c.fillRect(3 + abre, -26, 12, 6);
+  c.fillStyle = "#111"; c.beginPath(); c.roundRect(-18 - abre, -20, 16, 20, 4); c.roundRect(2 + abre, -20, 16, 20, 4); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.ellipse(0, -70, 22, 12, 0, 0, TAU); c.fill();
+  // camisa de jockey a rayas del color del jugador
+  c.save(); c.beginPath(); c.roundRect(-22, -128, 44, 62, 12); c.clip(); c.fillStyle = col; c.fillRect(-22, -128, 44, 62);
+  c.fillStyle = "rgba(15,23,42,.55)"; for (let i = -18; i < 22; i += 10) c.fillRect(i, -128, 4, 62); c.restore();
+  // brazos
+  c.strokeStyle = col; c.lineWidth = 12; c.lineCap = "round"; c.beginPath();
+  const agita = Math.sin(t * 10 + lugar) * 0.2;
+  if (puno) { c.moveTo(-18, -120); c.lineTo(-34, -150 + (lugar === 1 ? 0 : 10)); c.lineTo(-32 + agita * 10, -186 + (lugar === 1 ? 0 : 22)); }
+  else if (triste) { c.moveTo(-18, -120); c.lineTo(-22, -88); }
+  else { c.moveTo(-18, -120); c.lineTo(-30, -96); c.lineTo(-10, -100 + Math.sin(t * 12) * 4); }
+  if (lugar === 1) { c.moveTo(18, -120); c.lineTo(34, -150); c.lineTo(32 - agita * 10, -186); }
+  else if (triste) { c.moveTo(18, -120); c.lineTo(22, -88); }
+  else { c.moveTo(18, -120); c.lineTo(30, -96); c.lineTo(10, -100 - Math.sin(t * 12) * 4); }
+  c.stroke();
+  c.fillStyle = "#fff"; const manos = puno ? [[-32 + agita * 10, -188 + (lugar === 1 ? 0 : 22)]] : triste ? [[-22, -86], [22, -86]] : [[-10, -100], [10, -100]];
+  if (lugar === 1) manos.push([32 - agita * 10, -188]); else if (puno) manos.push([30, -96 - 0]);
+  manos.forEach(([a, b]) => { c.beginPath(); c.arc(a, b, 8, 0, TAU); c.fill(); });
+  // cabeza tipo Mii
+  c.translate(0, triste ? -150 : -158); if (triste) c.rotate(0.18);
+  if (peloLargo) { c.fillStyle = pelo; c.beginPath(); c.roundRect(-34, -30, 68, 70, 20); c.fill(); }
+  c.fillStyle = piel; c.beginPath(); c.ellipse(0, 0, 30, 36, 0, 0, TAU); c.fill();
+  c.fillStyle = pelo; c.beginPath(); c.ellipse(0, -18, 32, 22, 0, Math.PI, 0); c.fill(); c.beginPath(); c.ellipse(-12, -16, 20, 12, 0.3, 0, TAU); c.fill();
+  c.lineCap = "round";
+  const ojo = (ox, abierto) => { if (abierto) { c.fillStyle = "#fff"; c.beginPath(); c.ellipse(ox, -1, 6.5, 8, 0, 0, TAU); c.fill(); c.fillStyle = "#0b0b0b"; c.beginPath(); c.ellipse(ox + 0.5, 0, 3.6, 4.6, 0, 0, TAU); c.fill(); }
+    else { c.strokeStyle = "#0b0b0b"; c.lineWidth = 4; c.beginPath(); c.arc(ox, 3, 7, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } };
+  c.strokeStyle = "rgba(60,30,20,.75)"; c.lineWidth = 3.5; c.beginPath(); c.moveTo(-17, -12); c.lineTo(-6, triste ? -9 : -13); c.moveTo(17, -12); c.lineTo(6, triste ? -9 : -13); c.stroke();   // cejas
+  if (lugar <= 2) { ojo(-11, false); ojo(11, false); c.fillStyle = "#7f1d1d"; c.beginPath(); c.arc(0, 13, 10, 0, Math.PI); c.fill(); c.fillStyle = "#fca5a5"; c.beginPath(); c.arc(0, 19, 5, 0, Math.PI); c.fill();
+    c.fillStyle = "rgba(244,114,182,.35)"; c.beginPath(); c.ellipse(-19, 9, 6, 4, 0, 0, TAU); c.ellipse(19, 9, 6, 4, 0, 0, TAU); c.fill(); }
+  else if (triste) { ojo(-11, true); ojo(11, true); c.strokeStyle = "#0b0b0b"; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 24, 8, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+  else { ojo(-11, true); ojo(11, true); c.strokeStyle = "#0b0b0b"; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 11, 8, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
+  if (lentes) { c.strokeStyle = "#111"; c.lineWidth = 2.5; c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.roundRect(-21, -9, 17, 15, 3); c.roundRect(4, -9, 17, 15, 3); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-4, -3); c.lineTo(4, -3); c.stroke(); }
+  c.restore();
+  if (tu) { const yy = y - (230 + salto) * esc + Math.sin(t * 6) * 6; caja(x - 34, yy - 40, 68, 32, 10, "#facc15", "#111", 3); texto("TÚ", x, yy - 24, 20, "#111", "center", 900);
+    c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(x - 10, yy - 8); c.lineTo(x + 10, yy - 8); c.lineTo(x, yy + 6); c.fill(); }
+}
+const METAL = [["#fffbe6", "#f5d36b", "#b07d16", "#5e3e05"], ["#ffffff", "#dbe3ee", "#8c9bb0", "#3f4a5c"], ["#ffe9dc", "#e0a47f", "#9c5a33", "#4e2a14"], ["#f5f0ff", "#c4b5fd", "#7c3aed", "#3b0f7a"]];
+function etiquetaLugar(n, x, y, tam, k) {
+  if (k <= 0) return; const m = METAL[Math.min(n, 4) - 1], s = n === 1 ? 1 + 0.06 * Math.sin(PODIO.t * 8) : 1;
+  c.save(); c.translate(x, y); c.scale(k * s, k * s); c.font = `900 ${tam}px 'Arial Black', system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+  const txt = n + "º"; c.lineJoin = "round";
+  c.lineWidth = tam * 0.2; c.strokeStyle = "#3b1f0e"; c.strokeText(txt, 0, 4); c.lineWidth = tam * 0.12; c.strokeStyle = "#fff"; c.strokeText(txt, 0, 0);
+  const g = c.createLinearGradient(0, -tam * 0.45, 0, tam * 0.45); g.addColorStop(0, m[0]); g.addColorStop(0.45, m[1]); g.addColorStop(0.55, m[2]); g.addColorStop(1, m[3]); c.fillStyle = g; c.fillText(txt, 0, 0);
+  c.restore();
+}
+function dibujarPodio() {
+  PODIO.t += 1 / 60; const t = PODIO.t, L = PODIO.lista, n = L.length;
+  c.drawImage(fondoPodio(), 0, 0);
+  // banda morada de arriba con el nombre del juego
+  const bg = c.createLinearGradient(0, 0, W, 0); bg.addColorStop(0, "#6d4fc7"); bg.addColorStop(1, "#8b6ee8"); c.fillStyle = bg; c.fillRect(0, 0, W, 112);
+  c.fillStyle = "rgba(255,255,255,.14)"; for (let i = 0; i < 6; i++) c.fillRect(560, 62 + i * 8, W - 560, 3);
+  c.fillStyle = "#fff"; c.fillRect(0, 112, W, 6);
+  const ent = Math.min(1, t * 3), tx = -520 + 520 * (1 - Math.pow(1 - ent, 3));
+  c.save(); c.translate(tx, 0); const gb = c.createLinearGradient(0, 50, 0, 112); gb.addColorStop(0, "#f3e8ff"); gb.addColorStop(1, "#ddd6fe");
+  c.fillStyle = gb; c.beginPath(); c.moveTo(0, 50); c.lineTo(450, 50); c.quadraticCurveTo(500, 50, 520, 112); c.lineTo(0, 112); c.fill();
+  texto(PODIO.titulo, 260, 84, 38, "#fff", "center", 900, 9, "#9d174d"); c.restore();
+  texto("順位発表 · RESULTADOS", 1080, 34, 20, "#fff", "center", 900, 4, "#3b0764", FUENTE_JP);
+  // concursantes y lugares
+  const ancho = Math.min(230, 1100 / n), x0 = 640 - ancho * (n - 1) / 2, esc = n > 4 ? 1.05 : 1.25;
+  L.forEach((p, i) => { const x = x0 + i * ancho, caer = acotar((t - 0.15 - i * 0.08) * 3, 0, 1), y = 500 - (1 - caer) * 500;
+    if (caer > 0) dibujarMii(x, y, esc, p.col, p.nombre, i + 1, n, p.tu, t - (0.7 + (n - 1 - i) * 0.22)); });
+  // los números salen del último al primero
+  L.forEach((p, i) => { const lugar = i + 1, cuando = 0.7 + (n - 1 - i) * 0.22, k0 = acotar((t - cuando) * 5, 0, 1), k = k0 < 1 ? Math.sin(k0 * Math.PI / 2) * 1.15 : 1;
+    if (k0 > 0 && PODIO.sonados <= n - 1 - i) { PODIO.sonados = n - i; (lugar === 1 ? (SFX.aplauso || SFX.ding) : (SFX.ding || SFX.tic))(); }
+    const x = x0 + i * ancho; etiquetaLugar(lugar, x, 562, n > 4 ? 80 : 98, k);
+    if (k0 >= 1) { caja(x - ancho * 0.46, 610, ancho * 0.92, 54, 12, p.tu ? "rgba(250,204,21,.92)" : "rgba(15,23,42,.72)", "#fff", 2);
+      texto(p.nombre, x, 628, 18, p.tu ? "#111" : "#fff", "center", 900); texto(p.valor, x, 650, 15, p.tu ? "#3b0764" : "#fde68a", "center", 800); } });
+  // botón para seguir
+  if (t > 1.6) { const pul = 1 + 0.06 * Math.sin(t * 6); c.save(); c.translate(1210, 175); c.scale(pul, pul);
+    c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(0, 0, 40, 0, TAU); c.fill(); c.strokeStyle = "#475569"; c.lineWidth = 4; c.stroke();
+    texto("ESPACIO", 0, 0, 13, "#334155", "center", 900); c.restore(); }
+  BOTONES.push([0, 0, W, H, () => alPresionar(" ")]);
+}
+
+function bucle(t) { const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t; ahora += dt; actualizar(dt); dibujar(); if (PODIO.on) dibujarPodio(); requestAnimationFrame(bucle); }
+requestAnimationFrame(bucle);
+window.__llanta = { podioLlanta, estado, get F() { return F; }, LL, posVuelo, DECK, RADIO, C3, saltar: f => { if (f === "taller") { estado.fase = "taller"; } } };   // (para probar)
+})();
+</script>
+<script src="mando.js"></script>
+</body>
+</html>

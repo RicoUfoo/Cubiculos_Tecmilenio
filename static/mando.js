@@ -24,6 +24,9 @@
      Barbería de JP        X = hackear; durante el hackeo X, Y, B = 1, 2, 3
      Start                 mostrar el cursor (mapa) / ajustes (pelea final)
      Duelo de baile        cruceta / stick izq. / X A Y B = ← ↓ ↑ →  ·  LB RB LT RT = pose (Espacio)
+     PugBerto Show y sus minijuegos (llanta, muro, curling, escaleras, vasos, sumo):
+                           cruceta / stick izq. = flechas · A = Espacio · Start = Enter · Select = mostrar/ocultar controles (H)
+                           y cada minijuego pone sus botones extra en window.mandoModoShow() (p. ej. muro: LB/RB brazos, Y piernas, X cámara)
 
    Mientras usas el mando se muestran en pantalla los botones que sirven en ese momento
    (cada pantalla los informa con window.mandoEstado; los menús y minijuegos, en ayudaMenu).
@@ -51,7 +54,8 @@ const AYUDA_CONO = 0.42, AYUDA_ALCANCE = 640;   // asistencia de mira: ±24° y 
 const MIN_NOVATO = 8;                   // minutos con mando antes de que la guía "auto" pase a compacta
 const REPETIR_PRIMERA = 380, REPETIR = 140;   // ms: repetición al mantener una dirección en menús
 const enBarberia = !!document.getElementById("dlgSig");                      // barberia-jp.html
-const enPelea = !!document.getElementById("lienzo") && !enBarberia;          // plano-espiritual.html
+const enShow = typeof window.mandoModoShow === "function";                  // PugBerto Show y sus minijuegos (la página define mandoModoShow antes de cargar este archivo)
+const enPelea = !!document.getElementById("lienzo") && !enBarberia && !enShow;   // plano-espiritual.html
 const enBaile = typeof window.mandoModoBaile === "function";                 // duelo-baile.html (la página define mandoModoBaile antes de cargar este archivo)
 
 /* ---------- Ajustes del jugador (se guardan en el navegador) ---------- */
@@ -231,6 +235,7 @@ function ayudaActual(dlg) {
     h("Y", `Guía: ${AJ.guia}`), h("X", `Asistencia de mira: ${AJ.asistencia ? "sí" : "no"}`), h("RB", `Vibración: ${AJ.vibrar ? "sí" : "no"}`)];
   if (cursorForzado) return [h("RS", "Mover cursor"), h("RT", "Clic", true), h("START", "Ocultar cursor")];
   if (enBaile) return window.mandoEstado ? window.mandoEstado() : [];
+  if (enShow) { const cfg = window.mandoModoShow() || {}; return (cfg.ayuda || [["CRUZ", "Moverte"], ["A", "Acción / aceptar"]]).map(([b, t], i) => h(b, t, i === 1)); }
   const juegoDice = window.mandoEstado ? window.mandoEstado() : [];
   const conMira = window.mandoOrigen && window.mandoOrigen()[2];
   return [...juegoDice.slice(0, -2), ...(conMira ? [h("RS", "Apuntar")] : []), ...juegoDice.slice(-2)];
@@ -519,8 +524,23 @@ function juegoBaile(pulsado, nuevo, izq) {
   }
 }
 
+// PugBerto Show y sus minijuegos: la cruceta y el stick son las flechas; A = Espacio; Start = Enter; Select = H (controles).
+function juegoShow(pulsado, nuevo, izq) {
+  const cfg = window.mandoModoShow() || {}, extra = cfg.teclas || {};
+  mantener("sArr", pulsado(B.ARRIBA) || izq.y < -0.5, "ArrowUp");
+  mantener("sAba", pulsado(B.ABAJO) || izq.y > 0.5, "ArrowDown");
+  mantener("sIzq", pulsado(B.IZQ) || izq.x < -0.5, "ArrowLeft");
+  mantener("sDer", pulsado(B.DER) || izq.x > 0.5, "ArrowRight");
+  mantener("sA", pulsado(B.A), extra.A || " ");
+  mantener("sStart", pulsado(B.START), extra.START || "Enter");
+  mantener("sSel", pulsado(B.SELECT), extra.SELECT || "h");
+  ["B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3"].forEach(n => { if (extra[n]) mantener("s" + n, pulsado(B[n]), extra[n]); else soltar("s" + n); });
+}
+window.mandoActivo = () => usandoMando;
+
 function juego(m, pulsado, nuevo, izq, der, dt) {
   if (enBaile) { juegoBaile(pulsado, nuevo, izq); return; }
+  if (enShow) { juegoShow(pulsado, nuevo, izq); return; }
   if (nuevo(B.SELECT)) { entrarSeleccion(); return; }
   mantener("arriba", pulsado(B.ARRIBA) || izq.y < -0.4, "w");
   mantener("abajo", pulsado(B.ABAJO) || izq.y > 0.4, "s");
@@ -625,8 +645,8 @@ addEventListener("gamepaddisconnected", soltarTodo);
 // Aviso para quien edite el juego: si una página perdió sus ganchos tras un merge, se nota en la consola en vez de fallar en silencio.
 addEventListener("load", () => setTimeout(() => {
   const falta = [];
-  if (!enBaile && !window.mandoEstado) falta.push("mandoEstado");
-  if (!enBaile && !window.mandoOrigen) falta.push("mandoOrigen");
+  if (!enBaile && !enShow && !window.mandoEstado) falta.push("mandoEstado");
+  if (!enBaile && !enShow && !window.mandoOrigen) falta.push("mandoOrigen");
   if (falta.length) console.warn(`[mando.js] Esta página no define window.${falta.join(" ni window.")}: la guía de botones y la mira no van a funcionar. ¿Se perdió en un merge?`);
 }, 1500));
 

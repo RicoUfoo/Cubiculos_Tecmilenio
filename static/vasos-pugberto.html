@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡Los vasos de PugBerto! · PugBerto Show</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #050308; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #lienzo { position: absolute; inset: 0; margin: auto; display: block; touch-action: none; }
+  #vol { position: fixed; right: 10px; bottom: 10px; display: flex; gap: 10px; background: rgba(20,10,35,.82); border: 2px solid #7c3aed; border-radius: 12px; padding: 6px 10px; color: #f5f3ff; font: 700 12px system-ui; z-index: 2; }
+  #vol label { display: flex; align-items: center; gap: 6px; }
+  #vol input { width: 90px; accent-color: #f43f5e; }
+</style>
+</head>
+<body>
+<canvas id="lienzo" width="1280" height="720" aria-label="Los vasos de PugBerto"></canvas>
+<div id="vol"><label>🎵 Música <input id="vMus" type="range" min="0" max="100"></label><label>🔊 Efectos <input id="vEfe" type="range" min="0" max="100"></label></div>
+<script>
+/* =====================================================================================
+   ¡LOS VASOS DE PUGBERTO! (カップシャッフル) — segmento del PugBerto Show, en 3D
+   Cada concursante tiene una bolita con su cara (la tuya es la azul). Las patitas de PugBerto las tapan con
+   4 vasos dorados y los revuelven. Cuando paran: ← → para escoger el vaso, ESPACIO (o clic) para confirmar.
+   5 rondas, cada vez más rápido (la última vale doble). Contra Pau, Dani y Mau de Diseño.
+   Si se abre con ?volver=URL, al terminar guarda localStorage["espacio.vasos.v1"] = { pendiente, puntos, aciertos, total, lugar } y regresa.
+   ===================================================================================== */
+(() => {
+"use strict";
+
+/* ---------- mando (mando.js): la cruceta/stick son las flechas, A = Espacio, Start = Enter, Select = H ---------- */
+window.mandoModoShow = () => ({ teclas: {}, ayuda: [["CRUZ", "Escoger vaso"], ["A", "Confirmar"]] });
+const mandoOn = () => !!(window.mandoActivo && window.mandoActivo());
+const MANDO_TXT = Object.assign({ "ESPACIO": "Ⓐ", "← →": "✚ ← →", "↑ ↓": "✚ ↑ ↓", "↑↓←→": "✚ / stick", "Clic": "Ⓐ" }, { "← → ⎵": "✚ + Ⓐ" });
+const W = 1280, H = 720, TAU = Math.PI * 2;
+const cv = document.getElementById("lienzo"), mainC = cv.getContext("2d"); let c = mainC;
+const q = new URLSearchParams(location.search);
+const VOLVER = q.get("volver");
+let AV = {}; try { AV = JSON.parse(q.get("av") || "{}") || {}; } catch (e) {}
+const PIEL_YO = AV.piel || "#d9a679";
+const CLAVE = "espacio.vasos.v1";
+const leer = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const lerp = (a, b, t) => a + (b - a) * t, acotar = (v, a, b) => Math.max(a, Math.min(b, v));
+const FUENTE_JP = "'Yu Gothic UI','Yu Gothic','Meiryo','Hiragino Sans','Noto Sans JP','MS Gothic',system-ui,sans-serif";
+function ajustar() { const k = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; }
+addEventListener("resize", ajustar); ajustar();
+const aLienzo = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+
+/* ---------- PugBerto ---------- */
+const PUG = { cw: 95, ch: 109, anim: { idle: [0, 6], walk: [1, 8], run: [2, 8], jump: [3, 8], talk: [4, 8], point: [5, 8], react: [6, 8], celebrate: [7, 8], sad: [8, 8], thinking: [9, 8], announce: [10, 8], lose: [11, 8], win: [12, 8], wave: [13, 8], hurt: [14, 8], fx: [15, 8] } };
+const IMG = new Image(); IMG.src = "Sprites/pugberto/pugberto.webp";
+
+// todas las animaciones de PugBerto del mismo tamaño que su «idle» (se mide el ancho del cuerpo de cada fila del sprite)
+let ESC_FILAS_PUG = null;
+function escalaFilaPug(fila) {
+  if (!ESC_FILAS_PUG) { try { const cv2 = document.createElement("canvas"); cv2.width = IMG.naturalWidth; cv2.height = IMG.naturalHeight; const g2 = cv2.getContext("2d"); g2.drawImage(IMG, 0, 0);
+      const d = g2.getImageData(0, 0, cv2.width, cv2.height).data, filas = Math.floor(cv2.height / PUG.ch), cols = Math.floor(cv2.width / PUG.cw), anchos = [];
+      for (let f = 0; f < filas; f++) { const a = []; for (let k = 0; k < cols; k++) { let x0 = 1e9, x1 = -1;
+          for (let y = 0; y < PUG.ch; y += 2) for (let x = 0; x < PUG.cw; x++) if (d[((f * PUG.ch + y) * cv2.width + k * PUG.cw + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+          if (x1 > 0) a.push(x1 - x0); }
+        a.sort((p, q) => p - q); anchos[f] = a.length ? a[Math.floor(a.length / 2)] : 0; }
+      const base = anchos[0] || 65; ESC_FILAS_PUG = anchos.map(w => w ? Math.max(0.7, Math.min(1.5, base / w)) : 1);
+    } catch (e) { ESC_FILAS_PUG = []; } }
+  return ESC_FILAS_PUG[fila] || 1;
+}
+const pug = { anim: "idle", t0: 0 };
+const pugAnim = a => { if (pug.anim !== a) { pug.anim = a; pug.t0 = ahora; } };
+function dibujarPug(x, y, esc, anim, t) { if (!IMG.complete || !IMG.naturalWidth) return; const [fila, n] = PUG.anim[anim] || PUG.anim.idle, k = Math.floor(t * 10) % n; esc *= escalaFilaPug(fila);
+  c.save(); c.imageSmoothingEnabled = false; c.drawImage(IMG, k * PUG.cw, fila * PUG.ch, PUG.cw, PUG.ch, x - PUG.cw * esc / 2, y - PUG.ch * esc, PUG.cw * esc, PUG.ch * esc); c.restore(); }
+
+/* ---------- audio ---------- */
+const VOL = Object.assign({ mus: 35, efe: 80 }, leer("espacio.pugberto.vol", {}));
+const vMus = document.getElementById("vMus"), vEfe = document.getElementById("vEfe"); vMus.value = VOL.mus; vEfe.value = VOL.efe;
+const MUSICA = { juego: "Musica/pugberto-rondas.mp3", final: "Musica/pugberto-final.mp3", intro: "Musica/pugberto-intro.mp3" };
+const pistas = {}; let pistaActual = null;
+function musica(n) { if (pistaActual === n) return; if (pistaActual && pistas[pistaActual]) pistas[pistaActual].pause(); pistaActual = n; if (!n) return;
+  const a = pistas[n] || (pistas[n] = Object.assign(new Audio(MUSICA[n]), { loop: true })); a.volume = VOL.mus / 100 * 0.7; if (n === "podio" && !a._ok) { a._ok = 1; a.loop = false; a.addEventListener("ended", () => { if (pistaActual === "podio") { a.currentTime = 5; a.play().catch(() => {}); } }); } a.currentTime = n === "podio" ? 5 : 0; a.play().catch(() => {}); }
+vMus.oninput = vEfe.oninput = () => { VOL.mus = +vMus.value; VOL.efe = +vEfe.value; escribir("espacio.pugberto.vol", VOL); Object.values(pistas).forEach(a => a.volume = VOL.mus / 100 * 0.7); if (efectos) efectos.gain.value = VOL.efe / 100; };
+let AC = null, efectos = null, retumbo = null;
+function audioListo() { if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); efectos = AC.createGain(); efectos.gain.value = VOL.efe / 100; efectos.connect(AC.destination);
+  const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; s.loop = true; fl.type = "lowpass"; fl.frequency.value = 95; g.gain.value = 0; s.connect(fl).connect(g).connect(efectos); s.start(); retumbo = { fl, g }; } catch (e) {} }
+function tono(f, dur, tipo = "sine", vol = 0.3, f2 = null, cuando = 0) { if (!AC) return; const t = AC.currentTime + cuando, o = AC.createOscillator(), g = AC.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(efectos); o.start(t); o.stop(t + dur + 0.02); }
+function ruido(dur, vol = 0.3, filtro = 1200, cuando = 0, tipo = "lowpass") { if (!AC) return; const t = AC.currentTime + cuando, n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = tipo; f.frequency.value = filtro; g.gain.value = vol; s.connect(f).connect(g).connect(efectos); s.start(t); }
+const SFX = {
+  gong() { tono(98, 3, "sine", 0.5); tono(147, 2.4, "sine", 0.22); ruido(0.3, 0.3, 900); },
+  ding() { tono(1046, 0.3, "triangle", 0.25); tono(1568, 0.45, "triangle", 0.2, null, 0.08); },
+  buzz() { tono(110, 0.5, "sawtooth", 0.2); tono(116, 0.5, "square", 0.1); },
+  aplauso() { for (let i = 0; i < 30; i++) ruido(0.06, 0.16, 2600 + Math.random() * 2000, Math.random() * 1.6, "bandpass"); },
+  tic() { tono(1800, 0.04, "square", 0.06); },
+  corte() { ruido(0.16, 0.22, 4000, 0, "highpass"); tono(2400, 0.05, "square", 0.04); },
+  redoble() { for (let i = 0; i < 24; i++) ruido(0.05, 0.1 + i * 0.008, 3000, i * 0.055, "highpass"); },
+  pose() { tono(520 + Math.random() * 160, 0.07, "square", 0.09, 900); ruido(0.05, 0.12, 2500, 0, "highpass"); },
+  apagon() { tono(240, 0.5, "sawtooth", 0.14, 60); ruido(0.4, 0.25, 300); },
+  dundun() { tono(65, 0.6, "sawtooth", 0.3, 45); tono(65, 0.8, "sawtooth", 0.3, 40, 0.35); ruido(0.3, 0.5, 220); ruido(0.3, 0.5, 220, 0.35); tono(98, 2, "sine", 0.3, null, 0.35); },
+  golpe() { ruido(0.35, 0.6, 300); tono(85, 0.4, "square", 0.25, 40); },
+  whoosh() { ruido(0.7, 0.4, 1400, 0, "bandpass"); tono(300, 0.6, "sine", 0.12, 900); },
+  splash() { ruido(0.9, 0.7, 900); ruido(1.6, 0.3, 3000, 0.15, "highpass"); tono(180, 0.5, "sine", 0.3, 60); },
+  ay() { tono(900, 0.25, "sawtooth", 0.16, 1400); tono(1200, 0.45, "sawtooth", 0.14, 500, 0.25); },
+  pop() { tono(600, 0.12, "sine", 0.2, 1200); },
+  shk() { ruido(0.12, 0.3, 2400, 0, "bandpass"); tono(220, 0.08, "triangle", 0.08, 160); },
+  clonk() { tono(330, 0.25, "triangle", 0.25, 300); tono(495, 0.3, "triangle", 0.15, 480, 0.03); ruido(0.08, 0.3, 1500); },
+  beep(ultimo) { tono(ultimo ? 1320 : 880, ultimo ? 0.4 : 0.12, "square", 0.12); },
+};
+
+/* ---------- entrada ---------- */
+const teclas = {};
+addEventListener("keydown", e => { if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Enter"].includes(e.key)) e.preventDefault(); if (!teclas[e.key]) { teclas[e.key] = true; alPresionar(e.key); } });
+addEventListener("keyup", e => { teclas[e.key] = false; alSoltar(e.key); });
+cv.addEventListener("pointerdown", e => { const [x, y] = aLienzo(e); alPresionar("__clic", x, y); });
+cv.addEventListener("pointerup", () => alSoltar("__clic"));
+const BOTONES = [];
+
+/* ---------- dibujo básico + TV ---------- */
+let telops = [], subtitulo = null, sacudida = 0, ahora = 0, ultimo = performance.now(), flash = 0, camNombre = "", corteT = 9;
+/* ---------- las palabras japonesas: PugBerto las grita, suena un ¡DON! y salen en arcoíris con otra fuente ---------- */
+const FUENTE_ARCOIRIS = "'Dela Gothic One'," + FUENTE_JP;
+try { document.fonts.load("80px 'Dela Gothic One'", "あア漢"); } catch (e) {}
+let vozJP = null;
+function buscarVozJP() { try { const v = speechSynthesis.getVoices().filter(x => /^ja/i.test(x.lang)); vozJP = v.find(x => /google|natural|nanami|online/i.test(x.name)) || v[0] || null; } catch (e) {} }
+try { buscarVozJP(); speechSynthesis.addEventListener("voiceschanged", buscarVozJP); } catch (e) {}
+function decirJP(t, enCola = false) {          // el anunciador japonés: fuerte, agudo y emocionado (y baja la música mientras grita)
+  try { if (!t || !window.speechSynthesis) return; if (!vozJP) buscarVozJP(); if (!vozJP) return;
+    if (!enCola) speechSynthesis.cancel();
+    let txt = t.replace(/[「」・…]/g, " ").replace(/[！!？?]+$/, "").trim(); if (!txt) return; txt = txt + "！";
+    const u = new SpeechSynthesisUtterance(txt); u.voice = vozJP; u.lang = vozJP.lang; u.rate = 1.22; u.pitch = 1.75; u.volume = 1;
+    speechSynthesis.speak(u); } catch (e) {}
+}
+function sonidoJP() { tono(70, 0.45, "sine", 0.55, 40); ruido(0.1, 0.4, 900); tono(70, 0.35, "sine", 0.4, 40, 0.13); ruido(0.08, 0.3, 900, 0.13);      // ¡DO-DON! de taiko
+  [1318, 1760, 2349, 3136].forEach((f, i) => tono(f, 0.25, "triangle", 0.1, null, 0.2 + i * 0.05)); }                                         // ✨ kira-kira
+/* ---------- palabras japonesas dentro de lo que dice PugBerto: salen en arcoíris (y las grita) ---------- */
+const RX_JP = /[぀-ヿ㐀-鿿ｦ-ﾟ][぀-ヿ㐀-鿿ｦ-ﾟー〜！？]*|\b(?:sugoi|kiai|banzai|kawaii|nokotta|hakkeyoi|henka|yokozuna|oshidashi|yorikiri|dohyo|gy[oō]ji|tsuppari|sensei|senpai|ganbatte|yatta|arigat[oō]|kampai|d[oō]mo|nani|itadakimasu|omedet[oō]|tachiai|mawashi|chonmage|kawasaki)\b/gi;
+const ROMAJI_KANA = { sugoi: "すっごーい", kiai: "気合いだー", banzai: "ばんざーい", kawaii: "かわいいー", nokotta: "のこった", hakkeyoi: "はっけよい", henka: "変化", yokozuna: "横綱", oshidashi: "押し出し", yorikiri: "寄り切り",
+  dohyo: "土俵", gyoji: "行司", "gyōji": "行司", tsuppari: "突っ張り", sensei: "先生", senpai: "先輩", ganbatte: "がんばって", yatta: "やったー", arigato: "ありがとう", "arigatō": "ありがとう", kampai: "かんぱーい",
+  domo: "どうも", "dōmo": "どうも", nani: "なに", itadakimasu: "いただきます", omedeto: "おめでとう", "omedetō": "おめでとう", tachiai: "立ち合い", mawashi: "まわし", chonmage: "ちょんまげ", kawasaki: "川崎" };
+function partesJP(t) { const partes = []; let ult = 0; for (const m of t.matchAll(RX_JP)) { if (m.index > ult) partes.push([t.slice(ult, m.index), false]); partes.push([m[0], true]); ult = m.index + m[0].length; } if (ult < t.length) partes.push([t.slice(ult), false]); return partes; }
+function textoRico(t, x, y, tam, col = "#fff", alin = "center", peso = 900, borde = 0, colBorde = "#111") {
+  const partes = partesJP(t); if (!partes.some(p => p[1])) return texto(t, x, y, tam, col, alin, peso, borde, colBorde);
+  const fN = `${peso} ${tam}px system-ui, sans-serif`, fJ = `400 ${Math.round(tam * 1.1)}px ${FUENTE_ARCOIRIS}`;
+  const anchos = partes.map(([s, j]) => { c.font = j ? fJ : fN; return c.measureText(s).width; }), total = anchos.reduce((a, b) => a + b, 0);
+  let cx = alin === "center" ? x - total / 2 : alin === "right" ? x - total : x;
+  c.save(); c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+  partes.forEach(([s, j], k) => { c.font = j ? fJ : fN; const w = anchos[k];
+    if (j) { const g = c.createLinearGradient(cx, 0, cx + w, 0); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(i * 60 - ahora * 260) % 360 + 360},100%,62%)`);
+      c.lineWidth = Math.max(5, borde || tam * 0.3); c.strokeStyle = "#111"; c.strokeText(s, cx, y + Math.sin(ahora * 8 + k) * 1.5); c.fillStyle = g; c.fillText(s, cx, y + Math.sin(ahora * 8 + k) * 1.5); }
+    else { if (borde) { c.lineWidth = borde; c.strokeStyle = colBorde; c.strokeText(s, cx, y); } c.fillStyle = col; c.fillText(s, cx, y); }
+    cx += w; });
+  c.restore();
+}
+function gritarPalabrasJP(txt) { const p = partesJP(txt || "").filter(q => q[1]).map(q => ROMAJI_KANA[q[0].toLowerCase()] || q[0]); if (p.length) decirJP(p.join("、"), true); }
+function telop(jp, es, col = "#facc15", grande = true) { telops = [{ jp, es, col, t: 0, rot: (Math.random() - 0.5) * 0.16, grande }]; sonidoJP(); decirJP(jp); }
+function comenta(txt) { subtitulo = { txt: Array.isArray(txt) ? txt[Math.floor(Math.random() * txt.length)] : txt, t: 0 }; gritarPalabrasJP(subtitulo.txt); }
+function corte(nombre) { if (camNombre === nombre) return; camNombre = nombre; corteT = 0; flash = 0.3; SFX.corte(); }
+
+/* ---------- 📺 PANTALLA GRANDE DE PUGBERTO (pantalla dividida) ---------- */
+const bufPP = document.createElement("canvas"); bufPP.width = W; bufPP.height = H; const ctxPP = bufPP.getContext("2d");
+const PP = { k: 0, on: false, t: 0, dur: 0, txt: "", prox: 999 };
+function pantallaPug(txt, dur = 4.6) { if (PP.on) return; Object.assign(PP, { on: true, t: 0, dur, txt }); comenta(txt); }
+function actualizarPantallaPug(dt, activo, frases) {
+  if (PP.on) { PP.t += dt; if (PP.t > PP.dur || !activo) PP.on = false; }
+  PP.k = acotar(PP.k + (PP.on ? dt : -dt) * 3.2, 0, 1);
+  if (!activo || PP.on) return; PP.prox -= dt; if (PP.prox <= 0) { PP.prox = 999; pantallaPug(frases[Math.floor(Math.random() * frases.length)]); }
+}
+function conPantallaPug(dibujarJuego) {
+  const k = PP.k * PP.k * (3 - 2 * PP.k); if (k <= 0.001) { dibujarJuego(); return; }
+  c = ctxPP; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); dibujarJuego(); c = mainC;
+  c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+  const gx = 40 * k, gy = 128 * k, gw = W + (760 - W) * k, gh = gw * H / W; c.drawImage(bufPP, gx, gy, gw, gh); c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 3; c.strokeRect(gx, gy, gw, gh);
+  const px = W + 30 + (816 - W - 30) * k, py = 128, pw = 430, ph = 428;
+  c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
+  const g = c.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, "#581c87"); g.addColorStop(1, "#1e1b4b"); c.fillStyle = g; c.fillRect(px, py, pw, ph);
+  c.globalAlpha = 0.12; c.fillStyle = "#facc15"; c.font = `900 30px ${FUENTE_JP}`; c.textAlign = "center"; c.textBaseline = "middle";
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) c.fillText((i + j) % 2 ? "パグ" : "先生", px + 40 + i * 76 + (j % 2) * 38, py + 24 + j * 52); c.globalAlpha = 1;
+  dibujarPug(px + pw / 2, py + ph + 18, 3.9, "talk", ahora); c.restore();
+  c.strokeStyle = "#facc15"; c.lineWidth = 6; c.strokeRect(px, py, pw, ph); c.fillStyle = "rgba(0,0,0,.75)"; c.fillRect(px, py + ph - 44, pw, 44);
+  texto("パグベルト先生 · Lic. PugBerto", px + pw / 2, py + ph - 22, 22, "#fde047", "center", 900, 0, "#111", FUENTE_JP);
+  c.save(); c.globalAlpha = k; texto("先生からの緊急メッセージ", W - 34, py - 22, 30, "#d946ef", "right", 900, 9, "#fff", FUENTE_JP); c.restore();
+}
+
+
+/* ---------- FIN: el segmento termina aquí (ya no se repite solo) ---------- */
+let yaTermino = false;
+function dibujarFin(lineas) {
+  c.fillStyle = "#0b0614"; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 22; k++) { c.fillStyle = k % 2 ? "#4c0519" : "#3b0764"; c.fillRect(k * 60, 0, 30, H); }
+  caja(300, 110, 680, 470, 26, "rgba(26,11,46,.95)", "#facc15", 6);
+  texto("終", 640, 190, 110, "#fde047", "center", 900, 12, "#111", FUENTE_JP);
+  texto("FIN DEL SEGMENTO", 640, 278, 40, "#fff1f2", "center", 900, 8, "#9f1239");
+  lineas.forEach((l, i) => texto(l, 640, 336 + i * 34, 22, "#e9d5ff", "center", 800));
+  texto("¡Gracias por jugar! · PUGBERTO SHOW", 640, 540, 20, "#fda4af", "center", 900);
+  dibujarPug(1110, 700, 3.2, "wave", ahora);
+}
+function texto(t, x, y, tam, col = "#fff", alin = "center", peso = 900, borde = 0, colBorde = "#111", fuente = "system-ui, sans-serif") {
+  c.font = `${peso} ${tam}px ${fuente}`; c.textAlign = alin; c.textBaseline = "middle"; if (borde) { c.lineWidth = borde; c.strokeStyle = colBorde; c.lineJoin = "round"; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y); }
+function envolver(t, maxW, tam, peso = 700) { c.font = `${peso} ${tam}px system-ui, sans-serif`; const pal = t.split(" "), lin = []; let l = ""; pal.forEach(p => { const pr = l ? l + " " + p : p; if (c.measureText(pr).width > maxW && l) { lin.push(l); l = p; } else l = pr; }); if (l) lin.push(l); return lin; }
+function caja(x, y, w, h, r, fondo, borde, gros = 4) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fondo; c.fill(); if (borde) { c.lineWidth = gros; c.strokeStyle = borde; c.stroke(); } }
+function boton(x, y, w, h, t, accion, col = "#7c3aed", tam = 20) { caja(x, y, w, h, 12, col, "#111", 3); texto(t, x + w / 2, y + h / 2 + 1, tam, "#fff", "center", 900); BOTONES.push([x, y, w, h, accion]); }
+function dibujarTelops() {
+  telops = telops.filter(k => k.t < 1.6);
+  telops.forEach(k => { const e = k.t < 0.16 ? 0.3 + k.t / 0.16 : k.t < 0.28 ? 1.3 - (k.t - 0.16) / 0.12 * 0.3 : 1, a = k.t > 1.2 ? 1 - (k.t - 1.2) / 0.4 : 1, tam = k.grande ? 112 : 68;
+    c.save(); c.globalAlpha = Math.max(0, a); c.translate(640, k.grande ? 300 : 236); c.rotate(k.rot); c.scale(e, e);
+    c.font = `400 ${tam}px ${FUENTE_ARCOIRIS}`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    c.lineWidth = tam * 0.22; c.strokeStyle = "#fff"; c.strokeText(k.jp, 0, 0); c.lineWidth = tam * 0.1; c.strokeStyle = "#111"; c.strokeText(k.jp, 0, 0);
+    const anchoJ = c.measureText(k.jp).width / 2 + 1, g = c.createLinearGradient(-anchoJ, 0, anchoJ, 0); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `hsl(${(i * 45 - ahora * 260) % 360 + 360},100%,${i % 2 ? 62 : 56}%)`); c.fillStyle = g; c.fillText(k.jp, 0, 0);
+    c.font = `900 ${tam * 0.27}px system-ui`; c.lineWidth = 8; c.strokeStyle = "#111"; c.strokeText(k.es, 0, tam * 0.72); c.fillStyle = "#fff"; c.fillText(k.es, 0, tam * 0.72); c.restore(); });
+}
+function dibujarSubtitulo() { if (!subtitulo) return; const a = subtitulo.t > 3.2 ? 1 - (subtitulo.t - 3.2) / 0.4 : 1; if (a <= 0) { subtitulo = null; return; }
+  c.save(); c.globalAlpha = a; const lin = envolver("🎤 PugBerto: " + subtitulo.txt, 800, 25, 900); lin.forEach((l, i) => textoRico(l, 670, 668 + i * 30 - (lin.length - 1) * 15, 25, "#fde047", "center", 900, 8, "#111")); c.restore(); }
+function dibujarWipe() {
+  const x = 22, y = 538, w = 196, h = 160;
+  c.save(); c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 12; caja(x, y, w, h, 22, "#3b0764", "#fff", 5); c.restore();
+  c.save(); c.beginPath(); c.roundRect(x + 4, y + 4, w - 8, h - 8, 18); c.clip(); const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#7e22ce"); g.addColorStop(1, "#3b0764"); c.fillStyle = g; c.fillRect(x, y, w, h);
+  dibujarPug(x + w / 2, y + h + 8, 1.7, pug.anim, ahora - pug.t0); c.restore();
+  caja(x + 10, y - 14, 120, 26, 13, "#f43f5e", "#fff", 3); texto("🎤 PugBerto", x + 70, y - 1, 14, "#fff", "center", 900);
+}
+/* ---------- panelito de controles (H para ocultar/mostrar) ---------- */
+let verCtrl = leer("espacio.pugberto.ctrl", true);
+function alternarCtrl() { verCtrl = !verCtrl; escribir("espacio.pugberto.ctrl", verCtrl); SFX.tic && SFX.tic(); }
+function dibujarControles(lista, x, y) {
+  if (!lista || !lista.length) return;
+  if (!verCtrl) { caja(x, y, 132, 26, 13, "rgba(10,8,25,.55)", "rgba(255,255,255,.35)", 1.5); texto(mandoOn() ? "SELECT · controles" : "H · ver controles", x + 66, y + 13, 12, "#e5e7eb", "center", 800); return; }
+  const w = 218, h = 50 + lista.length * 27;
+  caja(x, y, w, h, 14, "rgba(10,8,25,.58)", "rgba(255,255,255,.35)", 1.5);
+  texto("操作 · CONTROLES", x + w / 2, y + 15, 12, "#fde68a", "center", 900, 0, "#111", FUENTE_JP);
+  lista.forEach(([k0, t], i) => { const k = mandoOn() ? (MANDO_TXT[k0] ?? k0) : k0, yy = y + 40 + i * 27; c.font = "900 13px system-ui, sans-serif"; const kw = Math.max(28, c.measureText(k).width + 14);
+    caja(x + 10, yy - 11, kw, 22, 6, "rgba(255,255,255,.92)", null); texto(k, x + 10 + kw / 2, yy + 1, 13, "#111", "center", 900);
+    texto(t, x + 18 + kw, yy + 1, 13, "#fff", "left", 800, 3, "#111"); });
+  texto(mandoOn() ? "SELECT · ocultar" : "H · ocultar", x + w / 2, y + h - 9, 11, "rgba(255,255,255,.6)", "center", 800);
+}
+function dibujarMarcoTV() {
+  caja(20, 18, 74, 74, 12, "#fde68a", "#111", 3); texto("🥤", 57, 55, 40, "#111", "center", 400);
+  if (camNombre) { caja(108, 22, 150, 30, 6, "rgba(0,0,0,.6)", null); c.fillStyle = Math.sin(ahora * 6) > 0 ? "#ef4444" : "#7f1d1d"; c.beginPath(); c.arc(124, 37, 6, 0, TAU); c.fill(); texto(camNombre, 186, 38, 14, "#fff", "center", 900, 0, "#111", FUENTE_JP); }
+  caja(108, 58, 150, 26, 6, "#dc2626", null); texto("生放送 EN VIVO", 183, 72, 13, "#fff", "center", 900, 0, "#111", FUENTE_JP);
+  caja(520, 20, 240, 60, 14, "rgba(10,8,25,.88)", "#fff", 3); texto(`RONDA ${Math.min(ronda + 1, RONDAS.length)}/${RONDAS.length}`, 640, 40, 17, "#fde68a", "center", 900);
+  texto(ronda === RONDAS.length - 1 ? "¡VALE DOBLE!" : "1 punto por acierto", 640, 64, 13, "#fff", "center", 800);
+  caja(870, 18, 390, 66, 10, "rgba(255,255,255,.93)", "#ca8a04", 4);
+  texto("自分のボールを見失うな！", 1065, 40, 19, "#a16207", "center", 900, 0, "#111", FUENTE_JP); texto("¡No pierdas de vista tu bolita!", 1065, 66, 14, "#713f12", "center", 900);
+}
+
+/* =====================================================================================
+   LA MESA (todo en metros): x = hacia el fondo (el telón), y = de lado (+ = izquierda en pantalla), z = altura.
+   4 lugares en fila. Cada bolita es de un concursante (con su cara). PugBerto las tapa con vasos dorados y los revuelve.
+   ===================================================================================== */
+const SLOT_Y = [2.7, 0.9, -0.9, -2.7], R_BOLA = 0.5, ALTO_VASO = 1.6;
+const ok6 = v => /^#[0-9a-f]{6}$/i.test(v || "");
+const JUGADORES = [
+  { nombre: "TÚ", col: "#2563eb", piel: ok6(AV.piel) ? AV.piel : "#d9a679", pelo: ok6(AV.pelo) ? AV.pelo : "#2b1d14", tu: true, puntos: 0 },
+  { nombre: "Pau", col: "#dc2626", piel: "#f1c27d", pelo: "#111827", puntos: 0 },
+  { nombre: "Dani", col: "#16a34a", piel: "#e8b88e", pelo: "#7c4a1e", largo: true, puntos: 0 },
+  { nombre: "Mau", col: "#eab308", piel: "#d9a679", pelo: "#1f2937", lentes: true, puntos: 0 }];
+const RONDAS = [{ movs: 5, dur: 0.52, rot: false }, { movs: 7, dur: 0.42, rot: false }, { movs: 9, dur: 0.35, rot: true, pp: true }, { movs: 11, dur: 0.3, rot: true }, { movs: 14, dur: 0.25, rot: true, pp: true, doble: true }];
+const ACIERTO_RIVAL = [0.85, 0.75, 0.62, 0.52, 0.42];
+
+let fase = "portada", faseT = 0, ronda = 0, aciertos = 0;
+let vasos = [], bolas = [], movs = [], mov = null, cursor = 1, eleccion = null, elecRival = [null, null, null], popups = [], reveladoT = 0;
+const tomaPP = { hecha: false };
+
+function nuevaRonda() {
+  const orden = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+  bolas = JUGADORES.map((j, i) => ({ j: i, slot: orden[i], cae: 0 }));
+  vasos = [0, 1, 2, 3].map(s => ({ slot: s, x: 0, y: SLOT_Y[s], z: 6, bola: bolas.find(b => b.slot === s).j }));
+  movs = []; const R = RONDAS[ronda]; let ult = null;
+  for (let i = 0; i < R.movs; i++) {
+    if (R.rot && Math.random() < 0.22) { movs.push({ tipo: "rot", dir: Math.random() < 0.5 ? 1 : -1 }); ult = null; continue; }
+    let a, b; do { a = Math.floor(Math.random() * 4); b = Math.floor(Math.random() * 4); } while (a === b || (ult && ((ult[0] === a && ult[1] === b) || (ult[0] === b && ult[1] === a))));
+    movs.push({ tipo: "swap", a: Math.min(a, b), b: Math.max(a, b) }); ult = [a, b];
+  }
+  mov = null; eleccion = null; elecRival = [null, null, null]; cursor = 1; popups = []; tomaPP.hecha = false;
+  fase = "presenta"; faseT = 0; SFX.pop();
+  telop(`第${ronda + 1}ラウンド`, ronda === RONDAS.length - 1 ? "¡RONDA FINAL! (vale doble)" : `RONDA ${ronda + 1}`, "#f472b6", false);
+  pugAnim("announce"); comenta(ronda === 0 ? "¡Cada quien tiene su bolita con su cara! Fíjate bien en la TUYA… la azul." : ronda === RONDAS.length - 1 ? "¡Ronda final! Vale DOBLE. Voy a ir rapidísimo. Nada personal." : ["¡Otra vez! Y ahora más rápido.", "¿Listos? Mis patitas ya calentaron.", "Tranquilo, no hago trampa. Casi nunca."]);
+}
+function empezarShuffle() { fase = "shuffle"; faseT = 0; telop("シャッフル！", "¡A REVOLVER!", "#facc15", false); pugAnim("talk"); siguienteMov(); }
+function siguienteMov() {
+  if (!movs.length) { mov = null; fase = "elige"; faseT = 0; telop("どれだ？", "¿CUÁL ES LA TUYA?", "#38bdf8"); pugAnim("thinking"); comenta(["¿Dónde quedó tu bolita? ¡Escoge con ← → y ESPACIO!", "¡Tic-tac! Escoge tu vaso, chavo.", "¿Seguro? Yo no estaría tan seguro…"]); programarRivales(); return; }
+  const R = RONDAS[ronda]; mov = Object.assign(movs.shift(), { t: 0, dur: R.dur * (0.85 + Math.random() * 0.3) });
+  if (mov.tipo === "swap") { mov.va = vasos.find(v => v.slot === mov.a); mov.vb = vasos.find(v => v.slot === mov.b);
+    mov.etapa = "va"; mov.tVa = 0; mov.durVa = Math.max(0.12, mov.dur * 0.55); mov.ini = PATAS.map(pa => pa.p.slice()); }      // primero las patitas viajan a los vasos
+  else { mov.desde = vasos.map(v => v.slot); mov.dur *= 1.5; mov.etapa = "mueve"; SFX.whoosh(); }
+}
+function terminarMov() {
+  if (mov.tipo === "swap") { mov.va.slot = mov.b; mov.vb.slot = mov.a; }
+  else vasos.forEach(v => { v.slot = (v.slot + mov.dir + 4) % 4; });
+  vasos.forEach(v => { v.x = 0; v.y = SLOT_Y[v.slot]; });
+  siguienteMov();
+}
+function vasoDe(j) { return vasos.find(v => v.bola === j); }
+function programarRivales() {
+  elecRival = [null, null, null];
+  [1, 2, 3].forEach(j => { const sabe = Math.random() < ACIERTO_RIVAL[ronda], s = sabe ? vasoDe(j).slot : Math.floor(Math.random() * 4);
+    elecRival[j - 1] = { slot: s, cuando: 1 + Math.random() * 3.5, visto: false }; });
+}
+function elegir(slot) {
+  if (fase !== "elige" || eleccion != null) return;
+  eleccion = slot; SFX.ding(); elecRival.forEach((e, i) => { if (!e.visto) e.cuando = Math.min(e.cuando, faseT + 0.3 + i * 0.3); }); pugAnim("point"); comenta(["¿Ese? ¿ESE? …Muy bien. Tu decisión.", "¡Escogió! Que suene el redoble…", "Interesante elección. Veamos…"]);
+}
+function revelar() {
+  fase = "revela"; faseT = 0; SFX.redoble(); elecRival.forEach(e => { e.visto = true; }); pugAnim("announce");
+}
+function puntuar() {
+  const vale = ronda === RONDAS.length - 1 ? 2 : 1;
+  const tuyo = vasos.find(v => v.slot === eleccion), bien = tuyo && tuyo.bola === 0;
+  if (bien) { JUGADORES[0].puntos += vale; aciertos++; popups.push({ j: 0, txt: `+${vale}`, t: 0 }); }
+  [1, 2, 3].forEach(j => { const v = vasos.find(x => x.slot === elecRival[j - 1].slot); if (v && v.bola === j) { JUGADORES[j].puntos += vale; popups.push({ j, txt: `+${vale}`, t: 0 }); } });
+  if (bien) { SFX.aplauso(); telop("正解！", vale > 1 ? "¡LA ENCONTRASTE! +2" : "¡LA ENCONTRASTE!", "#22c55e"); pugAnim("win"); comenta(["¡SUGOI! ¡Qué ojo!", "¡Correcto! Ni mis patitas te engañan.", "¡Eso! ¡No la perdiste de vista!"]); }
+  else { SFX.buzz(); telop("ハズレ…", "¡NO ERA ESA!", "#94a3b8"); pugAnim("celebrate"); const v = vasoDe(0);
+    comenta(eleccion == null || eleccion < 0 ? "¡Se te acabó el tiempo! Tu bolita estaba en el " + ["primero", "segundo", "tercero", "cuarto"][v.slot] + "." : ["¡JA! ¡Era el " + ["primero", "segundo", "tercero", "cuarto"][v.slot] + "! Mis patitas son más rápidas que tus ojos.", "Nop. Tu bolita se fue de vacaciones al " + ["primero", "segundo", "tercero", "cuarto"][v.slot] + "."]); }
+}
+function siguienteRonda() { ronda++; if (ronda >= RONDAS.length) { fase = "podio"; musica(null); iniciarPodio("Los vasos de PugBerto", listaPodio(), iniciarFinal); return; } nuevaRonda(); }
+function listaPodio() { return JUGADORES.map(j => ({ nombre: j.nombre, col: j.col, tu: !!j.tu, n: j.puntos })).sort((a, b) => b.n - a.n || (a.tu ? -1 : 1)).map(q => Object.assign(q, { valor: `${q.n} pts · ${q.tu ? "Admin." : "Diseño"}` })); }
+function lugarFinal() { return 1 + JUGADORES.slice(1).filter(j => j.puntos > JUGADORES[0].puntos).length; }
+function iniciarFinal() {
+  fase = "final"; faseT = 0; musica("final"); const p = JUGADORES[0].puntos;
+  if (lugarFinal() === 1) { telop("名探偵！", "¡OJO DE ÁGUILA!", "#facc15"); pugAnim("win"); comenta(`¡${p} puntos! ¡Ni mis patitas pudieron contigo!`); }
+  else if (p >= 2) { telop("まあまあ", "¡NADA MAL!", "#22c55e"); pugAnim("celebrate"); comenta(`${p} puntos. Le atinaste a veces. Está bien.`); }
+  else { telop("見失った…", "SE TE PERDIÓ LA BOLITA", "#94a3b8"); pugAnim("sad"); comenta(`${p} puntos… Mis patitas: 1. Tú: casi 0. *snif*`); }
+}
+
+/* ---------- entrada ---------- */
+function alPresionar(k, mx, my) {
+  if (PODIO.on) { audioListo(); if (k === " " || k === "Enter" || k === "__clic") podioListo(); return; }
+  if (k === "h" || k === "H") { alternarCtrl(); return; }
+  audioListo();
+  if (k === "Escape") { if (VOLVER && confirm("¿Salir de los vasos?")) location.href = VOLVER; return; }
+  if (k === "__clic") { const b = [...BOTONES].reverse().find(([x, y, w, h]) => mx >= x && mx <= x + w && my >= y && my <= y + h); if (b) { b[4](); return; } }
+  const acepta = k === " " || k === "Enter" || k === "__clic";
+  if (fase === "portada") { if (acepta) { fase = "instrucciones"; musica("intro"); SFX.gong(); pugAnim("announce"); comenta("¡Los vasos de PugBerto! Mis patitas contra tus ojos."); } return; }
+  if (fase === "instrucciones") { if (acepta) { musica("juego"); nuevaRonda(); } return; }
+  if (fase === "elige" && eleccion == null) {
+    if (k === "ArrowLeft") { cursor = Math.max(0, cursor - 1); SFX.tic(); }
+    if (k === "ArrowRight") { cursor = Math.min(3, cursor + 1); SFX.tic(); }
+    if (k === " " || k === "Enter") elegir(cursor);
+    return;
+  }
+  if (fase === "final" && (k === " " || k === "Enter")) terminar();
+}
+function alSoltar() {}
+function terminar() {
+  if (yaTermino) return; yaTermino = true;
+  const r = leer(CLAVE, {}) || {};
+  escribir(CLAVE, Object.assign(r, { pendiente: !!VOLVER, puntos: JUGADORES[0].puntos, aciertos, total: RONDAS.length, lugar: lugarFinal(), mejor: Math.max(r.mejor || 0, JUGADORES[0].puntos), t: Date.now() }));
+  if (VOLVER) { document.body.style.transition = "opacity .6s"; document.body.style.opacity = 0; setTimeout(() => { location.href = VOLVER; }, 650); return; }
+  fase = "fin"; pugAnim("wave"); comenta("¡Eso fue «Los vasos de PugBerto»! ¡Gracias por jugar!");
+}
+
+/* ---------- actualizar ---------- */
+const suaveT = t => t * t * (3 - 2 * t);
+function actualizar(dt) {
+  telops.forEach(k => k.t += dt); if (subtitulo && !["portada", "instrucciones", "final", "fin", "revela"].includes(fase)) subtitulo.t += dt;
+  sacudida = Math.max(0, sacudida - dt * 30); flash = Math.max(0, flash - dt * 2); corteT += dt; faseT += dt;
+  popups = popups.filter(p => (p.t += dt) < 1.8);
+  actualizarPantallaPug(dt, fase === "shuffle" && RONDAS[ronda].pp, FRASES_PP);
+  if (fase === "presenta") {
+    bolas.forEach(b => { b.cae = Math.min(1, b.cae + dt * 2.2); });
+    const tb = faseT - 2.6; vasos.forEach(v => { v.z = tb < 0 ? 6 : Math.max(0, 6 - suaveT(Math.min(1, tb / 0.7)) * 6); });
+    if (tb > 0 && tb - dt <= 0) SFX.whoosh(); if (tb > 0.7 && tb - dt <= 0.7) { SFX.clonk(); sacudida = 4; }
+    if (faseT > 3.7) empezarShuffle();
+  }
+  if (fase === "shuffle" && mov && mov.etapa === "va") { mov.tVa += dt; if (mov.tVa >= mov.durVa) { mov.etapa = "mueve"; SFX.shk(); } }
+  else if (fase === "shuffle" && mov) {
+    mov.t += dt / mov.dur; const t = suaveT(Math.min(1, mov.t));
+    if (mov.tipo === "swap") { const ya = SLOT_Y[mov.a], yb = SLOT_Y[mov.b], arco = Math.sin(t * Math.PI) * (0.9 + Math.abs(mov.b - mov.a) * 0.25);
+      mov.va.y = lerp(ya, yb, t); mov.va.x = -arco; mov.vb.y = lerp(yb, ya, t); mov.vb.x = arco; }
+    else vasos.forEach(v => { const s0 = mov.desde[vasos.indexOf(v)], s1 = (s0 + mov.dir + 4) % 4, envuelve = Math.abs(s1 - s0) > 1;
+      v.y = lerp(SLOT_Y[s0], SLOT_Y[s1], t); v.x = envuelve ? Math.sin(t * Math.PI) * 1.9 : -Math.sin(t * Math.PI) * 0.25; });
+    if (RONDAS[ronda].pp && !tomaPP.hecha && movs.length === Math.floor(RONDAS[ronda].movs / 2)) { tomaPP.hecha = true; PP.prox = 0.01; }
+    if (mov.t >= 1) terminarMov();
+  }
+  actualizarPatas(dt);
+  if (fase === "elige") {
+    elecRival.forEach((e, i) => { if (!e.visto && faseT > e.cuando) { e.visto = true; SFX.tic(); } });
+    if (eleccion == null && faseT > 8) { eleccion = -1; SFX.buzz(); elecRival.forEach(e => { e.visto = true; }); }
+    if (eleccion != null && faseT > 0.6 && elecRival.every(e => e.visto)) revelar();
+  }
+  if (fase === "revela") {
+    const tl = faseT - 1.1; vasos.forEach(v => { v.z = tl < 0 ? 0 : suaveT(Math.min(1, tl / 0.5)) * 2.2; });
+    if (tl > 0 && tl - dt <= 0) SFX.whoosh(); if (tl > 0.5 && tl - dt <= 0.5) puntuar();
+    if (faseT > 5) siguienteRonda();
+  }
+  director(dt);
+}
+const FRASES_PP = ["¡Oye, oye! ¡Mírame a mí! …¿Ya ves? Te distraje. Perdón.", "¡Interrumpimos los vasos! ¿Sabías que mis patitas están aseguradas? Mentira.", "¡Hola mamá en Kawasaki! …¿Dónde quedó tu bolita, chavo?"];
+
+/* =====================================================================================
+   DIBUJO EN 3D (proyección hecha a mano)
+   ===================================================================================== */
+const C3 = { pos: [-11.5, 0, 5.3], tgt: [0, 0, 0.9], fov: 44 };
+let B3 = null;
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm3 = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function prepararCam() {
+  const f = norm3(sub3(C3.tgt, C3.pos)); let r = cruz(f, [0, 0, 1]); if (Math.hypot(r[0], r[1], r[2]) < 1e-4) r = [0, -1, 0]; r = norm3(r);
+  B3 = { f, r, u: cruz(r, f), F: 640 / Math.tan(C3.fov * Math.PI / 360), p: C3.pos };
+}
+function P(x, y, z = 0) { const d = [x - B3.p[0], y - B3.p[1], z - B3.p[2]], cz = dot3(d, B3.f); if (cz < 0.12) return null;
+  return { x: 640 + dot3(d, B3.r) / cz * B3.F, y: 360 - dot3(d, B3.u) / cz * B3.F, s: B3.F / cz, z: cz }; }
+function poli(pts, fill) { const q = pts.map(p => P(p[0], p[1], p[2] || 0)); if (q.some(v => !v)) return false;
+  c.beginPath(); q.forEach((v, i) => i ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y)); c.closePath(); c.fillStyle = fill; c.fill(); return true; }
+
+function caraMii(x, y, r, J, gesto = "feliz") {
+  if (J.largo) { c.fillStyle = J.pelo; c.beginPath(); c.roundRect(x - r * 1.05, y - r * 0.9, r * 2.1, r * 2.0, r * 0.6); c.fill(); }
+  c.fillStyle = J.piel; c.beginPath(); c.ellipse(x, y, r * 0.86, r, 0, 0, TAU); c.fill();
+  c.fillStyle = J.pelo; c.beginPath(); c.ellipse(x, y - r * 0.5, r * 0.92, r * 0.62, 0, Math.PI, 0); c.fill(); c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.48, r * 0.55, r * 0.3, 0.35, 0, TAU); c.fill();
+  c.lineCap = "round";
+  if (gesto === "feliz") { c.strokeStyle = "#0b0b0b"; c.lineWidth = Math.max(1.5, r * 0.11); c.beginPath(); c.arc(x - r * 0.33, y + r * 0.02, r * 0.2, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); c.beginPath(); c.arc(x + r * 0.33, y + r * 0.02, r * 0.2, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+    c.fillStyle = "#7f1d1d"; c.beginPath(); c.arc(x, y + r * 0.35, r * 0.26, 0, Math.PI); c.fill(); }
+  else { c.fillStyle = "#fff"; [-1, 1].forEach(s => { c.beginPath(); c.ellipse(x + s * r * 0.33, y, r * 0.17, r * 0.21, 0, 0, TAU); c.fill(); }); c.fillStyle = "#0b0b0b"; [-1, 1].forEach(s => { c.beginPath(); c.arc(x + s * r * 0.33, y + r * 0.03, r * 0.1, 0, TAU); c.fill(); });
+    c.strokeStyle = "#0b0b0b"; c.lineWidth = Math.max(1.5, r * 0.09); c.beginPath(); if (gesto === "triste") c.arc(x, y + r * 0.6, r * 0.22, Math.PI * 1.15, Math.PI * 1.85); else c.arc(x, y + r * 0.3, r * 0.24, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
+  if (J.lentes) { c.strokeStyle = "#111"; c.lineWidth = Math.max(1.2, r * 0.07); c.strokeRect(x - r * 0.58, y - r * 0.2, r * 0.48, r * 0.38); c.strokeRect(x + r * 0.1, y - r * 0.2, r * 0.48, r * 0.38); }
+}
+function dibujarBola(b) {
+  const v = vasos.find(x => x.bola === b.j), y = v ? v.y : SLOT_Y[b.slot], x = v ? v.x : 0, caida = (1 - suaveT(b.cae)) * 4, J = JUGADORES[b.j];
+  const sh = P(x, y, 0.01); if (sh) { c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(sh.x, sh.y, R_BOLA * sh.s, R_BOLA * sh.s * 0.3, 0, 0, TAU); c.fill(); }
+  const p = P(x, y, R_BOLA + caida); if (!p) return; const r = R_BOLA * p.s;
+  const g = c.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r); g.addColorStop(0, "#fff"); g.addColorStop(0.25, J.col); g.addColorStop(1, "#0b0b0b");
+  c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+  const gesto = fase === "revela" && faseT > 1.6 ? (popups.some(q => q.j === b.j) ? "feliz" : "triste") : "normal";
+  caraMii(p.x, p.y + r * 0.05, r * 0.52, J, gesto === "normal" ? (J.tu ? "feliz" : "normal") : gesto);
+}
+const GRAD_VASO = ["#5e4108", "#c8962a", "#fff3b0", "#e8b84a", "#8a6414", "#4a3306"];
+function dibujarVaso(v) {
+  const B = P(v.x, v.y, v.z), T = P(v.x, v.y, v.z + ALTO_VASO); if (!B || !T) return;
+  const rb = 0.74 * B.s, rt = 0.52 * T.s, e = acotar((C3.pos[2] - v.z) / Math.hypot(C3.pos[0] - v.x, C3.pos[2] - v.z), 0.12, 1) * 0.9;
+  if (v.z < 0.05) { const s = P(v.x, v.y, 0.01); if (s) { c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(s.x, s.y, rb * 1.08, rb * e * 1.08, 0, 0, TAU); c.fill(); } }
+  else { const s = P(v.x, v.y, 0.01); if (s) { c.fillStyle = `rgba(0,0,0,${0.25 / (1 + v.z)})`; c.beginPath(); c.ellipse(s.x, s.y, rb, rb * e, 0, 0, TAU); c.fill(); } }
+  const g = c.createLinearGradient(B.x - rb, 0, B.x + rb, 0); GRAD_VASO.forEach((col, i) => g.addColorStop(i / (GRAD_VASO.length - 1), col));
+  if (v.z > 0.05) { c.fillStyle = "#1c1204"; c.beginPath(); c.ellipse(B.x, B.y, rb, rb * e, 0, 0, TAU); c.fill(); }
+  c.fillStyle = g; c.beginPath(); c.moveTo(T.x - rt, T.y); c.lineTo(B.x - rb, B.y); c.ellipse(B.x, B.y, rb, rb * e, 0, Math.PI, 0, true); c.lineTo(T.x + rt, T.y); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = Math.max(1, rb * 0.04); for (const k of [0.22, 0.3]) { const yb = lerp(B.y, T.y, k), rr = lerp(rb, rt, k); c.beginPath(); c.ellipse(lerp(B.x, T.x, k), yb, rr, rr * e, 0, 0, Math.PI); c.stroke(); }
+  const gt = c.createLinearGradient(T.x - rt, 0, T.x + rt, 0); gt.addColorStop(0, "#b8892a"); gt.addColorStop(0.5, "#fff7c7"); gt.addColorStop(1, "#b8892a");
+  c.fillStyle = gt; c.beginPath(); c.ellipse(T.x, T.y, rt, rt * e, 0, 0, TAU); c.fill(); c.strokeStyle = "#7a5a10"; c.lineWidth = Math.max(1, rt * 0.05); c.stroke();
+}
+/* las patitas de PugBerto (con su manga roja de saco) */
+/* ---------- las patitas de PugBerto (sprites) con su manga roja de saco: viajan de verdad, no se teletransportan ---------- */
+const IMG_PATAS = new Image(); IMG_PATAS.src = "Sprites/pugberto/patas.png";
+const PATA_CELDA = { w: 180, h: 190, ax: 90, ay: 150 };
+const PATA_ANIM = { idle: [0, 3, true], grab: [1, 4, false], open: [2, 4, false], point: [4, 3, true], tap: [5, 3, false], pinch: [6, 3, false], release: [7, 3, false], drop: [8, 3, false], push: [9, 3, true] };
+const PATAS = [{ p: [0.5, 2.2, 11], anim: "idle", t0: 0, lado: 1 }, { p: [0.5, -2.2, 11], anim: "idle", t0: 0, lado: -1 }];
+const REPOSO = lado => [0.5, lado * 1.8, ALTO_VASO + 1.5 + Math.sin(ahora * 2 + lado) * 0.1];
+const topeVaso = v => [v.x, v.y, v.z + ALTO_VASO];
+function animPata(pa, a) { if (pa.anim !== a) { pa.anim = a; pa.t0 = ahora; } }
+function moverPata(pa, tgt, dt, vel) { for (let i = 0; i < 3; i++) pa.p[i] += (tgt[i] - pa.p[i]) * Math.min(1, dt * vel); }
+function actualizarPatas(dt) {
+  if (fase === "shuffle" && mov) {
+    if (mov.tipo === "swap") { const tg = [topeVaso(mov.va), topeVaso(mov.vb)];
+      PATAS.forEach((pa, i) => { if (mov.etapa === "va") { const k = suaveT(Math.min(1, mov.tVa / mov.durVa)); for (let j = 0; j < 3; j++) pa.p[j] = lerp(mov.ini[i][j], tg[i][j] + (j === 2 ? Math.sin(k * Math.PI) * 0.6 : 0), k); }
+        else pa.p = tg[i].slice(); animPata(pa, "grab"); }); }
+    else PATAS.forEach(pa => { moverPata(pa, REPOSO(pa.lado), dt, 10); animPata(pa, "push"); });
+    return;
+  }
+  if (fase === "presenta") { const tb = faseT - 2.6;
+    PATAS.forEach((pa, i) => { const v = vasos.find(x => x.slot === (i === 0 ? 0 : 3)); if (!v) return;
+      if (faseT < 1.5) { pa.p = [0.5, pa.lado * 2.4, 12]; animPata(pa, "idle"); }
+      else if (tb < 0.75) { moverPata(pa, topeVaso(v), dt, tb < 0 ? 4 : 40); animPata(pa, "grab"); }
+      else { moverPata(pa, REPOSO(pa.lado), dt, 5); animPata(pa, "release"); } });
+    return; }
+  if (fase === "shuffle") return;
+  PATAS.forEach(pa => { moverPata(pa, REPOSO(pa.lado), dt, 4); animPata(pa, fase === "revela" ? "open" : fase === "elige" ? "point" : "idle"); });
+}
+function dibujarPataSprite(pa) {
+  const Q = P(...pa.p); if (!Q) return; const sc = 1.2 * Q.s / 150, [fila, n, loop] = PATA_ANIM[pa.anim];
+  let f = Math.floor((ahora - pa.t0) * 14); f = loop ? Math.floor((ahora - pa.t0) * 7) % n : Math.min(n - 1, f);
+  // manga roja que baja desde arriba de la pantalla, con su puño blanco
+  const top = Q.y - 112 * sc, mw = 44 * sc;
+  if (top > -20) { const gm = c.createLinearGradient(Q.x - mw, 0, Q.x + mw, 0); gm.addColorStop(0, "#7f1d1d"); gm.addColorStop(0.45, "#ef4444"); gm.addColorStop(1, "#7f1d1d");
+    c.fillStyle = gm; c.strokeStyle = "#1a0505"; c.lineWidth = Math.max(2, 4 * sc); c.beginPath(); c.moveTo(Q.x - mw, top + 8 * sc); c.lineTo(Q.x - mw * 1.2, -30); c.lineTo(Q.x + mw * 1.2, -30); c.lineTo(Q.x + mw, top + 8 * sc); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#facc15"; [60, 130].forEach(d => { if (top - d * sc > -10) { c.beginPath(); c.arc(Q.x + mw * 0.45, top - d * sc, 6 * sc, 0, TAU); c.fill(); } });
+    c.fillStyle = "#f8fafc"; c.strokeStyle = "#94a3b8"; c.lineWidth = Math.max(1, 2 * sc); c.beginPath(); c.roundRect(Q.x - mw * 1.05, top - 4 * sc, mw * 2.1, 24 * sc, 8 * sc); c.fill(); c.stroke(); }
+  if (IMG_PATAS.complete && IMG_PATAS.naturalWidth) { const C = PATA_CELDA; c.save(); c.translate(Q.x, Q.y); if (pa.lado < 0) c.scale(-1, 1);
+    c.drawImage(IMG_PATAS, f * C.w, fila * C.h, C.w, C.h, -C.ax * sc, -C.ay * sc, C.w * sc, C.h * sc); c.restore(); }
+}
+function dibujarPatas() {
+  if (["portada", "instrucciones", "final", "fin", "podio"].includes(fase)) return;
+  PATAS.forEach(dibujarPataSprite);
+}
+function dibujarMundo() {
+  prepararCam();
+  c.fillStyle = "#1a0505"; c.fillRect(0, 0, W, H);
+  // telón rojo con pliegues y fleco dorado
+  for (let i = 0; i < 40; i++) { const y0 = 11 - i * 0.55, y1 = y0 - 0.55; poli([[4.2, y0, 0], [4.2, y1, 0], [4.2, y1, 8], [4.2, y0, 8]], i % 2 ? "#7f1d1d" : "#991b1b"); }
+  for (let i = 0; i < 40; i++) { const y0 = 11 - i * 0.55, y1 = y0 - 0.55; poli([[4.15, y0, 0.25], [4.15, y1, 0.25], [4.15, y1, 0.75], [4.15, y0, 0.75]], i % 2 ? "#b45309" : "#d97706"); }
+  // piso de ajedrez verde y blanco
+  for (let i = -8; i < 4; i++) for (let j = -9; j < 9; j++) poli([[i * 1.1 + 0.6, j * 1.1, 0], [(i + 1) * 1.1 + 0.6, j * 1.1, 0], [(i + 1) * 1.1 + 0.6, (j + 1) * 1.1, 0], [i * 1.1 + 0.6, (j + 1) * 1.1, 0]], (i + j) & 1 ? "#14532d" : "#e7efe9");
+  // reflejo del piso (brillo)
+  const g = c.createLinearGradient(0, 380, 0, H); g.addColorStop(0, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 380, W, H - 380);
+  // bolitas y vasos ordenados por profundidad
+  const objs = [];
+  if (fase !== "portada" && fase !== "instrucciones") {
+    bolas.forEach(b => { const v = vasos.find(x => x.bola === b.j), x = v ? v.x : 0, y = v ? v.y : SLOT_Y[b.slot], p = P(x, y, R_BOLA); if (p) objs.push({ z: p.z + 0.01, f: () => dibujarBola(b) }); });
+    vasos.forEach(v => { const p = P(v.x, v.y, v.z + 0.6); if (p) objs.push({ z: p.z, f: () => dibujarVaso(v) }); });
+  }
+  objs.sort((a, b) => b.z - a.z).forEach(o => o.f());
+  dibujarPatas();
+}
+
+/* ---------- HUD ---------- */
+function dedo(x, y, col, txt, rebota) {
+  const b = rebota ? Math.abs(Math.sin(ahora * 7)) * 10 : 0; c.save(); c.translate(x, y - b);
+  c.font = "44px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("👇", 0, 0);
+  caja(-24, -56, 48, 24, 12, col, "#fff", 2); texto(txt, 0, -44, 14, "#fff", "center", 900); c.restore();
+}
+function dibujarHUD() {
+  // marcadores de los 4 (como en el Wii)
+  JUGADORES.forEach((J, i) => { const x = 300 + i * 172, y = 100; caja(x, y, 156, 50, 25, "rgba(255,255,255,.88)", J.col, 5);
+    c.save(); c.beginPath(); c.arc(x + 25, y + 25, 19, 0, TAU); c.clip(); c.fillStyle = "#e5e7eb"; c.fillRect(x + 4, y + 4, 44, 44); caraMii(x + 25, y + 27, 17, J, "feliz"); c.restore();
+    texto(J.nombre, x + 88, y + 16, 13, "#334155", "center", 900); texto(String(J.puntos), x + 88, y + 36, 22, J.col, "center", 900, 4, "#fff");
+    const pp = popups.find(q => q.j === i); if (pp) { const k = pp.t; c.save(); c.globalAlpha = Math.max(0, 1 - k / 1.8); texto(pp.txt, x + 136, y - 6 - k * 30, 26, "#16a34a", "center", 900, 6, "#fff"); c.restore(); } });
+  if (fase === "presenta" && faseT > 0.6 && faseT < 2.6) { const b = bolas[0], p = P(0, SLOT_Y[b.slot], R_BOLA * 2 + 0.1); if (p) { dedo(p.x, p.y - 20, "#2563eb", "TÚ", true); texto("¡ÉSTA ES TU BOLITA!", p.x, Math.max(190, p.y - 100), 30, "#fff", "center", 900, 8, "#1d4ed8"); } }
+  if (fase === "elige" || fase === "revela") {
+    const topeY = s => { const v = vasos.find(x => x.slot === s); const p = v && P(v.x, v.y, v.z > 0.3 ? R_BOLA * 2 + 0.3 : v.z + ALTO_VASO + 0.25); return p; };
+    elecRival.forEach((e, i) => { if (!e || !e.visto) return; const p = topeY(e.slot); if (p) dedo(p.x + (i - 1) * 34, p.y - 8, JUGADORES[i + 1].col, JUGADORES[i + 1].nombre, false); });
+    const s = eleccion != null && eleccion >= 0 ? eleccion : fase === "elige" ? cursor : null;
+    if (s != null) { const p = topeY(s); if (p) dedo(p.x, p.y - 62, "#2563eb", "TÚ", eleccion == null); }
+    if (fase === "elige" && eleccion == null) {
+      const f = Math.max(0, 1 - faseT / 8); caja(440, 600, 400, 52, 16, "rgba(10,8,25,.85)", "#fff", 3); texto("← → escoge · ESPACIO confirma (o clic en el vaso)", 640, 616, 16, "#fde68a", "center", 900);
+      caja(460, 632, 360, 10, 5, "#1e1b4b", null); caja(460, 632, 360 * f, 10, 5, f < 0.3 ? "#ef4444" : "#22d3ee", null);
+      vasos.forEach(v => { const B = P(v.x, v.y, 0), T = P(v.x, v.y, ALTO_VASO); if (B && T) BOTONES.push([B.x - 0.8 * B.s, T.y - 40, 1.6 * B.s, B.y - T.y + 60, () => elegir(v.slot)]); });
+    }
+  }
+  if (["presenta", "shuffle", "elige"].includes(fase)) dibujarControles(fase === "elige" ? [["← →", "mover tu dedito"], ["ESPACIO", "confirmar"], ["Clic", "escoger un vaso"]] : [["MIRA", "sigue tu bolita azul"], ["← → ⎵", "escoges al final"]], 16, 214);
+  if (fase === "shuffle") { caja(36, 160, 180, 40, 10, "rgba(0,0,0,.55)", null); texto(`🔀 ${RONDAS[ronda].movs - movs.length}/${RONDAS[ronda].movs}`, 126, 180, 18, "#fff", "center", 900); }
+}
+function dibujarJuego() {
+  c.save(); if (sacudida > 0) c.translate((Math.random() - 0.5) * sacudida, (Math.random() - 0.5) * sacudida);
+  dibujarMundo(); dibujarHUD(); c.restore();
+}
+
+/* ---------- el director de cámaras ---------- */
+const objetivo = { pos: [0, 0, 0], tgt: [0, 0, 0], fov: 50, nombre: "", suave: 6 };
+function toma(nombre, pos, tgt, fov = 50, suave = 6) { Object.assign(objetivo, { nombre, pos, tgt, fov, suave }); }
+function director(dt) {
+  const principal = () => toma("CAM 1 正面", [-11.5, 0, 5.6], [0, 0, 1.5], 46, 99);
+  if (["portada", "instrucciones", "final", "podio", "fin"].includes(fase)) { const a = Math.sin(ahora * 0.2) * 0.5; toma("CAM 0 全景", [-10 * Math.cos(a), 10 * Math.sin(a), 5], [0, 0, 0.6], 48, 99); }
+  else if (fase === "presenta") { const y = SLOT_Y[bolas[0].slot]; if (faseT > 0.6 && faseT < 2.3) toma("CAM 2 アップ", [-6.6, y * 0.8, 2.9], [0, y, 1.0], 40, 4); else principal(); }
+  else if (fase === "revela" && eleccion >= 0 && faseT < 1.6) { const y = SLOT_Y[eleccion]; toma("CAM 4 決断", [-5.6, y * 0.8, 3], [0, y, 0.8], 44, 3); }
+  else principal();
+  if (objetivo.nombre !== camNombre) { corte(objetivo.nombre); C3.pos = objetivo.pos.slice(); C3.tgt = objetivo.tgt.slice(); C3.fov = objetivo.fov; return; }
+  const k = objetivo.suave >= 99 ? 1 : Math.min(1, dt * objetivo.suave);
+  for (let i = 0; i < 3; i++) { C3.pos[i] += (objetivo.pos[i] - C3.pos[i]) * k; C3.tgt[i] += (objetivo.tgt[i] - C3.tgt[i]) * k; } C3.fov += (objetivo.fov - C3.fov) * k;
+}
+function dibujarPortada() {
+  dibujarMundo(); c.fillStyle = "rgba(10,4,20,.5)"; c.fillRect(0, 0, W, H);
+  caja(240, 150, 800, 400, 26, "rgba(26,11,46,.92)", "#facc15", 6);
+  texto("カップシャッフル", 640, 222, 64, "#fde68a", "center", 400, 10, "#111", FUENTE_ARCOIRIS);
+  texto("¡LOS VASOS DE PUGBERTO!", 640, 296, 48, "#fff1f2", "center", 900, 8, "#9f1239");
+  texto("¿Dónde quedó tu bolita? · un segmento del PUGBERTO SHOW", 640, 348, 20, "#e9d5ff", "center", 800);
+  texto("ESPACIO / clic para empezar", 640, 470, 24, Math.sin(ahora * 5) > 0 ? "#fff" : "#fda4af", "center", 900, 5);
+  BOTONES.push([0, 0, W, H, () => alPresionar(" ")]);
+}
+function dibujarInstrucciones() {
+  dibujarMundo(); c.fillStyle = "rgba(10,4,20,.6)"; c.fillRect(0, 0, W, H);
+  caja(160, 104, 960, 500, 26, "#fff7ed", "#ca8a04", 10); caja(160, 104, 960, 92, [26, 26, 0, 0], "#ca8a04", null);
+  texto("カップシャッフル", 640, 134, 40, "#fff", "center", 400, 8, "#111", FUENTE_ARCOIRIS); texto("¡LOS VASOS DE PUGBERTO! · CÓMO SE JUEGA", 640, 176, 22, "#fff", "center", 900, 6);
+  texto("🎯 Encuentra tu bolita AZUL", 640, 236, 26, "#9d174d", "center", 900);
+  const L = [["MIRA", "Sigue su vaso mientras revuelven"], ["← →", "Escoge un vaso"], ["ESPACIO", "Confirma"], ["🏆", "5 rondas · la última vale doble"]];
+  L.forEach(([k, t], i) => { const y = 306 + i * 62; caja(300, y - 25, 210, 50, 12, "#ca8a04", null); texto(k, 405, y, 22, "#fff", "center", 900, 0, "#111", FUENTE_JP); texto(t, 540, y, 25, "#1f2937", "left", 800); });
+  texto(Math.sin(ahora * 6) > 0 ? "▶ ESPACIO / clic para empezar" : "▷ ESPACIO / clic para empezar", 640, 578, 22, "#be123c", "center", 900);
+  BOTONES.push([0, 0, W, H, () => alPresionar(" ")]);
+}
+function dibujarFinal() {
+  dibujarMundo(); c.fillStyle = "rgba(10,4,20,.65)"; c.fillRect(0, 0, W, H);
+  caja(290, 130, 700, 420, 24, "#fef9c3", "#111", 6);
+  texto("最終結果 · RESULTADO FINAL", 640, 172, 28, "#7c2d12", "center", 900, 0, "#111", FUENTE_JP);
+  texto(`${JUGADORES[0].puntos} pts`, 640, 262, 96, "#1d4ed8", "center", 900, 8, "#fff");
+  texto(`Encontraste tu bolita ${aciertos} de ${RONDAS.length} veces`, 640, 330, 22, "#7c2d12", "center", 900);
+  texto(`Quedaste en ${lugarFinal()}º lugar contra los de Diseño`, 640, 372, 20, "#7c2d12", "center", 900);
+  texto(JUGADORES.slice(1).map(j => `${j.nombre}: ${j.puntos}`).join("   ·   "), 640, 410, 18, "#7c2d12", "center", 800);
+  boton(470, 470, 340, 58, VOLVER ? "🏫 Volver" : "🏁 Terminar", terminar, "#16a34a", 22);
+}
+function dibujar() {
+  BOTONES.length = 0;
+  if (fase === "portada") dibujarPortada();
+  else if (fase === "instrucciones") dibujarInstrucciones();
+  else if (fase === "final") dibujarFinal();
+  else if (fase === "fin") dibujarFin([`Hiciste ${JUGADORES[0].puntos} puntos (${aciertos} de ${RONDAS.length} aciertos)`, `Lugar ${lugarFinal()}º contra Diseño`]);
+  else conPantallaPug(dibujarJuego);
+  if (fase !== "portada" && fase !== "fin") { dibujarMarcoTV(); if (PP.k < 0.05) dibujarWipe(); }
+  dibujarTelops(); if (fase !== "portada" && fase !== "instrucciones") dibujarSubtitulo();
+  if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 1.6})`; c.fillRect(0, 0, W, H); }
+  if (corteT < 0.45 && fase !== "portada") { const k = 1 - corteT / 0.45; c.fillStyle = "#000"; c.fillRect(0, 0, W, 36 * k); c.fillRect(0, H - 36 * k, W, 36 * k); }
+}
+
+/* =====================================================================================
+   PODIO estilo «Wii Party»: todos formados, el 1º brinca con el puño arriba, el último triste,
+   y abajo los lugares gigantes 1º 2º 3º… en oro, plata, bronce y morado. Rola: Game Show Winner desde el segundo 5.
+   iniciarPodio(titulo, lista, alTerminar) — lista ya ordenada: [{ nombre, valor, col, tu }]
+   ===================================================================================== */
+const PODIO = { on: false, t: 0, titulo: "", lista: [], alTerminar: null, fondo: null, sonados: 0 };
+function iniciarPodio(titulo, lista, alTerminar) {
+  Object.assign(PODIO, { on: true, t: 0, titulo, lista: lista.slice(0, 6), alTerminar, sonados: 0 });
+  MUSICA.podio = "Musica/pugberto-podio.mp3"; musica("podio"); SFX.gong && SFX.gong();
+}
+function podioListo() { if (PODIO.t < 1.6) { PODIO.t = 9; return; } PODIO.on = false; const f = PODIO.alTerminar; PODIO.alTerminar = null; if (f) f(); }
+function fondoPodio() {
+  if (PODIO.fondo) return PODIO.fondo;
+  const cv2 = document.createElement("canvas"); cv2.width = W; cv2.height = H; const g = cv2.getContext("2d");
+  const k = g.createLinearGradient(0, 0, 0, H); k.addColorStop(0, "#1d6fd1"); k.addColorStop(0.55, "#7fc3f2"); k.addColorStop(1, "#d7f0ff"); g.fillStyle = k; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(255,255,255,.85)"; [[930, 210, 90], [1040, 240, 70], [180, 150, 60], [1200, 330, 80], [320, 190, 50]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.arc(x + r * 0.9, y + 12, r * 0.75, 0, TAU); g.arc(x - r * 0.9, y + 16, r * 0.65, 0, TAU); g.fill(); });
+  // la tribuna
+  g.fillStyle = "#8fa6c4"; g.beginPath(); g.moveTo(300, 150); g.lineTo(1010, 260); g.lineTo(1010, 520); g.lineTo(300, 520); g.fill();
+  g.fillStyle = "#5d7da8"; g.beginPath(); g.moveTo(300, 150); g.lineTo(1010, 260); g.lineTo(1010, 285); g.lineTo(300, 185); g.fill();
+  for (let i = 0; i < 9; i++) { const y = 300 + i * 24; g.fillStyle = i % 2 ? "#3f5f8f" : "#4f74a6"; g.fillRect(330, y, 670, 14); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = "#e2e8f0"; g.fillRect(345 + i * 78, 205 + i * 12, 6, 300); }
+  g.fillStyle = "#be123c"; g.fillRect(420, 228, 380, 46); g.fillStyle = "#fff"; g.font = "900 34px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("PUGBERTO SHOW", 610, 252);
+  // árboles, setos, pasto y barandal
+  g.fillStyle = "#2f6b2f"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(60 + i * 45, 330 + (i % 2) * 30, 110, 0, TAU); g.fill(); } g.beginPath(); g.arc(1240, 420, 120, 0, TAU); g.fill();
+  g.fillStyle = "#3f7d34"; g.fillRect(0, 500, W, 60);
+  const p = g.createLinearGradient(0, 540, 0, H); p.addColorStop(0, "#4b8a3a"); p.addColorStop(1, "#2f6b26"); g.fillStyle = p; g.fillRect(0, 540, W, H - 540);
+  g.strokeStyle = "#e5e7eb"; g.lineWidth = 10; g.beginPath(); g.moveTo(900, 560); g.quadraticCurveTo(1100, 600, 1280, 700); g.stroke();
+  // borroso, como de fondo de cámara
+  const cv3 = document.createElement("canvas"); cv3.width = W; cv3.height = H; const g3 = cv3.getContext("2d"); g3.filter = "blur(5px)"; g3.drawImage(cv2, 0, 0); g3.filter = "none";
+  g3.fillStyle = "rgba(255,255,255,.08)"; g3.fillRect(0, 0, W, H);
+  return (PODIO.fondo = cv3);
+}
+const PELOS = ["#3b2314", "#111827", "#7c4a1e", "#a16207", "#1f2937", "#5b3a29"], PIELES = ["#f5d0b0", "#e8b88e", "#f1c27d", "#d9a679", "#c68642", "#a86b3c"];
+function hashNom(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+// algunos concursantes con su look fijo (para que no salgan muy pálidos ni «puro pelo»)
+const APARIENCIA_MII = {
+  "Brayan": { piel: "#f1c27d", pelo: "#111827", largo: false, lentes: true }, "Doña Chuy": { piel: "#c68642", pelo: "#d1d5db", largo: true, lentes: false },
+  "Kenji": { piel: "#e8b88e", pelo: "#0f172a", largo: false, lentes: false }, "Pau": { piel: "#d9a679", pelo: "#3b2314", largo: true }, "Dani": { piel: "#e0ac69", pelo: "#7c4a1e" },
+  "Mau": { piel: "#c68642", pelo: "#111827", lentes: true }, "Sofi": { piel: "#f1c27d", pelo: "#5b3a29", largo: true },
+  "Luigi": { piel: "#e0ac69", pelo: "#3b2a1a" }, "Don Carlos": { piel: "#c68642", pelo: "#d6d3d1", largo: true, lentes: true }, "Mayrrano": { piel: "#e8b88e", pelo: "#3b2416", largo: true },
+};
+function dibujarMii(x, y, esc, col, nombre, lugar, total, tu, t) {
+  const h = hashNom(nombre), iP = (h >> 3) % PIELES.length, ap = APARIENCIA_MII[nombre] || {};
+  const piel = ap.piel || PIELES[iP], pelo = ap.pelo || (iP >= 3 ? ["#111827", "#1c1917", "#27150c"][h % 3] : PELOS[h % PELOS.length]),
+    peloLargo = ap.largo != null ? ap.largo : (h >> 6) % 3 === 0, lentes = ap.lentes != null ? ap.lentes : (h >> 9) % 4 === 0;
+  const ultimo = lugar === total && total > 2;
+  // salto por lugar: 1º grande, 2º mediano, 3º brinquito, los demás quietos
+  const alto = [95, 70, 22][lugar - 1] || 0, dur = 0.55 + alto / 300, salto = alto && t > 0 && t < dur ? Math.sin(t / dur * Math.PI) * alto : 0;   // un solo brinco
+  const puno = lugar <= 3, triste = ultimo;
+  c.save(); c.translate(x, y); c.scale(esc, esc);
+  c.fillStyle = `rgba(0,0,0,${0.28 - salto / 600})`; c.beginPath(); c.ellipse(0, 4, 34 - salto / 8, 8, 0, 0, TAU); c.fill();
+  c.translate(0, -salto); if (triste) c.rotate(0.05);
+  // piernas: pantalón blanco y botas negras con raya roja
+  const abre = salto > 10 ? 6 : 0;
+  c.fillStyle = "#f8fafc"; c.fillRect(-15 - abre, -70, 12, 52); c.fillRect(3 + abre, -70, 12, 52);
+  c.fillStyle = "#dc2626"; c.fillRect(-15 - abre, -26, 12, 6); c.fillRect(3 + abre, -26, 12, 6);
+  c.fillStyle = "#111"; c.beginPath(); c.roundRect(-18 - abre, -20, 16, 20, 4); c.roundRect(2 + abre, -20, 16, 20, 4); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.ellipse(0, -70, 22, 12, 0, 0, TAU); c.fill();
+  // camisa de jockey a rayas del color del jugador
+  c.save(); c.beginPath(); c.roundRect(-22, -128, 44, 62, 12); c.clip(); c.fillStyle = col; c.fillRect(-22, -128, 44, 62);
+  c.fillStyle = "rgba(15,23,42,.55)"; for (let i = -18; i < 22; i += 10) c.fillRect(i, -128, 4, 62); c.restore();
+  // brazos
+  c.strokeStyle = col; c.lineWidth = 12; c.lineCap = "round"; c.beginPath();
+  const agita = Math.sin(t * 10 + lugar) * 0.2;
+  if (puno) { c.moveTo(-18, -120); c.lineTo(-34, -150 + (lugar === 1 ? 0 : 10)); c.lineTo(-32 + agita * 10, -186 + (lugar === 1 ? 0 : 22)); }
+  else if (triste) { c.moveTo(-18, -120); c.lineTo(-22, -88); }
+  else { c.moveTo(-18, -120); c.lineTo(-30, -96); c.lineTo(-10, -100 + Math.sin(t * 12) * 4); }
+  if (lugar === 1) { c.moveTo(18, -120); c.lineTo(34, -150); c.lineTo(32 - agita * 10, -186); }
+  else if (triste) { c.moveTo(18, -120); c.lineTo(22, -88); }
+  else { c.moveTo(18, -120); c.lineTo(30, -96); c.lineTo(10, -100 - Math.sin(t * 12) * 4); }
+  c.stroke();
+  c.fillStyle = "#fff"; const manos = puno ? [[-32 + agita * 10, -188 + (lugar === 1 ? 0 : 22)]] : triste ? [[-22, -86], [22, -86]] : [[-10, -100], [10, -100]];
+  if (lugar === 1) manos.push([32 - agita * 10, -188]); else if (puno) manos.push([30, -96 - 0]);
+  manos.forEach(([a, b]) => { c.beginPath(); c.arc(a, b, 8, 0, TAU); c.fill(); });
+  // cabeza tipo Mii
+  c.translate(0, triste ? -150 : -158); if (triste) c.rotate(0.18);
+  if (peloLargo) { c.fillStyle = pelo; c.beginPath(); c.roundRect(-34, -30, 68, 70, 20); c.fill(); }
+  c.fillStyle = piel; c.beginPath(); c.ellipse(0, 0, 30, 36, 0, 0, TAU); c.fill();
+  c.fillStyle = pelo; c.beginPath(); c.ellipse(0, -18, 32, 22, 0, Math.PI, 0); c.fill(); c.beginPath(); c.ellipse(-12, -16, 20, 12, 0.3, 0, TAU); c.fill();
+  c.lineCap = "round";
+  const ojo = (ox, abierto) => { if (abierto) { c.fillStyle = "#fff"; c.beginPath(); c.ellipse(ox, -1, 6.5, 8, 0, 0, TAU); c.fill(); c.fillStyle = "#0b0b0b"; c.beginPath(); c.ellipse(ox + 0.5, 0, 3.6, 4.6, 0, 0, TAU); c.fill(); }
+    else { c.strokeStyle = "#0b0b0b"; c.lineWidth = 4; c.beginPath(); c.arc(ox, 3, 7, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } };
+  c.strokeStyle = "rgba(60,30,20,.75)"; c.lineWidth = 3.5; c.beginPath(); c.moveTo(-17, -12); c.lineTo(-6, triste ? -9 : -13); c.moveTo(17, -12); c.lineTo(6, triste ? -9 : -13); c.stroke();   // cejas
+  if (lugar <= 2) { ojo(-11, false); ojo(11, false); c.fillStyle = "#7f1d1d"; c.beginPath(); c.arc(0, 13, 10, 0, Math.PI); c.fill(); c.fillStyle = "#fca5a5"; c.beginPath(); c.arc(0, 19, 5, 0, Math.PI); c.fill();
+    c.fillStyle = "rgba(244,114,182,.35)"; c.beginPath(); c.ellipse(-19, 9, 6, 4, 0, 0, TAU); c.ellipse(19, 9, 6, 4, 0, 0, TAU); c.fill(); }
+  else if (triste) { ojo(-11, true); ojo(11, true); c.strokeStyle = "#0b0b0b"; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 24, 8, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+  else { ojo(-11, true); ojo(11, true); c.strokeStyle = "#0b0b0b"; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 11, 8, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
+  if (lentes) { c.strokeStyle = "#111"; c.lineWidth = 2.5; c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.roundRect(-21, -9, 17, 15, 3); c.roundRect(4, -9, 17, 15, 3); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-4, -3); c.lineTo(4, -3); c.stroke(); }
+  c.restore();
+  if (tu) { const yy = y - (230 + salto) * esc + Math.sin(t * 6) * 6; caja(x - 34, yy - 40, 68, 32, 10, "#facc15", "#111", 3); texto("TÚ", x, yy - 24, 20, "#111", "center", 900);
+    c.fillStyle = "#facc15"; c.beginPath(); c.moveTo(x - 10, yy - 8); c.lineTo(x + 10, yy - 8); c.lineTo(x, yy + 6); c.fill(); }
+}
+const METAL = [["#fffbe6", "#f5d36b", "#b07d16", "#5e3e05"], ["#ffffff", "#dbe3ee", "#8c9bb0", "#3f4a5c"], ["#ffe9dc", "#e0a47f", "#9c5a33", "#4e2a14"], ["#f5f0ff", "#c4b5fd", "#7c3aed", "#3b0f7a"]];
+function etiquetaLugar(n, x, y, tam, k) {
+  if (k <= 0) return; const m = METAL[Math.min(n, 4) - 1], s = n === 1 ? 1 + 0.06 * Math.sin(PODIO.t * 8) : 1;
+  c.save(); c.translate(x, y); c.scale(k * s, k * s); c.font = `900 ${tam}px 'Arial Black', system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+  const txt = n + "º"; c.lineJoin = "round";
+  c.lineWidth = tam * 0.2; c.strokeStyle = "#3b1f0e"; c.strokeText(txt, 0, 4); c.lineWidth = tam * 0.12; c.strokeStyle = "#fff"; c.strokeText(txt, 0, 0);
+  const g = c.createLinearGradient(0, -tam * 0.45, 0, tam * 0.45); g.addColorStop(0, m[0]); g.addColorStop(0.45, m[1]); g.addColorStop(0.55, m[2]); g.addColorStop(1, m[3]); c.fillStyle = g; c.fillText(txt, 0, 0);
+  c.restore();
+}
+function dibujarPodio() {
+  PODIO.t += 1 / 60; const t = PODIO.t, L = PODIO.lista, n = L.length;
+  c.drawImage(fondoPodio(), 0, 0);
+  // banda morada de arriba con el nombre del juego
+  const bg = c.createLinearGradient(0, 0, W, 0); bg.addColorStop(0, "#6d4fc7"); bg.addColorStop(1, "#8b6ee8"); c.fillStyle = bg; c.fillRect(0, 0, W, 112);
+  c.fillStyle = "rgba(255,255,255,.14)"; for (let i = 0; i < 6; i++) c.fillRect(560, 62 + i * 8, W - 560, 3);
+  c.fillStyle = "#fff"; c.fillRect(0, 112, W, 6);
+  const ent = Math.min(1, t * 3), tx = -520 + 520 * (1 - Math.pow(1 - ent, 3));
+  c.save(); c.translate(tx, 0); const gb = c.createLinearGradient(0, 50, 0, 112); gb.addColorStop(0, "#f3e8ff"); gb.addColorStop(1, "#ddd6fe");
+  c.fillStyle = gb; c.beginPath(); c.moveTo(0, 50); c.lineTo(450, 50); c.quadraticCurveTo(500, 50, 520, 112); c.lineTo(0, 112); c.fill();
+  texto(PODIO.titulo, 260, 84, 38, "#fff", "center", 900, 9, "#9d174d"); c.restore();
+  texto("順位発表 · RESULTADOS", 1080, 34, 20, "#fff", "center", 900, 4, "#3b0764", FUENTE_JP);
+  // concursantes y lugares
+  const ancho = Math.min(230, 1100 / n), x0 = 640 - ancho * (n - 1) / 2, esc = n > 4 ? 1.05 : 1.25;
+  L.forEach((p, i) => { const x = x0 + i * ancho, caer = acotar((t - 0.15 - i * 0.08) * 3, 0, 1), y = 500 - (1 - caer) * 500;
+    if (caer > 0) dibujarMii(x, y, esc, p.col, p.nombre, i + 1, n, p.tu, t - (0.7 + (n - 1 - i) * 0.22)); });
+  // los números salen del último al primero
+  L.forEach((p, i) => { const lugar = i + 1, cuando = 0.7 + (n - 1 - i) * 0.22, k0 = acotar((t - cuando) * 5, 0, 1), k = k0 < 1 ? Math.sin(k0 * Math.PI / 2) * 1.15 : 1;
+    if (k0 > 0 && PODIO.sonados <= n - 1 - i) { PODIO.sonados = n - i; (lugar === 1 ? (SFX.aplauso || SFX.ding) : (SFX.ding || SFX.tic))(); }
+    const x = x0 + i * ancho; etiquetaLugar(lugar, x, 562, n > 4 ? 80 : 98, k);
+    if (k0 >= 1) { caja(x - ancho * 0.46, 610, ancho * 0.92, 54, 12, p.tu ? "rgba(250,204,21,.92)" : "rgba(15,23,42,.72)", "#fff", 2);
+      texto(p.nombre, x, 628, 18, p.tu ? "#111" : "#fff", "center", 900); texto(p.valor, x, 650, 15, p.tu ? "#3b0764" : "#fde68a", "center", 800); } });
+  // botón para seguir
+  if (t > 1.6) { const pul = 1 + 0.06 * Math.sin(t * 6); c.save(); c.translate(1210, 175); c.scale(pul, pul);
+    c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(0, 0, 40, 0, TAU); c.fill(); c.strokeStyle = "#475569"; c.lineWidth = 4; c.stroke();
+    texto("ESPACIO", 0, 0, 13, "#334155", "center", 900); c.restore(); }
+  BOTONES.push([0, 0, W, H, () => alPresionar(" ")]);
+}
+
+function bucle(t) { const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t; ahora += dt; actualizar(dt); dibujar(); if (PODIO.on) dibujarPodio(); requestAnimationFrame(bucle); }
+requestAnimationFrame(bucle);
+window.__vasos = { get fase() { return fase; }, get ronda() { return ronda; }, get vasos() { return vasos; }, get eleccion() { return eleccion; }, JUGADORES,
+  miVaso: () => vasoDe(0).slot };   // (para probar)
+})();
+</script>
+<script src="mando.js"></script>
+</body>
+</html>

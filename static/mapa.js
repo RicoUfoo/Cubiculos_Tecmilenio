@@ -54,6 +54,7 @@ const BASE = {
   musicaGordo: "Musica/godskin-apostles.mp3",   // pelea contra el Gordo en La Gorda (Godskin Apostles)
   musicaHoraVive: "Musica/exo-mechs.mp3",       // pelea contra los líderes de Hora Simen (misión «El Mata Bebés»; cámbiala por la que quieras)
   urlBarberia: "barberia-jp.html",             // la pelea contra JP vive en otro archivo, junto a la página del juego
+  urlShow: "pugberto-show.html",                // 🎤 el PUGBERTO SHOW: examen final de Administración (otro archivo; misión obligatoria después de ganarle a Axel)
   urlBaile: "duelo-baile.html",                 // post-game: el duelo de estilo contra Axel Hurtado Nicolás (la Paloma 12) (otro archivo, junto a la página del juego)
   musicaBaile: "Musica/invincible.mp3",          // salón de baile (abajo del gimnasio) · DEAF KEV - Invincible
   videoBaile: "Videos/vato-bailando.mp4",        // las pantallas del salón de baile
@@ -1145,6 +1146,8 @@ function montar(raiz, opciones = {}) {
     cv.className = "ee-retrato";
     cv.style.width = "142px"; cv.style.height = "142px";
     const g = cv.getContext("2d");
+    if (ap.spritePug) { try { if (IMG_PUG.complete && IMG_PUG.naturalWidth) {           // PugBerto: busto animado (cuadros de "hablar")
+      const k = Math.floor(performance.now() / 120) % 8; g.imageSmoothingEnabled = false; g.drawImage(IMG_PUG, k * 95 + 4, 4 * 109, 87, 80, 4, 6, cv.width - 8, cv.height - 10); return cv; } } catch (e) {} }
     if (ap.spriteAxel && IMG_AXEL.complete && IMG_AXEL.naturalWidth) {     // Axel: busto de la botarga (cuadro del saludo)
       const k = 5 + Math.floor(performance.now() / 300) % 4;
       g.drawImage(IMG_AXEL, k * 400 + 80, 50, 240, 240, 0, 0, cv.width, cv.height);
@@ -3858,6 +3861,7 @@ function montar(raiz, opciones = {}) {
     guantes: { nombre: "Guantes del Coach", desc: "Haces 15 % MÁS daño… pero recibes 15 % más daño (menos defensa).", donde: "Se vende en la Merma de JP (patio)." },
     papitas: { nombre: "Papitas y juguito", desc: "Te curas solo 30 % más rápido (regeneración).", donde: "Termina la misión de Don Carlos (el Cupón 2x1)." },
     // Crafteados en la Smith (mesa de crafteo). Las fusiones cuentan como sus DOS accesorios pero ocupan un solo espacio.
+    microfonoPug: { nombre: "Micrófono de PugBerto", desc: "Tus golpes hacen 10 % más de daño (y suenan a gong en tu corazón).", donde: "Saca 6 o más en el PugBerto Show." },
     pesasChatarra: { nombre: "Pesas de chatarra", desc: "Recibes 10 % menos daño.", donde: "Se craftea en la Smith con 4 de chatarra." },
     pantEnder: { nombre: "Pantalones de Enderman", desc: "Fusión: corres más rápido + teletransporte con R (cada 20 s). Ocupa 1 espacio.", donde: "Se craftea en la Smith." },
     sueterNinja: { nombre: "Suéter Ninja", desc: "Fusión: −15 % de daño + cada 20 s te protege de UN ataque. Ocupa 1 espacio.", donde: "Se craftea en la Smith." },
@@ -3879,6 +3883,7 @@ function montar(raiz, opciones = {}) {
   /* Efectos de los accesorios (los mismos en el mapa, con JP y con David Pro) */
   const ACC_EFECTO = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
   ACC_EFECTO.defensa.pesasChatarra = 0.10;              // crafteado en la Smith
+  ACC_EFECTO.danoJug.microfonoPug = 1.10;               // 🎤 premio del PugBerto Show
   // Objetos de misiones: no se equipan, se guardan en el inventario
   const ITEMS_MISION = {
     "paquete-hv": { nombre: "Paquete confidencial 📦", desc: "«PAQUETE CONFIDENCIAL · No abrir». Destinatario: F. / Hora Simen. Contenido desconocido." },
@@ -9054,6 +9059,144 @@ function montar(raiz, opciones = {}) {
         paginas: ["Axel: «Ni la paloma más chafa baila tan mal, compa.»", "*Axel se vuelve a poner la cabeza de la botarga y sigue bailando.*", "(Puedes volver a retarlo cuando quieras.)"] });
     }
   }
+  /* ================= 🎤 LIC. PUGBERTO · ¡PUGBERTO SHOW! (misión obligatoria después de ganarle a Axel) =================
+     El Lic. PugBerto Kawasaki Treviño, maestro de Administración de Empresas (un pug con saco rojo; se fue
+     de intercambio a Japón, ganó un game show y regresó así… y nadie en la escuela notó nada).
+     Aparece en la explanada, frente a la tele gigante, en cuanto le ganas a Axel. Te ve, llega corriendo y te "selecciona"
+     para su show: el examen final de Administración, que vive en otro archivo (cfg.urlShow). Al volver, el resultado viene
+     en CLAVE_SHOW: si sacaste 6 o más, se completa la misión; si no, te deja en extraordinario y puedes repetirlo. */
+  const CLAVE_SHOW = "espacio.pugberto.v1";
+  const IMG_PUG = new Image(); IMG_PUG.src = new URL("Sprites/pugberto/pugberto.webp", document.baseURI).href;
+  const PUG_SPR = { cw: 95, ch: 109, anim: { idle: [0, 6], walk: [1, 8], run: [2, 8], jump: [3, 8], talk: [4, 8], point: [5, 8], react: [6, 8], celebrate: [7, 8], sad: [8, 8], thinking: [9, 8], announce: [10, 8], lose: [11, 8], win: [12, 8], wave: [13, 8], hurt: [14, 8], fx: [15, 8] } };
+  const axelGanado = () => ((leer(CLAVE_BAILE, {}) || {}).ganadas || 0) >= 1;
+  const showHecho = () => Misiones.estado.completadas.includes("pugbertoShow");
+  const showActivo = () => !!Misiones.estado.activas.pugbertoShow;
+  const AP_PUG = { nombre: "Lic. PugBerto", piel: PIEL[1], pelo: PELO[0], peinado: "corto", ropa: "#b91c1c", pantalon: "#111827", accesorio: "ninguno", spritePug: true };
+  const PUG_CASA = { x: TELE_GIGANTE.x + 2.6, y: TELE_GIGANTE.y + 2.3 };    // su lugar: frente a la tele gigante de la explanada (a un lado de Hora Simen)
+  const PB = { fase: "casa", x: PUG_CASA.x, y: PUG_CASA.y, flip: false, anim: "idle", t0: 0, llamo: false, recordo: 0 };
+  const NPC_PUG = npcHablante({ id: "npc-pugberto", nombre: "Lic. PugBerto", x: PUG_CASA.x, y: PUG_CASA.y, apariencia: AP_PUG, paginas: ["…"] });
+  NPC_PUG.visible = () => axelGanado();
+  const moverPug = (x, y) => { PB.x = x; PB.y = y; NPC_PUG.x = x; NPC_PUG.y = y; NPC_PUG.ancla = [x, y + 1.1];
+    NPC_PUG.zona = [x - 2.6, y - 2.4, x + 2.6, y + 2.8]; NPC_PUG.hit = [x - 1.2, y - 1.2, x + 1.2, y + 1.2]; };
+  const animPug = a => { if (PB.anim !== a) { PB.anim = a; PB.t0 = performance.now(); } };
+  let CAJAS_PUG = null;                                   // caja de cada cuadro (para que no cambie de tamaño entre animaciones)
+  function medirPug() {
+    try { const cv2 = document.createElement("canvas"); cv2.width = IMG_PUG.naturalWidth; cv2.height = IMG_PUG.naturalHeight; const g2 = cv2.getContext("2d"); g2.drawImage(IMG_PUG, 0, 0);
+      const d = g2.getImageData(0, 0, cv2.width, cv2.height).data, filas = Math.floor(cv2.height / PUG_SPR.ch), cols = Math.floor(cv2.width / PUG_SPR.cw); CAJAS_PUG = [];
+      for (let f = 0; f < filas; f++) { CAJAS_PUG[f] = []; for (let k = 0; k < cols; k++) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+        for (let y = 0; y < PUG_SPR.ch; y++) for (let x = 0; x < PUG_SPR.cw; x++) { if (d[((f * PUG_SPR.ch + y) * cv2.width + k * PUG_SPR.cw + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        CAJAS_PUG[f][k] = x1 < 0 ? null : { x0, x1, y0, y1, cx: (x0 + x1) / 2, ancho: x1 - x0 }; } }
+      // ancho típico de cada fila (la cabeza del pug manda: siempre mide lo mismo)
+      CAJAS_PUG.anchoFila = CAJAS_PUG.map(fila => { const a = fila.filter(Boolean).map(b => b.ancho).sort((p, q) => p - q); return a.length ? a[Math.floor(a.length / 2)] : 65; });
+    } catch (e) { CAJAS_PUG = []; }
+  }
+  function dibujarPugMapa(px, py, anim, t, flip) {
+    if (!IMG_PUG.complete || !IMG_PUG.naturalWidth) return false;
+    if (!CAJAS_PUG) medirPug();
+    const [fila, n] = PUG_SPR.anim[anim] || PUG_SPR.anim.idle, fps = anim === "run" ? 14 : anim === "idle" ? 7 : 10, k = Math.floor(t * fps) % n;
+    const caja = CAJAS_PUG[fila] && CAJAS_PUG[fila][k], anchoF = CAJAS_PUG.anchoFila ? CAJAS_PUG.anchoFila[fila] : 65;
+    const esc = 60 / Math.max(40, anchoF);                          // misma escala en todas las animaciones (normalizada al ancho del cuerpo: ~60 px)
+    const w = PUG_SPR.cw * esc, h = PUG_SPR.ch * esc, offX = caja ? (PUG_SPR.cw / 2 - caja.cx) * esc : 0, offY = caja ? (PUG_SPR.ch - 1 - caja.y1) * esc : 0;
+    c.save(); c.imageSmoothingEnabled = false; c.translate(px, py); if (flip) c.scale(-1, 1);
+    c.drawImage(IMG_PUG, k * PUG_SPR.cw, fila * PUG_SPR.ch, PUG_SPR.cw, PUG_SPR.ch, -w / 2 + offX, -h + 4 + offY, w, h); c.restore(); return true;
+  }
+  NPC_PUG.dibujar = (px, py) => {
+    const t = (performance.now() - PB.t0) / 1000;
+    c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(px, py + 2, 18, 5, 0, 0, TAU); c.fill();
+    if (!dibujarPugMapa(px, py, PB.anim, t, PB.flip)) dibujarAvatar(c, AP_PUG, { x: px, y: py, dir: "down" });
+    c.font = "700 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    const n = "🎤 Lic. PugBerto", w = c.measureText(n).width + 12; rr(c, px - w / 2, py - 112, w, 16, 8, "rgba(185,28,28,.94)"); c.fillStyle = "#fff1f2"; c.fillText(n, px, py - 103.5);
+    if (!showHecho()) {                                                // la marca: "!" (obligatoria) o "📺" si ya la aceptaste
+      const y = py - 104 + Math.sin(performance.now() / 280) * 2.5, mx = px + w / 2 + 14; c.beginPath(); c.arc(mx, y, 11, 0, TAU); c.fillStyle = showActivo() ? "#f43f5e" : "#ffd23f"; c.fill();
+      c.lineWidth = 2; c.strokeStyle = "#08200f"; c.stroke(); c.font = "800 13px system-ui"; c.fillStyle = "#08200f"; c.fillText(showActivo() ? "📺" : "!", mx, y + 0.5);
+    }
+    if (PB.fase === "viene") { c.font = "900 16px system-ui"; c.fillStyle = "#facc15"; c.strokeStyle = "#111"; c.lineWidth = 3; c.strokeText("¡TÚ!", px + 22, py - 70); c.fillText("¡TÚ!", px + 22, py - 70); }
+    return true;
+  };
+  const avisoShow = ["*Un pug con saco rojo y micrófono llega corriendo hacia ti. Nadie a tu alrededor parece notar que es un perro.*",
+    "PugBerto: «¡TÚ! ¡SÍ, TÚ! ¡El que le ganó a Axel en su propia pista!»",
+    "PugBerto: «Soy el Licenciado PugBerto Kawasaki Treviño. Administración de Empresas. 23 años de servicio.»",
+    "PugBerto: «Me fui de intercambio a Japón, me metí a un game show por error… y gané. Regresé enamorado de los concursos japoneses. Y ahora tengo el mío.»",
+    "PugBerto: «Todos dicen que lo de Axel fue suerte. Yo quiero ver qué tan bueno eres DE VERDAD, comparado con los demás.»",
+    "PugBerto: «Por eso te escogí para el PUGBERTO SHOW. Seis pruebas contra los de Diseño. Si sacas 6 o más, me lo demuestras.»",
+    "PugBerto: «¿Estás listo para el show?»"];
+  function abrirPug() {
+    animPug("talk");
+    if (showHecho()) {
+      const st = leer(CLAVE_SHOW, {}) || {}, frases = [["PugBerto: «¡Mi alumno estrella! Sacaste " + (st.mejor || 6) + ". Lo tengo enmarcado en mi cubículo.»"],
+        ["PugBerto: «¿Sabías que en japonés «sugoi» significa «increíble»? Como tú. Y como yo.»"], ["PugBerto: «Ya tengo todo listo para el show. Tú sales en la segunda parte, no te vayas.»"],
+        ["PugBerto: «*ladra* …perdón. Fue tos.»"]];
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit", paginas: frases[Math.floor(Math.random() * frases.length)],
+        botones: [{ texto: "📺 Otra vez el show (por diversión)", accion: "pugShow" }, { texto: "Adiós, Licenciado", accion: "cerrarDlg" }] });
+      return;
+    }
+    if (!showActivo()) {
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit", paginas: avisoShow,
+        botones: [{ texto: "Sí", accion: "pugAcepta" }, { texto: "Hai", accion: "pugAcepta" }] });     // (es obligatoria: no hay "no")
+      return;
+    }
+    const st = leer(CLAVE_SHOW, {}) || {};
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit",
+      paginas: st.intentos ? ["PugBerto: «¡Mi alumno de extraordinario! Sacaste " + (st.ultima || 5) + ", pero el que no arriesga… bueno, tú me entiendes.»", "PugBerto: «¿Lo intentamos otra vez? El set sigue armado.»"]
+        : ["PugBerto: «¡Ahí estás! El set ya está listo, el público ya llegó y el gong ya está afinado.»", "PugBerto: «¿Empezamos? Quiero ver de qué estás hecho.»"],
+      botones: [{ texto: "📺 ¡Al set!", accion: "pugShow" }, { texto: "Todavía no", accion: "cerrarDlg" }] });
+  }
+  NPC_PUG.alHablar = abrirPug;
+  function aceptarShowPug() {
+    if (!showActivo() && !showHecho()) { Misiones.estado.activas.pugbertoShow = { p: [] }; Misiones.guardar(); avisar("Nueva misión (obligatoria): ¡PUGBERTO SHOW! ¿Fue suerte lo de Axel?"); }
+    irAlShow();
+  }
+  function irAlShow() {
+    cerrarDlg(el.dlgPersonaje);
+    const st = leer(CLAVE_SHOW, {}) || {};
+    escribir(CLAVE_SHOW, Object.assign(st, { pendiente: true, resultado: null, regreso: [PUG_CASA.x, PUG_CASA.y + 1.6] }));
+    const destino = new URL(cfg.urlShow, document.baseURI);
+    destino.searchParams.set("volver", location.href.split("#")[0]);
+    try { destino.searchParams.set("av", JSON.stringify(avatar)); } catch (e) {}
+    avisar("📺 ¡Al set del PUGBERTO SHOW!");
+    setTimeout(() => { location.href = destino.href; }, 400);
+  }
+  function revisarRegresoShow() {
+    const st = leer(CLAVE_SHOW, null);
+    if (!st || !st.pendiente) return;
+    st.pendiente = false;
+    if (Array.isArray(st.regreso)) { jug.x = st.regreso[0]; jug.y = st.regreso[1]; cam.px = undefined; }
+    const r = st.resultado; if (!r) { escribir(CLAVE_SHOW, st); return; }
+    st.intentos = (st.intentos || 0) + 1; st.ultima = r.calif; st.mejor = Math.max(st.mejor || 0, r.calif); escribir(CLAVE_SHOW, st);
+    animPug(r.aprobado ? "celebrate" : "sad");
+    if (r.aprobado && showActivo()) {
+      Misiones.evento("hablar", "pugberto-examen");
+      const m = Misiones.completar("pugbertoShow");
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit",
+        paginas: ["*Las luces de la tele gigante parpadean. El público del show se va aplaudiendo por la explanada.*",
+          `PugBerto: «¡UN ${r.calif}! ¡APROBASTE ADMINISTRACIÓN DE EMPRESAS!»`, "PugBerto: «Toma. Es mi micrófono de repuesto. Con él, cada golpe que das suena a gong.»",
+          "PugBerto: «¡Qué show! Gracias por jugar, de verdad.»",
+          m ? `Misión completada: ¡PUGBERTO SHOW! · ${Misiones.textoRecompensa(MISIONES.pugbertoShow)}` : "Misión completada."] });
+    } else if (r.aprobado) {
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit", paginas: [`PugBerto: «¡Otro ${r.calif}! ¡Eres una leyenda del PugBerto Show!»`, "Ganaste $100 por el rating."] });
+      saldo += 100; guardarSaldo();
+    } else {
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit",
+        paginas: [`PugBerto: «…un ${r.calif}. *snif*»`, "PugBerto: «No te doy de baja. Te doy extraordinario. Cuando estés listo, aquí estoy, frente a la tele.»", "(La misión sigue pendiente: habla con PugBerto para repetir el examen.)"] });
+    }
+  }
+  // Cuando ya le ganaste a Axel y pasas por la explanada, PugBerto te ve y llega corriendo (una vez); luego te lo recuerda de vez en cuando
+  HOOKS_DYN.push(() => {
+    if (!axelGanado() || showHecho()) return;
+    const ahoraMs = performance.now(), dTv = Math.hypot(jug.x - PUG_CASA.x, jug.y - PUG_CASA.y), dPug = Math.hypot(jug.x - PB.x, jug.y - PB.y);
+    if (PB.fase === "casa") {
+      if (hayDialogo()) { if (dPug < 4) animPug("talk"); return; }
+      animPug(dPug < 6 ? "wave" : "idle"); PB.flip = jug.x < PB.x;
+      if (!showActivo() && !PB.llamo && dTv < 13 && !enemigos.length) { PB.fase = "viene"; PB.llamo = true; animPug("run"); }
+      else if (showActivo() && dTv < 11 && ahoraMs - PB.recordo > 120000) { PB.recordo = ahoraMs; avisar("🎤 PugBerto: «¡Chavo! ¡El set te espera frente a la tele!»"); }
+    } else if (PB.fase === "viene") {
+      if (dPug > 1.5) { const v = 6 / 60, dx = jug.x - PB.x, dy = jug.y - PB.y; moverPug(PB.x + dx / dPug * v, PB.y + dy / dPug * v); PB.flip = dx < 0; animPug("run"); }
+      else if (!hayDialogo()) { PB.fase = "habla"; animPug("announce"); abrirPug(); }
+    } else if (PB.fase === "habla") { if (!hayDialogo()) PB.fase = "regresa"; }
+    else if (PB.fase === "regresa") { const dx = PUG_CASA.x - PB.x, dy = PUG_CASA.y - PB.y, d = Math.hypot(dx, dy);
+      if (d > 0.2) { const v = 5 / 60; moverPug(PB.x + dx / d * Math.min(v, d), PB.y + dy / d * Math.min(v, d)); PB.flip = dx < 0; animPug("walk"); } else { moverPug(PUG_CASA.x, PUG_CASA.y); PB.fase = "casa"; } }
+  });
+  window.__pugberto = () => { PB.llamo = false; PB.fase = "casa"; };      // (para probar)
   function construirSalonBaile() {
     const { x0, y0, x1, y1 } = DISCO, cx = DC.x, cy = DC.y, R = DC.R;
     // --- escaleras en el gimnasio (con reja si no tienes la llave) ---
@@ -11010,6 +11153,13 @@ function montar(raiz, opciones = {}) {
         completar: ["*El Coach se toma la malteada de un trago.*", "Eso. Tienes la disciplina. Todo ese entrenamiento valió la pena.", "Toma: la llave del salón de baile. Las escaleras están en la esquina de abajo del gimnasio.",
           "Axel te va a estar esperando allá abajo. Nunca se quita la botarga. Nunca deja de bailar.", "Gánale con estilo, campeón. Por todos nosotros."],
       },
+    },
+    pugbertoShow: {
+      titulo: "📺 ¡PUGBERTO SHOW! (obligatoria)", npc: "npc-pugberto", secuencial: true, secreta: true, requisitos: ["llaveSalonBaile"],
+      descripcion: "Misión obligatoria. El Lic. PugBerto te vio ganarle a Axel y te escogió para su game show: quiere ver qué tan bueno eres de verdad, comparado con los demás.",
+      objetivos: [{ tipo: "hablar", npc: "pugberto-examen", texto: "Saca 6 o más en el PugBerto Show · explanada, frente a la tele" }],
+      recompensa: { saldo: 800, accesorio: "microfonoPug" },
+      dialogos: { ofrecer: ["PugBerto: «¡Has sido seleccionado!»"], enCurso: ["PugBerto: «¡El set te espera!»"], completar: ["PugBerto: «¡APROBASTE!»"] },
     },
     hidratacion: {
       titulo: "Hidratación", npc: "npc-gimnasio", requisitos: ["favorCoach"],
@@ -13387,7 +13537,8 @@ function montar(raiz, opciones = {}) {
   construir();
   setTimeout(revisarRegresoPlano, 700);                              // ¿vienes de regreso del plano espiritual?
   setTimeout(revisarRegresoJP, 700);                                 // ¿vienes de regreso de la pelea contra JP?
-  setTimeout(revisarRegresoBaile, 700);                              // ¿vienes de regreso del duelo de baile?
+  setTimeout(revisarRegresoBaile, 700);
+  setTimeout(revisarRegresoShow, 760);                              // ¿vienes de regreso del PugBerto Show?                              // ¿vienes de regreso del duelo de baile?
 
   /* ---------- 5.8 Colisión y rutas ---------- */
   // Nombre del lugar donde está el jugador: se muestra arriba, en el encabezado del mapa
@@ -14416,6 +14567,8 @@ function montar(raiz, opciones = {}) {
     else if (a === "davidDistraido") { cerrarDlg(el.dlgPersonaje); iniciarCineDavid(); }
     else if (a === "davidEntrar") { cerrarDlg(el.dlgPersonaje); entrarPlano(); }
     else if (a === "dueloBaile") { cerrarDlg(el.dlgPersonaje); entrarDueloBaile(); }
+    else if (a === "pugAcepta") aceptarShowPug();
+    else if (a === "pugShow") irAlShow();
     else if (a === "marioOp") opcionMario(b.dataset.id);
     else if (a === "marioPelear") iniciarPeleaMario();
     else if (a === "marioSalir") { cerrarDlg(el.dlgPersonaje); empezarTransicion("marioSalon"); }

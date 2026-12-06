@@ -809,7 +809,7 @@ let COMIDA = {};   // (la comida del inventario ya NO cura en la pelea de JP; so
 const comido = {};                                                     // lo que te comes aquí se descuenta al volver al mapa
 /* ►► CAMINAR y CORRER (Shift), como en el mapa: los Pantalones perdidos te hacen correr ×1.6 */
 /* ►► EFECTOS DE ACCESORIOS (los mismos que en el mapa) */
-const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15, pesasChatarra: 0.10 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
+const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15, microfonoPug: 1.10 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15, pesasChatarra: 0.10 }, velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400 };
 const DEFENSA_ACC = Math.min(0.7, Object.entries(ACC_EF.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
 const VEL_ACC = Object.entries(ACC_EF.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
 const REGEN_ACC = Object.entries(ACC_EF.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
