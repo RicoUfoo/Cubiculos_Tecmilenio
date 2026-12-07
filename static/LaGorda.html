@@ -4716,14 +4716,14 @@ function entrarFL() {                                                   // (con 
   solidosFL = [[A.x0 - 0.6, A.y0 - 0.6, G.x0, A.y1 + 0.6], [A.x0 - 0.6, A.y0 - 0.6, A.x1 + 0.6, G.y0]];   // la barra de arriba y el panel izquierdo son pared
   solidosFL.forEach(r => { solidos.push(r); alRomperSolido?.(r); });
   jug.x = A.x0 + (A.x1 - A.x0) * 0.3; jug.y = my; ruta = []; caidaFL.jx = jug.x; caidaFL.jy = jug.y;
-  const gm = gordiMason(); if (gm) { gm.x = A.x0 + (A.x1 - A.x0) * 0.7; gm.y = my; gm.estado = "mover"; gm.tAtq = 2.5; }
+  enemigos = enemigos.filter(e => !e.esGordiMason); cerrarRuptura(); terminarGrito(false);   // en FL Studio Gordi Mason desaparece (solo queda el Gordo)
   crearVidaFL();                                                      // barra de vida del Gordo (la bajan las barras que llegan a la línea)
   empezarMusicaFL();                                                  // suena NIGGISER y empiezan las barras al ritmo
 }
 function terminarCaidaFL() {
   if (!caidaFL) return;
   caidaFL.fase = "fl"; temblorEvento = Math.max(temblorEvento, 12); sonidoTono(90, 0.3);
-  avisar(gordiMason() ? "Caíste en FL Studio… Gordi Mason cayó contigo." : "Caíste en FL Studio…"); caidaFL = null;   // (la misión sigue: aquí no se gana todavía)
+  avisar("Caíste en FL Studio…"); caidaFL = null;   // (la misión sigue: aquí no se gana todavía)
 }
 let zoomAntesFL = null;
 function encuadrarFL() {                                              // zoom justo para que FL Studio cubra toda tu pantalla y la cámara no se salga de él
