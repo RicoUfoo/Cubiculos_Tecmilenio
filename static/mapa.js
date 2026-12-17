@@ -62,12 +62,17 @@ const BASE = {
   videoBaile: "Videos/vato-bailando.mp4",        // las pantallas del salón de baile
   urlLaGorda: "LaGorda.html",                   // a donde te manda el Gordo después de rugirte (otro archivo, junto a la página del juego)
   urlPlano: "plano-espiritual.html",            // misión final: el plano espiritual de David Pro (otro archivo, junto a la página del juego)
+  urlBrandonJP: "../Brandon-vs-JP/CINEMATICA-Brandon-vs-JP.html",      // misión del culto «La USB de la discordia»: la cinemática (al acabar te pasa a la pelea)
+  urlBrandonJPPelea: "../Brandon-vs-JP/PELEA-Filo-Carmesi.html",       //   …y la pelea directa (para reintentar sin volver a ver la cinemática)
   // Videos de la tele gigante de la explanada (primer piso): se repiten en bucle y cambian cada que regresas al piso
   videosTele: ["Videos/tele-1.mp4", "Videos/tele-2.mp4", "Videos/tele-3.mp4", "Videos/tele-4.mp4", "Videos/tele-5.mp4", "Videos/tele-6.mp4", "Videos/tele-7.mp4", "Videos/tele-8.mp4"],
   musicaPesca: ["Musica/pesca-park-area.mp3", "Musica/pesca-feel-the-heat.mp3"],   // suenan (turnándose) mientras juegas Fishing!
   musicaPianoMedium: "Musica/in-the-pool.mp3",  // piano del balcón · Medium
   musicaPiano: "Musica/eulogy-for-the-ego.mp3",  // piano del balcón · Hard
   musicaPianoInsane: "Musica/freedom-dive.mp3",  // piano del balcón · Insane
+  musicaDim: "Musica/soul-within-dreamcore.mp3",        // 🌀 Dimensión del Estanque: explorando
+  musicaNucleo: "Musica/BuryLight.mp3",                 // 🌌 cinemática del Núcleo (0:00–2:01) y pelea contra el Primogénito (desde el 2:01, en bucle)
+  musicaEngranaje: "Musica/testify.mp3",                // ⚙️ pelea contra Áureo, Centinela del Primogénito (Testify · void (Mournfinale))
   musicaPianoSoul: "Musica/soul-within-dreamcore.mp3",  // piano del balcón · Soul Within Dreamcore (juego libre)
   musicaPianoZelda: "Musica/zeldas-lullaby.mp3",  // piano del balcón · Zelda's Lullaby (juego libre)
   musicaPianoNhelv: "Musica/nhelv.mp3",  // piano del balcón · Nhelv (juego libre)
@@ -334,6 +339,7 @@ const ARMAS = {
   subfusil: { nombre: "Subfusil", descripcion: "Dispara muy rápido pero cada bala pega menos.", dano: 6, cadencia: 110, velBala: 13, proyectiles: 1, dispersion: 0.09, sonido: "subfusil" },
   escopeta: { nombre: "Escopeta", descripcion: "Abanico de varios perdigones; de cerca pega fuerte.", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5, sonido: "escopeta" },
   rifle: { nombre: "Rifle", descripcion: "Cadencia lenta, bala veloz y el mayor daño por disparo.", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
+  katana: { nombre: "Filo Carmesí", descripcion: "La katana roja de JP. Te la dio Brandon. Cortes en arco (combo de 3: el tercero lanza una media luna que atraviesa) y parte las balas de los jefes.", dano: 30, cadencia: 300, esEspada: true, especial: true, sonido: "espada" },
   visor: { nombre: "Visor de energía", descripcion: "Un visor original (no es ningún personaje con licencia): al dispararlo suelta un rayo rojo instantáneo de gran alcance.", dano: 18, cadencia: 500, alcance: 9, esRayo: true, sonido: "rayo" },
 };
 
@@ -1114,6 +1120,7 @@ function montar(raiz, opciones = {}) {
   }
   function desmayar() {
     sonarMuerte();
+    if (DIM.activa) { vida = cfg.vidaMax; actualizarVida(); dimSalir(true); return; }
     if (enemigos.some(e => e.esJPJefe && !e.derrotado)) {            // en la barbería no te manda a la entrada: puedes reintentar
       vida = cfg.vidaMax; actualizarVida(); jpTeGano(); return;
     }
@@ -1185,7 +1192,7 @@ function montar(raiz, opciones = {}) {
         <div><b>Ninguna</b><br><span class="ee-nota">Regresa el arma: no tendrás nada equipado hasta que elijas una de abajo.</span></div>
         <button type="button" class="ee-btn ee-btn--chico${armaId === null ? " ee-btn--sec" : ""}" data-npc="ninguna">${armaId === null ? "Equipada" : "Quitar"}</button>
       </li>`;
-    const filas = Object.entries(ARMAS).map(([id, a]) => {
+    const filas = Object.entries(ARMAS).filter(([, a]) => !a.especial).map(([id, a]) => {
       const pr = PRECIO_ARMA[id], pagada = !pr || armasCompradas.includes(id) || (!pr.dinero && !pr.item), rev = pagada ? { ok: true } : revisarPrecio(pr);
       const texto = armaId === id ? "Equipada" : !rev.ok ? "Bloqueada" : !pagada && pr.dinero ? `Comprar $${pr.dinero}` : !pagada && pr.item ? "Cambiar" : "Elegir";
       const precio = pr && (pr.dinero || pr.item) && pagada ? "Ya es tuya" : etiquetaPrecio(pr);
@@ -2841,7 +2848,7 @@ function montar(raiz, opciones = {}) {
         } else if (d < 1.4 && ahora >= en.proxAtaque - 600) { en.estado = "zarpazoPrep"; en.t = 0.35; }
         break;
       }
-      case "zarpazoPrep": if (en.t <= 0) { en.estado = "zarpazo"; en.t = 0.3; if (d < 2.1) golpear(12); } break;
+      case "zarpazoPrep": if (en.t <= 0) { en.estado = "zarpazo"; en.t = 0.3; if (d < 2.1) { golpear(12); temblorEvento = Math.max(temblorEvento, 5); } } break;
       case "zarpazo": if (en.t <= 0) { en.estado = "persigue"; en.proxAtaque = ahora + (furia ? 900 : 1500); } break;
       case "aullido":
         if (!en.golpeo && en.t <= 0.55) {
@@ -2859,7 +2866,7 @@ function montar(raiz, opciones = {}) {
         if (!en.golpeo && d < 1.2) { en.golpeo = true; golpear(18); }
         if (choca) {
           const contraMesa = enMesa;
-          en.estado = "estampado"; en.t = 1.3; avisar(contraMesa ? "¡Rexi se estampó contra una mesa! Aprovecha." : "¡Rexi se estampó contra la pared! Aprovecha.");
+          en.estado = "estampado"; en.t = 1.3; temblorEvento = Math.max(temblorEvento, 12); impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" }); avisar(contraMesa ? "¡Rexi se estampó contra una mesa! Aprovecha." : "¡Rexi se estampó contra la pared! Aprovecha.");
           if (contraMesa) { const t0 = en.t; atorada(); if (en.estado === "grito") en.t = Math.max(en.t, t0 * 0.8); }
         }
         else if (en.t <= 0) { en.estado = "persigue"; en.proxAtaque = ahora + 1400; }
@@ -2995,7 +3002,7 @@ function montar(raiz, opciones = {}) {
   function comprarMerma(id) {                                  // regresa { ok, motivo }
     const pr = PRECIO_ACC[id], ya = accesorios.obtenidos.includes(id) || inventario.misiones.includes(id);
     if (ya) return { ok: false, motivo: "ya" };
-    if (pr) { const rev = revisarPrecio(pr); if (!rev.ok) return { ok: false, motivo: rev.falta };
+    if (pr && !jpAusente()) { const rev = revisarPrecio(pr); if (!rev.ok) return { ok: false, motivo: rev.falta };
       if (pr.dinero) { saldo -= pr.dinero; guardarSaldo(); }
       if (pr.item) { entregarObj(pr.item); avisar(`Le diste a JP: ${nombreObj(pr.item)}.`); } }
     if (ACCESORIOS_TIENDA[id] && !accesorios.obtenidos.includes(id)) { accesorios.obtenidos.push(id); guardarAccesorios(); avisar(`Obtuviste: ${ACCESORIOS_TIENDA[id].nombre}.`); }
@@ -3032,36 +3039,38 @@ function montar(raiz, opciones = {}) {
       document.head.appendChild(st); }
     const filaHTML = id => {
       const esAcc = !!ACCESORIOS_TIENDA[id], info = esAcc ? ACCESORIOS_TIENDA[id] : ITEMS_MISION[id];
-      const tiene = esAcc ? accesorios.obtenidos.includes(id) : inventario.misiones.includes(id), pr = PRECIO_ACC[id], rev = tiene ? { ok: true } : revisarPrecio(pr);
+      const tiene = esAcc ? accesorios.obtenidos.includes(id) : inventario.misiones.includes(id), pr = jpAusente() ? null : PRECIO_ACC[id], rev = tiene ? { ok: true } : revisarPrecio(pr);
       const estado = tiene ? "✓ Tuyo" : pr && pr.dinero ? `$${pr.dinero}` : pr && pr.item ? "Trueque" : "Gratis";
       return `<li class="mt-fila${JPT.sel === id ? " sel" : ""}" data-mt="${id}">
         <div class="mt-item">${esc(info.nombre)}</div>
         <div class="mt-desc">${esc(info.desc)}${tiene ? "" : `<small>${esc(etiquetaPrecio(pr))}</small>`}</div>
-        <div class="mt-comp"><span>${estado}</span><button type="button" data-mtc="${id}" class="${tiene ? "ya" : rev.ok ? "" : "no"}">${tiene ? "Ya" : rev.ok ? "Comprar" : "no"}</button></div></li>`;
+        <div class="mt-comp"><span>${estado}</span><button type="button" data-mtc="${id}" class="${tiene ? "ya" : rev.ok ? "" : "no"}">${tiene ? "Ya" : rev.ok ? (jpAusente() ? "Tomar" : "Comprar") : "no"}</button></div></li>`;
     };
+    const sinJP = jpAusente();
     if (!dlg.open) { JPT.modo = "abre"; JPT.desde = performance.now(); JPT.hasta = JPT.desde + 1500; JPT.sel = null; JPT.txt = "¡Qué onda! Pásale a ver la merma. Todo original… casi."; }
+    if (sinJP) JPT.txt = "📝 Hay una nota pegada con cinta en el mostrador: «Llévense lo que quieran. Ya no voy a volver. — JP»";
     if (reaccion) Object.assign(JPT, reaccion, { desde: performance.now(), hasta: performance.now() + 2200 });
     dlg.classList.add("ee-merma-dlg");
-    dlg.innerHTML = `<div class="mt-cab"><canvas class="mt-jp" width="${JPT.W}" height="${JPT.H}" aria-label="JP"></canvas>
+    dlg.innerHTML = `<div class="mt-cab">${sinJP ? `<div class="mt-jp" style="display:flex;align-items:flex-end;justify-content:center;font-size:64px;opacity:.75;cursor:default" aria-label="El mostrador está solo">🪑</div>` : `<canvas class="mt-jp" width="${JPT.W}" height="${JPT.H}" aria-label="JP"></canvas>`}
         <div class="mt-der"><div class="mt-caja mt-titulo"><span id="eeNpcTit">Catálogo</span><button type="button" data-a="cerrarDlg" aria-label="Cerrar">×</button></div>
           <div class="mt-caja mt-globo" data-mtg>${esc(JPT.txt)}</div><div class="mt-saldo">Tu saldo: $${saldo}</div></div></div>
       <ul class="mt-lista">${IDS.map(filaHTML).join("")}</ul>
-      <div class="mt-pie"><button type="button" data-a="cerrarDlg">Cerrar</button></div>`;
-    const cv = dlg.querySelector(".mt-jp"), g2 = cv.getContext("2d"), globo = dlg.querySelector("[data-mtg]");
-    const decir = (txt, modo, ms = 2200) => { JPT.txt = txt; globo.textContent = txt; JPT.modo = modo; JPT.desde = performance.now(); JPT.hasta = JPT.desde + ms; };
+      <div class="mt-pie">${sinJP ? `<button type="button" data-a="invocarJefe" style="margin-right:auto">👁️ Usar el invocador (se quedó en el mostrador)</button>` : ""}<button type="button" data-a="cerrarDlg">Cerrar</button></div>`;
+    const cv = dlg.querySelector("canvas.mt-jp"), g2 = cv ? cv.getContext("2d") : null, globo = dlg.querySelector("[data-mtg]");
+    const decir = (txt, modo, ms = 2200) => { if (sinJP) return; JPT.txt = txt; globo.textContent = txt; JPT.modo = modo; JPT.desde = performance.now(); JPT.hasta = JPT.desde + ms; };
     dlg.querySelectorAll("[data-mt]").forEach(li => {
       const id = li.dataset.mt;
       li.addEventListener("mouseenter", () => { if (JPT.modo === "si" || JPT.modo === "no") return; JPT.sel = id; decir(FRASES_MERMA[id] || "Ese está bueno.", "senala", 1e9); });
       li.addEventListener("click", ev => { if (ev.target.closest("[data-mtc]")) return; dlg.querySelectorAll(".mt-fila").forEach(f => f.classList.toggle("sel", f === li)); JPT.sel = id; decir(FRASES_MERMA[id] || "Ese está bueno.", "senala", 1e9); });
     });
     dlg.querySelectorAll("[data-mtc]").forEach(bt => bt.addEventListener("click", ev => { ev.stopPropagation(); const id = bt.dataset.mtc, r = comprarMerma(id); JPT.sel = id;
-      if (r.ok) abrirMerma({ modo: "si", txt: "¡Buena elección, bro! Ya es tuyo. Equípalo desde «Personaje»." });
+      if (r.ok) abrirMerma({ modo: "si", txt: sinJP ? "Lo tomas del mostrador. Nadie te dice nada. (Equípalo desde «Personaje».)" : "¡Buena elección, bro! Ya es tuyo. Equípalo desde «Personaje»." });
       else if (r.motivo === "ya") decir("Ese ya lo tienes, bro. ¿Quieres otro? No hay.", "saluda");
       else decir(`Nel. ${r.motivo}. Vuelve cuando lo tengas.`, "no"); }));
-    cv.addEventListener("click", () => decir(["¡Ey! No me piques.", "Todo es original. Bueno… casi todo.", "¿Vas a comprar o nomás vienes a verme?", "JP Merma: calidad garantizada (no hay garantía)."][Math.floor(Math.random() * 4)], "saluda"));
+    if (cv) cv.addEventListener("click", () => decir(["¡Ey! No me piques.", "Todo es original. Bueno… casi todo.", "¿Vas a comprar o nomás vienes a verme?", "JP Merma: calidad garantizada (no hay garantía)."][Math.floor(Math.random() * 4)], "saluda"));
     const SEC = { abre: [1, 5], senala: [2, 3], si: [3, 4], no: [6, 6], saluda: [1, 5] };
     const anim = () => {
-      if (!dlg.open || !dlg.contains(cv)) return;
+      if (!cv || !dlg.open || !dlg.contains(cv)) return;
       const ahora = performance.now();
       if (JPT.modo !== "idle" && ahora > JPT.hasta) { JPT.modo = "idle"; if (!JPT.sel) { /* se queda con su sonrisita */ } }
       let k;
@@ -3075,6 +3084,207 @@ function montar(raiz, opciones = {}) {
     if (!dlg.open) { abrirDlg(dlg); dlg.addEventListener("close", () => dlg.classList.remove("ee-merma-dlg"), { once: true }); }
     requestAnimationFrame(anim);
   }
+
+  /* ----- ⚔️ FILO CARMESÍ: la katana de JP (te la da Brandon al terminar «La USB de la discordia»).
+     Arma cuerpo a cuerpo: cada clic/F es un corte en arco hacia donde apuntas; tres cortes seguidos hacen un combo y el
+     tercero suelta una media luna carmesí que vuela y atraviesa. Los cortes también parten las balas de los jefes. ----- */
+  const KATANA = { alcance: 4.5, arco: 1.2, comboVentana: 750 };
+  let cortesK = [], ondasK = [], comboK = { n: 0, t: -1e9 };
+  const facilK = p => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
+  function golpeKatana(en, dano, ahora) {
+    en.hp -= dano;
+    impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ff2a55" });
+    if (en.hp <= 0) derrotarEnemigo(en, ahora);
+  }
+  function sonidoGolpeKatana() {
+    const ctx = getAudioCtx(); if (!ctx) return;
+    const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(2600, t0); o.frequency.exponentialRampToValueAtTime(900, t0 + 0.12);
+    g.gain.setValueAtTime(0.12, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+    o.connect(g); g.connect(salidaSfx(ctx)); o.start(t0); o.stop(t0 + 0.18);
+  }
+  function cortarKatana(ahora) {
+    const ang = Math.atan2(jug.apY, jug.apX), cs = Math.cos(ang), sn = Math.sin(ang);
+    comboK.n = ahora - comboK.t < KATANA.comboVentana ? (comboK.n % 3) + 1 : 1; comboK.t = ahora;
+    const fuerte = comboK.n === 3, lado = comboK.n === 2 ? -1 : 1;
+    sonidoDisparo(fuerte ? "espadaFuerte" : "espada");
+    window.mandoVibrar?.(fuerte ? 90 : 45, 0.2, fuerte ? 0.7 : 0.4);
+    const dano = armaActual.dano * (fuerte ? 1.6 : 1) * multDanoJug(), alcance = KATANA.alcance * (fuerte ? 1.15 : 1);
+    cortesK.push({ x: jug.x, y: jug.y, ang, lado, t0: ahora, dur: fuerte ? 250 : 190, grande: fuerte, rot0: rotKatana });
+    if (fuerte) ondasK.push({ x: jug.x + cs * 0.6, y: jug.y + sn * 0.6, dx: cs, dy: sn, ang, t0: ahora, vida: 900, vel: 14, dano: dano * 0.8, golpeados: new Set() });
+    const enArco = (x, y, r) => { const dx = x - jug.x, dy = y - jug.y, d = Math.hypot(dx, dy);
+      return d - r <= alcance && (d < r + 0.4 || Math.abs(angDiff(Math.atan2(dy, dx), ang)) <= KATANA.arco); };
+    let pego = false;
+    for (const en of enemigos.slice()) if (enArco(en.x, en.y, en.radio || 0.55)) { golpeKatana(en, dano, ahora); pego = true; }
+    for (const bl of blancos) if (ahora >= bl.coolHasta && enArco(bl.x, bl.y, 0.5)) { bl.coolHasta = ahora + 400; blancosImpactados++; impactos.push({ x: bl.x, y: bl.y, t: ahora, col: "#6ee07a" }); pego = true; }
+    // (la katana ya no parte los proyectiles enemigos: hay que esquivarlos)
+    if (pego) { temblorEvento = Math.max(temblorEvento, fuerte ? 7 : 3); sonidoGolpeKatana(); actualizarEquipo(); }
+  }
+  function actualizarKatana(dt, ahora) {
+    for (let i = ondasK.length - 1; i >= 0; i--) {
+      const o = ondasK[i];
+      if (ahora - o.t0 > o.vida) { ondasK.splice(i, 1); continue; }
+      const nx = o.x + o.dx * o.vel * dt, ny = o.y + o.dy * o.vel * dt;
+      if (colisiona(nx, ny, 0.1)) { impactos.push({ x: o.x, y: o.y, t: ahora, col: "#ff2a55" }); ondasK.splice(i, 1); continue; }
+      o.x = nx; o.y = ny;
+      for (const en of enemigos.slice()) {
+        if (o.golpeados.has(en) || Math.hypot(en.x - o.x, en.y - o.y) > (en.radio || 0.55) + 0.9) continue;
+        o.golpeados.add(en); golpeKatana(en, o.dano, ahora); temblorEvento = Math.max(temblorEvento, 4); sonidoGolpeKatana();
+      }
+    }
+    for (let i = cortesK.length - 2; i >= 0; i--) if (ahora - cortesK[i].t0 > cortesK[i].dur + 140 + PRE_K) cortesK.splice(i, 1);   // el último se queda: la hoja lo usa para regresar a la guardia
+  }
+  // Media luna carmesí: cuerpo rojo con puntas delgadas, filo blanco-rosa que se adelgaza en las puntas,
+  // estelas finas que siguen la curva y brasitas que salen despedidas (sin las rayitas rectas de antes)
+  function medialunaK(cx, cy, R, grosor, a0, a1, alfa, semilla = 1, p = 0.5) {
+    if (alfa <= 0.01 || Math.abs(a1 - a0) < 0.02) return;
+    const N = 26, forma = (w0, pot) => {                                   // contorno de una media luna de grosor w0
+      const ext = [], inn = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, a = a0 + (a1 - a0) * t, w = w0 * Math.pow(Math.sin(Math.PI * t), pot);
+        ext.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); inn.push([cx + Math.cos(a) * (R - w), cy + Math.sin(a) * (R - w)]);
+      }
+      c.beginPath(); ext.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      for (let i = inn.length - 1; i >= 0; i--) c.lineTo(inn[i][0], inn[i][1]);
+      c.closePath();
+    };
+    c.save(); c.globalAlpha = alfa;
+    const g = c.createRadialGradient(cx, cy, Math.max(1, R - grosor), cx, cy, R);
+    g.addColorStop(0, "rgba(120,0,25,0)"); g.addColorStop(0.45, "rgba(150,8,35,.75)"); g.addColorStop(0.85, "#e3173f"); g.addColorStop(1, "#ff4d6d");
+    c.fillStyle = g; forma(grosor, 0.75); c.fill();
+    c.globalCompositeOperation = "lighter";
+    c.shadowColor = "#ff2a55"; c.shadowBlur = 16;
+    c.fillStyle = "rgba(255,215,225,.95)"; forma(Math.max(2, grosor * 0.14), 0.6); c.fill();   // filo brillante
+    c.shadowBlur = 0;
+    const antihorario = a1 < a0, largo = a1 - a0;
+    c.lineCap = "round";
+    for (let j = 0; j < 3; j++) {                                         // estelas: arquitos finos por fuera, cerca de la punta
+      const ini = a0 + largo * (0.25 + j * 0.12), fin = a0 + largo * (0.92 - j * 0.06);
+      c.strokeStyle = `rgba(255,${150 + j * 25},${175 + j * 20},${0.55 - j * 0.15})`; c.lineWidth = 2 - j * 0.5;
+      c.beginPath(); c.arc(cx, cy, R + 3 + j * 5, ini, fin, antihorario); c.stroke();
+    }
+    let sem = Math.floor(semilla) || 1;                                   // brasitas (mismas en cada cuadro del mismo corte)
+    const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
+    for (let i = 0; i < 9; i++) {
+      const t = 0.15 + rnd() * 0.85, a = a0 + largo * t, d = R + 2 + rnd() * 18 * (0.35 + p), r = 0.8 + rnd() * 1.7;
+      c.fillStyle = `rgba(255,${190 + Math.floor(rnd() * 60)},${205 + Math.floor(rnd() * 40)},${0.9 * (1 - p * 0.5)})`;
+      c.beginPath(); c.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  function dibujarKatanaEfectos(dyn) {
+    const ahora = performance.now();
+    cortesK.forEach(k => dyn.push({ k: k.x + k.y + 0.03, h: 100, fn: () => {
+      const [px, py] = P(k.x, k.y, 0), t = ahora - k.t0 - PRE_K, p = t / k.dur, cy = py - 16;
+      if (t < 0) return;
+      const R = KATANA.alcance * S2 * (k.grande ? 1.15 : 1), ini = k.ang - k.lado * KATANA.arco, fin = k.ang + k.lado * KATANA.arco;
+      const cabeza = ini + (fin - ini) * facilK(p), cola = ini + (fin - ini) * facilK((p - 0.45) / 0.55);
+      const alfa = p <= 1 ? 1 : Math.max(0, 1 - (t - k.dur) / 140);
+      medialunaK(px, cy, R, R * (k.grande ? 0.5 : 0.38), cola, cabeza, alfa, k.t0 * 7 + 13, Math.min(1, t / (k.dur + 140)));
+    } }));
+    ondasK.forEach(o => dyn.push({ k: o.x + o.y + 0.03, h: 100, fn: () => {
+      const [px, py] = P(o.x, o.y, 0), vida = (ahora - o.t0) / o.vida, R = 90, cy = py - 16;
+      const cx = px - Math.cos(o.ang) * R * 0.65, ccy = cy - Math.sin(o.ang) * R * 0.65;
+      medialunaK(cx - Math.cos(o.ang) * 14, ccy - Math.sin(o.ang) * 14, R, R * 0.4, o.ang - 1.05, o.ang + 1.05, 0.25 * (1 - vida));   // estela
+      medialunaK(cx, ccy, R, R * 0.5, o.ang - 1.05, o.ang + 1.05, 1 - vida * vida, o.t0 * 3 + 5, vida);
+    } }));
+  }
+  // La katana en tu mano (×1.7): hoja curva con lomo oscuro, filo brillante y línea de templado (hamon), habaki dorado,
+  // tsuba oscura con borde dorado y mango con amarre de rombos.
+  // Animación del corte: preparación (jala hacia atrás) → tajo rápido con sobrepaso y estela → se sostiene → regresa suave a la guardia.
+  const ESC_KATANA = 1.7, PRE_K = 45, SOST_K = 90, REGRESO_K = 240;
+  const bezK = (a, b, c2, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c2;
+  const mezclaAngK = (a, b, k) => a + angDiff(b, a) * k;
+  const suaveK = k => k * k * (3 - 2 * k);
+  const atrasK = k => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };   // con sobrepaso
+  const angApuntaK = () => jug.apX || jug.apY ? Math.atan2(jug.apY, jug.apX) : Math.PI / 2;
+  let rotKatana = null;                                                // ángulo con el que quedó la hoja (para encadenar el combo)
+  function reposoKatana(ahora) {
+    const ang = angApuntaK(), der = Math.cos(ang) >= 0;
+    const respira = Math.sin(ahora / 620) * 0.05, camina = jug.mov ? Math.sin((jug.paso || 0) * 1.3) * 0.1 : 0;
+    return ang + (der ? -0.35 : 0.35) + (der ? 1 : -1) * (respira + camina);
+  }
+  // Ángulo de la hoja en el instante «ahora» y qué tan rápido va (0..1) — es pura, así sirve también para la estela
+  function poseKatana(ahora) {
+    const reposo = reposoKatana(ahora), ult = cortesK[cortesK.length - 1];
+    if (!ult) return { rot: reposo, vel: 0, aim: angApuntaK() };
+    const t = ahora - ult.t0, A = KATANA.arco + (ult.grande ? 0.15 : 0), lado = ult.lado;
+    const atras = ult.ang - lado * (A + 0.4), fin = ult.ang + lado * A, desde = ult.rot0 ?? reposo, SW = ult.dur * 0.75;
+    if (t < 0) return { rot: desde, vel: 0, aim: ult.ang };
+    if (t < PRE_K) return { rot: mezclaAngK(desde, atras, suaveK(t / PRE_K)), vel: 0, aim: ult.ang };
+    if (t < PRE_K + SW) { const k = (t - PRE_K) / SW; return { rot: atras + (fin - atras) * atrasK(k), vel: Math.max(0, 1 - k * 1.2), aim: ult.ang }; }
+    if (t < PRE_K + SW + SOST_K) return { rot: fin, vel: 0, aim: ult.ang };
+    const k = Math.min(1, (t - PRE_K - SW - SOST_K) / REGRESO_K);
+    return { rot: mezclaAngK(fin, reposo, suaveK(k)), vel: 0, aim: k < 0.5 ? ult.ang : angApuntaK() };
+  }
+  const LOMO_K = [[16, -2], [42, -3.2], [66, -10]], FILO_K = [[16, 2], [44, 0.6], [61.5, -6.2]];
+  const trazarHojaK = () => { c.beginPath(); c.moveTo(16, -2); c.quadraticCurveTo(42, -3.2, 66, -10); c.lineTo(61.5, -6.2); c.quadraticCurveTo(44, 0.6, 16, 2); c.closePath(); };
+  function transformarKatana(hx, hy, rot, aim, estira) {
+    c.translate(hx, hy); c.rotate(rot);
+    c.scale(ESC_KATANA * (1 + estira), Math.cos(aim) < 0 ? -ESC_KATANA : ESC_KATANA);   // hacia la izquierda se voltea (según hacia dónde cortas, sin brincar a medio tajo)
+  }
+  function dibujarKatanaEnMano(px, py, ahora) {
+    const pose = poseKatana(ahora); rotKatana = pose.rot;
+    const lado = jug.dir === "left" || jug.dir === "right", hx = px + (lado ? 0 : (Math.cos(pose.aim) >= 0 ? 9.5 : -9.5)), hy = py - 15.6 - pose.vel * 2;
+    if (pose.vel > 0) {                                                // estela: hojas fantasma de los instantes anteriores
+      c.save(); c.globalCompositeOperation = "lighter";
+      for (let i = 1; i <= 5; i++) {
+        const p2 = poseKatana(ahora - i * 11);
+        c.save(); transformarKatana(hx, hy, p2.rot, pose.aim, 0); c.fillStyle = `rgba(255,70,105,${0.32 * (1 - i / 6) * pose.vel + 0.06})`; trazarHojaK(); c.fill(); c.restore();
+      }
+      c.restore();
+    }
+    c.save(); transformarKatana(hx, hy, pose.rot, pose.aim, pose.vel * 0.12);
+    // Mango (tsuka) con kashira y amarre de rombos
+    c.fillStyle = "#14141b"; c.beginPath(); c.roundRect ? c.roundRect(-10, -2.4, 21, 4.8, 1.6) : c.rect(-10, -2.4, 21, 4.8); c.fill();
+    c.fillStyle = "#8a6a2a"; c.fillRect(-10.5, -2.6, 1.6, 5.2);
+    c.fillStyle = "#b4123a";
+    for (let k = 0; k < 5; k++) { const x = -8 + k * 3.9; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 1.6, -2.1); c.lineTo(x + 3.2, 0); c.lineTo(x + 1.6, 2.1); c.closePath(); c.fill(); }
+    // Tsuba (guarda) vista de canto y habaki
+    c.fillStyle = "#24242e"; c.beginPath(); c.ellipse(12, 0, 1.6, 5.4, 0, 0, TAU); c.fill();
+    c.strokeStyle = "#d9b44a"; c.lineWidth = 0.8; c.stroke();
+    const gh = c.createLinearGradient(0, -2, 0, 2); gh.addColorStop(0, "#fde68a"); gh.addColorStop(1, "#a16207");
+    c.fillStyle = gh; c.fillRect(13.4, -2.1, 3, 4.2);
+    // Hoja
+    const pt = (cur, t) => [bezK(cur[0][0], cur[1][0], cur[2][0], t), bezK(cur[0][1], cur[1][1], cur[2][1], t)];
+    c.save();
+    c.shadowColor = "#ff2a55"; c.shadowBlur = 7 + pose.vel * 12;
+    const gb = c.createLinearGradient(0, -6, 0, 3); gb.addColorStop(0, "#5c0718"); gb.addColorStop(0.35, "#b5122f"); gb.addColorStop(0.7, "#ef2b52"); gb.addColorStop(1, "#ffc2cf");
+    c.fillStyle = gb; trazarHojaK(); c.fill();
+    c.restore();
+    c.lineCap = "round";
+    c.strokeStyle = "rgba(40,0,10,.55)"; c.lineWidth = 0.5;               // shinogi: arista cerca del lomo
+    c.beginPath(); for (let i = 0; i <= 12; i++) { const t = i / 12 * 0.93, [ax, ay] = pt(LOMO_K, t), [bx, by] = pt(FILO_K, t); const x = ax + (bx - ax) * 0.3, y = ay + (by - ay) * 0.3; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    c.strokeStyle = "rgba(255,235,240,.75)"; c.lineWidth = 0.6;          // hamon: línea ondulada del templado
+    c.beginPath(); for (let i = 0; i <= 24; i++) { const t = i / 24 * 0.93, [ax, ay] = pt(LOMO_K, t), [bx, by] = pt(FILO_K, t), m = 0.68 + Math.sin(i * 1.7) * 0.07; const x = ax + (bx - ax) * m, y = ay + (by - ay) * m; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    c.strokeStyle = `rgba(255,255,255,${0.8 + pose.vel * 0.2})`; c.lineWidth = 0.45 + pose.vel * 0.5;   // filo brillante (más al cortar)
+    c.beginPath(); c.moveTo(16, 2); c.quadraticCurveTo(44, 0.6, 61.5, -6.2); c.lineTo(66, -10); c.stroke();
+    const tg = ((ahora / 1400) % 1.6);                                     // destello que recorre la hoja
+    if (tg < 1) { const [gx, gy] = pt(FILO_K, tg * 0.95); c.save(); c.globalCompositeOperation = "lighter"; const gg = c.createRadialGradient(gx, gy - 1, 0, gx, gy - 1, 4.5); gg.addColorStop(0, "rgba(255,255,255,.95)"); gg.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gg; c.beginPath(); c.arc(gx, gy - 1, 4.5, 0, TAU); c.fill(); c.restore(); }
+    c.restore();
+    c.fillStyle = avatar.piel; c.beginPath(); c.arc(hx, hy, 3.2, 0, TAU); c.fill();   // el puño encima del mango
+    c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.stroke();
+  }
+  // Equipar / quitar armas (lo usan el encargado de objetos perdidos y tu Inventario)
+  function quitarArma() {
+    armaId = null; armaActual = null; tienePistola = false;
+    escribir(cfg.clavePistola, null);
+    rayoActivo = null; rayoUltra = null; ultraHasta = 0; terminarRitmo();
+    if (cargandoRayo) { cargandoRayo = false; detenerSonidoCarga(); }
+    if (audioUltra) { audioUltra.pause(); audioUltra = null; }
+    actualizarEquipo();
+    avisar("Ya no tienes ningún arma equipada."); anunciar("Arma retirada.");
+  }
+  function equiparArma(id) {
+    if (!ARMAS[id] || !armasCompradas.includes(id)) return;
+    if (armaActual && armaActual.esRayo && !ARMAS[id].esRayo) { rayoActivo = null; rayoUltra = null; ultraHasta = 0; if (cargandoRayo) { cargandoRayo = false; detenerSonidoCarga(); } if (audioUltra) { audioUltra.pause(); audioUltra = null; } }
+    const eraPrimera = !armaActual;
+    armaId = id; armaActual = ARMAS[id]; tienePistola = true;
+    escribir(cfg.clavePistola, armaId);
+    if (eraPrimera) proxEnemigo = performance.now() + 1500;
+    actualizarEquipo();
+    avisar(`Equipaste: ${armaActual.nombre}.`); anunciar(`Arma equipada: ${armaActual.nombre}.`);
+  }
   function disparar() {
     if (!armaActual) { avisar("Primero elige un arma con el encargado de objetos perdidos."); return; }
     if (hayDialogo() || panelId) return;
@@ -3082,6 +3292,7 @@ function montar(raiz, opciones = {}) {
     if (ahora < aturdidoHasta) return;                               // aturdido: no puedes disparar
     if (ahora - ultimoDisparo < armaActual.cadencia) return;        // cadencia de tiro: propia de cada arma
     ultimoDisparo = ahora;
+    if (armaActual.esEspada) { cortarKatana(ahora); return; }
     sonidoDisparo(armaActual.sonido);
     window.mandoVibrar?.(45, 0.15, 0.35);
     if (armaActual.esRayo) { dispararRayo(); return; }
@@ -3184,6 +3395,17 @@ function montar(raiz, opciones = {}) {
     const ctx = getAudioCtx(); if (!ctx) return;
     if (ctx.state === "suspended") ctx.resume();
     const ahora = ctx.currentTime;
+    if (tipo === "espada" || tipo === "espadaFuerte") {            // zumbido del filo: ruido filtrado que sube de tono
+      const fuerte = tipo === "espadaFuerte", dura = fuerte ? 0.32 : 0.2, n = Math.floor(ctx.sampleRate * dura);
+      const buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(fuerte ? 800 : 1300, ahora); bp.frequency.exponentialRampToValueAtTime(fuerte ? 3600 : 5000, ahora + dura);
+      const g = ctx.createGain(); g.gain.value = fuerte ? 0.5 : 0.32;
+      src.connect(bp); bp.connect(g); g.connect(salidaSfx(ctx)); src.start(ahora);
+      return;
+    }
     if (tipo === "rayo") {
       // Zumbido de energía sintetizado (barrido de frecuencia descendente), no es una grabación real.
       const osc = ctx.createOscillator(); osc.type = "sawtooth";
@@ -3456,6 +3678,7 @@ function montar(raiz, opciones = {}) {
   }
   function actualizarBalas(dt) {
     const ahora = performance.now();
+    actualizarKatana(dt, ahora);
     for (let i = balas.length - 1; i >= 0; i--) {
       const b = balas[i];
       const pasos = Math.max(1, Math.ceil(b.velBala * dt / 0.3)); let muro = false;   // (en pasitos: las balas rápidas del rifle no atraviesan paredes)
@@ -3537,20 +3760,20 @@ function montar(raiz, opciones = {}) {
       if (en.cT <= 0) {
         const op = ["embestida", "onda", "orbes"].filter(a => a !== en.cUltimo), atq = op[Math.floor(Math.random() * op.length)];
         en.cUltimo = atq; en.cEstado = atq; en.mov = false;
-        if (atq === "embestida") { en.cDir = [dx / d, dy / d]; en.cT = furioso ? 0.7 : 0.95; en.cFase = "aviso"; avisar("¡El Centinela va a embestir!"); }
+        if (atq === "embestida") { en.cDir = [dx / d, dy / d]; en.cT = furioso ? 0.7 : 0.95; en.cFase = "aviso"; anticiparJefe(en, en.cT * 1000); avisar("¡El Centinela va a embestir!"); }
         if (atq === "onda") {
           const n = furioso ? 2 : 1;
           for (let i = 0; i < n; i++) setTimeout(() => { if (enemigos.includes(en)) olasCent.push({ x: en.x, y: en.y, t0: performance.now(), dur: 2000, r1: 11, hueco: Math.atan2(jug.y - en.y, jug.x - en.x) + (Math.random() - 0.5) * 2.4, golpeado: false }); }, 600 + i * 1000);
-          en.cT = 1.2 + n * 0.8; avisoCent(en.x, en.y, 1.6, 0.6); avisar("¡Onda de choque! Pasa por el hueco.");
+          en.cT = 1.2 + n * 0.8; avisoCent(en.x, en.y, 1.6, 0.6); anticiparJefe(en, 600); avisar("¡Onda de choque! Pasa por el hueco.");
         }
         if (atq === "orbes") {
           const anillos = furioso ? 2 : 1;
           for (let i = 0; i < anillos; i++) setTimeout(() => { if (enemigos.includes(en)) anilloHocico(en.x, en.y, 10, 3.2, 8, i * 0.31, "#38bdf8"); }, 500 + i * 650);
-          en.cT = 1.4 + anillos * 0.5; avisoCent(en.x, en.y, 1.4, 0.5); avisar("¡Anillo de orbes!");
+          en.cT = 1.4 + anillos * 0.5; avisoCent(en.x, en.y, 1.4, 0.5); anticiparJefe(en, 500); avisar("¡Anillo de orbes!");
         }
       }
     } else if (en.cEstado === "embestida") {
-      if (en.cFase === "aviso") { if (en.cT <= 0) { en.cFase = "carga"; en.cT = 0.55; en.cGolpe = false; } }
+      if (en.cFase === "aviso") { if (en.cT <= 0) { en.cFase = "carga"; en.cT = 0.55; en.cGolpe = false; temblorEvento = Math.max(temblorEvento, 6); } }
       else {
         const v = 15 * dt; en.x = acotar(en.x + en.cDir[0] * v, 0.9, W - 0.9); en.y = acotar(en.y + en.cDir[1] * v, yMin, yMax); en.mov = true; en.paso += v * 3;
         if (!en.cGolpe && Math.hypot(jug.x - en.x, jug.y - en.y) < (en.radio || 1) + 0.5) { en.cGolpe = true; golpear(16); }
@@ -3644,8 +3867,81 @@ function montar(raiz, opciones = {}) {
       } });
     }
   }
+  /* ----- "Jugo" de los jefes (Centinela, Guardián, Rexi, Luigi): destello al recibir daño, se agachan y tiemblan antes
+     de atacar, se estiran al soltar el golpe, y al morir tienen una caída de verdad en vez de desaparecer. ----- */
+  const CAIDA_JEFE_MS = 1500;
+  function anticiparJefe(en, ms) { const t = performance.now(); en.antDesde = t; en.antHasta = t + ms; }
+  function anticipacionJefe(en, ahora) {                            // 0..1 mientras prepara un ataque; -1 si no
+    if (en.esRexi) {
+      if (en.estado === "zarpazoPrep") return Math.min(1, 1 - en.t / 0.35);
+      if (en.estado === "cargaPrep") return Math.min(1, 1 - en.t / 0.65);
+      if (en.estado === "aullido" && !en.golpeo) return Math.min(1, (1 - en.t) / 0.45);
+      return -1;
+    }
+    if (en.antHasta && ahora < en.antHasta) return (ahora - en.antDesde) / (en.antHasta - en.antDesde);
+    return -1;
+  }
+  function conJugoJefe(en, dibujar) {
+    const ahora = performance.now(), [px, py] = P(en.x, en.y, 0);
+    if (en.hpVista !== undefined && en.hp < en.hpVista) en.golpeVisT = ahora;
+    en.hpVista = en.hp;
+    const ant = en.caeJefe ? -1 : anticipacionJefe(en, ahora);
+    if (ant < 0 && (en.antPrev ?? -1) >= 0) en.popT = ahora;      // acaba de soltar el ataque
+    en.antPrev = ant;
+    const golpe = Math.max(0, 1 - (ahora - (en.golpeVisT || -1e9)) / 160);
+    const pop = Math.max(0, 1 - (ahora - (en.popT || -1e9)) / 200);
+    const k = Math.max(0, ant);
+    let sx = 1 + 0.07 * golpe + 0.07 * k - 0.07 * pop, sy = 1 - 0.09 * golpe - 0.1 * k + 0.14 * pop, rot = 0, alfa = 1;
+    let temb = k * 2.6 + golpe * 1.5, blanco = ahora - (en.golpeVisT || -1e9) < 70;
+    if (en.caeJefe) {                                                  // caída: medio segundo de destellos y luego se desploma
+      const t = (ahora - en.caeJefe) / 1000;
+      if (t < 0.5) { temb = 4; blanco = Math.floor(t * 12) % 2 === 0; }
+      else {
+        const q = Math.min(1, (t - 0.5) / 1.0), q2 = q * q;
+        if (en.esJefe || en.esEngr) { sx = sy = Math.max(0.05, 1 - q2); rot = q2 * 7; temb = 3; }        // el ojo se encoge girando y revienta
+        else { sx = 1 + 0.3 * q2; sy = 1 - 0.72 * q2; temb = (1 - q) * 2; if (en.esGuardian) alfa = 1 - q2; }   // se desploma
+      }
+    }
+    c.save();
+    c.globalAlpha *= alfa;
+    c.translate(px + (temb ? (Math.random() - 0.5) * 2 * temb : 0), py);
+    if (rot) { c.translate(0, -40); c.rotate(rot); c.translate(0, 40); }
+    c.scale(sx, sy); c.translate(-px, -py);
+    if (blanco) c.filter = "brightness(2.4) saturate(.3)";
+    dibujar();
+    c.restore();
+    if (k > 0) {                                                       // brillo rojo que crece mientras carga el ataque
+      const r = 70 + 30 * k, g = c.createRadialGradient(px, py - 40, 8, px, py - 40, r);
+      g.addColorStop(0, `rgba(255,70,70,${0.28 * k})`); g.addColorStop(1, "rgba(255,70,70,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(px, py - 40, r, 0, TAU); c.fill();
+    }
+    if (en.caeJefe && en.esGuardian) {                                  // el Guardián se va en una explosión de luz
+      const t = (ahora - en.caeJefe) / CAIDA_JEFE_MS, r = 40 + 160 * t;
+      const g = c.createRadialGradient(px, py - 60, 4, px, py - 60, r);
+      g.addColorStop(0, `rgba(255,250,220,${0.9 * t})`); g.addColorStop(1, "rgba(255,220,120,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(px, py - 60, r, 0, TAU); c.fill();
+    }
+  }
+  function empezarCaidaJefe(en, ahora) {
+    en.caeJefe = ahora; en.hp = 0; en.mov = false;
+    temblorEvento = Math.max(temblorEvento, 16);
+    impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" });
+    try { sonidoExplosion(false); } catch (e) {}
+    if (en.esJefe) { avisosCent = []; olasCent = []; avisar(`¡El ${en.nombreJefe} se está desmoronando!`); }
+    if (en.esGuardian) { avisosGuardian = []; empuje = null; avisar("¡El Guardián se tambalea!"); }
+    if (en.esRexi) { anillosAullido = []; aturdidoHasta = 0; en.estado = "estampado"; en.anim = 0; avisar("¡Rexi se desploma!"); }
+    if (en.esEngr) { engrLimpiar(); balasJefe = []; en.cola = []; en.espiral = null; avisar("¡Áureo se está deteniendo!"); }
+  }
+  function actualizarCaidaJefe(en, ahora) {
+    if (ahora - en.caeJefe < CAIDA_JEFE_MS) return;
+    en.caeLista = true;
+    if (en.esJefe) { explotar(en.x, en.y, 1.8, true); temblorEvento = 26; }
+    else temblorEvento = Math.max(temblorEvento, 18);
+    derrotarEnemigo(en, ahora);
+  }
   // Defeat común a todos los enemigos (maniquíes y jefe): estilizado, con destello + "puff", sin sangre ni gore.
   function derrotarEnemigo(en, ahora) {
+    if ((en.esJefe || en.esGuardian || en.esRexi || en.esEngr) && !en.caeLista) { if (!en.caeJefe) empezarCaidaJefe(en, ahora); return; }
     if (en.esColiseo && en.estado === "revivir") { en.hp = en.hpMax; return; }
     if (en.esColiseo && !en.mecha) { revivirComoMecha(en, ahora); return; }
     if (en.esColiseo && !en.muriendo) {                             // no muere de golpe: explota
@@ -3654,7 +3950,7 @@ function montar(raiz, opciones = {}) {
       return;
     }
     if (en.esColiseo) return;
-    if (en.esMario) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; limpiarMario(); avisar("¡Luigi cae de rodillas!"); } return; }
+    if (en.esMario) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; limpiarMario(); temblorEvento = Math.max(temblorEvento, 18); impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" }); try { sonidoExplosion(false); } catch (e) {} avisar("¡Luigi cae de rodillas!"); } return; }
     if (en.esJPJefe) { if (!en.derrotado) { en.derrotado = ahora; en.hp = 0; avisosJP = []; proyJP = []; trastosJP = []; erroresJP = []; segurosJP = []; pantallaAzul = 0;
       avisar("JP cae sentado en una de las sillas."); } return; }
     if (en.esLiderHV) { if (!en.caido) { en.caido = ahora; en.hp = 0; en.radio = 0.001; en.estado = "caido"; avisar(`¡${en.nombreJefe.split(" ·")[0]} cae!`); temblorEvento = Math.max(temblorEvento, 10); } return; }
@@ -3674,6 +3970,8 @@ function montar(raiz, opciones = {}) {
       GORDA.revisarVictoriaGorda?.(en);
     } else if (en.esColiseo) {
       coliseoVencido();
+    } else if (en.esEngr) {
+      engrVencido(en);
     } else {
       enemigosDerrotados++;                                    // ya no dan dinero: el dinero sale de misiones
       Misiones.evento("derrotar");
@@ -3736,7 +4034,10 @@ function montar(raiz, opciones = {}) {
   }
   function actualizarEnemigos(dt) {
     const ahora = performance.now();
+    actualizarSantuario(dt);
     enemigos.forEach(en => {
+      if (en.caeJefe) { actualizarCaidaJefe(en, ahora); return; }
+      if (en.esEngr) { actualizarEngr(en, dt); return; }
       if (en.esColiseo && en.muriendo) { actualizarAgloMuriendo(en, performance.now()); return; }
       if (en.esColiseo) { actualizarGranHocico(en, dt); return; }
       if (en.esRexi) { actualizarRexi(en, dt); return; }
@@ -3781,7 +4082,7 @@ function montar(raiz, opciones = {}) {
         en.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? "left" : "right") : (vy < 0 ? "up" : "down");
       }
     });
-    if (tienePistola && enemigos.length < ENEMIGO_MAX && ahora > proxEnemigo) {
+    if (tienePistola && !DIM.activa && enemigos.length < ENEMIGO_MAX && ahora > proxEnemigo) {
       generarEnemigo();
       proxEnemigo = ahora + 3200 + Math.random() * 2200;
     }
@@ -3972,6 +4273,7 @@ function montar(raiz, opciones = {}) {
     "reliquia-foto": { nombre: "Fotografía prohibida", desc: "«¡EL GÜERO EXISTE!» (No se ve nada.)" },
     "reliquia-guero": { nombre: "Reliquia del Güero", desc: "Un objeto misterioso que los Seguidores Fieles consideran sagrado." },
     "foto-antigua-guero": { nombre: "Fotografía antigua del Güero", desc: "Amarillenta, borrosa y de lado. Para el culto es la prueba definitiva." },
+    "usb-jp": { nombre: "USB de JP 💾 (el cuarto artilugio)", desc: "Una USB azul con los modelos de Blender de JP: meses de topología. Para el culto, el cuarto artilugio del Güero. Para los de Diseño, quinientos pesos." },
     "historias-culto": { nombre: "Historias del Culto 📱", desc: "Las publicaciones que Marshmello hace para el culto: «Nueva familia encontrada 🙏✨ #ElGüero #Bendecido». Ahora es su encargado de redes." },
     "torta-aglomeracion": { nombre: "Torta de La Aglomeración", desc: "Pulsa F para comértela: te cura TODA la vida (recarga 1 min). Lo único que quedó de Mayrrano y Don Carlos: una torta de jamón a medio comer. Sigue caliente. Siempre." },
     "llave-coliseo": { nombre: "Llave del Coliseo", desc: "Objeto clave. Permite abrir la entrada del Coliseo. Estaba debajo del CAPI." },
@@ -4234,9 +4536,18 @@ function montar(raiz, opciones = {}) {
   function actualizarGranHocico(en, dt) {
     const ahora = performance.now(), f = granHocicoFase(en);
     en.bob = (en.bob || 0) + dt;
+    // Animación: destello al recibir daño, reloj de la pose actual y hacia dónde mira (con margen para que no parpadee)
+    if (en.hpPrev !== undefined && en.hp < en.hpPrev && en.estado !== "revivir") en.golpeT = ahora;
+    en.hpPrev = en.hp;
+    if (en.estado !== en.eAnt || en.ataqueActual !== en.aAnt) { en.eAnt = en.estado; en.aAnt = en.ataqueActual; en.tEst = 0; }
+    en.tEst = (en.tEst || 0) + dt;
+    const cargaX = en.carga ? en.carga.dx : (en.dashes && en.dashes.fase === "carga" ? en.dashes.dx : null);
+    if (cargaX !== null) { if (Math.abs(cargaX) > 0.05) en.mira = Math.sign(cargaX); }
+    else if (en.estado !== "aturdido" && Math.abs(jug.x - en.x) > 0.5) en.mira = Math.sign(jug.x - en.x);
     if (en.cola && en.cola.length) en.cola = en.cola.filter(e => { e.t -= dt; if (e.t > 0) return true; e.fn(); return false; });
     if (en.fasePrev !== f) {
       if (en.fasePrev !== undefined) {
+        en.rugeT = ahora; temblorEvento = Math.max(temblorEvento, 14);
         avisar(f === 2 ? `¡${NOMBRE_HOCICO} se enfurece!` : `¡${NOMBRE_HOCICO} entra en su última fase!`);
         anunciar(`${NOMBRE_HOCICO} cambia de fase.`);
       }
@@ -4274,7 +4585,7 @@ function montar(raiz, opciones = {}) {
         }
       } else if (en.ataqueActual === "embestida" && en.carga) {
         const nx = en.x + en.carga.dx * 11 * dt, ny = en.y + en.carga.dy * 11 * dt;
-        if (colisiona(nx, ny, 0.7)) { en.carga = null; en.estado = "aturdido"; en.tiempo = 1.1; }
+        if (colisiona(nx, ny, 0.7)) { en.carga = null; en.estado = "aturdido"; en.tiempo = 1.1; temblorEvento = Math.max(temblorEvento, 12); impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" }); }
         else {
           en.x = nx; en.y = ny;
           if (!en.carga.contacto && Math.hypot(jug.x - en.x, jug.y - en.y) < HOCICO_RADIO + 0.35) { en.carga.contacto = true; golpear(14); }
@@ -4312,6 +4623,10 @@ function montar(raiz, opciones = {}) {
       if (en.estado === "ataque" && en.tiempo <= 0) { en.estado = "mover"; en.tiempo = cooldownHocico(en, f); en.carga = null; en.espiral = null; en.giro = null; en.dashes = null; }
     } else if (en.estado === "revivir") {
       en.tiempo -= dt;
+      if (!en.destelloHecho && en.tiempo <= 3.0 * (1 - 0.42)) {   // el momento del flash de la transformación
+        en.destelloHecho = true; temblorEvento = Math.max(temblorEvento, 22);
+        impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ff3fb4" });
+      }
       if (en.tiempo <= 0) { en.estado = "mover"; en.tiempo = cooldownHocico(en, granHocicoFase(en)); avisar(`¡${NOMBRE_HOCICO} mecánico ataca!`); }
     } else if (en.estado === "aturdido") {
       en.tiempo -= dt;
@@ -4417,7 +4732,7 @@ function montar(raiz, opciones = {}) {
     transicion = { t0: performance.now(), dur: 650, destino, hecho: false };
   }
   function revisarPortales() {
-    if (transicion) return;
+    if (transicion || DIM.activa) return;
     if (jug.x <= SEP.gapX || jug.x >= SEP.gapX + SEP.gapAncho) return;
     // en plena pelea dentro del coliseo no se puede salir: las puertas se cierran
     if (jug.y > SEP.y - 1.5 && jug.y <= SEP.y + 0.35 && enemigos.some(e => e.esColiseo || e.esGuardian)) {   // (también si un dash o la máscara te pasaron de largo)
@@ -4495,17 +4810,22 @@ function montar(raiz, opciones = {}) {
     mario: { url: new URL(cfg.musicaMario, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     gordo: { url: new URL(cfg.musicaGordo, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },   // La Gorda
     hv: { url: new URL(cfg.musicaHoraVive, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
-    baile: { url: new URL(cfg.musicaBaile, document.baseURI).href, audio: null, nivel: 0, fallo: false }
+    baile: { url: new URL(cfg.musicaBaile, document.baseURI).href, audio: null, nivel: 0, fallo: false },
+    dimExplora: { url: new URL(cfg.musicaDim, document.baseURI).href, audio: null, nivel: 0, fallo: false },
+    engranaje: { url: new URL(cfg.musicaEngranaje, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5, fadeIn: 3, inicio: 5,   // Testify: fase 1 del 0:05 al 2:04 en bucle; al romperse el reloj (fase 2) brinca al 2:04 y repite del 2:04 al 3:28
+      tramo: () => !SANT.jefe ? null : SANT.jefe.fase >= 2 ? [124, 208] : [5, 124] },
+    nucleo: { url: new URL(cfg.musicaNucleo, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.6, fadeIn: 0.3,
+      tramo: () => SANT.jefe && SANT.jefe.esDios ? [121, null] : null }
   };
   function actualizarMusicaAmbiente(dt) {
     actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= CASA.y0 - 1 ? null : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = DIM.activa ? dimZonaMusica() : enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= CASA.y0 - 1 ? null : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando ? 1 : 0;
-      a.nivel = acotar(a.nivel + Math.sign(objetivo - a.nivel) * Math.min(Math.abs(objetivo - a.nivel), dt / (a.fade || AMBIENTE_FADE_S)), 0, 1);
+      a.nivel = acotar(a.nivel + Math.sign(objetivo - a.nivel) * Math.min(Math.abs(objetivo - a.nivel), dt / ((objetivo > a.nivel && a.fadeIn) || a.fade || AMBIENTE_FADE_S)), 0, 1);
       if (!a.audio && a.nivel > 0 && !a.fallo) {
         try {
           if (a.lista) {                                        // lista de canciones: al terminar una, sigue la siguiente
@@ -4523,8 +4843,13 @@ function montar(raiz, opciones = {}) {
         if (a.nivel > 0 && (a.audio.ended || (a.audio.duration && a.audio.currentTime >= a.audio.duration - 0.03))) {
           a.audio.currentTime = a.desde; try { const pr = a.audio.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
       }
+      const tr = a.tramo && a.nivel > 0 ? a.tramo() : null;
+      if (tr) { const [ini, fin] = tr, d = a.audio.duration, f = fin ?? (d ? d - 0.08 : Infinity), ct = a.audio.currentTime;   // repite solo un pedazo de la rola
+        a.audio.loop = false;
+        if (a.audio.ended || ct >= f || ct < ini - 0.5) try { a.audio.currentTime = ini; } catch (e) {} }
       a.audio.volume = acotar(a.nivel * volumen.musica * (zona === "primerPiso" ? duckArgh : 1), 0, 1);
       if (a.nivel > 0 && a.audio.paused && !a.audio.ended) {
+        if (a.inicio && a.audio.currentTime < a.inicio) try { a.audio.currentTime = a.inicio; } catch (e) {}   // (Áureo: la rola arranca en el segundo 5)
         try { const pr = a.audio.play(); if (pr && pr.catch) pr.catch(() => { a.fallo = true; }); } catch (e) { a.fallo = true; }
       } else if (a.nivel === 0 && !a.audio.paused) { a.audio.pause(); if (a.reinicia) { a.audio.currentTime = 0; if (a.desde != null) { a.desde = null; a.audio.loop = !a.lista; } } }   // la de Rexi empieza desde el inicio en cada pelea
     }
@@ -4564,7 +4889,7 @@ function montar(raiz, opciones = {}) {
       const b = balasJefe[i];
       b.x += b.dx * b.vel * dt; b.y += b.dy * b.vel * dt;
       let quitar = ahora - b.nace > b.vida || colisiona(b.x, b.y, 0.08);
-      if (!quitar && Math.hypot(b.x - jug.x, b.y - jug.y) < 0.36) { golpear(b.dano); quitar = true; }
+      if (!quitar && Math.hypot(b.x - jug.x, b.y - jug.y) < (b.r || 0.36)) { golpear(b.dano); quitar = true; }
       if (quitar) balasJefe.splice(i, 1);
     }
     // Charcos de daño
@@ -4650,46 +4975,123 @@ function montar(raiz, opciones = {}) {
       }
     });
   }
-  // Sprites del Gran Hocico: hoja Sprites/gran-hocico.png (fondo transparente). Cada cuadro es [x, y, ancho, alto] en la hoja.
+  // Sprites del Gran Hocico (hojas Sprites/gran-hocico.png y gran-hocico-mecha.png, fondo transparente).
+  // Cada cuadro es [x, y, ancho, alto, anclaX, anclaY, mira]: el ancla es el punto entre las patas (así el cuerpo
+  // se queda quieto aunque el efecto del cuadro sobresalga) y «mira» es hacia dónde ve el dibujo original
+  // (L = izquierda, R = derecha, F = de frente; los de frente no se voltean).
   const HOCICO_IMG = new Image();
   HOCICO_IMG.src = new URL("Sprites/gran-hocico.png", document.baseURI).href;
-  const HOCICO_CUADROS = {"idle":[[25,15,275,181],[300,15,292,181],[607,15,277,181],[885,15,284,181],[1183,15,260,181]],"andar":[[15,219,263,169],[281,219,249,167],[530,219,245,168],[775,223,245,165],[1021,227,245,161],[1277,234,229,154]],"aviso":[[13,418,263,161],[276,418,272,161],[548,430,275,153],[845,418,291,164],[1149,418,365,165]],"ataque":[[15,612,269,224],[285,613,487,223],[779,612,216,218],[995,622,305,210],[1300,612,236,225]],"aturdido":[[0,861,305,146],[305,876,300,131],[605,878,265,129],[870,861,285,146],[1155,897,191,110],[1370,951,155,56]]};
+  const HOCICO_CUADROS = {"idle":[[41,16,252,179,128,179,"L"],[330,16,251,179,128,179,"L"],[616,16,252,179,128,179,"L"],[902,16,249,178,128,178,"L"],[1190,18,251,176,128,176,"L"]],"andar":[[26,220,238,166,128,166,"L"],[299,220,223,163,128,163,"L"],[550,222,220,161,128,161,"L"],[794,238,213,148,128,148,"L"],[1034,237,230,151,128,151,"L"],[1288,239,212,149,128,149,"L"]],"aviso":[[21,427,248,149,128,149,"L"],[291,423,254,152,128,152,"L"],[562,433,258,148,128,148,"L"],[853,419,277,158,128,158,"L"],[1157,424,350,159,128,159,"L"]],"ataque":[[26,614,232,198,104,198,"R"],[297,624,468,187,128,187,"L"],[797,631,188,177,94,177,"F"],[996,624,298,193,128,193,"R"],[1306,617,221,219,110,219,"F"]],"derrite":[[11,862,292,140,146,140,"L"],[318,881,286,124,143,124,"L"],[600,880,269,124,134,124,"L"],[886,866,255,141,127,141,"L"],[1162,906,181,97,90,97,"F"],[1374,956,148,46,74,46,"F"]]};
   const HOCICO_ESCALA = 0.5;
   const MECHA_IMG = new Image();
   MECHA_IMG.src = new URL("Sprites/gran-hocico-mecha.png", document.baseURI).href;
-  const MECHA_CUADROS = {"idle":[[56,35,198,114],[290,35,196,116],[517,36,193,115],[751,36,197,114],[991,36,206,115],[1237,35,201,116]],"andar":[[36,190,240,123],[295,195,227,120],[543,196,245,121],[799,195,219,124],[1038,199,244,117],[1269,199,251,122]],"aviso":[[28,365,224,108],[281,366,236,113],[546,360,254,120],[800,359,250,124],[1050,353,250,130],[1322,356,198,127]],"ataque":[[19,514,167,153],[222,521,156,150],[413,515,153,156],[589,513,199,159],[798,519,202,148],[1000,521,140,137],[1161,528,129,133],[1308,540,108,113],[1434,524,88,144]],"beam":[[35,700,188,109],[260,706,270,106],[530,709,230,102],[760,708,255,101],[1032,699,160,110],[1211,699,243,109]],"muerte":[[22,852,187,136],[220,852,202,136],[432,856,208,131],[640,879,210,108],[850,871,230,115],[1080,848,431,139]]};
+  const MECHA_CUADROS = {"idle":[[56,35,198,114,100,114,"L"],[290,35,196,116,100,116,"L"],[517,36,193,115,100,115,"L"],[751,36,197,114,100,114,"L"],[991,36,206,115,100,115,"L"],[1237,35,201,116,100,116,"L"]],"andar":[[36,190,240,123,100,123,"L"],[295,195,225,120,100,120,"L"],[543,196,245,121,100,121,"L"],[799,195,219,124,100,124,"L"],[1038,199,242,117,100,117,"L"],[1271,199,249,122,100,122,"L"]],"aviso":[[28,365,224,108,100,108,"L"],[281,366,236,113,100,113,"L"],[546,360,250,120,100,120,"L"],[797,359,251,124,100,124,"L"],[1048,353,253,130,153,130,"L"],[1322,356,198,127,100,127,"L"]],"vuelo":[[19,514,167,153,83,153,"L"],[222,521,156,150,78,150,"L"],[413,515,153,156,76,156,"L"],[589,513,199,159,99,159,"L"]],"fx":[[798,519,342,141,171,141,"F"],[1161,528,129,133,64,133,"F"],[1308,540,108,113,54,113,"F"],[1434,524,88,144,44,144,"F"],[1211,742,81,61,40,61,"F"]],"carga":[[1211,699,243,109,143,109,"L"]],"muerte":[[22,852,187,136,100,136,"L"],[220,852,202,136,100,136,"L"],[432,856,204,131,100,131,"L"],[663,877,190,110,95,110,"L"],[864,871,189,115,94,115,"L"],[1078,868,203,119,101,119,"F"],[1321,896,190,90,95,90,"F"]]};
   const MECHA_ESCALA = 0.62;
-  const MECHA_ATAQUE_CUADRO = { radial: 6, relampagos: 8, abanico: 4, rafaga: 4, lluvia: 2, espiral: 5, onda: 7, charcos: 1, giro: 6, dashes: 0 };
-  function cuadroMecha(en) {
-    const M = MECHA_CUADROS, bob = en.bob || 0;
-    if (en.estado === "revivir") {
-      const p = 1 - en.tiempo / 3.0;   // cae (muerte hacia adelante) y se levanta (en reversa)
-      const i = p < 0.5 ? Math.floor(p * 12) : 5 - Math.floor((p - 0.5) * 12);
-      return M.muerte[Math.min(5, Math.max(0, i))];
+  const ALTO_HOCICO = 180 * HOCICO_ESCALA, ALTO_MECHA = 125 * MECHA_ESCALA;   // alto fijo del cuerpo (para la barra y los efectos)
+  const cicloJefe = (lista, t, fps) => lista[Math.floor(Math.max(0, t) * fps) % lista.length];
+  function poseBase(img, esc) { return { img, esc, q: null, sx: 1, sy: 1, rot: 0, alza: 0, temb: 0, brillo: 0, fx: [] }; }
+  // Pose del Gran Hocico normal (carne): anticipa los ataques agachándose y temblando, y "revienta" al soltarlos
+  function poseHocico(en, ahora) {
+    const F = HOCICO_CUADROS, t = en.tEst || 0, bob = en.bob || 0, p = poseBase(HOCICO_IMG, HOCICO_ESCALA);
+    if (en.estado === "aturdido") {
+      p.q = F.derrite[0]; const w = Math.sin(t * 16) * Math.exp(-t * 2.4);
+      p.sx = 1 + w * 0.12; p.sy = 1 - w * 0.12; p.estrellas = true; return p;
     }
-    if (en.estado === "aturdido") return M.muerte[4 + (Math.floor(bob * 2) % 2)];
-    if (en.estado === "ataque" && en.ataqueActual === "dashes") return en.dashes && en.dashes.fase === "carga" ? M.aviso[5] : M.aviso[0];
-    if (en.estado === "aviso" || (en.estado === "ataque" && en.ataqueActual === "embestida")) return M.aviso[Math.floor(bob * 6) % M.aviso.length];
+    if (en.estado === "aviso") {
+      const a = en.ataqueActual, k = Math.min(1, t / (AVISO_HOCICO[a] || 1));
+      p.brillo = k;
+      if (a === "embestida") { p.q = cicloJefe([F.aviso[0], F.aviso[1]], t, 7); p.temb = 1 + k * 2; }        // escarba el piso
+      else if (a === "relampagos") { p.q = F.ataque[4]; p.sy = 0.9 + 0.1 * k; p.temb = k * 1.5; }               // se para en dos patas
+      else { p.q = F.aviso[0]; p.sx = 1 + 0.07 * k; p.sy = 1 - 0.1 * k; p.temb = k * 2.2; }                     // se agacha y tiembla
+      return p;
+    }
     if (en.estado === "ataque") {
-      if (en.ataqueActual === "laser") return M.beam[1 + (Math.floor(bob * 12) % 3)];
-      return M.ataque[MECHA_ATAQUE_CUADRO[en.ataqueActual] ?? 0];
+      const a = en.ataqueActual, pop = Math.max(0, 1 - t / 0.18);
+      p.sx = 1 - 0.08 * pop; p.sy = 1 + 0.15 * pop;
+      if (a === "embestida") { p.q = cicloJefe(F.aviso.slice(2), t, 12); p.sx = 1.06; p.sy = 0.95; return p; }
+      if (a === "abanico") p.q = F.ataque[3];
+      else if (a === "lluvia" || a === "charcos") p.q = F.ataque[1];
+      else if (a === "espiral") { p.q = F.ataque[2]; p.rot = t * 10 * (en.mira > 0 ? 1 : -1); p.alza = 6; }
+      else if (a === "relampagos") { p.q = F.ataque[4]; p.alza = 3 + Math.abs(Math.sin(t * 8)) * 4; }
+      else p.q = F.ataque[0];   // radial y onda: rugido
+      return p;
     }
-    if (en.mov) return M.andar[Math.floor((en.paso || 0) / 1.2) % M.andar.length];
-    return M.idle[Math.floor(bob * 3) % M.idle.length];
+    if (ahora - (en.rugeT || -1e9) < 1000) { p.q = F.ataque[0]; p.temb = 2.5; return p; }   // cambio de fase: ruge
+    if (en.mov) { p.q = F.andar[Math.floor((en.paso || 0) / 1.1) % F.andar.length]; p.alza = Math.abs(Math.sin((en.paso || 0) * 1.4)) * 2; return p; }
+    p.q = cicloJefe(F.idle, bob, 6); const r = Math.sin(bob * 3); p.sx = 1 + r * 0.012; p.sy = 1 - r * 0.022; return p;
   }
-  const HOCICO_ATAQUE_CUADRO = { radial: 0, relampagos: 0, abanico: 1, lluvia: 1, espiral: 2, charcos: 3, onda: 4 };
-  function cuadroHocico(en) {
-    const F = HOCICO_CUADROS, bob = en.bob || 0;
-    if (en.estado === "aturdido") return F.aturdido[Math.floor(bob * 2) % F.aturdido.length];
-    if (en.estado === "aviso" || (en.estado === "ataque" && en.ataqueActual === "embestida")) return F.aviso[Math.floor(bob * 6) % F.aviso.length];
-    if (en.estado === "ataque") return F.ataque[HOCICO_ATAQUE_CUADRO[en.ataqueActual] ?? 0];
-    if (en.mov) return F.andar[Math.floor((en.paso || 0) / 1.2) % F.andar.length];
-    return F.idle[Math.floor(bob * 3) % F.idle.length];
+  // Pose del Gran Hocico mecánico: vuela con propulsores para los ataques a distancia y carga el láser con la boca
+  function poseMecha(en, ahora) {
+    const M = MECHA_CUADROS, t = en.tEst || 0, bob = en.bob || 0, p = poseBase(MECHA_IMG, MECHA_ESCALA);
+    const VUELA = ["radial", "relampagos", "espiral", "lluvia", "abanico", "rafaga", "giro"];
+    if (en.estado === "aturdido") { p.q = cicloJefe([M.muerte[0], M.muerte[1]], t, 4); p.chispas = true; p.estrellas = true; p.temb = 1; return p; }
+    if (en.estado === "aviso") {
+      const a = en.ataqueActual, k = Math.min(1, t / ((AVISO_HOCICO[a] || 1) * 0.6));
+      p.brillo = k;
+      if (a === "embestida") { p.q = cicloJefe(M.aviso.slice(0, 3), t, 9); p.temb = 1 + k * 2; }
+      else if (a === "laser") { p.q = M.carga[0]; p.temb = k * 2; }
+      else if (VUELA.includes(a)) { p.q = cicloJefe(M.vuelo.slice(0, 3), t, 10); p.alza = 14 * k; p.temb = k; }   // despega
+      else { p.q = M.aviso[5]; p.sx = 1 + 0.06 * k; p.sy = 1 - 0.08 * k; p.temb = 2 * k; }
+      return p;
+    }
+    if (en.estado === "ataque") {
+      const a = en.ataqueActual, pop = Math.max(0, 1 - t / 0.18), dura = DURA_HOCICO[a] || 0.5;
+      p.sx = 1 - 0.08 * pop; p.sy = 1 + 0.12 * pop;
+      if (a === "dashes") {
+        if (en.dashes && en.dashes.fase === "carga") { p.q = M.aviso[3]; p.sx = 1.08; p.sy = 0.94; }
+        else { p.q = cicloJefe(M.aviso.slice(0, 3), t, 10); p.temb = 1.5; }
+        return p;
+      }
+      if (a === "embestida") { p.q = M.aviso[3]; p.sx = 1.08; p.sy = 0.94; return p; }
+      if (a === "laser") { p.q = M.carga[0]; p.temb = 1.5; return p; }
+      if (a === "onda") { p.q = M.aviso[4]; return p; }
+      if (a === "charcos") { p.q = cicloJefe(M.andar, t, 10); return p; }
+      p.q = a === "rafaga" || a === "abanico" || a === "lluvia" ? M.vuelo[3] : cicloJefe(M.vuelo.slice(0, 3), t, 10);
+      p.alza = 14 + Math.sin(t * 7) * 4;
+      if (a === "radial") p.fx.push({ q: M.fx[1], arriba: 0.5, esc: 0.5 + Math.min(1, t / 0.3), alfa: Math.max(0, 1 - t / Math.max(0.3, dura)) });
+      else if (a === "relampagos") p.fx.push({ q: M.fx[2], arriba: 1.35, esc: 0.7 + Math.sin(t * 20) * 0.12, alfa: 0.9 });
+      else if (a === "espiral") p.fx.push({ q: M.fx[1], arriba: 0.5, esc: 0.9, alfa: 0.6, rot: t * 6 });
+      else if (a === "giro") p.fx.push({ q: M.fx[2], arriba: 0.5, esc: 0.9 + Math.sin(t * 14) * 0.15, alfa: 0.85 });
+      return p;
+    }
+    if (ahora - (en.rugeT || -1e9) < 1000) { p.q = M.vuelo[1]; p.alza = 10; p.temb = 2; p.fx.push({ q: M.fx[1], arriba: 0.5, esc: 0.6 + (ahora - en.rugeT) / 600, alfa: 1 - (ahora - en.rugeT) / 1000 }); return p; }
+    if (en.mov) { p.q = M.andar[Math.floor((en.paso || 0) / 1.1) % M.andar.length]; return p; }
+    p.q = cicloJefe(M.idle, bob, 7); const r = Math.sin(bob * 4); p.sy = 1 - r * 0.015; return p;
+  }
+  // Transformación (3 s): la carne se derrite, destello, y el mecánico se arma de sus piezas
+  function poseTransformacion(en) {
+    const k = 1 - en.tiempo / 3.0;
+    if (k < 0.42) { const p = poseBase(HOCICO_IMG, HOCICO_ESCALA); p.q = HOCICO_CUADROS.derrite[Math.min(5, Math.floor(k / 0.42 * 6))]; p.temb = 2.5 * (1 - k / 0.42); return p; }
+    if (k < 0.55) { const p = poseBase(HOCICO_IMG, HOCICO_ESCALA); p.q = HOCICO_CUADROS.derrite[5]; p.destello = (k - 0.42) / 0.13; return p; }
+    const p = poseBase(MECHA_IMG, MECHA_ESCALA), m = (k - 0.55) / 0.35;
+    if (m < 1) { p.q = MECHA_CUADROS.muerte[6 - Math.min(6, Math.floor(m * 7))]; p.temb = 1.5; p.chispas = true; }
+    else { const pop = Math.max(0, 1 - (k - 0.9) / 0.1); p.q = MECHA_CUADROS.idle[0]; p.sx = 1 - 0.1 * pop; p.sy = 1 + 0.16 * pop; }
+    return p;
+  }
+  // Muerte final del mecánico: se desarma mientras explota
+  function poseMuerteMecha(en, ahora) {
+    const t = (ahora - en.muriendo) / 1600, p = poseBase(MECHA_IMG, MECHA_ESCALA);
+    p.q = MECHA_CUADROS.muerte[Math.min(6, Math.floor(t * 7))]; p.temb = 3 * (1 - t); p.chispas = true;
+    p.blanco = Math.floor((ahora - en.muriendo) / 90) % 2 === 1;
+    return p;
+  }
+  function pintarCuadroJefe(img, q, esc, x, y, voltear, sx, sy, rot) {
+    const [fx, fy, fw, fh, ax, ay] = q;
+    c.save(); c.translate(x, y);
+    if (rot) { const cy = -fh * esc * sy / 2; c.translate(0, cy); c.rotate(rot); c.translate(0, -cy); }   // gira sobre su centro
+    c.scale((voltear ? -1 : 1) * esc * sx, esc * sy);
+    c.drawImage(img, fx, fy, fw, fh, -ax, -ay, fw, fh);
+    c.restore();
+  }
+  const voltearJefe = (q, mira) => (q[6] === "L" ? mira > 0 : q[6] === "R" ? mira < 0 : false);
+  function estrellaJefe(x, y, r, col) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+    c.closePath(); c.fillStyle = col; c.fill();
   }
   function dibujarGranHocico(en) {
-    const f = granHocicoFase(en);
+    const f = granHocicoFase(en), ahora = performance.now();
     const [sx, sy] = P(en.x, en.y, 0);
-    const salto = en.mov ? Math.abs(Math.sin(en.paso || 0)) * 4 : Math.abs(Math.sin((en.bob || 0) * 2)) * 1.5;
     if (en.giro) {
       const [gx, gy] = P(en.x, en.y, 0);
       c.lineCap = "round";
@@ -4701,30 +5103,68 @@ function montar(raiz, opciones = {}) {
         c.lineWidth = 10; c.strokeStyle = "#ffd6ef"; c.stroke();
       }
     }
-    const mech = !!en.mecha, img = mech ? MECHA_IMG : HOCICO_IMG;
-    const [fx, fy, fw, fh] = mech ? cuadroMecha(en) : cuadroHocico(en);
-    const esc = mech ? MECHA_ESCALA : HOCICO_ESCALA;
-    const w = fw * esc, h = fh * esc, pies = sy - salto;
-    c.beginPath(); c.ellipse(sx, sy - 6, w * 0.34, 9, 0, 0, TAU); c.fillStyle = "rgba(0,0,0,.28)"; c.fill();
-    if (f === 3) {
-      const gl = c.createRadialGradient(sx, pies - h / 2, 10, sx, pies - h / 2, w * 0.7);
-      gl.addColorStop(0, "rgba(255,60,60,.28)"); gl.addColorStop(1, "rgba(255,60,60,0)");
-      c.fillStyle = gl; c.beginPath(); c.arc(sx, pies - h / 2, w * 0.7, 0, TAU); c.fill();
+    const p = en.muriendo ? poseMuerteMecha(en, ahora) : en.estado === "revivir" ? poseTransformacion(en) : en.mecha ? poseMecha(en, ahora) : poseHocico(en, ahora);
+    if (!p.q) return;
+    const esMecha = p.img === MECHA_IMG, alto = esMecha ? ALTO_MECHA : ALTO_HOCICO, mira = en.mira || -1;
+    const x = sx + (p.temb ? (Math.random() - 0.5) * 2 * p.temb : 0);
+    const y = sy - p.alza + (p.temb ? (Math.random() - 0.5) * p.temb : 0);
+    const cy = y - alto / 2;
+    // Sombra de tamaño fijo (no cambia con cada cuadro); se encoge si va en el aire
+    const anchoS = (esMecha ? 92 : 112) * (1 - Math.min(0.4, p.alza / 40));
+    c.beginPath(); c.ellipse(sx, sy - 4, anchoS * 0.5, 8 * (1 - Math.min(0.4, p.alza / 40)), 0, 0, TAU); c.fillStyle = "rgba(0,0,0,.32)"; c.fill();
+    if (f === 3 || p.brillo > 0) {
+      const fuerza = Math.max(f === 3 ? 0.28 : 0, p.brillo * (0.3 + 0.15 * Math.sin(ahora / 50)));
+      const col = esMecha ? "255,63,180" : "255,60,60";
+      const gl = c.createRadialGradient(sx, cy, 10, sx, cy, alto * 1.1);
+      gl.addColorStop(0, `rgba(${col},${fuerza})`); gl.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = gl; c.beginPath(); c.arc(sx, cy, alto * 1.1, 0, TAU); c.fill();
     }
+    const img = p.img;
     if (img.complete && img.naturalWidth) {
       c.save();
-      c.translate(sx, pies);
-      if (jug.x > en.x) c.scale(-1, 1);   // la hoja mira a la izquierda; se voltea hacia el jugador
-      c.drawImage(img, fx, fy, fw, fh, -w / 2, -h, w, h);
+      const golpe = ahora - (en.golpeT || -1e9) < 70;
+      if (golpe || p.blanco) c.filter = "brightness(2.4) saturate(.35)";   // destello al recibir un golpe
+      pintarCuadroJefe(img, p.q, p.esc, x, y, voltearJefe(p.q, mira), p.sx, p.sy, p.rot);
+      c.restore();
+      if (p.fx.length) {
+        c.save(); c.globalCompositeOperation = "lighter";
+        for (const e of p.fx) {
+          c.globalAlpha = Math.max(0, Math.min(1, e.alfa));
+          const eEsc = MECHA_ESCALA * e.esc, py = y - alto * e.arriba + e.q[5] * eEsc / 2;
+          pintarCuadroJefe(MECHA_IMG, e.q, eEsc, x, py, false, 1, 1, e.rot || 0);
+        }
+        c.restore();
+      }
+    }
+    if (p.destello !== undefined) {   // flash de la transformación
+      const a = Math.sin(Math.min(1, p.destello) * Math.PI), r = 30 + 140 * p.destello;
+      const gl = c.createRadialGradient(sx, cy, 4, sx, cy, r);
+      gl.addColorStop(0, `rgba(255,255,255,${a})`); gl.addColorStop(0.4, `rgba(255,63,180,${a * 0.7})`); gl.addColorStop(1, "rgba(255,63,180,0)");
+      c.fillStyle = gl; c.beginPath(); c.arc(sx, cy, r, 0, TAU); c.fill();
+    }
+    if (p.chispas) {
+      c.save(); c.strokeStyle = "#ff8fd6"; c.lineWidth = 2; c.lineCap = "round";
+      for (let i = 0; i < 4; i++) {
+        if (Math.random() < 0.5) continue;
+        const ox = x + (Math.random() - 0.5) * alto * 1.4, oy = cy + (Math.random() - 0.5) * alto, a = Math.random() * TAU, l = 4 + Math.random() * 8;
+        c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + Math.cos(a) * l, oy + Math.sin(a) * l); c.stroke();
+      }
       c.restore();
     }
-    // Barra de vida y nombre (encima del sprite)
-    const wB = 130, pct = acotar(en.hp / en.hpMax, 0, 1), yB = pies - h - 14;
+    if (p.estrellas) {   // aturdido: estrellitas girando sobre la cabeza
+      const t = ahora / 1000;
+      for (let i = 0; i < 3; i++) {
+        const a = t * 4 + i * TAU / 3;
+        estrellaJefe(x + Math.cos(a) * alto * 0.45, y - alto - 4 + Math.sin(a) * 6, 6, Math.sin(a) > 0 ? "#ffe066" : "#d9b23a");
+      }
+    }
+    // Barra de vida y nombre a una altura fija (antes brincaba con cada cuadro)
+    const wB = 130, pct = acotar(en.hp / en.hpMax, 0, 1), yB = sy - alto - 26;
     rr(c, sx - wB / 2, yB, wB, 9, 3, "rgba(0,0,0,.5)");
     rr(c, sx - wB / 2, yB, wB * pct, 9, 3, pct > 0.4 ? "#6ee07a" : "#e5534b");
     c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    const txt = `${NOMBRE_HOCICO} · Jefe final`, tw = c.measureText(txt).width + 16;
-    rr(c, sx - tw / 2, yB - 22, tw, 17, 8, "rgba(90,30,50,.9)");
+    const txt = `${NOMBRE_HOCICO}${en.mecha ? " MK-II" : ""} · Jefe final`, tw = c.measureText(txt).width + 16;
+    rr(c, sx - tw / 2, yB - 22, tw, 17, 8, en.mecha ? "rgba(70,20,60,.92)" : "rgba(90,30,50,.9)");
     c.fillStyle = "#ffe9ef"; c.fillText(txt, sx, yB - 13.5);
   }
   function dibujarVerity() {
@@ -4766,6 +5206,7 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     rayosCielo.forEach(r => dyn.push({ k: r.x + r.y + 0.6, h: 99, fn: () => dibujarRayoCielo(r, performance.now()) }));
     balasJefe.forEach(b => dyn.push({ k: b.x + b.y + 0.4, h: 97, fn: () => {
+      if (b.tipo) { dibujarBalaEngr(b); return; }
       const [px, py] = P(b.x, b.y, 0.5);
       c.beginPath(); c.arc(px, py, 4.5, 0, TAU); c.fillStyle = b.col; c.fill();
       c.lineWidth = 1.5; c.strokeStyle = "rgba(60,0,40,.6)"; c.stroke();
@@ -4893,7 +5334,7 @@ function montar(raiz, opciones = {}) {
     } else if (!prendida && !videoGigante.paused) videoGigante.pause();
   }
   function actualizarTele() {
-    const d = Math.hypot(jug.x - TELE_BARBERIA.x, jug.y - TELE_BARBERIA.y), cerca = d < 9 && jug.y >= BARBERIA.y0 - 1;
+    const d = Math.hypot(jug.x - TELE_BARBERIA.x, jug.y - TELE_BARBERIA.y), cerca = d < 9 && jug.y >= BARBERIA.y0 - 1 && !jpAusente();   // cerrada: tele apagada
     const vol = acotar((1 - d / 9) * volumen.sfx, 0, 1);
     videoTele.volume = vol; videoTele.muted = teleSinAudio || vol <= 0.01;
     if (cerca && videoTele.paused) {
@@ -4940,6 +5381,7 @@ function montar(raiz, opciones = {}) {
   // El botón de Subir/Bajar sale desde que te acercas a la escalera (no solo cuando estás encima)
   const CERCA_ESCALERA = 1.6;
   if (cfg.laGorda) INTERACTIVOS_ESCALERA.forEach(it => { it.visible = () => false; });   // La Gorda: no se baja ni se sube a ningún piso
+  const ESCALERAS_BASE = new Set(INTERACTIVOS_ESCALERA);              // (en la Dimensión del Estanque solo sirven las escaleras)
   INTERACTIVOS_ESCALERA.forEach(it => { const z = it.zona; it.zonaCerca = [z[0] - CERCA_ESCALERA, z[1] - CERCA_ESCALERA, z[2] + CERCA_ESCALERA, z[3] + CERCA_ESCALERA]; });
   // Vendedores del Loxo y de El Cremas. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
   // Para cambiar lo que venden, edita la lista `productos` (id único, nombre, precio y energía que recupera).
@@ -5396,6 +5838,24 @@ function montar(raiz, opciones = {}) {
     };
   }
   const PRECIO_MINOXIDIL = 300;
+  // Después de la misión de Brandon, JP ya no está y la barbería queda cerrada (ver jpAusente)
+  NPC_JP_BARBERO.visible = () => !jpAusente();
+  objetoInteractivo({ id: "barberia-cerrada", nombre: "Letrero de la puerta", icono: "🔒", etiquetaAccion: "Leer el", x: 12, y: BARBERIA.y1 - 3.6, solido: [0, 0, 0, 0],
+    visible: () => jpAusente(),
+    paginas: ["*Un letrero escrito a mano, pegado con cinta canela:*", "«CERRADO HASTA NUEVO AVISO»",
+      "*Abajo, con otra letra:* «Si alguien encuentra una USB azul, ya no la regresen.»", "*Las sillas están vacías. La tele está apagada. El poste ya no gira.*"],
+    dibujar: o => { if (!o.visible()) return;
+      const [px, py] = P(o.x, o.y, 0), t = performance.now() / 1000, bal = Math.sin(t * 1.3) * 0.05;
+      c.save(); c.translate(px, py - 78); c.rotate(bal);
+      c.strokeStyle = "#a8a29e"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-26, -30); c.lineTo(0, -12); c.lineTo(26, -30); c.stroke();   // cordón
+      rr(c, -42, -12, 84, 30, 5, "#7f1d1d"); c.strokeStyle = "#fef2f2"; c.lineWidth = 2; c.strokeRect(-39, -9, 78, 24);
+      c.fillStyle = "#fef2f2"; c.font = "900 15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("CERRADO", 0, 3.5);
+      c.restore(); } });
+  objetoInteractivo({ id: "silla-jp", nombre: "Silla de JP", icono: "💈", etiquetaAccion: "Ver la", x: 8.6, y: BARBERIA.y0 + 3.4, solido: [0, 0, 0, 0],
+    visible: () => jpAusente(),
+    paginas: ["*La capa de barbero está doblada sobre la silla de JP.*", "*Sus tijeras siguen en el mostrador, como si fuera a regresar en cualquier momento.*",
+      "*Junto a ellas hay una revista de 2009 abierta en la página de los cortes de moda.*"],
+    dibujar: o => { if (!o.visible()) return; const [px, py] = P(o.x, o.y, 0.6); c.font = "16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = 0.85; c.fillText("✂️", px + 10, py - 4); c.globalAlpha = 1; } });
   { // Misión de la Switch: mientras esté activa, JP solo quiere hablar de la consola
     const hablarJP = NPC_JP_BARBERO.alHablar;
     NPC_JP_BARBERO.alHablar = () => {
@@ -6932,13 +7392,3096 @@ function montar(raiz, opciones = {}) {
       for (let i = 0; i < 9; i++) { const fx = (i * 0.37 + Math.sin(t + i) * 0.05) % 1, fy = (i * 0.61) % 1; c.fillRect(a + fx * w * 0.9 + 4, b + fy * h * 0.85 + 4, 8, 2); }
       c.fillStyle = "rgba(255,255,255,.75)";                                                     // espumita
       [[0.1, 0.3], [0.13, 0.55], [0.9, 0.4], [0.5, 0.7]].forEach(([fx, fy], i) => { c.beginPath(); c.arc(a + fx * w, b + fy * h, 2 + (i % 2) + Math.sin(t * 2 + i), 0, TAU); c.fill(); });
+      if (DIM.activa || dimDisponible()) dibujarEstanqueDim();
     },
   });
   { const o = OBJETOS_INTERACTIVOS.find(q => q.id === "obj-estanque");
-    o.alHablar = () => abrirPesca();
+    o.alHablar = () => dimHablarEstanque();                          // (pescar o, después de Brandon vs JP, sumergirte: ver «LA DIMENSIÓN DEL ESTANQUE»)
     o.ancla = [o.x, ESTANQUE.y1 + 0.6];                              // te paras en la orilla de abajo (frente a los cubículos)
     o.zona = [ESTANQUE.x0 - 1.2, ESTANQUE.y0 - 0.5, ESTANQUE.x1 + 1.2, ESTANQUE.y1 + 1.6]; }
 
+
+  /* =====================================================================================================
+     🌀 LA DIMENSIÓN DEL ESTANQUE (endgame) — se abre al terminar «La USB de la discordia» (Brandon vs JP)
+     Te sumerges en el estanque de pipí y sales en el reflejo espiritual de la escuela: la misma escuela, pero morada,
+     vacía (solo quedan ecos de la gente). Del otro lado solo funcionan las escaleras y el portal de regreso (el estanque).
+     Si te quedas sin vida, el estanque te escupe de regreso al baño.
+     ►► Aquí van los JEFES NUEVOS de la dimensión. El primero: ÁUREO, Centinela del Primogénito (en el patio; ver abajo).
+        Lo que ya está listo para ellos: DIM.activa (estás del otro lado), dimEntrar() / dimSalir(), la música
+        (cfg.musicaDim) y la capa morada (dibujarDimension). Al entrar se quitan los maniquíes de práctica y no salen más.
+     ===================================================================================================== */
+  const CLAVE_DIM = "espacio.dimEstanque.v1";
+  const DIM = Object.assign({ vista: false }, leer(CLAVE_DIM, {}) || {});
+  DIM.activa = false; DIM.trans = null;
+  const guardarDim = () => escribir(CLAVE_DIM, { vista: DIM.vista, engr: !!DIM.engr, dios: !!DIM.dios });
+  let dimDispCache = { t: -1e9, v: false };                            // (se consulta cada cuadro para el brillo del estanque)
+  const dimDisponible = () => { const t = performance.now(); if (t - dimDispCache.t > 1000) dimDispCache = { t, v: Misiones.estado.completadas.includes("usbDiscordia") || !!(leer(CLAVE_BJP, {}) || {}).jpMuerto }; return dimDispCache.v; };
+  const dimZonaMusica = () => (SANT.escena && SANT.escena.iniciada) || (SANT.jefe && SANT.jefe.esDios) ? "nucleo" : SANT.listo && (SANT.jefe || SANT.escena) ? "engranaje" : "dimExplora";
+  const OBJ_ESTANQUE = OBJETOS_INTERACTIVOS.find(q => q.id === "obj-estanque");
+  // El estanque cuando ya se puede entrar: anillos morados que salen del fondo (del otro lado, más fuertes: es el portal de regreso)
+  function dibujarEstanqueDim() {
+    const { x0, y0, x1, y1 } = ESTANQUE, t = performance.now() / 1000, [a, b] = P(x0, y0, 0), [c2, d] = P(x1, y1, 0), cx = (a + c2) / 2, cy = (b + d) / 2, w = c2 - a, h = d - b;
+    c.save(); c.globalCompositeOperation = "lighter";
+    if (DIM.activa) { const g = c.createRadialGradient(cx, cy, 2, cx, cy, w / 2); g.addColorStop(0, "rgba(196,181,253,.6)"); g.addColorStop(1, "rgba(124,58,237,0)"); c.fillStyle = g; c.fillRect(a, b, w, h); }
+    for (let k = 0; k < 4; k++) { const q = (t * 0.5 + k / 4) % 1; c.strokeStyle = `rgba(196,181,253,${(1 - q) * (DIM.activa ? 0.9 : 0.4)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(cx, cy, w / 2 * q, h / 2 * q, 0, 0, TAU); c.stroke(); }
+    c.restore();
+  }
+  function dimEstanqueEtiqueta() {
+    if (!OBJ_ESTANQUE) return;
+    OBJ_ESTANQUE.nombre = DIM.activa ? "portal del estanque" : "Estanque de pipí";
+    OBJ_ESTANQUE.etiquetaAccion = DIM.activa ? "Volver por el" : dimDisponible() ? "Asomarte al" : "Pescar en el";
+    OBJ_ESTANQUE.icono = DIM.activa ? "🌀" : "🎣";
+    cercano = null;                                                     // para que la pista «E …» se vuelva a escribir
+  }
+  function dimSonidoPortal() {                                          // burbujeo hacia abajo
+    try {
+      const ctx = getAudioCtx(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume();
+      const t0 = ctx.currentTime, sal = salidaSfx(ctx), o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(900, t0); o.frequency.exponentialRampToValueAtTime(70, t0 + 1.2);
+      g.gain.setValueAtTime(0.25, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.3); o.connect(g); g.connect(sal); o.start(t0); o.stop(t0 + 1.35);
+      for (let k = 0; k < 9; k++) { const b = ctx.createOscillator(), gb = ctx.createGain(), tk = t0 + k * 0.11; b.type = "sine"; b.frequency.setValueAtTime(300 + Math.random() * 500, tk); b.frequency.exponentialRampToValueAtTime(900 + Math.random() * 600, tk + 0.06);
+        gb.gain.setValueAtTime(0.08, tk); gb.gain.exponentialRampToValueAtTime(0.001, tk + 0.08); b.connect(gb); gb.connect(sal); b.start(tk); b.stop(tk + 0.09); }
+    } catch (e) {}
+  }
+  const dimHayPelea = () => enemigos.some(e => e.esRexi || e.esGuardian || e.esMario || e.esJPJefe || e.esLiderHV || e.esColiseo || e.esGordoJefe || e.esGordiMason || e.esJefe);
+  function dimHablarEstanque() {
+    if (DIM.activa) {
+      dialogoPersonaje(el.dlgPersonaje, { nombre: "Portal del estanque", icono: "🌀", idTitulo: "eePersTit",
+        paginas: ["*Del otro lado del estanque se ve la escuela de siempre: con luz, con gente, con ruido.*"],
+        botones: [{ texto: "🌀 Volver al mundo de los vivos", accion: "dimSalir" }] });
+      return;
+    }
+    if (!dimDisponible()) { abrirPesca(); return; }
+    const pelea = dimHayPelea();
+    const pags = DIM.vista ? ["*El reflejo de la escuela te sigue esperando en el estanque.*"]
+      : ["*Desde que JP se fue, el estanque… brilla. Brilla de abajo hacia arriba.*",
+         "*En la pipí se refleja la escuela, pero morada y vacía. Algo se mueve en el reflejo.*",
+         "*Podrías pescar, como siempre… o meter la cabeza.*"];
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Estanque de pipí", icono: "🌀", idTitulo: "eePersTit", paginas: pags,
+      botones: [{ texto: "🎣 Pescar", accion: "dimPescar" }, { texto: pelea ? "🌀 Sumergirte (termina tu pelea primero)" : "🌀 Sumergirte", accion: "dimEntrar", deshabilitado: pelea }] });
+  }
+  function dimEntrar() {
+    if (DIM.activa) return;
+    if (dimHayPelea()) { avisar("Termina tu pelea antes de sumergirte."); return; }
+    DIM.vista = true; guardarDim();
+    enemigos.splice(0); balasJefe = [];                                 // los maniquíes de práctica no existen del otro lado
+    DIM.activa = true; DIM.trans = { t0: performance.now() };
+    dimEstanqueEtiqueta(); temblorEvento = Math.max(temblorEvento, 10); dimSonidoPortal();
+    setTimeout(() => { if (DIM.activa) avisar("🌀 Dimensión del Estanque. La escuela está vacía… por ahora."); }, 900);
+    anunciar("Entraste a la Dimensión del Estanque.");
+  }
+  function dimSalir(expulsado = false) {
+    if (!DIM.activa) return;
+    DIM.activa = false; DIM.trans = { t0: performance.now() };
+    engrTerminar(); SANT.salida = null;
+    balasJefe = [];
+    if (expulsado && OBJ_ESTANQUE) { jug.x = OBJ_ESTANQUE.ancla[0]; jug.y = OBJ_ESTANQUE.ancla[1]; ruta = []; cam.px = undefined; }
+    dimEstanqueEtiqueta(); dimSonidoPortal();
+    avisar(expulsado ? "🌀 Te quedaste sin vida: el estanque te escupió de regreso al baño. Empapado." : "🌀 Regresaste al mundo de los vivos.");
+    anunciar("Saliste de la Dimensión del Estanque.");
+  }
+  // Los NPCs del otro lado: solo su eco (una silueta translúcida que flota)
+  function dibujarEcoNPC(n, px, py) {
+    if (!n.apariencia || SANT.listo) return;
+    const t = performance.now() / 1000 + (n.x || 0);
+    c.save(); c.globalAlpha = 0.16 + 0.08 * Math.sin(t * 1.3); c.globalCompositeOperation = "lighter";
+    dibujarAvatar(c, n.apariencia, { x: px, y: py - 4 - Math.sin(t * 1.7) * 3, dir: "down" }); c.restore();
+  }
+  // La capa de la dimensión (encima del mundo, debajo del HUD): todo morado, luz a tu alrededor, almitas que suben y viñeta
+  function dibujarDimension() {
+    const ahora = performance.now(), t = ahora / 1000;
+    if (DIM.activa && !santVisible()) {
+      c.save();
+      c.globalCompositeOperation = "multiply"; c.fillStyle = "#8d7fe6"; c.fillRect(0, 0, ancho, alto);
+      const [px, py] = P(jug.x, jug.y), jx = ancho / 2 + (px - cam.px) * zoom, jy = alto / 2 + (py - cam.py) * zoom - 30 * zoom;
+      c.globalCompositeOperation = "screen";
+      const g = c.createRadialGradient(jx, jy, 10, jx, jy, 280 * zoom); g.addColorStop(0, "rgba(94,234,212,.2)"); g.addColorStop(1, "rgba(94,234,212,0)");
+      c.fillStyle = g; c.fillRect(0, 0, ancho, alto);
+      c.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 46; i++) {
+        const h = Math.sin(i * 91.7) * 43758.5453, fx = h - Math.floor(h), v = 14 + (i % 5) * 7;
+        const x = (fx * ancho + Math.sin(t * 0.6 + i) * 24 + ancho) % ancho, y = alto + 20 - ((t * v + i * 97) % (alto + 40));
+        const a = 0.3 + 0.25 * Math.sin(t * 2 + i);
+        c.fillStyle = i % 3 ? `rgba(167,243,208,${a})` : `rgba(244,114,182,${a})`; c.beginPath(); c.arc(x, y, 1.2 + (i % 3) * 0.9, 0, TAU); c.fill();
+      }
+      c.globalCompositeOperation = "source-over";
+      const v = c.createRadialGradient(ancho / 2, alto / 2, Math.min(ancho, alto) * 0.35, ancho / 2, alto / 2, Math.max(ancho, alto) * 0.72);
+      v.addColorStop(0, "rgba(12,4,30,0)"); v.addColorStop(1, "rgba(12,4,30,.72)"); c.fillStyle = v; c.fillRect(0, 0, ancho, alto);
+      const txt = "🌀 Dimensión del Estanque";
+      pill(c, ancho / 2, 46, txt, null, { bg: "rgba(46,16,101,.85)", borde: "rgba(196,181,253,.6)", fs: 12 });
+      c.restore();
+    }
+    dibujarSantuarioPantalla();
+    if (DIM.trans) {
+      const p = (ahora - DIM.trans.t0) / 1300;
+      if (p >= 1) DIM.trans = null;
+      else { const a = 1 - Math.abs(2 * p - 1), R = Math.hypot(ancho, alto) / 2;
+        c.save(); c.fillStyle = `rgba(30,8,60,${a * 0.92})`; c.fillRect(0, 0, ancho, alto);
+        c.globalCompositeOperation = "lighter"; c.lineWidth = 8;
+        for (let k = 0; k < 5; k++) { const q = (p * 1.6 + k * 0.2) % 1; c.strokeStyle = `rgba(196,181,253,${a * (1 - q) * 0.8})`; c.beginPath(); c.arc(ancho / 2, alto / 2, q * R, 0, TAU); c.stroke(); }
+        c.restore(); }
+    }
+  }
+  /* =====================================================================================================
+     ⚙️ ÁUREO, CENTINELA DEL PRIMOGÉNITO — primer jefe de la Dimensión del Estanque
+     Un reloj steampunk viejísimo que se quedó con un poco de la esencia del Dios Primogénito (por eso su núcleo es azul
+     y brilla como algo sagrado). Vive en el PATIO del reflejo: es el único lugar de la escuela abierto al cielo, y del
+     otro lado el cielo del patio se abre en un santuario de anillos dorados y engranajes gigantes (luz que baja de arriba).
+     Se despierta dándole cuerda al «Sello de relojería» que flota en medio del patio. La pelea es en una plataforma
+     circular (el Santuario): no se sale hasta ganar o caer (si caes, el estanque te escupe, como siempre).
+     Ataques (con el estilo de los efectos de referencia: mira, engranes, saeta con estela, destello de 4 puntas,
+     órbita con engranes y pilar de luz):
+       · Mira del Juicio: miras doradas sobre ti; luego cae un pilar de luz donde estaban.
+       · Lluvia de engranes: anillos de engranes que giran.
+       · Saeta dorada: engranes rapidísimos con estela, apuntados a ti.
+       · Espiral de destellos: estrellitas de 4 puntas en espiral.
+       · Órbita del Primogénito: un anillo con engranes que se expande; pasa por el hueco.
+       · Manecillas del Tiempo (fase 2+): dos o tres manecillas gigantes barren la plataforma.
+       · Campanada (fase 3, «Esencia del Primogénito»): 12 campanadas, cada una un anillo de destellos.
+       · La hora marcada, el Péndulo y el Juicio del Primogénito (al 10 %): ver «Ataques del tiempo».
+       · Engranajes divinos (bronce): lluvia de engranajes, engranaje colosal, mecanismo celestial y engranaje perseguidor (ver abajo).
+     ===================================================================================================== */
+  var SANT = { cx: 16, cy: 27.6, R: 18, activo: false, listo: false, t0: -1e9, salida: null, jefe: null };   // (var: colisiona() lo consulta)
+  const santVisible = () => SANT.listo;
+  const IMG_AUREO = new Image(); IMG_AUREO.src = new URL("Sprites/centinela-engranaje.webp", document.baseURI).href;   // 4×4 cuadros de 360×256, núcleo en (180, 128)
+  const AUREO = { nombre: "ÁUREO · Centinela del Primogénito", hp: 6000, radio: 2.3, recompensa: 8000 };
+  const NUM_ROMANOS = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+  const PREP_ENGR = { miras: 0.5, engranes: 0.55, estela: 0.45, destellos: 0.5, orbita: 0.6, manecillas: 0.7, campanada: 0.9, engranaje3d: 0.7, lluvia: 0.6, colosal: 0.6, mecanismo: 0.7, hora: 0.6, pendulo: 0.6, sentencia: 0.6, ojos: 0.5, estrella: 0.8, singularidad: 0.6, plumas: 0.5, eclipse: 1.2 };
+  let engrMiras = [], engrOrbitas = [], engrManos = null, engrFx = [], engrGrandes = [], engrDiv = [], ondasDiv = [];
+  const ORO = a => `rgba(253,224,140,${a})`;
+
+  /* ----- Piezas de dibujo (el mismo lenguaje que los efectos de referencia) ----- */
+  function engranaje(x, y, r, n, ang, col, borde, alfa = 1) {           // engrane de bronce con 4 rayos (como los de la hoja de efectos)
+    if (alfa <= 0) return;
+    c.save(); c.translate(x, y); c.rotate(ang); c.globalAlpha *= alfa;
+    const ri = r * 0.78, paso = TAU / n;
+    c.beginPath();
+    for (let i = 0; i < n; i++) { const a = i * paso;
+      c.lineTo(Math.cos(a - paso * 0.32) * ri, Math.sin(a - paso * 0.32) * ri); c.lineTo(Math.cos(a - paso * 0.17) * r, Math.sin(a - paso * 0.17) * r);
+      c.lineTo(Math.cos(a + paso * 0.17) * r, Math.sin(a + paso * 0.17) * r); c.lineTo(Math.cos(a + paso * 0.32) * ri, Math.sin(a + paso * 0.32) * ri); }
+    c.closePath();
+    c.moveTo(r * 0.44, 0); c.arc(0, 0, r * 0.44, 0, TAU, true);         // el hueco del centro
+    c.fillStyle = col; c.fill(); if (borde) { c.strokeStyle = borde; c.lineWidth = Math.max(1, r * 0.08); c.stroke(); }
+    c.strokeStyle = col; c.lineWidth = Math.max(1.5, r * 0.13); c.beginPath();
+    for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; c.moveTo(Math.cos(a) * r * 0.14, Math.sin(a) * r * 0.14); c.lineTo(Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46); }
+    c.stroke(); c.fillStyle = col; c.beginPath(); c.arc(0, 0, r * 0.17, 0, TAU); c.fill();
+    c.restore();
+  }
+  function destello(x, y, r, alfa = 1, rot = 0) {                         // estrella de 4 puntas
+    if (alfa <= 0 || r <= 0) return;
+    c.save(); c.translate(x, y); c.rotate(rot); c.globalCompositeOperation = "lighter"; c.globalAlpha *= alfa;
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r * 0.9); g.addColorStop(0, "rgba(255,247,214,.85)"); g.addColorStop(1, "rgba(253,186,116,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 0.9, 0, TAU); c.fill();
+    c.fillStyle = "#fff7d6"; c.beginPath();
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, l = k % 2 ? r * 0.15 : r; c.lineTo(Math.cos(a) * l, Math.sin(a) * l); }
+    c.closePath(); c.fill(); c.restore();
+  }
+  /* ----- ✨ Láser divino (WebGL, sacado de laser-divino.html) -----
+     Cada láser es LUZ calculada por píxel en un shader: núcleo que se quema a blanco, cuerpo con turbulencia, filamentos
+     de plasma, halo que cae como 1/d², destello anamórfico donde pega, ondas en el piso (pilares) y la carga en el origen.
+     Todos los láseres del cuadro se juntan (laser(...)) y se pintan de una vez encima del mundo (laserPintar) en un canvas
+     WebGL aparte a media resolución, que se suma con "lighter". Si no hay WebGL, cada ataque usa su dibujo 2D de antes. */
+  const LASER = { cv: null, gl: null, u: null, cola: [], falla: false, esc: 0.5, MAX: 16 };
+  const DBG_JEFE = { abierto: false, laser: 2.6, pausa: false, fondo2D: false, ira: null };   // 🛠 debug del jefe (F2) · laser: grosor de los láseres en el santuario
+  const escLaser = () => SANT.activo ? DBG_JEFE.laser : 1;
+  const LASER_VS = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
+  const LASER_FS = `precision highp float;
+uniform vec2 uRes; uniform float uT, uEsc; uniform int uN; uniform vec4 uAB[16]; uniform vec4 uP[16];
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++){ v += a * ruido(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return v / .875; }
+vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uEsc;
+  vec3 col = vec3(0.);
+  for (int i = 0; i < 16; i++){
+    if (i >= uN) break;
+    vec4 AB = uAB[i], Q = uP[i];
+    vec2 A = AB.xy, B = AB.zw; float w = Q.x, k = Q.y, cg = Q.z, tint = mod(Q.w, 4.), pil = step(3.5, Q.w);
+    vec3 oro = tint < .5 ? vec3(1., .62, .18) : tint < 1.5 ? vec3(.2, .55, 1.) : vec3(.55, .22, 1.);
+    vec3 crema = tint < .5 ? vec3(1., .86, .55) : tint < 1.5 ? vec3(.55, .85, 1.) : vec3(.82, .66, 1.);
+    vec3 blanco = tint < .5 ? vec3(1., .97, .9) : tint < 1.5 ? vec3(.92, .97, 1.) : vec3(.97, .93, 1.);
+    float s = uT + float(i) * 3.7;
+    if (k > .001) {
+      vec2 ab = B - A; float L = max(length(ab), 1.); vec2 dir = ab / L, nor = vec2(-dir.y, dir.x);
+      vec2 ap = px - A; float a = clamp(dot(ap, dir), 0., L); float d = length(ap - dir * a); float lado = dot(ap, nor);
+      float ww = w * (.35 + .65 * min(1., k * 1.4));
+      float halo = (ww * ww * .03) / (d * d + ww * ww * .03) * .55, lh = (ww * ww) / (d * d + ww * ww) * .05;
+      vec3 c = halo * oro * 1.2 + lh * oro * vec3(1., .8, .85);
+      if (d < ww * 1.8) {
+        float turb = fbm(vec2(a * .011 - s * 7., lado / ww * 1.3 + s * .7)), fil = fbm(vec2(a * .022 - s * 13., lado / ww * 3.1 - s * 1.1));
+        float wc = ww * .13 * (.9 + .25 * sin(s * 40. + a * .05));
+        float nucleo = exp(-(d / wc) * (d / wc)) * 6.;
+        float boca = smoothstep(0., ww * 1.5, a);
+        float dq = d / (ww * .42 * (.75 + .5 * turb)), dp = d / (ww * .7);
+        float cuerpo = exp(-dq * dq) * 1.5 * (.6 + .4 * boca);
+        float plasma = fil * fil * fil * 2.4 * exp(-dp * dp);
+        c += cuerpo * mix(oro, crema, .6) + plasma * crema + nucleo * blanco;
+      }
+      vec2 pb = px - B; float rb = length(pb);
+      float imp = exp(-rb / (ww * .45)) * 5. + (ww * ww * .15) / (rb * rb + ww * ww * .15) * .8;
+      float raya = exp(-abs(pb.y) / 2.5) * exp(-abs(pb.x) / (ww * 7.)) * 1.6 + exp(-abs(pb.y) / 9.) * exp(-abs(pb.x) / (ww * 4.)) * .35;
+      float onda = 0.;
+      if (pil > .5) { float r = length(pb * vec2(1., 2.8)); float rr = mod(s * 420., ww * 4.); float e = (r - ww * 1.1 - rr) / 6.; onda = exp(-e * e) * (1. - rr / (ww * 4.)) * 2.; }
+      col += k * (c + (imp + onda) * mix(oro, blanco, .55) + raya * (tint < .5 ? vec3(1., .82, .55) : crema));
+    }
+    if (cg > .001) { vec2 pa = px - A; float ra = length(pa), cs = cg * cg;
+      col += cs * (exp(-ra / (6. + 22. * cs)) * 9. + (600. * cs) / (ra * ra + 600. * cs) * .6) * mix(oro, blanco, .7)
+           + cs * exp(-abs(pa.y) / 2.) * exp(-abs(pa.x) / (60. + 320. * cs)) * 1.8 * crema; }
+  }
+  col = pow(aces(col * .9), vec3(1. / 2.2));
+  gl_FragColor = vec4(col, 1.);
+}`;
+  function laserGL() {
+    if (LASER.gl) return LASER.gl; if (LASER.falla) return null;
+    try {
+      const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
+      if (!gl) throw new Error("sin WebGL");
+      const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+      const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, LASER_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, LASER_FS));
+      gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      gl.useProgram(p); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      const U = n => gl.getUniformLocation(p, n);
+      LASER.u = { res: U("uRes"), t: U("uT"), esc: U("uEsc"), n: U("uN"), ab: U("uAB[0]"), p: U("uP[0]") };
+      LASER.ab = new Float32Array(64); LASER.pp = new Float32Array(64);
+      LASER.cv = cv; LASER.gl = gl; return gl;
+    } catch (e) { LASER.falla = true; try { console.warn("Láser divino sin WebGL (se usa el dibujo 2D):", e); } catch (_) {} return null; }
+  }
+  // Encola un láser de (ax, ay) a (bx, by) en coordenadas del mundo (las del canvas en ese momento).
+  // o: w (grosor en px), k (0–1 encendido), carga (0–1 luz que se junta en el origen), azul, pilar (ondas en el piso).
+  // Devuelve true si lo va a pintar el WebGL (entonces no dibujes la versión 2D).
+  function laser(ax, ay, bx, by, o = {}) {
+    if (!laserGL()) return false;
+    if (LASER.cola.length >= 48) return true;
+    const m = c.getTransform(), es = Math.hypot(m.a, m.b);
+    LASER.cola.push([m.a * ax + m.c * ay + m.e, m.b * ax + m.d * ay + m.f, m.a * bx + m.c * by + m.e, m.b * bx + m.d * by + m.f,
+      (o.w || 30) * es * ((o.k ?? 1) > 0 ? escLaser() : 1), o.k ?? 1, o.carga || 0, (SANT.jefe && SANT.jefe.esDios ? 2 : o.azul ? 1 : 0) + (o.pilar ? 4 : 0)]);
+    return true;
+  }
+  function laserPintar() {                                                 // una vez por cuadro, encima del mundo
+    const cola = LASER.cola; LASER.cola = [];
+    if (!cola.length || !LASER.gl) return;
+    const gl = LASER.gl, u = LASER.u, W = c.canvas.width, H = c.canvas.height, w = Math.max(1, Math.round(W * LASER.esc)), h = Math.max(1, Math.round(H * LASER.esc));
+    if (LASER.cv.width !== w || LASER.cv.height !== h) { LASER.cv.width = w; LASER.cv.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(u.res, w, h); gl.uniform1f(u.t, (performance.now() / 1000) % 600); gl.uniform1f(u.esc, LASER.esc);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = 0; i < cola.length; i += LASER.MAX) { const parte = cola.slice(i, i + LASER.MAX);
+      LASER.ab.fill(0); LASER.pp.fill(0);
+      parte.forEach((q, j) => { LASER.ab.set(q.slice(0, 4), j * 4); LASER.pp.set(q.slice(4), j * 4); });
+      gl.uniform1i(u.n, parte.length); gl.uniform4fv(u.ab, LASER.ab); gl.uniform4fv(u.p, LASER.pp); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "lighter"; c.drawImage(LASER.cv, 0, 0, W, H); c.restore();
+  }
+  function circuloSagrado(x, y, r, k, t, aplastado = 1, azul = false) {   // el círculo sagrado de la carga (dientes de engrane, runas, estrella)
+    if (k <= 0.01) return;
+    const C = azul ? "125,211,252" : "253,224,71";
+    c.save(); c.translate(x, y); c.scale(1, aplastado); c.globalCompositeOperation = "lighter";
+    c.strokeStyle = `rgba(${C},${0.75 * k})`; c.lineWidth = 3;
+    c.save(); c.rotate(t * 0.6); c.beginPath(); c.arc(0, 0, r, 0, TAU * Math.min(1, k)); c.stroke();
+    c.fillStyle = `rgba(${C},${0.55 * k})`;
+    for (let i = 0; i < 24; i++) { c.save(); c.rotate(i / 24 * TAU); c.fillRect(r - 2, -5, 12, 10); c.restore(); }
+    c.restore();
+    c.save(); c.rotate(-t * 0.9); c.beginPath(); c.arc(0, 0, r * 0.74, 0, TAU); c.stroke();
+    c.font = `900 ${Math.round(r * 0.13)}px Georgia, serif`; c.fillStyle = `rgba(255,251,235,${0.8 * k})`; c.textAlign = "center"; c.textBaseline = "middle";
+    const runas = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ";
+    for (let i = 0; i < runas.length; i++) { c.save(); c.rotate(i / runas.length * TAU); c.fillText(runas[i], 0, -r * 0.87); c.restore(); }
+    c.restore();
+    c.save(); c.rotate(t * 0.4); c.strokeStyle = `rgba(255,255,255,${0.6 * k})`; c.lineWidth = 2;
+    for (const d of [0, Math.PI]) { c.beginPath(); for (let i = 0; i <= 3; i++) { const a = d + i / 3 * TAU - Math.PI / 2; c.lineTo(Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66); } c.stroke(); }
+    c.restore();
+    const gr = c.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, `rgba(${C},${0.22 * k})`); gr.addColorStop(1, `rgba(${C},0)`);
+    c.fillStyle = gr; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+    c.restore();
+  }
+  function dibujarMira(x, y, r, rot, alfa) {                             // la mira dorada (círculo + cruz + puntitos)
+    c.save(); c.translate(x, y); c.globalCompositeOperation = "lighter"; c.globalAlpha *= alfa;
+    c.strokeStyle = "#fcd9a0"; c.lineWidth = 2.2; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+    c.save(); c.rotate(-rot * 0.6); c.strokeStyle = "rgba(253,224,140,.75)"; c.lineWidth = 1.3; c.beginPath();
+    for (let k = 0; k < 24; k++) { const a = k * TAU / 24, l1 = r * (k % 6 ? 1.13 : 1.26); c.moveTo(Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.05); c.lineTo(Math.cos(a) * l1, Math.sin(a) * l1); }
+    c.stroke(); c.strokeStyle = "rgba(255,250,230,.35)"; c.setLineDash([3, 6]); c.beginPath(); c.arc(0, 0, r * 0.62, 0, TAU); c.stroke(); c.setLineDash([]); c.restore();
+    c.rotate(rot); c.lineWidth = 1.6; c.beginPath();
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; c.moveTo(Math.cos(a) * r * 0.25, Math.sin(a) * r * 0.25); c.lineTo(Math.cos(a) * r * 1.45, Math.sin(a) * r * 1.45); }
+    c.stroke(); c.fillStyle = "#fff7d6"; c.beginPath(); c.arc(0, 0, 2.6, 0, TAU); c.fill();
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; c.beginPath(); c.arc(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, 1.6, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  function dibujarPilar(px, py, q) {                                     // pilar de luz que cae del cielo, con su anillo en la base
+    if (q <= 0) return;
+    const gpu = laser(px, py - 1400, px, py, { w: 34 * (0.6 + 0.4 * q), k: q, pilar: true });
+    c.save(); c.globalCompositeOperation = "lighter";
+    const h = 560, w = 26 * (0.6 + 0.4 * q);
+    const g = c.createLinearGradient(0, py - h, 0, py); g.addColorStop(0, "rgba(253,224,140,0)"); g.addColorStop(0.6, `rgba(253,224,140,${0.5 * q})`); g.addColorStop(1, `rgba(255,247,214,${0.95 * q})`);
+    if (!gpu) { c.fillStyle = g; c.fillRect(px - w, py - h, w * 2, h);
+    c.fillStyle = `rgba(255,255,255,${0.85 * q})`; c.fillRect(px - w * 0.22, py - h * 0.85, w * 0.44, h * 0.85); }
+    c.strokeStyle = `rgba(253,224,140,${q})`; c.lineWidth = 3;
+    [0, 0.35].forEach(o => { const s = (1 - q) + o, rx = 30 + s * 40; c.beginPath(); c.ellipse(px, py, rx, rx * 0.42, 0, 0, TAU); c.stroke(); });
+    const w2 = w * 2.8, g2 = c.createLinearGradient(0, py - h, 0, py); g2.addColorStop(0, "rgba(253,186,116,0)"); g2.addColorStop(1, `rgba(253,186,116,${0.2 * q})`);
+    if (!gpu) { c.fillStyle = g2; c.fillRect(px - w2, py - h, w2 * 2, h); }
+    const gb = c.createRadialGradient(px, py, 0, px, py, 90); gb.addColorStop(0, `rgba(255,255,255,${0.75 * q})`); gb.addColorStop(0.4, `rgba(253,224,140,${0.3 * q})`); gb.addColorStop(1, "rgba(253,224,140,0)");
+    c.fillStyle = gb; c.beginPath(); c.ellipse(px, py, 90, 38, 0, 0, TAU); c.fill();
+    c.strokeStyle = `rgba(255,250,230,${0.6 * q})`; c.lineWidth = 1.5; c.beginPath();
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + q, l = 40 + 35 * q; c.moveTo(px + Math.cos(a) * 14, py + Math.sin(a) * 6); c.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l * 0.42); }
+    c.stroke();
+    destello(px, py - h * 0.55, 18 * q, q, 0);
+    c.restore();
+    aureola(px, py - h * (0.2 + (1 - q) * 0.55), w * 1.5, q, (1 - q) * 3);
+  }
+  function esferaReloj(x, y, r, t) {                                     // carátula de reloj con núcleo azul (el sello)
+    c.save();
+    const g = c.createRadialGradient(x, y, 2, x, y, r * 2.2); g.addColorStop(0, "rgba(125,211,252,.5)"); g.addColorStop(0.4, "rgba(253,224,140,.16)"); g.addColorStop(1, "rgba(253,224,140,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2.2, 0, TAU); c.fill();
+    c.fillStyle = "rgba(20,30,34,.88)"; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    c.strokeStyle = "#e9c46a"; c.lineWidth = 3; c.stroke();
+    c.strokeStyle = ORO(0.8); c.lineWidth = 1.2;
+    for (let k = 0; k < 12; k++) { const a = k * TAU / 12, l = k % 3 ? 0.84 : 0.72; c.beginPath(); c.moveTo(x + Math.cos(a) * r * l, y + Math.sin(a) * r * l); c.lineTo(x + Math.cos(a) * r * 0.94, y + Math.sin(a) * r * 0.94); c.stroke(); }
+    c.lineCap = "round"; c.strokeStyle = "#fde68a";
+    c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(-t * 0.5 - Math.PI / 2) * r * 0.5, y + Math.sin(-t * 0.5 - Math.PI / 2) * r * 0.5); c.stroke();   // (van al revés)
+    c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(-t * 3 - Math.PI / 2) * r * 0.78, y + Math.sin(-t * 3 - Math.PI / 2) * r * 0.78); c.stroke();
+    c.globalCompositeOperation = "lighter"; const n = c.createRadialGradient(x, y, 0, x, y, r * 0.32); n.addColorStop(0, "#e0f2fe"); n.addColorStop(0.5, "rgba(56,189,248,.8)"); n.addColorStop(1, "rgba(56,189,248,0)");
+    c.fillStyle = n; c.beginPath(); c.arc(x, y, r * 0.32, 0, TAU); c.fill();
+    c.restore();
+  }
+
+  /* ----- El sello del patio (de aquí sale la pelea) ----- */
+  function dibujarSello(o) {
+    const t = performance.now() / 1000, [px, py0] = P(o.x, o.y), py = py0 - 58 + Math.sin(t * 1.6) * 5;
+    c.save(); c.globalCompositeOperation = "lighter";
+    const hz = c.createLinearGradient(0, py - 420, 0, py0);
+    hz.addColorStop(0, "rgba(253,224,140,0)"); hz.addColorStop(0.7, "rgba(253,224,140,.14)"); hz.addColorStop(1, "rgba(253,224,140,.3)");
+    c.fillStyle = hz; c.beginPath(); c.moveTo(px - 16, py - 420); c.lineTo(px + 16, py - 420); c.lineTo(px + 46, py0); c.lineTo(px - 46, py0); c.closePath(); c.fill();
+    c.strokeStyle = ORO(0.5); c.lineWidth = 2; c.beginPath(); c.ellipse(px, py0, 34 + Math.sin(t * 2) * 3, 12, 0, 0, TAU); c.stroke();
+    c.restore();
+    engranaje(px - 30, py + 14, 14, 8, t * 1.2, "#7c5a35", "#3b2a17");
+    engranaje(px + 28, py - 18, 11, 7, -t * 1.5, "#7c5a35", "#3b2a17");
+    esferaReloj(px, py, 26, t);
+    destello(px + Math.cos(t) * 40, py - 30 + Math.sin(t * 1.7) * 8, 8, 0.7 + 0.3 * Math.sin(t * 3), t);
+  }
+  const OBJ_SELLO = objetoInteractivo({ id: "obj-sello-engranaje", nombre: "Sello de relojería", icono: "⚙️", etiquetaAccion: "Darle cuerda al", x: SANT.cx, y: SANT.cy, solido: [0, 0, 0, 0],
+    visible: () => DIM.activa && !SANT.activo, dibujar: o => { if (o.visible()) dibujarSello(o); } });
+  OBJ_SELLO.zona = [SANT.cx - 2.4, SANT.cy - 2.4, SANT.cx + 2.4, SANT.cy + 2.6]; OBJ_SELLO.ancla = [SANT.cx, SANT.cy + 1.2];
+  OBJ_SELLO.alHablar = () => engrHablarSello();
+  function engrHablarSello() {
+    dialogoPersonaje(el.dlgPersonaje, { nombre: "Sello de relojería", icono: "⚙️", idTitulo: "eePersTit",
+      paginas: DIM.engr ? ["*El sello sigue flotando sobre el patio. La manecilla tiembla: Áureo quiere la revancha.*"]
+        : ["*En medio del patio flota un reloj de bronce que no estaba ahí. Hace tic… tac… pero las manecillas van al revés.*",
+           "*Arriba, el cielo del reflejo se abre: anillos dorados, engranajes del tamaño de la escuela, luz que baja como si alguien estuviera mirando.*",
+           ["*En el centro del reloj late algo azul. Lo reconoces: es la misma luz del Primogénito.*", "(Jefe de la dimensión. Si le das cuerda, no hay vuelta atrás hasta que uno de los dos se detenga.)"]],
+      botones: [{ texto: "⚙️ Darle cuerda", accion: "engrEmpezar" }] });
+  }
+
+  /* ----- Empezar y terminar la pelea ----- */
+  function engrLimpiar() { guardAtq = []; orbCine = null; engrMiras = []; engrOrbitas = []; engrManos = null; engrGrandes = []; engrDiv = []; ondasDiv = []; engrHoras = []; engrPendulos = []; engrJuicio = null; engrChispas = []; engrBrillo = 0; }
+  function engrEmpezar() {
+    if (!DIM.activa || SANT.activo) return;
+    SANT.activo = true; SANT.t0 = performance.now(); SANT.salida = null; ruta = [];
+    engrLimpiar(); balasJefe = []; SANT.rota = null; SANT.escena = null; SANT.manif = 0; engrSonido("cuerda"); temblorEvento = Math.max(temblorEvento, 12);
+    setTimeout(() => {                                                   // a la mitad del destello cambia el mundo por el santuario
+      if (!SANT.activo || !DIM.activa) return;
+      SANT.listo = true; jug.x = SANT.cx; jug.y = SANT.cy + SANT.R * 0.6; ruta = []; cam.px = undefined;
+      const en = { id: "engr-aureo", esEngr: true, nombreJefe: AUREO.nombre, x: SANT.cx, y: SANT.cy - 2.5, hp: AUREO.hp, hpMax: AUREO.hp, radio: AUREO.radio,
+        estado: "intro", t: 2.6, sig: 0, fase: 1, bob: 0, cola: [], ultAtq: null, ang: -Math.PI / 2, intro0: performance.now() };
+      enemigos.push(en); SANT.jefe = en;
+      engrSonido("campana"); temblorEvento = Math.max(temblorEvento, 18);
+      avisar("⚙️ ÁUREO: «…tic… tac… El tiempo de los vivos no entra aquí.»");
+      anunciar("Empieza la pelea contra Áureo, Centinela del Primogénito.");
+    }, 700);
+  }
+  function engrTerminar() {                                              // cierra el santuario (ganaste, caíste o te sacaron)
+    for (let i = enemigos.length - 1; i >= 0; i--) if (enemigos[i].esEngr) enemigos.splice(i, 1);
+    engrLimpiar(); balasJefe = []; SANT.jefe = null; SANT.activo = false; SANT.listo = false; SANT.rota = null; SANT.escena = null; SANT.manif = 0; modoCine(false);
+  }
+  function engrVencido(en) {
+    if (en.esDios) return diosVencido(en);
+    const primera = !DIM.engr, pago = primera ? AUREO.recompensa : Math.round(AUREO.recompensa * 0.2);
+    DIM.engr = true; guardarDim(); saldo += pago; guardarSaldo();
+    engrLimpiar(); balasJefe = []; engrSonido("coro"); destellar(1);
+    chispa(en.x, en.y, 90, { vel: 12, sube: 160, alt: 150, vida: 2, disp: 1.2, estrellas: 0.6, tam: 4 });
+    engrFx.push({ tipo: "estallido", x: en.x, y: en.y, t0: performance.now(), dur: 1800 });
+    temblorEvento = Math.max(temblorEvento, 26); engrSonido("campana");
+    avisar(`⚙️ ¡Áureo se detuvo! +$${pago}`); anunciar("Jefe vencido: Áureo, Centinela del Primogénito.");
+    SANT.escena = { t0: performance.now() + 2600, iniciada: false, reloj: 0, hechos: {} }; return;   // 🌀 siempre sigue la cinemática del Núcleo (Enter la salta) y luego el Guardián Arcano
+    setTimeout(() => { if (SANT.activo) { SANT.salida = { t0: performance.now() }; engrSonido("cuerda"); } }, 2200);
+    if (primera) setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Áureo", icono: "⚙️", idTitulo: "eePersTit", paginas: [
+      "*Los engranajes se detienen uno por uno. El último tic se queda flotando en el aire.*",
+      "«…Me dieron cuerda hace mucho. Antes de la escuela. Antes del estanque. Él me prestó un poco de su luz para que cuidara el tiempo de este lugar.»",
+      "«Yo era un reloj. Solo un reloj. Pero su luz… pesa. Me hizo creer que el tiempo era mío.»",
+      ["*El núcleo azul se apaga despacio y sube hacia el cielo dorado. Allá arriba, algo más grande sigue mirando.*", `🏆 Venciste al primer Centinela del Primogénito. +$${pago}`]] }), 3800);
+  }
+
+  /* ----- Ataques ----- */
+  const engrBala = (x, y, ang, vel, dano, tipo) => balasJefe.push({ x, y, dx: Math.cos(ang), dy: Math.sin(ang), vel, nace: performance.now(), vida: 6000, dano, col: "#fde68a",
+    tipo, r: tipo === "engrane" ? 0.46 : tipo === "dentado" ? 0.38 : tipo === "estela" ? 0.42 : 0.3, giro: Math.random() * TAU });
+  function engrAtaque(en, a) {
+    const f = en.fase, ahora = performance.now(), ang = Math.atan2(jug.y - en.y, jug.x - en.x);
+    switch (a) {
+      case "miras": { const n = f === 3 ? 7 : f === 2 ? 5 : 3, aviso = f === 3 ? 800 : 950;
+        for (let i = 0; i < n; i++) en.cola.push({ t: ahora + i * (f === 3 ? 150 : 210), fn: () => {
+          let x = jug.x + (i ? (Math.random() - 0.5) * 10 : 0), y = jug.y + (i ? (Math.random() - 0.5) * 10 : 0);
+          const dd = Math.hypot(x - SANT.cx, y - SANT.cy), lim = SANT.R - 0.8;
+          if (dd > lim) { x = SANT.cx + (x - SANT.cx) / dd * lim; y = SANT.cy + (y - SANT.cy) / dd * lim; }
+          const t = performance.now(); engrMiras.push({ x, y, r: 1.15, aviso: t, golpe: t + aviso, fin: t + aviso + 420, pego: false }); engrSonido("mira"); } });
+        return 0.4 + n * 0.2; }
+      case "engranes": { const n = f === 3 ? 16 : f === 2 ? 13 : 10, off = Math.random() * TAU;
+        const anillo = (o, v) => { for (let i = 0; i < n; i++) engrBala(en.x, en.y, o + i / n * TAU, v, 12, "engrane"); engrSonido("engrane"); };
+        anillo(off, 4.2);
+        if (f >= 2) en.cola.push({ t: ahora + 450, fn: () => anillo(off + Math.PI / n, 5) });
+        if (f === 3) en.cola.push({ t: ahora + 900, fn: () => anillo(off, 5.8) });
+        return f >= 2 ? 1.1 : 0.7; }
+      case "estela": { const n = f === 3 ? 5 : 3;
+        for (let i = 0; i < n; i++) en.cola.push({ t: ahora + i * 320, fn: () => {
+          const a0 = Math.atan2(jug.y - en.y, jug.x - en.x) + (Math.random() - 0.5) * 0.12;
+          engrBala(en.x, en.y, a0, 13, 14, "estela");
+          if (f >= 2) { engrBala(en.x, en.y, a0 - 0.32, 11, 12, "estela"); engrBala(en.x, en.y, a0 + 0.32, 11, 12, "estela"); }
+          engrSonido("saeta"); } });
+        return 0.3 + n * 0.32; }
+      case "destellos": en.espiral = { hasta: ahora + (f === 3 ? 2800 : 2200), sig: 0, giro: Math.random() * TAU, brazos: f + 2, sentido: Math.random() < 0.5 ? 1 : -1 };
+        return f === 3 ? 2.8 : 2.2;
+      case "orbita": { const dios = en.esDios, n = dios ? f + 1 : f, base = Math.random() * TAU, cada = dios ? 950 : 1500;
+        for (let i = 0; i < n; i++) en.cola.push({ t: ahora + i * cada, fn: () => {
+          const hueco = dios ? Math.atan2(jug.y - en.y, jug.x - en.x) + Math.PI * (0.55 + Math.random() * 0.9) : base + i * TAU / (n + 1);   // (el guardián pone el hueco lejos de ti)
+          engrOrbitas.push({ x: en.x, y: en.y, t0: performance.now(), dur: (SANT.R * 1.5 - 1) / (dios ? 6 : 4) * 1000, r0: 1, r1: SANT.R * 1.5,   // (crece lento: 4 casillas por segundo; el guardián, 6)
+            hueco, anchoHueco: dios ? 0.6 : 0.75, pego: false });
+          engrSonido("orbita"); } });
+        return 0.8 + n * cada / 1000; }
+      case "manecillas": { const dios = en.esDios, n = dios ? (f === 3 ? 5 : 4) : f === 3 ? 3 : 2;
+        engrManos = { en, n, ang: ang + Math.PI / 2, vel: (Math.random() < 0.5 ? 1 : -1) * (dios ? (f === 3 ? 1.8 : 1.45) : f === 3 ? 1.25 : 0.95), aviso: ahora, activa: ahora + 1000, fin: ahora + (dios ? 6200 : 4600), largo: SANT.R * 1.7, tic: 0, golpeT: 0,
+          inv: dios ? ahora + 3200 : 0 };                                  // (las del guardián se regresan a media vuelta)
+        if (dios) avisar(VOZ_DIOS + "«El tiempo de Áureo… lo giro como quiero.»");
+        return dios ? 6.3 : 4.7; }
+      case "sentencia": return gSentencia(en, f);
+      case "ojos": return gOjos(en);
+      case "estrella": return gEstrella(en, f);
+      case "singularidad": return gSingularidad(en, f);
+      case "plumas": return gPlumas(en, f);
+      case "eclipse": return gEclipse(en);
+      case "orbital": en.orbitalHecho = true; return gOrbital(en);
+      case "lluvia": return divLluvia(en, f);
+      case "hora": return divHora(en, f);
+      case "pendulo": return divPendulo(en, f);
+      case "colosal": return divColosal(en, f);
+      case "mecanismo": return divMecanismo(en, f);
+      case "engranaje3d": { const n = f;                                    // Engranaje del Primogénito: se forma junto a Áureo y te persigue rebotando
+        for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i - (n - 1) / 2) * 1.1;
+          engrGrandes.push({ en, ox: Math.cos(a) * 3.5, oy: Math.sin(a) * 2.2, x: en.x, y: en.y, vx: 0, vy: 0, vel: f === 3 ? 6.5 : 5.2, nace: ahora + i * 250,
+            dur: 800 + (f === 3 ? 6000 : 5000), golpeT: 0, giro: 0, sentido: i % 2 ? -1 : 1, fase: Math.random() * TAU }); }
+        engrSonido("orbita"); return 1.4; }
+      case "rafaga": { const d = en.esDios ? (f === 3 ? 5600 : 4400) : f === 3 ? 4200 : 3200; empezarJuicio(en, d, true); return d / 1000 + 1.3; }   // (el Primogénito) ráfaga corta de láseres
+      case "campanada": { const n = 12;
+        engrFx.push({ tipo: "reloj", x: SANT.cx, y: SANT.cy, t0: ahora, dur: 300 + n * 280 + 500 });
+        for (let i = 0; i < n; i++) en.cola.push({ t: ahora + 300 + i * 280, fn: () => {
+          const m = 14, off = i * 0.13; for (let k = 0; k < m; k++) engrBala(en.x, en.y, off + k / m * TAU, 4.6, 9, "destello");
+          engrSonido("campana"); temblorEvento = Math.max(temblorEvento, 5); destellar(0.2); chispa(en.x, en.y, 10, { vel: 6, sube: 80, alt: 140, vida: 1, estrellas: 0.6 }); } });
+        return 0.6 + n * 0.28; }
+    }
+    return 0.5;
+  }
+  const caminoGuardian = (th, ahora) => {                                   // un 8 (lemniscata) que gira despacio alrededor del centro
+    const A = SANT.R * 0.52, B = SANT.R * 0.32, x = A * Math.sin(th), y = B * Math.sin(2 * th), rot = ahora / 1000 * 0.15;
+    return [SANT.cx + x * Math.cos(rot) - y * Math.sin(rot), SANT.cy + (x * Math.sin(rot) + y * Math.cos(rot)) * 0.85]; };
+  function moverGuardian(en, dt, ahora) {
+    const f = en.fase, x0 = en.x, y0 = en.y;
+    en.ang += dt * (f === 3 ? 0.62 : f === 2 ? 0.5 : 0.4);
+    let [tx, ty] = en.quieto ? [SANT.cx, SANT.cy] : caminoGuardian(en.ang, ahora);
+    en.rastro = (en.rastro || []).filter(r => ahora - r.t < 500);
+    if (!en.sigBlink) en.sigBlink = ahora + 2500;
+    if (!en.quieto && en.estado !== "intro" && !en.caeJefe && ahora > en.sigBlink) {   // ✦ parpadeo: desaparece y sale en otro punto del 8
+      en.sigBlink = ahora + (f === 3 ? 2400 : f === 2 ? 3200 : 4000) + Math.random() * 1400;
+      en.ang += (Math.random() < 0.5 ? 1 : -1) * Math.PI * (0.45 + Math.random() * 0.5);
+      [tx, ty] = caminoGuardian(en.ang, ahora);
+      if (Math.hypot(tx - jug.x, ty - jug.y) < 4.5) { en.ang += Math.PI; [tx, ty] = caminoGuardian(en.ang, ahora); }   // (no aparece encima de ti)
+      for (let k = 0; k < 6; k++) en.rastro.push({ x: x0 + (tx - x0) * k / 6, y: y0 + (ty - y0) * k / 6, t: ahora - (6 - k) * 40 });
+      engrFx.push({ tipo: "onda", x: x0, y: y0, t0: ahora, dur: 700 }); engrFx.push({ tipo: "onda", x: tx, y: ty, t0: ahora, dur: 700 });
+      chispa(x0, y0, 22, { vel: 6, sube: 120, vida: 0.9, alt: 120, disp: 1.2, estrellas: 0.6 }); chispa(tx, ty, 22, { vel: 6, sube: 120, vida: 0.9, alt: 120, disp: 1.2, estrellas: 0.6 });
+      en.x = tx; en.y = ty; en.vx = (tx - x0) / 0.25; engrSonido("saeta"); temblorEvento = Math.max(temblorEvento, 6); return; }
+    const mx = tx - en.x, my = ty - en.y, md = Math.hypot(mx, my), vmax = en.quieto ? 9 : f === 3 ? 7.5 : 6;
+    if (md > 0.02) { const v = Math.min(md, vmax * dt, md * Math.min(1, dt * 5) + 1.5 * dt); en.x += mx / md * v; en.y += my / md * v; }
+    const vx = (en.x - x0) / Math.max(dt, 1e-3), sp = Math.hypot(vx, (en.y - y0) / Math.max(dt, 1e-3));
+    en.vx = (en.vx || 0) + (vx - (en.vx || 0)) * Math.min(1, dt * 6);       // (para que se incline hacia donde va)
+    if (sp > 4.5 && ahora - (en.ultRastro || 0) > 70) { en.ultRastro = ahora; en.rastro.push({ x: en.x, y: en.y, t: ahora }); }
+  }
+  function actualizarEngr(en, dt) {
+    const ahora = performance.now(), d = Math.hypot(jug.x - en.x, jug.y - en.y);
+    en.bob += dt;
+    if (en.estado === "intro") { en.hp = en.hpMax; en.t -= dt; if (en.t <= 0) { en.estado = "mover"; en.sig = ahora + 900; } return; }
+    const fase = en.hp <= en.hpMax * 0.25 ? 3 : en.hp <= en.hpMax * 0.5 ? 2 : 1;
+    if (fase > en.fase) {
+      en.fase = fase; anticiparJefe(en, 900); temblorEvento = Math.max(temblorEvento, fase === 3 ? 24 : 16); engrSonido("campana"); engrSonido("coro");
+      destellar(0.85); chispa(en.x, en.y, 60, { vel: 9, sube: 120, alt: 150, vida: 1.6, disp: 1, estrellas: 0.6, tam: 3.8 });
+      engrFx.push({ tipo: "onda", x: en.x, y: en.y, t0: ahora, dur: 1400 });
+      if (!en.esDios) { if (!SANT.rota) romperReloj(); if (fase === 3 && !SANT.rota.total) romperTodo(); }   // 💥 50 %: se agrieta · 25 %: se rompe TODO
+      avisar(en.esDios ? (fase === 3 ? VOZ_DIOS + "«Si tengo que vaciar TODA su esencia para detenerte, la vacío. ¡EL SELLO NO SE ABRE!»" : VOZ_DIOS + "«Su esencia me quema por dentro… y aun así no la suelto.»")
+        : fase === 3 ? "✨ ¡Áureo libera la ESENCIA DEL PRIMOGÉNITO! ¡El reloj se rompe por completo!" : "⚙️ ¡Los engranes de Áureo se desatan!");
+      en.sig = Math.min(en.sig, ahora + 1000);
+    }
+    if (!en.juicioHecho && en.hp <= en.hpMax * 0.1) {                    // ✨ al 10 %: el Juicio del Primogénito (una vez)
+      en.juicioHecho = true; en.estado = "atq"; en.ataque = "juicio"; en.quieto = true; en.espiral = null; en.cola = []; engrManos = null; en.t = 9.6;
+      anticiparJefe(en, 1200); empezarJuicio(en);
+    }
+    if (en.esDios && !en.orbitalHecho && en.hp <= en.hpMax * 0.5) {       // 🛰 al 50 %: el Cañón Orbital (una vez, con cinemática)
+      en.orbitalHecho = true; en.estado = "atq"; en.ataque = "orbital"; en.quieto = true; anticiparJefe(en, 1200); en.t = gOrbital(en); }
+    for (let i = en.cola.length - 1; i >= 0; i--) if (ahora >= en.cola[i].t) { const q = en.cola[i]; en.cola.splice(i, 1); q.fn(); }
+    if (en.espiral) { const e = en.espiral;
+      if (ahora > e.hasta) en.espiral = null;
+      else if (ahora >= e.sig) { e.sig = ahora + 85; e.giro += 0.21 * e.sentido; for (let k = 0; k < e.brazos; k++) engrBala(en.x, en.y, e.giro + k * TAU / e.brazos, 5, 8, "destello"); } }
+    // flota en círculos alrededor del centro (en las manecillas y la campanada se va al centro)
+    if (en.esDios) moverGuardian(en, dt, ahora);
+    else { en.ang += dt * (en.fase === 3 ? 0.5 : 0.3);
+      const rad = en.quieto ? 0 : SANT.R * 0.4, tx = SANT.cx + Math.cos(en.ang) * rad, ty = SANT.cy + Math.sin(en.ang) * rad * 0.8;
+      const mx = tx - en.x, my = ty - en.y, md = Math.hypot(mx, my);
+      if (md > 0.05) { const v = Math.min(md, (en.quieto ? 6 : 2.2) * dt); en.x += mx / md * v; en.y += my / md * v; } }
+    if (d < en.radio + 0.4) golpear(14);
+    if (Math.random() < dt * 10 && !en.caeJefe) chispa(en.x + (Math.random() - 0.5) * 6, en.y + (Math.random() - 0.5) * 2, 1, { alt: 60 + Math.random() * 200, sube: 35, vida: 1.8, vel: 0.4, tam: 2.6 });   // motas alrededor de Áureo
+    if (en.estado === "prep") { en.t -= dt; if (en.t <= 0) { en.estado = "atq"; en.t = engrAtaque(en, en.ataque);
+      if (["hora", "colosal", "mecanismo", "pendulo", "campanada", "lluvia", "estrella", "eclipse", "singularidad"].includes(en.ataque)) { engrSonido("coro"); destellar(0.3); } } return; }
+    if (en.estado === "atq") { en.t -= dt; if (en.t <= 0) { en.estado = "mover"; en.quieto = false; en.sig = ahora + (en.fase === 3 ? 450 : en.fase === 2 ? 750 : 1050) + Math.random() * 400; } return; }
+    if (DBG_JEFE.pausa) { en.sig = Math.max(en.sig, ahora + 300); return; }
+    if (ahora >= en.sig) {
+      const hay = t => guardAtq.some(g => g.tipo === t);
+      const pool = en.esDios ? ["sentencia", "ojos", "plumas", "orbita"].concat(hay("estrella") ? [] : ["estrella"], hay("singularidad") ? [] : ["singularidad"], engrJuicio ? [] : ["rafaga"], en.fase >= 2 && !engrManos ? ["manecillas"] : [])
+        : ["miras", "engranes", "estela", "destellos", "orbita"].concat(engrGrandes.length ? [] : ["engranaje3d"], engrDiv.length ? [] : ["lluvia", "colosal", "mecanismo"], engrHoras.length ? [] : ["hora"], engrPendulos.length ? [] : ["pendulo"], en.fase >= 2 ? ["manecillas"] : [], en.fase >= 3 ? ["campanada"] : []);
+      const lista = pool.filter(a => a !== en.ultAtq), a = en.fase === 3 && !en.campanaHecha ? (en.esDios ? "eclipse" : "campanada") : lista[Math.floor(Math.random() * lista.length)];
+      if (a === "campanada" || a === "eclipse") en.campanaHecha = true;
+      en.ultAtq = a; en.ataque = a; en.estado = "prep"; en.t = (PREP_ENGR[a] || 0.5) * (en.fase === 3 ? 0.7 : en.fase === 2 ? 0.85 : 1);
+      en.quieto = a === "manecillas" || a === "campanada" || a === "mecanismo" || a === "rafaga" || a === "estrella" || a === "eclipse";
+      anticiparJefe(en, en.t * 1000); engrSonido("tic");
+    }
+  }
+  /* =====================================================================================================
+     🔮 ATAQUES DEL GUARDIÁN ARCANO (solo él)
+     Sentencia cruzada · Ojos del abismo · Hexagrama del sello · Singularidad · Cremallera divina
+     y, al entrar a la fase 3, el ECLIPSE DE LA ESENCIA. De los de Áureo solo le quedan la órbita, las
+     manecillas y la ráfaga de juicio, más difíciles.
+     Cada ataque es un objeto { tipo, upd(ahora, dt) → false cuando acaba, dib(dyn, ahora) }.
+     ===================================================================================================== */
+  let guardAtq = [];
+  const VIO = a => `rgba(196,181,253,${a})`, ROJ = a => `rgba(244,63,94,${a})`;
+  const distSeg = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2)); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
+  const salidaArena = (x, y, ux, uy) => { const dx = x - SANT.cx, dy = y - SANT.cy, b = dx * ux + dy * uy, cc = dx * dx + dy * dy - SANT.R * SANT.R; return Math.max(0.5, -b + Math.sqrt(Math.max(0, b * b - cc))); };
+  const hwG = base => base * escLaser();                                    // medio ancho real (en casillas) de un rayo del guardián
+  const brilloRayo = (ahora, t0, t1) => { const q = (ahora - t0) / (t1 - t0); return Math.min(1, q * 8) * (1 - Math.max(0, (q - 0.6) / 0.4)); };
+  function rayoG(ax, ay, bx, by, base, k) {                                 // rayo violeta del guardián (casillas); base = medio ancho sin escalar
+    const [x0, y0] = P(ax, ay), [x1, y1] = P(bx, by);
+    if (laser(x0, y0, x1, y1, { w: base * 66, k })) return;
+    if (k <= 0) return;
+    const W = hwG(base) * S2 * 2;
+    c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+    [[1.6, "rgba(124,58,237,.18)"], [1, "rgba(167,139,250,.4)"], [0.45, "rgba(233,213,255,.8)"], [0.15, "rgba(255,255,255,.95)"]].forEach(([f, col]) => {
+      c.globalAlpha = k; c.strokeStyle = col; c.lineWidth = W * f; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); });
+    c.restore();
+  }
+  function avisoG(ax, ay, bx, by, base, p, fijo) {                          // aviso: la franja roja que va a quemar + la línea guía
+    const [x0, y0] = P(ax, ay), [x1, y1] = P(bx, by), W = hwG(base) * S2 * 2, t = performance.now();
+    c.save(); c.lineCap = "butt";
+    c.strokeStyle = ROJ(0.05 + 0.13 * p); c.lineWidth = W; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.globalCompositeOperation = "lighter"; c.setLineDash(fijo ? [] : [18, 12]); c.lineDashOffset = -t / 14;
+    c.strokeStyle = fijo ? `rgba(255,255,255,${0.55 + 0.4 * Math.sin(t / 30)})` : VIO(0.3 + 0.5 * p); c.lineWidth = fijo ? 3 : 2;
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]);
+    c.restore();
+  }
+
+  // ⚖️ SENTENCIA CRUZADA: olas de rayos paralelos que cruzan TODA la arena (cada ola gira 90°; en fase 3, 60°)
+  function gSentencia(en, f) {
+    const ahora = performance.now(), n = f === 3 ? 5 : f === 2 ? 4 : 3, gap = f === 3 ? 520 : f === 2 ? 620 : 750, tele = f === 3 ? 620 : 780, base = 0.55;
+    const th0 = Math.random() * TAU, olas = [];
+    for (let i = 0; i < n; i++) { const th = th0 + i * (f === 3 ? Math.PI / 3 : Math.PI / 2), ux = Math.cos(th), uy = Math.sin(th), sp = 2 * hwG(base) + 3.4, off0 = Math.random() * sp, offs = [];
+      for (let o = off0 - Math.ceil(SANT.R / sp + 1) * sp; o < SANT.R; o += sp) if (Math.abs(o) < SANT.R - 0.3) offs.push(o);
+      const t0 = ahora + i * gap; olas.push({ ux, uy, offs, t0, fuego: t0 + tele, fin: t0 + tele + 300, sono: false, aviso: false, golpeT: 0 }); }
+    guardAtq.push({ tipo: "sentencia", olas,
+      upd(ahora) {
+        for (const o of this.olas) { if (ahora < o.t0 || ahora > o.fin) continue;
+          if (!o.aviso) { o.aviso = true; engrSonido("mira"); }
+          if (ahora < o.fuego) continue;
+          if (!o.sono) { o.sono = true; engrSonido("rayo"); destellar(0.3); temblorEvento = Math.max(temblorEvento, 12); }
+          const d = -(jug.x - SANT.cx) * o.uy + (jug.y - SANT.cy) * o.ux;
+          if (ahora - o.golpeT > 700 && o.offs.some(w => Math.abs(d - w) < hwG(base))) { o.golpeT = ahora; golpear(18); } }
+        return ahora < this.olas[this.olas.length - 1].fin; },
+      dib(dyn, ahora) { dyn.push({ k: -1, h: 62, fn: () => {
+        for (const o of this.olas) { if (ahora < o.t0 || ahora > o.fin) continue;
+          for (const w of o.offs) { const L = Math.sqrt(Math.max(0, SANT.R * SANT.R - w * w)) + 1, mx = SANT.cx - o.uy * w, my = SANT.cy + o.ux * w;
+            const ax = mx - o.ux * L, ay = my - o.uy * L, bx = mx + o.ux * L, by = my + o.uy * L;
+            if (ahora < o.fuego) avisoG(ax, ay, bx, by, base, (ahora - o.t0) / (o.fuego - o.t0), ahora > o.fuego - 220);
+            else rayoG(ax, ay, bx, by, base, brilloRayo(ahora, o.fuego, o.fin)); } } } }); } });
+    avisar(VOZ_DIOS + "«SENTENCIA.» ¡Quítate de las franjas rojas!"); engrSonido("coro");
+    if (f === 3) gOjos(en, 2, true);                                         // (en fase 3 abre dos ojos a la vez)
+    return ((n - 1) * gap + tele) / 1000 + 0.2;
+  }
+
+  // 👁 OJOS DEL ABISMO: se abren ojos en la orilla de la arena, te siguen con la mirada y disparan un rayo de lado a lado
+  function gOjos(en, nForz, callado) {
+    const f = en.fase, ahora = performance.now(), n = nForz || (f === 3 ? 6 : f === 2 ? 4 : 3), base = 0.5, ap = f === 3 ? 950 : 1150, a0 = Math.random() * TAU, ojos = [];
+    for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n + (Math.random() - 0.5) * 0.4, t0 = ahora + i * (f === 3 ? 200 : 300);
+      ojos.push({ x: SANT.cx + Math.cos(a) * (SANT.R - 0.6), y: SANT.cy + Math.sin(a) * (SANT.R - 0.6), ang: a + Math.PI, t0, fijo: t0 + ap - 360, fuego: t0 + ap, fin: t0 + ap + 320, sono: false, pego: false, largo: 2 * SANT.R }); }
+    guardAtq.push({ tipo: "ojos", ojos,
+      upd(ahora) {
+        for (const o of this.ojos) { if (ahora < o.t0 || ahora > o.fin) continue;
+          if (ahora < o.fijo) { o.ang = Math.atan2(jug.y - o.y, jug.x - o.x); o.largo = salidaArena(o.x, o.y, Math.cos(o.ang), Math.sin(o.ang)); continue; }
+          if (ahora < o.fuego) continue;
+          if (!o.sono) { o.sono = true; engrSonido("laser"); temblorEvento = Math.max(temblorEvento, 9); destellar(0.2); }
+          const ux = Math.cos(o.ang), uy = Math.sin(o.ang);
+          if (!o.pego && distSeg(jug.x, jug.y, o.x, o.y, o.x + ux * o.largo, o.y + uy * o.largo) < hwG(base)) { o.pego = true; golpear(16); } }
+        return ahora < this.ojos[this.ojos.length - 1].fin + 400; },
+      dib(dyn, ahora) {
+        for (const o of this.ojos) { if (ahora < o.t0 || ahora > o.fin + 400) continue;
+          dyn.push({ k: -1, h: 62, fn: () => { const bx = o.x + Math.cos(o.ang) * o.largo, by = o.y + Math.sin(o.ang) * o.largo;
+            if (ahora < o.fuego) avisoG(o.x, o.y, bx, by, base, (ahora - o.t0) / (o.fuego - o.t0), ahora >= o.fijo);
+            else if (ahora < o.fin) rayoG(o.x, o.y, bx, by, base, brilloRayo(ahora, o.fuego, o.fin)); } });
+          dyn.push({ k: o.x + o.y, h: 98, fn: () => dibujarOjoG(o, ahora) }); } } });
+    if (!callado) { avisar(VOZ_DIOS + "«Todo lo que él vio… ahora te mira a ti.»"); engrSonido("coro"); }
+    return 0.4 + ((n - 1) * (f === 3 ? 200 : 300) + ap) / 1000 * 0.75;
+  }
+  function dibujarOjoG(o, ahora) {
+    const ab = Math.min(1, (ahora - o.t0) / 350, Math.max(0, (o.fin + 400 - ahora) / 400)); if (ab <= 0.01) return;
+    const [px, py0] = P(o.x, o.y), py = py0 - 34, W = 46, H = 22 * ab;
+    c.save(); c.globalCompositeOperation = "lighter";
+    const g = c.createRadialGradient(px, py, 0, px, py, 95); g.addColorStop(0, ROJ(0.35 * ab)); g.addColorStop(0.5, `rgba(124,58,237,${0.18 * ab})`); g.addColorStop(1, "rgba(124,58,237,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, py, 95, 0, TAU); c.fill();
+    c.globalCompositeOperation = "source-over";
+    const almendra = () => { c.beginPath(); c.moveTo(px - W, py); c.quadraticCurveTo(px, py - H * 1.6, px + W, py); c.quadraticCurveTo(px, py + H * 1.6, px - W, py); c.closePath(); };
+    almendra(); c.fillStyle = "#1a0710"; c.fill();
+    c.save(); almendra(); c.clip();
+    const lx = Math.cos(o.ang) * W * 0.32, ly = Math.sin(o.ang) * H * 0.45, ir = 17;
+    const gi = c.createRadialGradient(px + lx, py + ly, 0, px + lx, py + ly, ir); gi.addColorStop(0, "#fde68a"); gi.addColorStop(0.35, "#f97316"); gi.addColorStop(0.8, "#9f1239"); gi.addColorStop(1, "#2a0612");
+    c.fillStyle = gi; c.beginPath(); c.arc(px + lx, py + ly, ir, 0, TAU); c.fill();
+    c.fillStyle = "#050103"; c.beginPath(); c.ellipse(px + lx, py + ly, 3.2, ir * 0.85, 0, 0, TAU); c.fill();
+    c.restore();
+    almendra(); c.strokeStyle = ahora >= o.fijo && ahora < o.fuego ? "#ffffff" : "rgba(233,213,255,.85)"; c.lineWidth = 2.5; c.stroke();
+    c.restore();
+  }
+
+  // ✡ HEXAGRAMA DEL SELLO: un sello de seis lados del tamaño de la arena; sus lados se vuelven rayos y gira (en fase 3 cambia de sentido)
+  function gEstrella(en, f) {
+    const ahora = performance.now(), tele = 1000, dur = f === 3 ? 5200 : f === 2 ? 4600 : 4000, base = 0.38;
+    const E = { tipo: "estrella", t0: ahora, fuego: ahora + tele, fin: ahora + tele + dur, giro: Math.random() * TAU, w: (f === 3 ? 0.75 : f === 2 ? 0.62 : 0.5) * (Math.random() < 0.5 ? 1 : -1),
+      golpeT: 0, sono: false, sig: ahora + tele + 300, inv: f === 3 ? ahora + tele + dur / 2 : 0,
+      lados() { const Rh = SANT.R * 0.94, v = k => [SANT.cx + Math.cos(this.giro + k * TAU / 6) * Rh, SANT.cy + Math.sin(this.giro + k * TAU / 6) * Rh];
+        return [0, 1].flatMap(s => [0, 1, 2].map(j => [...v(s + 2 * j), ...v(s + 2 * ((j + 1) % 3))])); },
+      upd(ahora, dt) {
+        if (ahora >= this.fuego) this.giro += this.w * dt;
+        if (this.inv && ahora > this.inv) { this.inv = 0; this.w *= -1.25; engrSonido("campana"); avisar(VOZ_DIOS + "«…Gira.»"); }
+        if (ahora < this.fuego) return true;
+        if (!this.sono) { this.sono = true; engrSonido("laser"); engrSonido("coro"); destellar(0.5); temblorEvento = Math.max(temblorEvento, 16); }
+        if (ahora < this.fin && enemigos.includes(en) && !en.caeJefe) {
+          if (ahora >= this.sig) { this.sig = ahora + (f === 3 ? 750 : f === 2 ? 850 : 950); this.ola = (this.ola || 0) + 1;   // anillos que se van desfasando
+            const m = f === 3 ? 18 : f === 2 ? 16 : 14, off = this.ola * 0.19; for (let k = 0; k < m; k++) engrBala(en.x, en.y, off + k / m * TAU, 6.4, 10, "pluma"); if (this.ola % 2) engrSonido("campana"); }
+          if (ahora >= (this.sigE || 0)) { this.sigE = ahora + 230; this.esp = (this.esp || 0) + 0.4 * Math.sign(this.w);   // y una espiral que gira con la estrella
+            const br = f === 3 ? 3 : 2; for (let k = 0; k < br; k++) engrBala(en.x, en.y, this.esp + k * TAU / br, 7.5, 9, "pluma"); } }
+        if (ahora < this.fin && ahora - this.golpeT > 700 && this.lados().some(l => distSeg(jug.x, jug.y, ...l) < hwG(base))) { this.golpeT = ahora; golpear(16); }
+        return ahora < this.fin + 300; },
+      dib(dyn, ahora) { dyn.push({ k: -1, h: 62, fn: () => {
+        const L = this.lados(), [px, py] = P(SANT.cx, SANT.cy), Rp = SANT.R * 0.94 * S2, q0 = Math.min(1, (ahora - this.t0) / tele, Math.max(0, (this.fin + 300 - ahora) / 300));
+        c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = VIO(0.55 * q0); c.lineWidth = 3; c.beginPath(); c.arc(px, py, Rp, 0, TAU * Math.min(1, (ahora - this.t0) / tele)); c.stroke();
+        c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, Rp * 1.05, 0, TAU); c.stroke();
+        c.font = "900 24px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = VIO(0.75 * q0);
+        const runas = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒ"; for (let i = 0; i < runas.length; i++) { const a = -this.giro * 0.5 + i / runas.length * TAU; c.fillText(runas[i], px + Math.cos(a) * Rp * 1.1, py + Math.sin(a) * Rp * 1.1); }
+        c.restore();
+        if (ahora < this.fuego) { L.forEach(l => avisoG(...l, base, (ahora - this.t0) / tele, ahora > this.fuego - 250)); return; }
+        if (ahora < this.fin) { const k = Math.min(1, (ahora - this.fuego) / 150, (this.fin - ahora) / 300); L.forEach(l => rayoG(...l, base, k)); } } }); } };
+    guardAtq.push(E);
+    avisar(VOZ_DIOS + "«El sello tiene seis lados. Tú no cabes en ninguno.»");
+    return (tele + dur) / 1000 - 0.6;
+  }
+
+  // 🕳 SINGULARIDAD: un agujero negro cerca de ti que te JALA, escupe espirales de plumas y al final revienta
+  function gSingularidad(en, f) {
+    const ahora = performance.now(), forma = 900, dur = f === 3 ? 6000 : f === 2 ? 5200 : 4500, jalon = f === 3 ? 2.5 : f === 2 ? 2.1 : 1.7;
+    let a = Math.random() * TAU, x = SANT.cx, y = SANT.cy;
+    for (let i = 0; i < 12; i++) { const d = 7 + Math.random() * 3, nx = jug.x + Math.cos(a) * d, ny = jug.y + Math.sin(a) * d;
+      if (Math.hypot(nx - SANT.cx, ny - SANT.cy) < SANT.R - 4.5) { x = nx; y = ny; break; } a += 0.7; }
+    const hwF = 0.24;                                                       // medio ancho de los láseres finos (no crece con el tamaño de láser)
+    guardAtq.push({ tipo: "singularidad", x, y, t0: ahora, vivo: ahora + forma, fin: ahora + forma + dur, giro: 0, sig: 0, golpeT: 0, boom: false, rayos: [], sigL: ahora + forma + 500, jvx: 0, jvy: 0, pjx: null, pjy: null,
+      upd(ahora, dt) { this.giro += dt * 2.2;
+        if (this.pjx != null && dt > 0) { const k = Math.min(1, dt * 8); this.jvx += ((jug.x - this.pjx) / dt - this.jvx) * k; this.jvy += ((jug.y - this.pjy) / dt - this.jvy) * k; }
+        this.pjx = jug.x; this.pjy = jug.y;
+        for (let i = this.rayos.length - 1; i >= 0; i--) { const r = this.rayos[i];   // ✦ láseres finos y precisos
+          if (ahora > r.fin) { this.rayos.splice(i, 1); continue; }
+          if (ahora < r.fijo) { const tx = jug.x + this.jvx * 0.5, ty = jug.y + this.jvy * 0.5; r.ang = Math.atan2(ty - this.y, tx - this.x) + r.off; }   // apunta a donde VAS a estar
+          r.largo = salidaArena(this.x, this.y, Math.cos(r.ang), Math.sin(r.ang));
+          if (ahora < r.fuego) continue;
+          if (!r.sono) { r.sono = true; engrSonido("rayo"); temblorEvento = Math.max(temblorEvento, 4); }
+          if (!r.pego && distSeg(jug.x, jug.y, this.x, this.y, this.x + Math.cos(r.ang) * r.largo, this.y + Math.sin(r.ang) * r.largo) < hwF + 0.18) { r.pego = true; golpear(14); } }
+        if (ahora < this.vivo) return true;
+        if (ahora < this.fin) {
+          if (ahora >= this.sigL) { this.sigL = ahora + (f === 3 ? 700 : f === 2 ? 900 : 1100);
+            (f === 3 ? [-0.2, 0, 0.2] : f === 2 ? [-0.12, 0.12] : [0]).forEach(off => this.rayos.push({ off, ang: 0, largo: 1, t0: ahora, fijo: ahora + 420, fuego: ahora + 560, fin: ahora + 720, pego: false, sono: false }));
+            engrSonido("mira"); }
+          const dx = this.x - jug.x, dy = this.y - jug.y, d = Math.hypot(dx, dy) || 1, v = jalon * (0.75 + 0.5 * clamp01(1 - d / 14)) * dt, ux = dx / d * v, uy = dy / d * v;
+          if (d > 0.3) { if (!colisiona(jug.x + ux, jug.y)) jug.x += ux; if (!colisiona(jug.x, jug.y + uy)) jug.y += uy; }
+          if (d < 2.1 && ahora - this.golpeT > 650) { this.golpeT = ahora; golpear(20); temblorEvento = Math.max(temblorEvento, 8); }
+          if (ahora >= this.sig) { this.sig = ahora + (f === 3 ? 110 : f === 2 ? 130 : 150); const br = f === 3 ? 5 : f === 2 ? 4 : 3;
+            for (let k = 0; k < br; k++) { engrBala(this.x, this.y, this.giro * 1.3 + k * TAU / br, 5.6, 10, "pluma"); engrBala(this.x, this.y, -this.giro * 1.1 + (k + 0.5) * TAU / br, 4.6, 10, "pluma"); } }
+          if (Math.random() < dt * 40) { const aa = Math.random() * TAU, rr = 3 + Math.random() * 4; chispa(this.x + Math.cos(aa) * rr, this.y + Math.sin(aa) * rr, 1, { vel: 0.2, sube: 10, vida: 0.6, alt: 10, col: "233,213,255" }); }
+          return true; }
+        if (!this.boom) { this.boom = true; const m = f === 3 ? 32 : 24;
+          for (let r = 0; r < 3; r++) for (let k = 0; k < m; k++) engrBala(this.x, this.y, k / m * TAU + r * Math.PI / m, 5.5 + r * 1.6, 12, "pluma");
+          engrSonido("rompe"); destellar(0.7); temblorEvento = Math.max(temblorEvento, 22); engrFx.push({ tipo: "onda", x: this.x, y: this.y, t0: ahora, dur: 1000 });
+          chispa(this.x, this.y, 40, { vel: 10, sube: 120, vida: 1.2, alt: 30, disp: 0.6, estrellas: 0.6, tam: 3.6 }); }
+        return ahora < this.fin + 500; },
+      dib(dyn, ahora) { dyn.push({ k: this.x + this.y, h: 61, fn: () => dibujarSingularidad(this, ahora) });
+        if (this.rayos.length) dyn.push({ k: -1, h: 62.5, fn: () => { const b0 = hwF / escLaser();
+          for (const r of this.rayos) { const bx = this.x + Math.cos(r.ang) * r.largo, by = this.y + Math.sin(r.ang) * r.largo;
+            if (ahora < r.fuego) avisoG(this.x, this.y, bx, by, b0, (ahora - r.t0) / (r.fuego - r.t0), ahora >= r.fijo);
+            else rayoG(this.x, this.y, bx, by, b0, brilloRayo(ahora, r.fuego, r.fin)); } } }); } });
+    avisar(VOZ_DIOS + "«Así se sintió tu mundo cuando él lo jaló hacia abajo.»"); engrSonido("orbita"); engrSonido("coro");
+    return (forma + dur) / 1000 * 0.75;
+  }
+  function dibujarSingularidad(s, ahora) {                                  // agujero negro tipo Gargantua: sombra, anillo de fotones, disco con doppler y halo doblado
+    const q = ahora < s.vivo ? (ahora - s.t0) / (s.vivo - s.t0) : ahora < s.fin ? 1 : Math.max(0, 1 - (ahora - s.fin) / 500); if (q <= 0) return;
+    const [px, py0] = P(s.x, s.y), py = py0 - 44, R = 2.3 * S2 * q, t = ahora / 1000, inc = 0.3;
+    c.save();
+    // 1. el jalón: ondas en el piso que se cierran hacia el hoyo
+    c.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 5; k++) { const p = 1 - ((t * 0.7 + k / 5) % 1), rr = R * (1.4 + p * 6); c.strokeStyle = VIO(0.22 * (1 - p) * q); c.lineWidth = 1.5 + 2 * (1 - p); c.beginPath(); c.ellipse(px, py0, rr, rr * 0.5, 0, 0, TAU); c.stroke(); }
+    // 2. la lente: oscurece y se "come" la luz de alrededor
+    c.globalCompositeOperation = "source-over";
+    let g = c.createRadialGradient(px, py, R * 0.9, px, py, R * 4.2); g.addColorStop(0, `rgba(0,0,0,${0.85 * q})`); g.addColorStop(0.35, `rgba(8,0,18,${0.45 * q})`); g.addColorStop(1, "rgba(8,0,18,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, py, R * 4.2, 0, TAU); c.fill();
+    c.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 18; k++) { const rr = R * (1.7 + (k * 0.37) % 2.6), a = k * 2.39 + t * (0.25 + 0.6 / (rr / R)), lg = 0.12 + 0.5 * R / rr;   // estrellas del fondo estiradas por la lente
+      c.strokeStyle = `rgba(240,230,255,${(0.25 + 0.35 * R / rr) * q})`; c.lineWidth = 1.3; c.beginPath(); c.arc(px, py, rr, a, a + lg); c.stroke(); }
+    for (const sg of [-1, 1]) { const L = R * (5 + 0.6 * Math.sin(t * 7 + sg)), w0 = R * 0.09;   // chorros relativistas (arriba y abajo)
+      const gj = c.createLinearGradient(px, py, px, py + sg * L); gj.addColorStop(0, `rgba(224,242,254,${0.8 * q})`); gj.addColorStop(0.25, `rgba(125,211,252,${0.35 * q})`); gj.addColorStop(1, "rgba(129,140,248,0)");
+      c.fillStyle = gj; c.beginPath(); c.moveTo(px - w0, py); c.lineTo(px - w0 * 3.2, py + sg * L); c.lineTo(px + w0 * 3.2, py + sg * L); c.lineTo(px + w0, py); c.closePath(); c.fill();
+      c.strokeStyle = `rgba(255,255,255,${0.5 * q})`; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.sin(t * 13) * 3, py + sg * L * 0.8); c.stroke(); }
+    const disco = (atras) => {                                              // el disco de acreción (mitad de atrás o de enfrente)
+      c.save(); c.translate(px, py); c.scale(1, inc); c.beginPath(); c.rect(-R * 5, atras ? -R * 5 : 0, R * 10, R * 5); c.clip();
+      const gd = c.createRadialGradient(0, 0, R * 1.25, 0, 0, R * 3.6);
+      gd.addColorStop(0, `rgba(255,250,240,${0.95 * q})`); gd.addColorStop(0.12, `rgba(255,214,170,${0.85 * q})`); gd.addColorStop(0.35, `rgba(251,113,133,${0.55 * q})`); gd.addColorStop(0.7, `rgba(124,58,237,${0.25 * q})`); gd.addColorStop(1, "rgba(76,29,149,0)");
+      c.fillStyle = gd; c.beginPath(); c.arc(0, 0, R * 3.6, 0, TAU); c.arc(0, 0, R * 1.2, 0, TAU, true); c.fill();
+      if (c.createConicGradient) { const gc = c.createConicGradient(Math.PI, 0, 0);   // doppler: el lado que viene hacia ti brilla más
+        gc.addColorStop(0, `rgba(255,255,255,${0.55 * q})`); gc.addColorStop(0.25, `rgba(255,255,255,${0.12 * q})`); gc.addColorStop(0.5, "rgba(255,255,255,0)"); gc.addColorStop(0.75, `rgba(255,255,255,${0.12 * q})`); gc.addColorStop(1, `rgba(255,255,255,${0.55 * q})`);
+        c.fillStyle = gc; c.beginPath(); c.arc(0, 0, R * 2.4, 0, TAU); c.arc(0, 0, R * 1.2, 0, TAU, true); c.fill(); }
+      c.lineCap = "round";                                                  // grumos de gas que giran (los de adentro más rápido)
+      for (let k = 0; k < 9; k++) { const rr = R * (1.35 + k * 0.24), a = s.giro * (2.2 - k * 0.17) + k * 2.1; c.strokeStyle = `rgba(255,${230 - k * 14},${220 - k * 6},${(0.55 - k * 0.045) * q})`; c.lineWidth = 2.6 - k * 0.15;
+        c.beginPath(); c.arc(0, 0, rr, a, a + 0.9 + (k % 3) * 0.3); c.stroke(); }
+      for (let k = 0; k < 14; k++) { const rr = R * (1.3 + k * 0.17), a = -s.giro * (1.6 - k * 0.07) + k * 1.3; c.strokeStyle = `rgba(124,58,237,${0.18 * q})`; c.lineWidth = 1;   // bandas finas (turbulencia)
+        c.beginPath(); c.arc(0, 0, rr, a, a + 2.2); c.stroke(); }
+      for (let k = 0; k < 3; k++) { const a = s.giro * (1.9 - k * 0.3) + k * 2.1, rr = R * (1.5 + k * 0.4), hx = Math.cos(a) * rr, hy = Math.sin(a) * rr;   // puntos calientes que orbitan
+        if (atras ? hy > 0 : hy < 0) continue; const gh = c.createRadialGradient(hx, hy, 0, hx, hy, R * 0.45); gh.addColorStop(0, `rgba(255,255,255,${0.9 * q})`); gh.addColorStop(0.4, `rgba(253,186,116,${0.4 * q})`); gh.addColorStop(1, "rgba(253,186,116,0)");
+        c.fillStyle = gh; c.beginPath(); c.arc(hx, hy, R * 0.45, 0, TAU); c.fill(); }
+      c.restore(); };
+    disco(true);
+    // 3. el halo doblado: la parte de atrás del disco que la gravedad levanta por encima y por debajo de la sombra
+    g = c.createRadialGradient(px, py, R * 1.02, px, py, R * 1.75); g.addColorStop(0, `rgba(255,247,237,${0.95 * q})`); g.addColorStop(0.18, `rgba(253,186,116,${0.6 * q})`); g.addColorStop(0.5, `rgba(236,72,153,${0.25 * q})`); g.addColorStop(1, "rgba(124,58,237,0)");
+    c.fillStyle = g; c.save(); c.translate(px, py); c.scale(1, 0.92); c.translate(-px, -py); c.beginPath(); c.arc(px, py, R * 1.75, 0, TAU); c.fill(); c.restore();
+    // 4. la sombra
+    c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.beginPath(); c.arc(px, py, R, 0, TAU); c.fill();
+    // 5. anillo de fotones
+    c.globalCompositeOperation = "lighter"; c.strokeStyle = `rgba(255,250,245,${0.95 * q})`; c.lineWidth = 2; c.beginPath(); c.arc(px, py, R * 1.04, 0, TAU); c.stroke();
+    c.strokeStyle = `rgba(251,207,232,${0.4 * q})`; c.lineWidth = 5; c.beginPath(); c.arc(px, py, R * 1.09, 0, TAU); c.stroke();
+    c.strokeStyle = `rgba(255,237,213,${(0.35 + 0.15 * Math.sin(t * 9)) * q})`; c.lineWidth = 1; c.beginPath(); c.arc(px, py, R * 1.22, 0, TAU); c.stroke();   // anillo secundario (la luz que dio dos vueltas)
+    c.strokeStyle = `rgba(255,255,255,${0.6 * q})`; c.lineWidth = 2.5; const ab = t * 1.7; c.beginPath(); c.arc(px, py, R * 1.04, ab, ab + 0.7); c.stroke(); c.beginPath(); c.arc(px, py, R * 1.04, ab + Math.PI, ab + Math.PI + 0.4); c.stroke();
+    // 6. la mitad de enfrente del disco tapa la sombra
+    disco(false);
+    // 7. luz que cae en espiral
+    c.lineWidth = 1.6;
+    for (let k = 0; k < 10; k++) { const fa = ((t * 0.55 + k / 10) % 1), rr = R * (1.3 + (1 - fa) * 3.4), a = k * 2.4 + fa * 5 + s.giro;
+      c.strokeStyle = `rgba(233,213,255,${0.5 * fa * q})`; c.beginPath(); c.ellipse(px, py, rr, rr * inc, 0, a, a + 0.5); c.stroke(); }
+    c.restore();
+  }
+
+  // ⚙️ CREMALLERA DIVINA: muros de engranajes que barren toda la arena con un solo hueco (marcado en verde) que SE DESLIZA de lado
+  //    mientras el muro avanza; desde la fase 2 cada muro trae otro pegado atrás con el hueco corrido; en fase 3 llegan cruzados
+  function gPlumas(en, f) {
+    const ahora = performance.now(), n = f === 3 ? 8 : f === 2 ? 6 : 5, cada = f === 3 ? 700 : f === 2 ? 820 : 950, v = f === 3 ? 9.2 : f === 2 ? 8.4 : 7.6;
+    const hueco = f === 3 ? 2.9 : f === 2 ? 3.1 : 3.4, sep = 0.85, R0 = SANT.R, Ttot = 2 * R0 / v + 0.3, lim = R0 - 3;
+    const muros = []; let th = Math.random() * TAU;
+    for (let i = 0; i < n; i++) { const t0 = ahora + 800 + i * cada, lat = (Math.random() < 0.5 ? -1 : 1) * (1.4 + Math.random() * (f === 3 ? 1.6 : 1.1));
+      (f === 3 && i % 2 ? [th, th + Math.PI / 2] : [th]).forEach(a => {
+        muros.push({ ux: Math.cos(a), uy: Math.sin(a), t0, aviso: t0 - 800, lat, atras: 0, ref: null, g: null, offs: null, sono: false });
+        if (f >= 2) muros.push({ ux: Math.cos(a), uy: Math.sin(a), t0: t0 + 1.25 / v * 1000, aviso: t0 - 800, lat, atras: 1.25, ref: muros[muros.length - 1], corr: (Math.random() < 0.5 ? -1 : 1) * 1.3, g: null, offs: null, sono: false }); });
+      th += Math.PI * (0.5 + Math.random()); }
+    const gapEn = (m, e) => m.g + m.lat * e;                                   // dónde está el hueco (a lo largo del muro) e segundos después de salir
+    guardAtq.push({ tipo: "plumas", muros,
+      upd(ahora) { let vivo = false;
+        for (const m of this.muros) {
+          if (ahora < m.aviso) { vivo = true; continue; }
+          if (m.g == null) {
+            if (m.ref) m.g = m.ref.g + m.corr + m.lat * (m.t0 - m.ref.t0) / 1000;  // el de atrás: mismo deslizamiento, hueco corrido
+            else { const pj = -(jug.x - SANT.cx) * m.uy + (jug.y - SANT.cy) * m.ux, ps = (jug.x - SANT.cx) * m.ux + (jug.y - SANT.cy) * m.uy, ep = (ps + R0) / v;
+              const meta = pj + (Math.random() < 0.5 ? -1 : 1) * (2.5 + Math.random() * 3.5);      // cuando te alcance, el hueco NO te queda enfrente
+              const lo = Math.max(-lim, -lim - m.lat * Ttot), hi = Math.min(lim, lim - m.lat * Ttot);   // y nunca se sale de la arena mientras barre
+              m.g = Math.max(lo, Math.min(hi, meta - m.lat * ep)); }
+            m.offs = []; for (let o = -R0 * 1.6; o < R0 * 1.6; o += sep) if (Math.abs(o - m.g) > hueco / 2) m.offs.push(o); }
+          if (ahora < m.t0) { vivo = true; continue; }
+          if (!m.sono) { m.sono = true; engrSonido("saeta"); engrSonido("engrane"); }
+          const e = (ahora - m.t0) / 1000, s = -R0 + v * e, sh = m.lat * e, ang = Math.atan2(m.uy * v + m.ux * m.lat, m.ux * v - m.uy * m.lat), vt = Math.hypot(v, m.lat);
+          for (let i = m.offs.length - 1; i >= 0; i--) { const o = m.offs[i] + sh, q = R0 * R0 - o * o;
+            if (q <= 0) { if (s > 0) m.offs.splice(i, 1); continue; }
+            if (s >= -Math.sqrt(q) + 0.35) { m.offs.splice(i, 1); if (s > Math.sqrt(q)) continue;
+              engrBala(SANT.cx + m.ux * s - m.uy * o, SANT.cy + m.uy * s + m.ux * o, ang, vt, 16, "dentado"); const b = balasJefe[balasJefe.length - 1]; b.vida = 9000; b.sent = m.lat > 0 ? 1 : -1; } }
+          if (m.offs.length && s < R0 + 1) vivo = true; }
+        return vivo; },
+      dib(dyn, ahora) {
+        for (const m of this.muros) if (m.g != null && ahora < m.t0 + Ttot * 1000) dyn.push({ k: -1, h: 61, fn: () => {
+          const q = ahora < m.t0 ? Math.min(1, (ahora - m.aviso) / 300) : 1, e = Math.max(0, (ahora - m.t0) / 1000), s = -R0 + v * e;
+          const pt = (s2, o) => P(SANT.cx + m.ux * s2 - m.uy * o, SANT.cy + m.uy * s2 + m.ux * o), [ax, ay] = P(SANT.cx, SANT.cy);
+          c.save(); c.beginPath(); c.arc(ax, ay, R0 * S2, 0, TAU); c.clip();
+          if (!m.atras) {   // la ruta del hueco: dos rieles verdes inclinados (por dónde se va a deslizar)
+            c.globalCompositeOperation = "lighter"; c.setLineDash([10, 14]); c.lineDashOffset = -ahora / 20; c.lineWidth = 2.5;
+            [-hueco / 2, hueco / 2].forEach(d => { const [x0, y0] = pt(Math.max(s, -R0), gapEn(m, Math.max(e, 0)) + d), [x1, y1] = pt(R0, gapEn(m, Ttot) + d);
+              c.strokeStyle = `rgba(110,231,183,${0.65 * q})`; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); });
+            c.setLineDash([]); }
+          if (ahora >= m.t0 && s < R0) {   // la cremallera: barra de bronce con dientes uniendo los engranajes (menos en el hueco)
+            c.globalCompositeOperation = "source-over"; const gx = gapEn(m, e);
+            [[-R0, gx - hueco / 2], [gx + hueco / 2, R0]].forEach(([o0, o1]) => { if (o1 <= o0) return;
+              const [x0, y0] = pt(s, o0), [x1, y1] = pt(s, o1);
+              c.strokeStyle = "rgba(43,29,14,.85)"; c.lineWidth = 11; c.beginPath(); c.moveTo(x0, y0 - 14); c.lineTo(x1, y1 - 14); c.stroke();
+              c.strokeStyle = "rgba(176,136,80,.9)"; c.lineWidth = 5; c.beginPath(); c.moveTo(x0, y0 - 14); c.lineTo(x1, y1 - 14); c.stroke();
+              c.strokeStyle = "rgba(196,181,253,.7)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, y0 - 16); c.lineTo(x1, y1 - 16); c.stroke(); });
+            const [h0x, h0y] = pt(s, gx - hueco / 2), [h1x, h1y] = pt(s, gx + hueco / 2);   // los bordes del hueco brillan verde
+            c.globalCompositeOperation = "lighter"; [[h0x, h0y], [h1x, h1y]].forEach(([x, y]) => { const g = c.createRadialGradient(x, y - 14, 0, x, y - 14, 26); g.addColorStop(0, "rgba(110,231,183,.8)"); g.addColorStop(1, "rgba(110,231,183,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y - 14, 26, 0, TAU); c.fill(); }); }
+          c.restore(); } }); } });
+    avisar(VOZ_DIOS + "«Los engranajes de su reloj… ahora giran para mí.» ⚙️ ¡El hueco verde se desliza: síguelo!");
+    return (800 + (n - 1) * cada) / 1000 + 1.6;
+  }
+  function dibujarDentado(b) {                                              // engrane de la cremallera: bronce con filo violeta, gira hacia donde se desliza
+    const ahora = performance.now(), [px, py0] = P(b.x, b.y), py = py0 - 14, rot = b.giro + ahora / 110 * (b.sent || 1);
+    c.save(); c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(px, py0, 13, 5, 0, 0, TAU); c.fill();
+    c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(px, py, 4, px, py, 24); g.addColorStop(0, "rgba(196,181,253,.55)"); g.addColorStop(1, "rgba(124,58,237,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, py, 24, 0, TAU); c.fill(); c.restore();
+    engranaje(px, py, 14, 10, rot, "#b08850", "#2b1d0e");
+    c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(233,213,255,.75)"; c.lineWidth = 1.5; c.beginPath(); c.arc(px, py, 16.5, rot, rot + 2); c.stroke();
+    c.fillStyle = "rgba(240,171,252,.95)"; c.beginPath(); c.arc(px, py, 3.2, 0, TAU); c.fill(); c.restore();
+  }
+  let PLUMA_SPR = null;
+  function plumaSprite() {                                                  // se pinta una vez: cristal-pluma con volumen (lomo brillante, orillas oscuras, punta caliente)
+    if (PLUMA_SPR !== null) return PLUMA_SPR;
+    try { const E = 2, w = 72, h = 34, cv = document.createElement("canvas"); cv.width = w * E; cv.height = h * E; const g = cv.getContext("2d"); g.scale(E, E); g.translate(46, h / 2);
+      const forma = () => { g.beginPath(); g.moveTo(22, 0); g.bezierCurveTo(10, -9, -12, -8, -30, -1.5); g.lineTo(-40, 0); g.lineTo(-30, 1.5); g.bezierCurveTo(-12, 8, 10, 9, 22, 0); g.closePath(); };
+      let gr = g.createLinearGradient(0, -8, 0, 8); gr.addColorStop(0, "#3b0764"); gr.addColorStop(0.3, "#a78bfa"); gr.addColorStop(0.45, "#f5f3ff"); gr.addColorStop(0.6, "#c4b5fd"); gr.addColorStop(1, "#2e1065");
+      forma(); g.fillStyle = gr; g.fill();
+      gr = g.createLinearGradient(22, 0, -40, 0); gr.addColorStop(0, "rgba(255,255,255,.95)"); gr.addColorStop(0.3, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(244,63,94,.6)"); forma(); g.fillStyle = gr; g.fill();
+      for (let k = 0; k < 6; k++) { const x = 12 - k * 7; g.strokeStyle = "rgba(46,16,101,.55)"; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x, 0.5); g.lineTo(x - 5, 4.5 - k * 0.3); g.moveTo(x, -0.2); g.lineTo(x - 5, -4.5 + k * 0.3); g.stroke(); }   // barbas
+      g.strokeStyle = "rgba(76,5,25,.9)"; g.lineWidth = 1; forma(); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.1; g.beginPath(); g.moveTo(20, -0.6); g.quadraticCurveTo(-5, -3.2, -32, -0.8); g.stroke();   // brillo del lomo
+      g.strokeStyle = "rgba(190,18,60,.8)"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(18, 0.8); g.lineTo(-38, 0.4); g.stroke();
+      PLUMA_SPR = { cv, w, h, ox: 46 };
+    } catch (e) { PLUMA_SPR = false; }
+    return PLUMA_SPR;
+  }
+  function dibujarPluma(b) {
+    const [px, py0] = P(b.x, b.y), py = py0 - 18, a = Math.atan2(b.dy, b.dx), S = plumaSprite();
+    c.save();
+    c.fillStyle = "rgba(10,0,20,.35)"; c.beginPath(); c.ellipse(px, py0, 11, 4.5, 0, 0, TAU); c.fill();   // sombra en el piso: se siente que flota
+    c.translate(px, py); c.rotate(a); c.scale(0.74, 0.74); c.globalCompositeOperation = "lighter";
+    c.fillStyle = "rgba(167,139,250,.22)"; c.beginPath(); c.ellipse(-6, 0, 32, 13, 0, 0, TAU); c.fill();
+    c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(20, 0, 3.4, 0, TAU); c.fill();
+    c.globalCompositeOperation = "source-over";
+    if (S) c.drawImage(S.cv, -S.ox, -S.h / 2, S.w, S.h);
+    else { c.fillStyle = "#e9d5ff"; c.beginPath(); c.moveTo(22, 0); c.lineTo(-30, -5); c.lineTo(-30, 5); c.fill(); }
+    c.restore();
+  }
+
+  // 🌑 ECLIPSE DE LA ESENCIA (al entrar a la fase 3, una vez): se apaga el mundo, cuatro rayos giran desde el guardián y cambian de sentido, con anillos de plumas
+  function gEclipse(en) {
+    const ahora = performance.now(), tele = 1100, dur = 7500, n = 4, base = 0.42;
+    guardAtq.push({ tipo: "eclipse", t0: ahora, fuego: ahora + tele, fin: ahora + tele + dur, ang: Math.atan2(jug.y - en.y, jug.x - en.x) + Math.PI / n, w: 1.0 * (Math.random() < 0.5 ? 1 : -1),
+      inv: ahora + tele + 2400, sig: ahora + tele + 500, golpeT: 0, sono: false, k: 0,
+      upd(ahora, dt) { this.k = Math.min(1, (ahora - this.t0) / 900, Math.max(0, (this.fin + 800 - ahora) / 800));
+        if (!enemigos.includes(en) || en.caeJefe) return false;
+        if (ahora < this.fuego) return true;
+        if (!this.sono) { this.sono = true; engrSonido("laser"); engrSonido("manifiesta"); destellar(0.8); temblorEvento = Math.max(temblorEvento, 26); }
+        if (ahora < this.fin) { this.ang += this.w * dt;
+          if (ahora > this.inv) { this.inv = ahora + 2400; this.w *= -1.15; engrSonido("campana"); temblorEvento = Math.max(temblorEvento, 10); }
+          if (ahora >= this.sig) { this.sig = ahora + 800; const m = 18, off = Math.random() * TAU; for (let i = 0; i < m; i++) engrBala(en.x, en.y, off + i / m * TAU, 6.4, 10, "pluma"); }
+          for (let i = 0; i < n; i++) { const a = this.ang + i * TAU / n, L = salidaArena(en.x, en.y, Math.cos(a), Math.sin(a));
+            if (ahora - this.golpeT > 700 && distSeg(jug.x, jug.y, en.x, en.y, en.x + Math.cos(a) * L, en.y + Math.sin(a) * L) < hwG(base)) { this.golpeT = ahora; golpear(18); } } }
+        return ahora < this.fin + 800; },
+      dib(dyn, ahora) {
+        dyn.push({ k: -10, h: 58, fn: () => dibujarOscuridad(this.k * 0.85) });
+        dyn.push({ k: -1, h: 62, fn: () => { for (let i = 0; i < n; i++) { const a = this.ang + i * TAU / n, L = salidaArena(en.x, en.y, Math.cos(a), Math.sin(a)), bx = en.x + Math.cos(a) * L, by = en.y + Math.sin(a) * L;
+          if (ahora < this.fuego) avisoG(en.x, en.y, bx, by, base, (ahora - this.t0) / tele, ahora > this.fuego - 300);
+          else if (ahora < this.fin) rayoG(en.x, en.y, bx, by, base, Math.min(1, (ahora - this.fuego) / 200, (this.fin - ahora) / 300)); } } }); } });
+    avisar(VOZ_DIOS + "«Que se apague todo. Que solo quede la esencia.» ☠️ ¡ECLIPSE DE LA ESENCIA!"); engrSonido("coro"); engrSonido("campana"); destellar(1);
+    return (tele + dur) / 1000 + 0.4;
+  }
+  function dibujarOscuridad(a) {                                            // oscurece el fondo y el piso (los ataques y tú se siguen viendo)
+    if (a <= 0.01) return;
+    const m = c.getTransform(), [jx, jy] = P(jug.x, jug.y), sx = m.a * jx + m.c * jy + m.e, sy = m.b * jx + m.d * jy + m.f, W = c.canvas.width, H = c.canvas.height;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    const g = c.createRadialGradient(sx, sy, 30, sx, sy, Math.max(W, H) * 0.6); g.addColorStop(0, `rgba(5,0,12,${a * 0.25})`); g.addColorStop(0.3, `rgba(5,0,12,${a * 0.75})`); g.addColorStop(1, `rgba(2,0,6,${a})`);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+  /* ----- 🛰 CAÑÓN ORBITAL (el guardián al 50 % de vida, una vez) -----
+     Primero una cinemática: el cañón del sello cargando en órbita sobre el planeta partido, la mira que te encuentra y el disparo.
+     Luego en el mapa: 7 disparos que te siguen (la mira se fija y a los 0.4 s cae el rayo) y el DISPARO FINAL, que quema toda la
+     arena menos un círculo verde que aparece lejos de ti. */
+  let orbCine = null;                                                       // { t0, fin, sonidos } mientras corre la cinemática
+  const ORB_CINE = 6400;
+  function gOrbital(en) {
+    const ahora = performance.now(), ini = ahora + ORB_CINE, n = 7, cada = 760;
+    engrLimpiar(); balasJefe = []; en.cola = []; en.espiral = null;
+    orbCine = { t0: ahora, fin: ini, sonidos: {} };
+    const tiros = [];
+    for (let i = 0; i < n; i++) { const t0 = ini + 300 + i * cada; tiros.push({ t0, fijo: t0 + 1000, impacto: t0 + 1400, fin: t0 + 2500, x: jug.x, y: jug.y, r: 3.4, sem: Math.random() * 1000, pego: false, sono: false, avisa: false }); }
+    const tf = ini + 300 + (n - 1) * cada + 2100;
+    const final = { t0: tf, impacto: tf + 2800, fin: tf + 3900, x: SANT.cx, y: SANT.cy, r: 3.2, pego: false, sono: false, puesto: false, cuenta: -1 };
+    const hpFijo = en.hp, px0 = jug.x, py0 = jug.y;
+    guardAtq.push({ tipo: "orbital", tiros, final,
+      upd(ahora, dt) {
+        if (!enemigos.includes(en) || en.caeJefe) { orbCine = null; return false; }
+        if (orbCine) { en.hp = Math.max(en.hp, hpFijo); jug.x = px0; jug.y = py0; ruta = [];   // en la cinemática nadie se mueve ni recibe daño
+          const k = ahora - orbCine.t0, S = orbCine.sonidos, una = (id, ms, fn) => { if (k >= ms && !S[id]) { S[id] = true; fn(); } };
+          una("a", 0, () => { engrSonido("coro"); engrSonido("campana"); });
+          una("b", 1100, () => engrSonido("orbita"));
+          una("c", 2100, () => { engrSonido("manifiesta"); engrSonido("campana"); temblorEvento = Math.max(temblorEvento, 18); });
+          una("c2", 1400, () => engrSonido("orbita"));
+          una("d", 3250, () => engrSonido("mira"));
+          una("e", 3900, () => engrSonido("tic"));
+          una("f", 4600, () => { engrSonido("laser"); engrSonido("rayo"); temblorEvento = Math.max(temblorEvento, 30); });
+          una("g", 4850, () => { engrSonido("pilar"); engrSonido("rompe"); engrSonido("rayo"); temblorEvento = Math.max(temblorEvento, 48); });
+          una("h", 5250, () => { engrSonido("rompe"); engrSonido("coro"); });
+          if (ahora >= orbCine.fin) { orbCine = null; destellar(0.9); avisar(VOZ_DIOS + "«Desde arriba no hay dónde esconderse.» 🛰 ¡Esquiva el CAÑÓN ORBITAL!"); }
+          return true; }
+        for (const g of this.tiros) { if (ahora < g.t0 || ahora > g.fin) continue;
+          if (!g.avisa) { g.avisa = true; engrSonido("mira"); }
+          if (ahora < g.fijo) { const q = Math.min(1, dt * 7); g.x += (jug.x - g.x) * q; g.y += (jug.y - g.y) * q; }   // la mira te persigue (un poquito atrasada)
+          if (ahora < g.impacto) continue;
+          if (!g.sono) { g.sono = true; engrSonido("pilar"); engrSonido("rayo"); engrSonido("rompe"); engrSonido("laser"); temblorEvento = Math.max(temblorEvento, 42); destellar(0.75);   // 💥 ESTRUENDO
+            chispa(g.x, g.y, 70, { vel: 16, sube: 260, vida: 1.5, disp: 1.8, estrellas: 0.6, tam: 4.4 }); engrFx.push({ tipo: "onda", x: g.x, y: g.y, t0: ahora, dur: 900 }); engrFx.push({ tipo: "onda", x: g.x, y: g.y, t0: ahora + 150, dur: 1300 }); }
+          if (!g.pego && ahora < g.impacto + 600 && Math.hypot(jug.x - g.x, jug.y - g.y) < g.r) { g.pego = true; golpear(26); } }
+        const F = this.final;
+        if (ahora >= F.t0 && !F.puesto) { F.puesto = true;                  // la zona segura: lejos de ti, pero alcanzable
+          let mejor = null, dMejor = -1;
+          for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * (SANT.R - F.r - 1.5), x = SANT.cx + Math.cos(a) * d, y = SANT.cy + Math.sin(a) * d, dj = Math.hypot(x - jug.x, y - jug.y);
+            if (dj >= 7 && dj <= 12) { mejor = [x, y]; break; } if (dj > dMejor && dj <= 14) { dMejor = dj; mejor = [x, y]; } }
+          if (mejor) [F.x, F.y] = mejor;
+          engrSonido("campana"); engrSonido("coro"); avisar(VOZ_DIOS + "«DISPARO FINAL.» ¡Métete al círculo VERDE!"); }
+        if (F.puesto && ahora < F.impacto) { const n2 = Math.ceil((F.impacto - ahora) / 1000); if (n2 !== F.cuenta) { F.cuenta = n2; engrSonido("tic"); } }
+        if (ahora >= F.impacto && ahora < F.fin) {
+          if (!F.sono) { F.sono = true; engrSonido("rompe"); engrSonido("laser"); engrSonido("manifiesta"); destellar(1); temblorEvento = Math.max(temblorEvento, 45); }
+          if (!F.pego && Math.hypot(jug.x - F.x, jug.y - F.y) > F.r) { F.pego = true; golpear(40); } }
+        return ahora < F.fin + 600; },
+      dib(dyn, ahora) {
+        if (orbCine) return;
+        for (const g of this.tiros) if (ahora >= g.t0 && ahora <= g.fin) dyn.push({ k: -1, h: 62, fn: () => dibujarTiroOrbital(g, ahora) });
+        const F = this.final; if (F.puesto && ahora < F.fin + 600) dyn.push({ k: -1, h: 62.6, fn: () => dibujarFinalOrbital(F, ahora) }); } });
+    avisar(VOZ_DIOS + "«…Basta. Abre el ojo del sello.»");
+    return (tf + 3900 + 600 - ahora) / 1000;
+  }
+  function dibujarTiroOrbital(g, ahora) {
+    const [px, py] = P(g.x, g.y), R = g.r * S2, t = ahora / 1000;
+    c.save();
+    if (ahora < g.impacto) { const p = (ahora - g.t0) / (g.impacto - g.t0), fijo = ahora >= g.fijo;
+      c.fillStyle = ROJ(0.08 + 0.2 * p); c.beginPath(); c.arc(px, py, R, 0, TAU); c.fill();
+      c.strokeStyle = fijo ? `rgba(255,255,255,${0.7 + 0.3 * Math.sin(ahora / 25)})` : ROJ(0.85); c.lineWidth = 3; c.stroke();
+      c.globalCompositeOperation = "lighter";
+      c.strokeStyle = ROJ(0.55); c.lineWidth = 2; c.beginPath(); c.arc(px, py, R * (2.2 - 1.2 * p), 0, TAU); c.stroke();   // el aro que se cierra
+      c.save(); c.translate(px, py); c.rotate(t * 2.2); c.strokeStyle = fijo ? "#ffffff" : ROJ(0.9); c.lineWidth = 4;
+      for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(0, 0, R * 0.75, k * TAU / 4 + 0.2, k * TAU / 4 + 1.1); c.stroke(); }
+      c.lineWidth = 2; c.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; c.moveTo(Math.cos(a) * R * 0.18, Math.sin(a) * R * 0.18); c.lineTo(Math.cos(a) * R * 1.2, Math.sin(a) * R * 1.2); } c.stroke();
+      c.restore();
+      c.strokeStyle = `rgba(254,205,211,${0.15 + 0.5 * p})`; c.lineWidth = 1.5 + 3 * p; c.beginPath(); c.moveTo(px, py - 1600); c.lineTo(px, py); c.stroke();   // la guía que baja del cielo
+      c.restore(); laser(px, py, px, py - 1, { k: 0, carga: p * 0.7 }); return; }
+    const e = (ahora - g.impacto) / (g.fin - g.impacto), q = Math.max(0, 1 - e), rayo = Math.max(0, 1 - e * 1.8), h = (k, m) => hashS(Math.floor(g.sem) + k, m);
+    c.globalCompositeOperation = "lighter";
+    const gb = c.createRadialGradient(px, py, 0, px, py, R * 3.2); gb.addColorStop(0, `rgba(255,255,255,${q})`); gb.addColorStop(0.3, `rgba(244,114,182,${0.6 * q})`); gb.addColorStop(0.7, `rgba(124,58,237,${0.25 * q})`); gb.addColorStop(1, "rgba(124,58,237,0)");
+    c.fillStyle = gb; c.beginPath(); c.arc(px, py, R * 3.2, 0, TAU); c.fill();   // la explosión en el piso
+    c.lineCap = "round";
+    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + h(k, 1) * 0.4, L = R * (1.2 + h(k, 2) * 1.1) * Math.min(1, e * 6);   // grietas de luz en el suelo
+      c.strokeStyle = `rgba(253,164,175,${0.9 * q})`; c.lineWidth = 4 * q + 1; c.beginPath(); c.moveTo(px, py);
+      for (let j = 1; j <= 4; j++) { const r = L * j / 4, w = (h(k * 7 + j, 3) - 0.5) * R * 0.35; c.lineTo(px + Math.cos(a) * r - Math.sin(a) * w, py + Math.sin(a) * r + Math.cos(a) * w); } c.stroke(); }
+    [[1, 5.5, 10], [0.75, 4, 6], [0.5, 2.6, 3]].forEach(([v, top, lw]) => { const r = R * (0.6 + top * Math.min(1, e * 1.6 / v)), a = q * (1 - Math.min(1, e * 1.6 / v));   // ondas expansivas
+      c.strokeStyle = `rgba(255,240,255,${0.9 * a})`; c.lineWidth = lw * (0.4 + a); c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke(); });
+    if (rayo > 0) {                                                         // el rayo: ENORME, con un núcleo blanco adentro
+      const g1 = laser(px, py - 2200, px, py, { w: R * 2.6 / escLaser(), k: Math.min(1, rayo * 1.5), pilar: true });
+      laser(px, py - 2200, px, py, { w: R * 0.9 / escLaser(), k: Math.min(1, rayo * 2) });
+      if (!g1) { const gc = c.createLinearGradient(px - R * 1.3, 0, px + R * 1.3, 0); gc.addColorStop(0, "rgba(167,139,250,0)"); gc.addColorStop(0.5, `rgba(255,255,255,${rayo})`); gc.addColorStop(1, "rgba(167,139,250,0)");
+        c.fillStyle = gc; c.fillRect(px - R * 1.3, py - 2200, R * 2.6, 2200); } }
+    c.globalCompositeOperation = "source-over";
+    for (let k = 0; k < 18; k++) { const a = h(k, 4) * TAU, d = R * (0.3 + e * (2 + h(k, 5) * 2.5)), alto = Math.sin(Math.min(1, e * 1.4) * Math.PI) * R * (0.8 + h(k, 6) * 1.4), sz = 3 + h(k, 7) * 6;   // escombros que salen volando
+      c.fillStyle = `rgba(40,12,40,${q})`; c.fillRect(px + Math.cos(a) * d - sz / 2, py + Math.sin(a) * d * 0.6 - alto - sz / 2, sz, sz);
+      c.fillStyle = `rgba(244,114,182,${0.8 * q})`; c.fillRect(px + Math.cos(a) * d - sz / 4, py + Math.sin(a) * d * 0.6 - alto - sz / 4, sz / 2, sz / 2); }
+    c.fillStyle = `rgba(20,4,24,${0.35 * q * Math.min(1, e * 3)})`; c.beginPath(); c.arc(px, py, R * (0.9 + e * 0.6), 0, TAU); c.fill();   // el cráter
+    c.restore();
+  }
+  function dibujarFinalOrbital(F, ahora) {
+    const [cx, cy] = P(SANT.cx, SANT.cy), RA = (SANT.R + 0.6) * S2, [sx, sy] = P(F.x, F.y), rs = F.r * S2, t = ahora / 1000;
+    const zona = () => { c.beginPath(); c.arc(cx, cy, RA, 0, TAU); c.moveTo(sx + rs, sy); c.arc(sx, sy, rs, 0, TAU, true); };   // toda la arena menos el círculo verde
+    c.save();
+    if (ahora < F.impacto) { const p = (ahora - F.t0) / (F.impacto - F.t0), pul = 0.5 + 0.5 * Math.sin(ahora / (140 - 80 * p));
+      zona(); c.fillStyle = ROJ(0.1 + 0.25 * p * pul); c.fill();
+      c.globalCompositeOperation = "lighter";
+      const gs = c.createRadialGradient(sx, sy, 0, sx, sy, rs); gs.addColorStop(0, "rgba(110,231,183,.05)"); gs.addColorStop(1, `rgba(110,231,183,${0.3 + 0.2 * pul})`);
+      c.fillStyle = gs; c.beginPath(); c.arc(sx, sy, rs, 0, TAU); c.fill();
+      c.strokeStyle = `rgba(167,243,208,${0.75 + 0.25 * pul})`; c.lineWidth = 5; c.stroke();
+      c.save(); c.translate(sx, sy); c.rotate(-t * 1.5); c.setLineDash([14, 10]); c.strokeStyle = "rgba(110,231,183,.7)"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, rs * 1.22, 0, TAU); c.stroke(); c.restore();
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + t * 0.4, x = cx + Math.cos(a) * RA * 0.92, y = cy + Math.sin(a) * RA * 0.92; laser(x, y, x, y - 1, { k: 0, carga: p * 0.45 }); }   // la luz se junta en la orilla
+      const [jx, jy] = P(jug.x, jug.y), d = Math.hypot(sx - jx, sy - jy);
+      if (d > rs) { const ux = (sx - jx) / d, uy = (sy - jy) / d; c.strokeStyle = "rgba(110,231,183,.85)"; c.lineWidth = 4; c.setLineDash([12, 10]); c.lineDashOffset = -ahora / 15;   // flecha hacia la zona segura
+        c.beginPath(); c.moveTo(jx + ux * 30, jy + uy * 30); c.lineTo(sx - ux * rs, sy - uy * rs); c.stroke(); c.setLineDash([]); }
+      c.globalCompositeOperation = "source-over"; c.font = `900 ${Math.round(rs * 0.75)}px Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle";
+      const n = String(Math.ceil((F.impacto - ahora) / 1000)); c.lineWidth = 7; c.strokeStyle = "rgba(6,40,30,.9)"; c.strokeText(n, sx, sy - rs - 40); c.fillStyle = "#a7f3d0"; c.fillText(n, sx, sy - rs - 40);
+      c.restore(); return; }
+    const q = Math.max(0, 1 - (ahora - F.impacto) / (F.fin - F.impacto));
+    c.globalCompositeOperation = "lighter"; zona(); c.fillStyle = `rgba(255,240,255,${0.85 * q})`; c.fill(); c.fillStyle = `rgba(192,132,252,${0.5 * q})`; c.fill();
+    for (let k = 0; k < 7; k++) { const a = k / 6 * TAU + 0.4, d = k ? SANT.R * 0.6 : 0, x = SANT.cx + Math.cos(a) * d, y = SANT.cy + Math.sin(a) * d;
+      if (Math.hypot(x - F.x, y - F.y) < F.r + 3.5) continue; const [lx, ly] = P(x, y); laser(lx, ly - 2200, lx, ly, { w: 8 * S2 / escLaser(), k: q, pilar: true }); }
+    for (let j = 0; j < 3; j++) { const e2 = Math.min(1, (1 - q) * 1.5 - j * 0.15); if (e2 <= 0) continue; c.strokeStyle = `rgba(255,240,255,${0.8 * (1 - e2)})`; c.lineWidth = 12 * (1 - e2) + 2; c.beginPath(); c.arc(cx, cy, RA * (0.3 + e2 * 1.2), 0, TAU); c.stroke(); }
+    c.globalCompositeOperation = "source-over"; c.strokeStyle = `rgba(167,243,208,${q})`; c.lineWidth = 4; c.beginPath(); c.arc(sx, sy, rs, 0, TAU); c.stroke();
+    c.restore();
+  }
+  function dibujarOrbitalPantalla(ahora) {                                  // la cinemática (en pantalla, encima de todo) — versión CRAZY
+    const O = orbCine, k = (ahora - O.t0) / 1000, W = ancho, H = alto, T = ORB_CINE / 1000, M = Math.min(W, H);
+    const FUEGO = 4.6, PEGA = 4.85, MIRA = 3.2;
+    const al = Math.min(clamp01(k / 0.3), clamp01((T - k) / 0.3));
+    const carga = clamp01((k - 0.3) / 2.3), R = Math.random;
+    const rayito = (x1, y1, x2, y2, n, amp) => { c.beginPath(); c.moveTo(x1, y1); for (let i = 1; i < n; i++) { const t = i / n; c.lineTo(x1 + (x2 - x1) * t + (R() - 0.5) * amp, y1 + (y2 - y1) * t + (R() - 0.5) * amp); } c.lineTo(x2, y2); c.stroke(); };
+    // ---- sacudida de cámara según el momento ----
+    let sh = 1.5 + 7 * carga * carga;
+    if (k >= 2.1 && k < 2.45) sh += 26 * (1 - (k - 2.1) / 0.35);                   // el golpe del título
+    if (k >= MIRA && k < FUEGO) sh = k > 4.3 ? 7 : 1.2;
+    if (k >= FUEGO) sh = 14 + 40 * clamp01(1 - (k - PEGA) / 1.2);
+    const base = c.getTransform(); c.save(); c.globalAlpha = al;
+    c.fillStyle = "#03010a"; c.fillRect(0, 0, W, H);
+    c.translate((R() - 0.5) * sh, (R() - 0.5) * sh);
+    if (k < MIRA || k >= FUEGO) {
+      const ox = W / 2, oy = H * 0.34;
+      // --- hiperespacio: las estrellas se estiran hacia afuera cuando el cañón carga ---
+      c.globalCompositeOperation = "lighter";
+      const vel = 0.04 + 0.7 * carga * carga + (k >= FUEGO ? 1.6 : 0);
+      for (let i = 0; i < 230; i++) {
+        const a = hashS(i, 7) * TAU, f = (hashS(i, 8) + k * vel * (0.5 + hashS(i, 9))) % 1, d = f * f * M * 1.4 + 8, L = 1.5 + d * vel * 0.45;
+        c.strokeStyle = `rgba(${i % 6 ? "233,213,255" : "244,114,182"},${0.15 + 0.85 * f})`; c.lineWidth = 0.6 + f * 2;
+        c.beginPath(); c.moveTo(ox + Math.cos(a) * d, oy + Math.sin(a) * d); c.lineTo(ox + Math.cos(a) * (d + L), oy + Math.sin(a) * (d + L)); c.stroke();
+      }
+      c.globalCompositeOperation = "source-over";
+      // --- en órbita: el planeta partido abajo y el cañón del sello arriba ---
+      const golpe = k >= FUEGO ? clamp01((k - FUEGO) / 0.2) : 0;
+      const z = 1 + k * 0.05 + 0.18 * golpe; c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-W / 2, -H / 2);
+      const pcx = W / 2, pcy = H * 1.78, pr = H * 1.1, ty = pcy - pr;
+      let g = c.createRadialGradient(pcx - pr * 0.3, pcy - pr * 0.4, pr * 0.2, pcx, pcy, pr);
+      g.addColorStop(0, "#3b1d5e"); g.addColorStop(0.7, "#160827"); g.addColorStop(1, "#06020c"); c.fillStyle = g; c.beginPath(); c.arc(pcx, pcy, pr, 0, TAU); c.fill();
+      for (let i = 0; i < 70; i++) { const a = -Math.PI / 2 + (hashS(i, 21) - 0.5) * 1.3, rr = pr * (0.93 + hashS(i, 22) * 0.06); c.fillStyle = `rgba(253,186,116,${0.3 + 0.5 * hashS(i, 23)})`; c.fillRect(pcx + Math.cos(a) * rr, pcy + Math.sin(a) * rr, 2, 2); }   // luces de ciudades
+      c.strokeStyle = "rgba(244,63,94,.85)"; c.lineWidth = 3; c.beginPath(); c.moveTo(pcx - pr * 0.05, ty); c.lineTo(pcx + pr * 0.02, pcy - pr * 0.8); c.lineTo(pcx - pr * 0.03, pcy - pr * 0.62); c.stroke();   // la costura
+      c.globalCompositeOperation = "lighter";
+      g = c.createRadialGradient(pcx, pcy, pr * 0.97, pcx, pcy, pr * 1.08); g.addColorStop(0, "rgba(244,114,182,.0)"); g.addColorStop(0.3, `rgba(244,114,182,${0.55 + 0.4 * golpe})`); g.addColorStop(1, "rgba(124,58,237,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(pcx, pcy, pr * 1.08, 0, TAU); c.fill();   // la atmósfera
+      const fy = oy + M * 0.2, giro = 1 + 6 * carga * carga + (k >= FUEGO ? 10 : 0);
+      [[0.36, 0.25, 1], [0.28, -0.4, 0.8], [0.2, 0.7, 0.65], [0.44, -0.15, 0.5]].forEach(([r, v, a0], j) => {   // los aros del cañón (giran cada vez más rápido)
+        const rr = M * r * (1 + 0.04 * golpe * Math.sin(k * 60 + j)), rot = k * v * giro + j; c.save(); c.translate(ox, oy); c.scale(1, 0.34);
+        c.strokeStyle = `rgba(196,181,253,${0.55 * a0})`; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke();
+        c.lineWidth = 6; c.strokeStyle = golpe ? "rgba(255,255,255,.95)" : `rgba(233,213,255,${(0.5 + 0.5 * carga) * a0})`; for (let q = 0; q < 12; q++) { const a = rot + q * TAU / 12; c.beginPath(); c.arc(0, 0, rr, a, a + 0.16); c.stroke(); }
+        c.lineWidth = 1; c.strokeStyle = `rgba(244,114,182,${0.5 * a0})`; c.beginPath(); c.arc(0, 0, rr * 1.06, 0, TAU); c.stroke(); c.restore(); });
+      c.globalCompositeOperation = "source-over";
+      const puntas = [];
+      for (let q = 0; q < 6; q++) { const a = q * TAU / 6 + k * 0.25 * giro, x = ox + Math.cos(a) * M * 0.36, y = oy + Math.sin(a) * M * 0.36 * 0.34; puntas.push([x, y]);   // las seis puntas apuntando abajo
+        const gp = c.createLinearGradient(x, y, ox, fy); gp.addColorStop(0, "#2e1065"); gp.addColorStop(1, golpe ? "#ffffff" : "#c4b5fd");
+        c.fillStyle = gp; c.beginPath(); c.moveTo(x - 10, y); c.lineTo(x + 10, y); c.lineTo(x + (ox - x) * 0.55, y + (fy - y) * 0.55); c.closePath(); c.fill();
+        c.globalCompositeOperation = "lighter"; c.strokeStyle = `rgba(244,114,182,${0.3 + 0.6 * carga})`; c.lineWidth = 1.5 + 2 * carga; c.setLineDash([8, 10]); c.lineDashOffset = -k * (60 + 400 * carga);
+        c.beginPath(); c.moveTo(x, y); c.lineTo(ox, fy); c.stroke(); c.setLineDash([]); c.globalCompositeOperation = "source-over"; }
+      c.globalCompositeOperation = "lighter";
+      // energía que el cañón chupa de todo el espacio
+      if (k < FUEGO) for (let i = 0; i < 110; i++) {
+        const f = (hashS(i, 61) + k * (0.6 + 1.6 * carga) * (0.6 + hashS(i, 62))) % 1, a = hashS(i, 63) * TAU + f * 2.2, d = M * 0.9 * (1 - f) * (1 - f) + 4;
+        const x = ox + Math.cos(a) * d, y = fy + Math.sin(a) * d * 0.7, x2 = ox + Math.cos(a - 0.12) * (d + 26 * carga + 6), y2 = fy + Math.sin(a - 0.12) * (d + 26 * carga + 6) * 0.7;
+        c.strokeStyle = `rgba(${i % 3 ? "240,171,252" : "255,255,255"},${(0.25 + 0.75 * f) * (0.3 + 0.7 * carga)})`; c.lineWidth = 1 + 2 * f;
+        c.beginPath(); c.moveTo(x2, y2); c.lineTo(x, y); c.stroke();
+      }
+      // rayos entre las puntas y el núcleo
+      if (carga > 0.35) { c.lineWidth = 2; for (let q = 0; q < 2 + Math.floor(carga * 5); q++) { const [x, y] = puntas[Math.floor(R() * 6)];
+        c.strokeStyle = R() < 0.5 ? "rgba(255,255,255,.95)" : "rgba(240,171,252,.9)"; rayito(x, y, ox + (R() - 0.5) * 20, fy + (R() - 0.5) * 20, 9, 26); }
+        if (R() < carga * 0.5) { const [a1, b1] = puntas[Math.floor(R() * 6)], [a2, b2] = puntas[Math.floor(R() * 6)]; c.strokeStyle = "rgba(196,181,253,.8)"; rayito(a1, b1, a2, b2, 12, 34); } }
+      const rn = M * (0.03 + 0.09 * carga) * (1 + 0.12 * Math.sin(k * (30 + 40 * carga))) * (1 + 0.6 * golpe);   // el núcleo cargando
+      g = c.createRadialGradient(ox, fy, 0, ox, fy, rn * 3.4); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(240,171,252,.9)"); g.addColorStop(0.6, "rgba(124,58,237,.4)"); g.addColorStop(1, "rgba(124,58,237,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(ox, fy, rn * 3.4, 0, TAU); c.fill();
+      for (let j = 0; j < 4; j++) { const f = (k * (1 + 2 * carga) + j / 4) % 1;   // ondas que salen del núcleo
+        c.strokeStyle = `rgba(240,171,252,${(1 - f) * 0.7 * carga})`; c.lineWidth = 2 + 3 * (1 - f); c.beginPath(); c.ellipse(ox, fy, rn * (1 + f * 6), rn * (1 + f * 6) * 0.45, 0, 0, TAU); c.stroke(); }
+      c.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * carga})`; c.fillRect(ox - M * (0.2 + 0.7 * carga), fy - 1.5 - 2 * carga, M * (0.4 + 1.4 * carga), 3 + 4 * carga);   // destello horizontal
+      c.fillRect(ox - 1.5 - carga, fy - M * (0.05 + 0.25 * carga), 3 + 2 * carga, M * (0.1 + 0.5 * carga));                                                      // y vertical (cruz de lente)
+      if (k >= FUEGO) {   // ¡FUEGO!
+        const b = clamp01((k - FUEGO) / 0.25), bot = fy + (ty - fy + 6) * b, wv = M * 0.16 * (0.6 + 0.4 * b) * (1 + 0.08 * Math.sin(k * 70));
+        g = c.createLinearGradient(ox - wv * 2, 0, ox + wv * 2, 0); g.addColorStop(0, "rgba(124,58,237,0)"); g.addColorStop(0.3, "rgba(167,139,250,.5)"); g.addColorStop(0.5, "rgba(244,114,182,.6)"); g.addColorStop(0.7, "rgba(167,139,250,.5)"); g.addColorStop(1, "rgba(124,58,237,0)");
+        c.fillStyle = g; c.fillRect(ox - wv * 2, fy, wv * 4, bot - fy);                       // el halo
+        g = c.createLinearGradient(ox - wv, 0, ox + wv, 0); g.addColorStop(0, "rgba(167,139,250,0)"); g.addColorStop(0.3, "rgba(240,171,252,.95)"); g.addColorStop(0.5, "rgba(255,255,255,1)"); g.addColorStop(0.7, "rgba(240,171,252,.95)"); g.addColorStop(1, "rgba(167,139,250,0)");
+        c.fillStyle = g; c.fillRect(ox - wv, fy, wv * 2, bot - fy);                           // el rayo
+        c.fillStyle = "#fff"; c.fillRect(ox - wv * 0.28, fy, wv * 0.56, bot - fy);            // el corazón blanco
+        c.lineWidth = 3; for (let s = 0; s < 2; s++) { c.strokeStyle = s ? "rgba(255,255,255,.85)" : "rgba(244,114,182,.9)"; c.beginPath();   // la hélice que gira alrededor
+          for (let y = fy; y <= bot; y += 6) { const x = ox + Math.sin(y * 0.06 - k * 40 + s * Math.PI) * wv * 1.35; y === fy ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke(); }
+        c.lineWidth = 2.5; c.strokeStyle = "rgba(255,255,255,.9)"; for (let q = 0; q < 4; q++) { const lado = q % 2 ? 1 : -1, y1 = fy + R() * (bot - fy); rayito(ox + lado * wv * 0.8, y1, ox + lado * wv * (2 + R() * 2), y1 + (R() - 0.5) * 120, 7, 30); }
+      }
+      if (k >= PEGA) {   // 💥 el impacto en el planeta
+        const e = k - PEGA;
+        const fr = M * (0.1 + 0.9 * clamp01(e / 0.8));
+        g = c.createRadialGradient(pcx, ty, 0, pcx, ty, fr); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.2, "rgba(255,240,255,.95)"); g.addColorStop(0.5, "rgba(244,114,182,.7)"); g.addColorStop(0.8, "rgba(124,58,237,.35)"); g.addColorStop(1, "rgba(124,58,237,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(pcx, ty, fr, 0, TAU); c.fill();
+        for (let j = 0; j < 4; j++) { const re = e - j * 0.13; if (re <= 0) continue;   // ondas sobre la superficie
+          const rr = M * 0.08 + re * M * 1.6; c.save(); c.translate(pcx, ty); c.scale(1, 0.2); c.strokeStyle = `rgba(${j % 2 ? "255,255,255" : "244,114,182"},${clamp01(1 - re / 1.1)})`; c.lineWidth = 10 - j * 2; c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke(); c.restore(); }
+        c.lineWidth = 3; c.strokeStyle = `rgba(255,200,240,${clamp01(1.4 - e)})`;   // grietas que parten el planeta
+        for (let q = 0; q < 14; q++) { const a = 0.15 + hashS(q, 71) * (Math.PI - 0.3), L = Math.min(e * M * 1.3, M * (0.3 + 0.5 * hashS(q, 72)));
+          c.beginPath(); c.moveTo(pcx, ty); let x = pcx, y = ty; for (let s = 1; s <= 6; s++) { const d = L * s / 6, aa = a + (hashS(q * 7 + s, 73) - 0.5) * 0.5; x = pcx + Math.cos(aa) * d; y = ty + Math.sin(aa) * d * 0.7; c.lineTo(x, y); } c.stroke(); }
+        for (let i = 0; i < 60; i++) { const a = -Math.PI / 2 + (hashS(i, 81) - 0.5) * 2.6, v = M * (0.5 + hashS(i, 82) * 1.2), x = pcx + Math.cos(a) * v * e, y = ty + Math.sin(a) * v * e + e * e * M * 0.5;   // escombros
+          c.fillStyle = `rgba(${i % 3 ? "253,224,240" : "255,255,255"},${clamp01(1.3 - e)})`; const s = 2 + hashS(i, 83) * 5; c.fillRect(x - s / 2, y - s / 2, s, s); }
+      }
+      c.restore();
+      c.globalCompositeOperation = "lighter";
+      if (k >= FUEGO && k < PEGA + 0.9) {   // líneas de velocidad estilo anime
+        const cx = W / 2, cy = H * 0.55, sem = Math.floor(ahora / 45), fa = clamp01(1 - (k - PEGA) / 0.9);
+        for (let i = 0; i < 56; i++) { const a = hashS(i + sem, 51) * TAU, r0 = M * (0.28 + 0.25 * hashS(i + sem, 52)), w = 0.004 + 0.012 * hashS(i + sem, 53), Lf = Math.max(W, H);
+          c.fillStyle = `rgba(255,240,255,${0.35 * fa})`; c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a - w) * Lf, cy + Math.sin(a - w) * Lf); c.lineTo(cx + Math.cos(a + w) * Lf, cy + Math.sin(a + w) * Lf); c.closePath(); c.fill(); }
+      }
+      c.globalCompositeOperation = "source-over";
+      if (k >= 2.1 && k < MIRA) {   // el título: cae de golpe y se glitchea
+        const a = clamp01(Math.min((k - 2.1) / 0.08, (MIRA - k) / 0.2)), fz = Math.round(M * 0.1), txt = "CAÑÓN ORBITAL", y0 = H * 0.78;
+        const sl = 1 - clamp01((k - 2.1) / 0.14), esc = 1 + 2.4 * sl * sl, glitch = k < 2.35 || Math.sin(ahora / 53) > 0.55, sep = 3 + (glitch ? 6 : 0) + 14 * sl;
+        if (k < 2.35) { c.fillStyle = `rgba(255,255,255,${0.7 * (1 - (k - 2.1) / 0.25)})`; c.fillRect(-60, -60, W + 120, H + 120); }   // fogonazo del golpe
+        c.save(); c.globalAlpha = al * a; c.font = `900 ${fz}px Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle";
+        c.translate(W / 2, y0); c.scale(esc, esc);
+        const n = 8, hT = fz * 1.3;
+        for (let bnd = 0; bnd < n; bnd++) { const y1 = -hT / 2 + bnd * hT / n, off = glitch ? (hashS(bnd + Math.floor(ahora / 55), 31) - 0.5) * 46 : 0;
+          c.save(); c.beginPath(); c.rect(-W, y1, W * 2, hT / n + 1); c.clip(); c.translate(off, 0);
+          c.fillStyle = "rgba(255,0,90,.75)"; c.fillText(txt, -sep, 0); c.fillStyle = "rgba(0,220,255,.65)"; c.fillText(txt, sep, 0); c.fillStyle = "#fdf4ff"; c.fillText(txt, 0, 0); c.restore(); }
+        c.restore();
+        c.save(); c.globalAlpha = al * a; c.textAlign = "center"; c.textBaseline = "middle";
+        c.font = `italic ${Math.round(fz * 0.28)}px Georgia, serif`; c.fillStyle = "#e9d5ff"; c.fillText("El Ojo del Sello · cargando " + Math.round(carga * 100) + "%", W / 2, y0 + fz * 0.85);
+        c.fillStyle = "rgba(255,255,255,.15)"; c.fillRect(W / 2 - M * 0.25, y0 + fz * 1.25, M * 0.5, 6); c.fillStyle = Math.sin(ahora / 40) > 0 ? "#f0abfc" : "#fff"; c.fillRect(W / 2 - M * 0.25, y0 + fz * 1.25, M * 0.5 * carga, 6); c.restore(); }
+      if (k >= FUEGO && k < FUEGO + 0.07) { c.globalCompositeOperation = "difference"; c.fillStyle = "#fff"; c.fillRect(-60, -60, W + 120, H + 120); c.globalCompositeOperation = "source-over"; }   // fotogramas invertidos
+      if (k >= PEGA && k < PEGA + 0.06) { c.globalCompositeOperation = "difference"; c.fillStyle = "#fff"; c.fillRect(-60, -60, W + 120, H + 120); c.globalCompositeOperation = "source-over"; }
+      if (k >= PEGA + 0.06 && k < PEGA + 0.3) { c.fillStyle = `rgba(255,245,255,${0.85 * (1 - (k - PEGA - 0.06) / 0.24)})`; c.fillRect(-60, -60, W + 120, H + 120); }
+      if (k >= 5.55) { c.fillStyle = `rgba(255,245,255,${clamp01((k - 5.55) / 0.45)})`; c.fillRect(-60, -60, W + 120, H + 120); }   // todo se pone blanco
+    } else {
+      // --- la mira: el cañón te encuentra en la arena ---
+      const p = clamp01((k - MIRA) / 1.1), fijo = p >= 1, cx = W / 2, cy = H / 2;
+      const zin = 1 + 0.5 * Math.pow(1 - clamp01((k - MIRA) / 0.3), 2); c.save(); c.translate(cx, cy); c.scale(zin, zin); c.translate(-cx, -cy);
+      const ra = M * 0.34;
+      c.strokeStyle = "rgba(244,63,94,.12)"; c.lineWidth = 1;   // rejilla
+      for (let x = (k * 40) % 40; x < W; x += 40) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+      for (let y = (k * 25) % 40; y < H; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+      c.strokeStyle = "rgba(253,224,140,.35)"; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, ra, 0, TAU); c.stroke();
+      for (let q = 0; q < 60; q++) { const a = q * TAU / 60 + k * 0.3, l = q % 5 ? 0.96 : 0.9; c.beginPath(); c.moveTo(cx + Math.cos(a) * ra * l, cy + Math.sin(a) * ra * l); c.lineTo(cx + Math.cos(a) * ra, cy + Math.sin(a) * ra); c.stroke(); }
+      c.strokeStyle = "rgba(244,63,94,.5)"; c.lineWidth = 2; const bar0 = k * 4; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, ra, bar0, bar0 + 0.5); c.closePath();   // barrido de radar
+      const gb = c.createRadialGradient(cx, cy, 0, cx, cy, ra); gb.addColorStop(0, "rgba(244,63,94,0)"); gb.addColorStop(1, "rgba(244,63,94,.28)"); c.fillStyle = gb; c.fill();
+      const jx = cx + (jug.x - SANT.cx) / SANT.R * ra, jy = cy + (jug.y - SANT.cy) / SANT.R * ra;
+      if (!fijo) for (let q = 0; q < 3; q++) { const sem = Math.floor(k * 6) + q * 13, fx = cx + (hashS(sem, 91) - 0.5) * ra * 1.6, fyy = cy + (hashS(sem, 92) - 0.5) * ra * 1.6, s = 22;   // blancos falsos
+        c.strokeStyle = "rgba(253,224,140,.8)"; c.lineWidth = 2; c.strokeRect(fx - s, fyy - s, s * 2, s * 2); c.font = `${Math.round(M * 0.02)}px ui-monospace, monospace`; c.fillStyle = "#fde68a"; c.textAlign = "left"; c.fillText("¿?", fx + s + 4, fyy - s); }
+      c.fillStyle = "#38bdf8"; c.beginPath(); c.arc(jx, jy, 6 + 2 * Math.sin(ahora / 60), 0, TAU); c.fill();
+      const rr = M * (0.5 - 0.42 * p * p * (3 - 2 * p)), col = fijo ? `rgba(255,255,255,${0.7 + 0.3 * Math.sin(ahora / 30)})` : "rgba(244,63,94,.95)";
+      c.save(); c.translate(jx, jy); c.rotate((1 - p) * 4); c.strokeStyle = col; c.lineWidth = 3;
+      for (let q = 0; q < 4; q++) { c.beginPath(); c.arc(0, 0, rr, q * Math.PI / 2 + 0.25, q * Math.PI / 2 + 1.3); c.stroke(); }
+      c.rotate(-(1 - p) * 8); c.lineWidth = 2; for (let q = 0; q < 3; q++) { c.beginPath(); c.arc(0, 0, rr * 1.35, q * TAU / 3, q * TAU / 3 + 0.8); c.stroke(); }
+      c.lineWidth = 1.5; c.beginPath(); for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2; c.moveTo(Math.cos(a) * rr * 0.3, Math.sin(a) * rr * 0.3); c.lineTo(Math.cos(a) * rr * 1.6, Math.sin(a) * rr * 1.6); } c.stroke(); c.restore();
+      c.strokeStyle = "rgba(244,63,94,.3)"; c.lineWidth = 1; c.beginPath(); c.moveTo(-60, jy); c.lineTo(W + 60, jy); c.moveTo(jx, -60); c.lineTo(jx, H + 60); c.stroke();
+      if (fijo) { const e = k - (MIRA + 1.1);   // bloqueado: anillos que se cierran y la columna del rayo que viene
+        for (let j = 0; j < 3; j++) { const f = clamp01((e * 3 + j * 0.33) % 1); c.strokeStyle = `rgba(255,255,255,${f})`; c.lineWidth = 3; c.beginPath(); c.arc(jx, jy, M * 0.4 * (1 - f) + 8, 0, TAU); c.stroke(); }
+        const wv = M * 0.07 * (1 - clamp01(e / 0.3)) + 3; c.globalCompositeOperation = "lighter";
+        const gc = c.createLinearGradient(jx - wv, 0, jx + wv, 0); gc.addColorStop(0, "rgba(244,63,94,0)"); gc.addColorStop(0.5, `rgba(255,${Math.sin(ahora / 25) > 0 ? 255 : 120},200,.9)`); gc.addColorStop(1, "rgba(244,63,94,0)");
+        c.fillStyle = gc; c.fillRect(jx - wv, -60, wv * 2, jy + 60); c.globalCompositeOperation = "source-over"; }
+      c.restore();
+      const vg = c.createRadialGradient(cx, cy, M * 0.3, cx, cy, Math.max(W, H) * 0.75);   // viñeta roja que late
+      vg.addColorStop(0, "rgba(244,63,94,0)"); vg.addColorStop(1, `rgba(244,63,94,${0.25 + 0.25 * Math.sin(ahora / (fijo ? 45 : 110))})`); c.fillStyle = vg; c.fillRect(-60, -60, W + 120, H + 120);
+      c.fillStyle = "rgba(255,255,255,.04)"; for (let y = (k * 120) % 4; y < H; y += 4) c.fillRect(0, y, W, 1);   // líneas de monitor
+      c.font = `${Math.round(M * 0.018)}px ui-monospace, monospace`; c.fillStyle = "rgba(254,205,211,.55)";   // datos que corren a los lados
+      for (let i = 0; i < 22; i++) { const sem = i + Math.floor(k * 14), s = (hashS(sem, 41) * 0xffffff | 0).toString(16).toUpperCase().padStart(6, "0") + " " + (hashS(sem, 42) * 0xffff | 0).toString(16).toUpperCase().padStart(4, "0"), y = H * 0.14 + i * H * 0.033;
+        c.textAlign = "left"; c.fillText(s, W * 0.03, y); c.textAlign = "right"; c.fillText(s.split("").reverse().join(""), W * 0.97, y); }
+      c.font = `900 ${Math.round(M * 0.055)}px ui-monospace, monospace`; c.textAlign = "center"; c.textBaseline = "middle";
+      const tx = fijo ? "▲ OBJETIVO FIJADO ▲" : "BUSCANDO OBJETIVO" + ".".repeat(1 + Math.floor(k * 6) % 3), jt = fijo ? (R() - 0.5) * 6 : 0;
+      c.fillStyle = "rgba(0,220,255,.5)"; c.fillText(tx, W / 2 + 3 + jt, H * 0.17); c.fillStyle = fijo ? (Math.sin(ahora / 70) > 0 ? "#fecdd3" : "#f43f5e") : "#f43f5e"; c.fillText(tx, W / 2 + jt, H * 0.17);
+      c.font = `${Math.round(M * 0.022)}px ui-monospace, monospace`; c.fillStyle = "rgba(254,205,211,.85)";
+      c.fillText(`X ${(jug.x * 137.2).toFixed(1)}  ·  Y ${(jug.y * 91.7).toFixed(1)}  ·  ESENCIA ${Math.round(60 + 40 * p)}%`, W / 2, H * 0.83);
+      if (fijo && Math.sin(ahora / 50) > 0) { c.strokeStyle = "#f43f5e"; c.lineWidth = 6; c.strokeRect(10, 10, W - 20, H - 20); }   // marco de alarma
+    }
+    const bar = H * 0.1 * (k >= FUEGO ? 1 - 0.5 * clamp01((k - FUEGO) / 0.3) : 1);
+    c.setTransform(base); c.globalAlpha = al; c.fillStyle = "#000"; c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar);   // franjas de cine
+    if (k >= 2.1 && k < FUEGO) {   // cinta de peligro en las franjas
+      const off = (k * 160) % 40, hb = bar * 0.22;
+      c.fillStyle = "rgba(244,63,94,.75)";
+      for (const y of [bar - hb, H - bar]) for (let x = -40 + off; x < W + 40; x += 40) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 20, y); c.lineTo(x + 20 - hb, y + hb); c.lineTo(x - hb, y + hb); c.closePath(); c.fill(); }
+      c.font = `900 ${Math.round(bar * 0.38)}px ui-monospace, monospace`; c.textBaseline = "middle"; c.textAlign = "left"; c.fillStyle = Math.sin(ahora / 90) > 0 ? "#fecdd3" : "#f43f5e";
+      const msg = "⚠ ALERTA · CAÑÓN ORBITAL · DISPARO INMINENTE ⚠      ", mw = c.measureText(msg).width || 400;
+      for (let x = -((k * 220) % mw); x < W; x += mw) c.fillText(msg, x, (bar - hb) / 2);
+      for (let x = -mw + ((k * 220) % mw); x < W; x += mw) c.fillText(msg, x, H - bar + hb + (bar - hb) / 2);
+    }
+    c.restore();
+  }
+  /* ----- Luz divina: chispas, estrellitas y destellos de pantalla (todo lo del santuario las suelta) ----- */
+  let engrChispas = [], engrBrillo = 0;
+  const COL_VIOLETA = ["233,213,255", "196,181,253", "167,139,250", "255,255,255"];
+  const COL_CHISPA = ["255,247,214", "253,224,140", "250,204,21", "255,255,255"];
+  function chispa(x, y, n = 6, o = {}) {                                    // x, y en casillas; o: vel, sube, vida, tam, alt, disp, col, estrellas
+    for (let i = 0; i < n && engrChispas.length < 420; i++) {
+      const a = Math.random() * TAU, v = (o.vel ?? 3) * (0.3 + Math.random() * 0.7), d = o.disp ?? 0.2;
+      engrChispas.push({ x: x + (Math.random() - 0.5) * d * 2, y: y + (Math.random() - 0.5) * d * 2, z: (o.alt ?? 20) + Math.random() * 10,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: (o.sube ?? 40) * (0.5 + Math.random()), t: 0, vida: (o.vida ?? 0.9) * (0.6 + Math.random() * 0.6),
+        tam: (o.tam ?? 3) * (0.6 + Math.random() * 0.8), col: o.col || (SANT.jefe && SANT.jefe.esDios ? COL_VIOLETA : COL_CHISPA)[Math.floor(Math.random() * 4)],
+        est: Math.random() < (o.estrellas ?? 0.35), rot: Math.random() * TAU });
+    }
+  }
+  const destellar = f => { engrBrillo = Math.min(1, Math.max(engrBrillo, f)); };
+  function actualizarChispas(dt) {
+    engrBrillo = Math.max(0, engrBrillo - dt * 1.8);
+    if (!engrChispas.length) return;
+    const fr = Math.max(0, 1 - dt * 1.5);
+    for (const p of engrChispas) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= fr; p.vy *= fr; p.vz += (30 - p.vz) * Math.min(1, dt * 1.2); p.rot += dt * 2; }
+    engrChispas = engrChispas.filter(p => p.t < p.vida);
+  }
+  function dibujarChispas() {
+    c.save(); c.globalCompositeOperation = "lighter";
+    for (const p of engrChispas) { const q = 1 - p.t / p.vida, [px, py0] = P(p.x, p.y), py = py0 - p.z, s = p.tam * (0.5 + 0.5 * q);
+      c.globalAlpha = Math.min(1, q * 1.6);
+      c.fillStyle = `rgba(${p.col},.22)`; c.beginPath(); c.arc(px, py, s * 2.6, 0, TAU); c.fill();
+      c.fillStyle = `rgb(${p.col})`; c.beginPath();
+      if (p.est) { const r = s * 3.2; for (let k = 0; k < 8; k++) { const a = p.rot + k * Math.PI / 4, l = k % 2 ? r * 0.18 : r; c.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); } c.closePath(); }
+      else c.arc(px, py, s * 0.8, 0, TAU);
+      c.fill(); }
+    c.restore();
+  }
+  function haloBala(px, py, r, rot) {                                       // aura + cruz de luz de los proyectiles
+    c.save(); c.globalCompositeOperation = "lighter";
+    c.fillStyle = "rgba(253,224,140,.10)"; c.beginPath(); c.arc(px, py, r * 1.9, 0, TAU); c.fill();
+    c.fillStyle = "rgba(255,247,214,.16)"; c.beginPath(); c.arc(px, py, r * 1.2, 0, TAU); c.fill();
+    c.strokeStyle = "rgba(255,250,230,.55)"; c.lineWidth = 1.2; c.beginPath();
+    for (let k = 0; k < 4; k++) { const a = rot + k * Math.PI / 2, l = k % 2 ? 1.7 : 2.5; c.moveTo(px + Math.cos(a) * r * 0.5, py + Math.sin(a) * r * 0.5); c.lineTo(px + Math.cos(a) * r * l, py + Math.sin(a) * r * l); }
+    c.stroke(); c.restore();
+  }
+  function aureola(x, y, rx, alfa, t) {                                     // el aro de santo (elipse dorada con marcas)
+    if (alfa <= 0.02) return;
+    c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha *= alfa;
+    c.strokeStyle = "rgba(253,224,140,.28)"; c.lineWidth = rx * 0.16; c.beginPath(); c.ellipse(x, y, rx, rx * 0.24, 0, 0, TAU); c.stroke();
+    c.strokeStyle = "rgba(255,250,230,.95)"; c.lineWidth = Math.max(1.5, rx * 0.04); c.stroke();
+    c.fillStyle = "#fff7d6";
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + t; c.beginPath(); c.arc(x + Math.cos(a) * rx, y + Math.sin(a) * rx * 0.24, Math.max(1.2, rx * 0.035), 0, TAU); c.fill(); }
+    c.restore();
+  }
+  // Miras, órbitas y manecillas (se revisan cada cuadro)
+  function actualizarSantuario(dt) {
+    const ahora = performance.now();
+    for (let i = engrFx.length - 1; i >= 0; i--) if (ahora - engrFx[i].t0 > (engrFx[i].dur || 1600)) engrFx.splice(i, 1);
+    if (SANT.salida) { const p = (ahora - SANT.salida.t0) / 1400;
+      if (p >= 0.5 && SANT.activo) { engrTerminar(); jug.x = OBJ_SELLO.ancla[0]; jug.y = OBJ_SELLO.ancla[1]; ruta = []; cam.px = undefined; }
+      if (p >= 1) SANT.salida = null; }
+    actualizarChispas(dt);
+    if (!SANT.listo) return;
+    if (SANT.rota && !SANT.rota.estallo && ahora - SANT.rota.t0 > 700) { SANT.rota.estallo = true;     // las grietas revientan
+      engrSonido("rompe"); destellar(1); temblorEvento = Math.max(temblorEvento, 34);
+      for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * SANT.R * 0.95; chispa(SANT.cx + Math.cos(a) * r, SANT.cy + Math.sin(a) * r, 6, { vel: 6, sube: 160, vida: 1.4, alt: 4, estrellas: 0.5, tam: 3.4 }); } }
+    emitirLuz(dt, ahora);
+    dbgJefeInfo();
+    if (SANT.escena) actualizarEscena(dt, ahora);
+    modoCine(!!(SANT.escena && SANT.escena.iniciada) || !!orbCine);
+    if (Math.hypot(jug.x - SANT.cx, jug.y - SANT.cy) > SANT.R + 1.5) { engrTerminar(); avisar("⚙️ El santuario se cerró: Áureo volvió a dormirse."); return; }   // (algo te sacó)
+    for (let i = engrMiras.length - 1; i >= 0; i--) { const m = engrMiras[i];
+      if (ahora > m.fin) { engrMiras.splice(i, 1); continue; }
+      if (!m.pego && ahora >= m.golpe) { m.pego = true; temblorEvento = Math.max(temblorEvento, 6); engrSonido("pilar"); chispa(m.x, m.y, 16, { vel: 4, sube: 140, vida: 1.1, estrellas: 0.5, disp: 0.5 }); destellar(0.22); if (Math.hypot(jug.x - m.x, jug.y - m.y) < m.r) golpear(18); } }
+    for (let i = engrOrbitas.length - 1; i >= 0; i--) { const o = engrOrbitas[i], p = (ahora - o.t0) / o.dur;
+      if (p >= 1) { engrOrbitas.splice(i, 1); continue; }
+      const r = o.r0 + (o.r1 - o.r0) * p, dd = Math.hypot(jug.x - o.x, jug.y - o.y);
+      if (!o.pego && Math.abs(dd - r) < 0.42) { const a = Math.atan2(jug.y - o.y, jug.x - o.x) - o.hueco;
+        if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > o.anchoHueco) { o.pego = true; golpear(15); } } }
+    actualizarDiv(dt); actualizarTiempo(dt);
+    for (let i = guardAtq.length - 1; i >= 0; i--) if (!guardAtq[i].upd(ahora, dt)) guardAtq.splice(i, 1);
+    for (let i = engrGrandes.length - 1; i >= 0; i--) { const g = engrGrandes[i], vida = ahora - g.nace;
+      g.giro += dt * g.sentido * 1.2;
+      if (vida < 800) { if (enemigos.includes(g.en)) { g.x = g.en.x + g.ox; g.y = g.en.y + g.oy; } continue; }   // se está formando
+      if (vida > g.dur) {                                                  // revienta en destellos
+        for (let r = 0; r < 3; r++) { const x = g.x, y = g.y, off = g.fase + r * Math.PI / 14, ola = () => { for (let k = 0; k < 14; k++) engrBala(x, y, k / 14 * TAU + off, 4.5 + r * 0.6, 9, "destello"); };   // 3 anillos de destellos
+          if (r === 0) ola(); else if (enemigos.includes(g.en)) g.en.cola.push({ t: ahora + r * 260, fn: ola }); }
+        engrFx.push({ tipo: "onda", x: g.x, y: g.y, t0: ahora, dur: 900 }); engrSonido("engrane"); temblorEvento = Math.max(temblorEvento, 6);
+        chispa(g.x, g.y, 34, { vel: 8, sube: 120, vida: 1.2, alt: 70, disp: 0.8, estrellas: 0.55, tam: 3.6 }); destellar(0.45); engrGrandes.splice(i, 1); continue; }
+      const dx = jug.x - g.x, dy = jug.y - g.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 1.6);
+      g.vx += (dx / d * g.vel - g.vx) * k; g.vy += (dy / d * g.vel - g.vy) * k; g.x += g.vx * dt; g.y += g.vy * dt;
+      const dc = Math.hypot(g.x - SANT.cx, g.y - SANT.cy), lim = SANT.R - 1.2;
+      if (dc > lim) { const nx = (g.x - SANT.cx) / dc, ny = (g.y - SANT.cy) / dc, pr = g.vx * nx + g.vy * ny; if (pr > 0) { g.vx -= 2 * pr * nx; g.vy -= 2 * pr * ny; } g.x = SANT.cx + nx * lim; g.y = SANT.cy + ny * lim; }
+      if (d < 1.3 && ahora - g.golpeT > 800) { g.golpeT = ahora; golpear(18); temblorEvento = Math.max(temblorEvento, 6); }
+    }
+    if (engrManos) { const m = engrManos;
+      if (ahora > m.fin || !enemigos.includes(m.en) || m.en.caeJefe) engrManos = null;
+      else if (ahora >= m.activa) {
+        if (!m.sono) { m.sono = true; engrSonido("laser"); destellar(0.45); temblorEvento = Math.max(temblorEvento, 14); }
+        m.ang += m.vel * dt;
+        if (m.inv && ahora > m.inv) { m.inv = 0; m.vel *= -1.3; engrSonido("campana"); temblorEvento = Math.max(temblorEvento, 12); destellar(0.3); }
+        if (ahora - m.tic > 500) { m.tic = ahora; engrSonido("tic"); }
+        for (let k = 0; k < m.n; k++) { const a = m.ang + k * TAU / m.n, ux = Math.cos(a), uy = Math.sin(a), px = jug.x - m.en.x, py = jug.y - m.en.y, t = px * ux + py * uy;
+          if (t > 0.5 && t < m.largo && Math.abs(-px * uy + py * ux) < 0.42 * escLaser() && ahora - m.golpeT > 700) { m.golpeT = ahora; golpear(16); } } } }
+  }
+
+  function emitirLuz(dt, ahora) {                                           // chispas que sueltan los ataques mientras existen
+    const r = k => Math.random() < dt * k;
+    for (const b of balasJefe) if (b.tipo && r(b.tipo === "estela" ? 16 : 3.5)) chispa(b.x, b.y, 1, { vel: 0.6, sube: 20, vida: 0.55, tam: 2.2, alt: 14, disp: 0.1 });
+    for (const e of engrDiv) if (e.alfa > 0.5 && (e.est === "vuela" || e.est === "rueda" || e.tipo === "anillo") && r(e.tipo === "anillo" ? 2.5 : e.tipo === "colosal" ? 30 : 7))
+      chispa(e.x, e.y, e.tipo === "colosal" ? 2 : 1, { alt: (e.z || 0) + e.tam * 0.2, disp: radioDiv(e) * 0.8, vel: 1.2, sube: 50, vida: 0.8 });
+    for (const g of engrGrandes) if (r(12)) chispa(g.x, g.y, 1, { alt: 60 + Math.random() * 120, disp: 1.6, vel: 1, sube: 60, vida: 1 });
+    for (const o of engrOrbitas) { const p = (ahora - o.t0) / o.dur, rr0 = o.r0 + (o.r1 - o.r0) * p;
+      if (r(22)) { let a = Math.random() * TAU, d = Math.atan2(Math.sin(a - o.hueco), Math.cos(a - o.hueco)); if (Math.abs(d) > o.anchoHueco) chispa(o.x + Math.cos(a) * rr0, o.y + Math.sin(a) * rr0, 1, { vel: 1.5, sube: 40, vida: 0.7, alt: 6 }); } }
+    if (engrManos && ahora >= engrManos.activa) { const m = engrManos;
+      for (let k = 0; k < m.n; k++) if (r(14)) { const a = m.ang + k * TAU / m.n, s = 0.4 + Math.random() * 0.6; chispa(m.en.x + Math.cos(a) * m.largo * s, m.en.y + Math.sin(a) * m.largo * s, 1, { vel: 1, sube: 30, vida: 0.7, alt: 8 }); } }
+    for (const p of engrPendulos) if (p.z < 120 && r(20)) chispa(p.x, p.y, 1, { alt: p.z + 40, disp: 0.8, vel: 2, sube: 30, vida: 0.7 });
+    for (const m of engrMiras) if (ahora < m.golpe && r(6)) { const a = Math.random() * TAU; chispa(m.x + Math.cos(a) * m.r, m.y + Math.sin(a) * m.r, 1, { vel: 0.3, sube: 50, vida: 0.8, alt: 4, tam: 2.2 }); }
+  }
+
+  /* ----- Dibujo de la pelea ----- */
+  const HOOK_SANT = dyn => {
+    if (!SANT.listo) return;
+    const ahora = performance.now();
+    engrMiras.forEach(m => dyn.push({ k: m.x + m.y - 0.3, h: ahora < m.golpe ? 60 : 99, fn: () => {
+      const [px, py] = P(m.x, m.y), R = m.r * S2;
+      if (ahora < m.golpe) { const p = (ahora - m.aviso) / (m.golpe - m.aviso);
+        c.save(); c.fillStyle = `rgba(253,224,140,${0.08 + 0.2 * p})`; c.beginPath(); c.arc(px, py, R * p, 0, TAU); c.fill(); c.restore();
+        c.save(); c.globalCompositeOperation = "lighter"; const hg = c.createLinearGradient(0, py - 700, 0, py);
+        hg.addColorStop(0, "rgba(255,247,214,0)"); hg.addColorStop(1, `rgba(255,247,214,${0.35 * p})`); c.fillStyle = hg; c.fillRect(px - 1 - 3 * p, py - 700, 2 + 6 * p, 700); c.restore();
+        laser(px, py, px, py - 1, { k: 0, carga: p * 0.55 });
+        dibujarMira(px, py, R * (1.6 - 0.6 * p), p * 2.2, 0.55 + 0.45 * p); }
+      else dibujarPilar(px, py, 1 - (ahora - m.golpe) / (m.fin - m.golpe));
+    } }));
+    engrOrbitas.forEach(o => dyn.push({ k: -1, h: 61, fn: () => dibujarOrbita(o, ahora) }));
+    if (engrManos) dyn.push({ k: -1, h: 62, fn: () => dibujarManecillas(engrManos, ahora) });
+    engrGrandes.forEach(g => dyn.push({ k: g.x + g.y, h: 98, fn: () => dibujarEngr3D(g, ahora) }));
+    pushDiv(dyn, ahora); pushTiempo(dyn, ahora);
+    guardAtq.forEach(g => g.dib(dyn, ahora));
+    if (SANT.escena && SANT.escena.iniciada) dyn.push({ k: -5, h: 59.5, fn: () => dibujarPortal(ahora) });   // (en la pelea ya no: estás en la mitad del todo)
+    engrFx.forEach(f => dyn.push({ k: f.x + f.y, h: f.tipo === "reloj" ? 59 : 99, fn: () => dibujarFxEngr(f, ahora) }));
+    if (engrChispas.length) dyn.push({ k: 1e9, h: 101, fn: dibujarChispas });
+  };
+  HOOKS_DYN.push(HOOK_SANT);
+  function dibujarOrbita(o, ahora) {
+    const p = (ahora - o.t0) / o.dur, r = (o.r0 + (o.r1 - o.r0) * p) * S2, [px, py] = P(o.x, o.y), q = Math.min(1, (1 - p) * 4, p * 10);
+    const a0 = o.hueco + o.anchoHueco, a1 = o.hueco - o.anchoHueco + TAU;
+    c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+    c.strokeStyle = `rgba(253,186,116,${0.22 * q})`; c.lineWidth = 28; c.beginPath(); c.arc(px, py, r, a0, a1); c.stroke();
+    c.strokeStyle = `rgba(253,224,140,${0.85 * q})`; c.lineWidth = 9; c.beginPath(); c.arc(px, py, r, a0, a1); c.stroke();
+    c.strokeStyle = `rgba(255,250,230,${q})`; c.lineWidth = 2.5; c.beginPath(); c.arc(px, py, r, a0, a1); c.stroke();
+    c.strokeStyle = `rgba(253,224,140,${0.28 * q})`; c.lineWidth = 3; c.beginPath(); c.arc(px, py, r * 0.88, a0 + 0.3, a1 - 0.3); c.stroke();   // la estela de adentro
+    c.strokeStyle = `rgba(255,247,214,${0.35 * q})`; c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, r * 1.06, a0 + 0.1, a1 - 0.1); c.stroke();
+    const nT = Math.max(12, Math.floor(r / 16)); c.strokeStyle = `rgba(255,250,230,${0.8 * q})`; c.lineWidth = 1.6; c.beginPath();   // runas del aro
+    for (let k = 0; k < nT; k++) { const a = a0 + (a1 - a0) * (((k + 0.5) / nT + ahora / 30000) % 1), l0 = r - (k % 3 ? 7 : 13), l1 = r + (k % 3 ? 7 : 13);
+      c.moveTo(px + Math.cos(a) * l0, py + Math.sin(a) * l0); c.lineTo(px + Math.cos(a) * l1, py + Math.sin(a) * l1); }
+    c.stroke();
+    c.restore();
+    for (let k = 0; k < 4; k++) { const a = a0 + (a1 - a0) * (((k + 0.5) / 4 - ahora / 9000) % 1 + 1) % 1; destello(px + Math.cos(a) * r, py + Math.sin(a) * r, 11, q * 0.9, ahora / 300 + k); }
+    [a0, a1].forEach((a, i) => engranaje(px + Math.cos(a) * r, py + Math.sin(a) * r, 13, 8, ahora / 180 * (i ? -1 : 1), "#8a6a3f", "#3b2a17", q));   // engranes en las puntas del hueco
+    destello(px + Math.cos(o.hueco + Math.PI) * r, py + Math.sin(o.hueco + Math.PI) * r, 14, q, ahora / 400);
+  }
+  function dibujarManecillas(m, ahora) {
+    const [ox, oy0] = P(m.en.x, m.en.y), oy = oy0 - 6, L = m.largo * S2, act = ahora >= m.activa;
+    c.save(); c.lineCap = "round"; c.lineJoin = "round";
+    for (let k = 0; k < m.n; k++) {
+      const a = m.ang + k * TAU / m.n, ux = Math.cos(a), uy = Math.sin(a), ex = ox + ux * L, ey = oy + uy * L, nx = -uy, ny = ux;
+      if (!act) { const p = (ahora - m.aviso) / (m.activa - m.aviso);
+        c.strokeStyle = `rgba(253,224,140,${0.25 + 0.5 * p})`; c.lineWidth = 2 + 3 * p; c.setLineDash([12, 9]); c.lineDashOffset = -ahora / 20;
+        c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.stroke(); c.setLineDash([]);
+        if (k === 0) { laser(ox, oy, ox, oy - 1, { k: 0, carga: p * 0.8 }); circuloSagrado(ox, oy0, 90 + 40 * p, p, ahora / 1000, 0.42); }
+        continue; }
+      const gpu = laser(ox, oy, ex, ey, { w: 36, k: 0.92 + 0.08 * Math.sin(ahora / 40 + k) });
+      if (k === 0) { circuloSagrado(ox, oy0, 130, 1, ahora / 1000, 0.42); if (gpu) laser(ox, oy, ox, oy - 1, { k: 0, carga: 0.45 }); }
+      c.globalCompositeOperation = "lighter";
+      if (!gpu) { c.strokeStyle = "rgba(253,186,116,.22)"; c.lineWidth = 40; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.stroke(); }
+      const sg = -Math.sign(m.vel) || -1;
+      for (let j = 1; j <= 6; j++) { const aj = a + sg * j * 0.055; c.strokeStyle = `rgba(255,247,214,${0.16 * (1 - j / 7)})`; c.lineWidth = 12; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + Math.cos(aj) * L, oy + Math.sin(aj) * L); c.stroke(); }
+      c.globalCompositeOperation = "source-over";
+      if (gpu) { engranaje(ox - ux * 34, oy - uy * 34, 14, 8, -ahora / 300, "#8a6a3f", "#3b2a17"); continue; }   // con WebGL la manecilla ES el láser
+      const bx = ox + ux * L * 0.82, by = oy + uy * L * 0.82;
+      c.fillStyle = "#b8873b"; c.strokeStyle = "#fde68a"; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(ox + nx * 9, oy + ny * 9); c.lineTo(bx + nx * 6, by + ny * 6); c.lineTo(bx + nx * 16, by + ny * 16); c.lineTo(ex, ey);
+      c.lineTo(bx - nx * 16, by - ny * 16); c.lineTo(bx - nx * 6, by - ny * 6); c.lineTo(ox - nx * 9, oy - ny * 9); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = "#3b2a17"; c.lineWidth = 2;
+      [0.3, 0.55].forEach(s => { c.beginPath(); c.ellipse(ox + ux * L * s, oy + uy * L * s, 14, 4, a, 0, TAU); c.stroke(); });   // calados de filigrana
+      c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(255,250,230,.9)"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.stroke();
+      c.globalCompositeOperation = "source-over";
+      engranaje(ox - ux * 34, oy - uy * 34, 14, 8, -ahora / 300, "#8a6a3f", "#3b2a17");   // contrapeso
+      destello(ex, ey, 16, 0.9, ahora / 300);
+    }
+    c.restore();
+  }
+  function dibujarFxEngr(f, ahora) {
+    const p = Math.min(1, (ahora - f.t0) / (f.dur || 1600)), [px, py] = P(f.x, f.y);
+    if (f.tipo === "estallido" || f.tipo === "onda") {
+      c.save(); c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 3; k++) { const q = Math.min(1, p * 1.4 - k * 0.15); if (q <= 0) continue;
+        c.strokeStyle = `rgba(253,224,140,${1 - q})`; c.lineWidth = 6 * (1 - q) + 1; c.beginPath(); c.arc(px, py - 60, q * (f.tipo === "estallido" ? 520 : 300), 0, TAU); c.stroke(); }
+      if (f.tipo === "estallido") {
+        const g = c.createRadialGradient(px, py - 60, 0, px, py - 60, 220); g.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - p)})`); g.addColorStop(1, "rgba(253,224,140,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(px, py - 60, 220, 0, TAU); c.fill(); }
+      c.restore();
+      if (f.tipo === "onda") for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + p, rr2 = Math.min(1, p * 1.4) * 300; destello(px + Math.cos(a) * rr2, py - 60 + Math.sin(a) * rr2, 14 * (1 - p), 1 - p, p * 4); }
+      if (f.tipo === "estallido") for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, r = p * 260; destello(px + Math.cos(a) * r, py - 60 + Math.sin(a) * r * 0.7, 16 * (1 - p), 1 - p, p * 3); }
+      return;
+    }
+    if (f.tipo === "reloj") {                                            // la carátula gigante de la campanada, en el piso
+      const q = Math.min(1, p * 6, (1 - p) * 6), R = SANT.R * S2 * 0.9, hechas = Math.floor((ahora - f.t0 - 300) / 280) + 1;
+      c.save(); c.globalCompositeOperation = "lighter";
+      c.strokeStyle = `rgba(253,224,140,${0.55 * q})`; c.lineWidth = 3; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke();
+      c.font = `700 ${Math.round(R * 0.13)}px Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle";
+      NUM_ROMANOS.forEach((nm, k) => { const a = k * TAU / 12 - Math.PI / 2; c.fillStyle = `rgba(253,224,140,${(k < hechas ? 0.85 : 0.25) * q})`; c.fillText(nm, px + Math.cos(a) * R * 0.86, py + Math.sin(a) * R * 0.86); });
+      const a = Math.max(0, hechas) * TAU / 12 - Math.PI / 2; c.strokeStyle = `rgba(255,250,230,${0.8 * q})`; c.lineWidth = 5; c.lineCap = "round";
+      c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * R * 0.75, py + Math.sin(a) * R * 0.75); c.stroke();
+      c.restore();
+    }
+  }
+  function dibujarBalaEngr(b) {
+    if (b.tipo === "pluma") return dibujarPluma(b);
+    if (b.tipo === "dentado") return dibujarDentado(b);
+    const ahora = performance.now(), [px, py0] = P(b.x, b.y), py = py0 - 14, a = Math.atan2(b.dy, b.dx);
+    c.save(); c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(px, py0, 10, 4, 0, 0, TAU); c.fill();   // sombra en el piso
+    if (b.tipo !== "engrane" && b.tipo !== "estela") {                       // fondo oscuro con orilla naranja: se ve aunque el cielo esté blanco
+      c.fillStyle = "rgba(28,14,4,.88)"; c.beginPath(); c.arc(px, py, 9.5, 0, TAU); c.fill();
+      c.strokeStyle = "#ea580c"; c.lineWidth = 2.5; c.stroke(); c.strokeStyle = "rgba(124,45,18,.9)"; c.lineWidth = 1; c.beginPath(); c.arc(px, py, 12.5, 0, TAU); c.stroke(); }
+    c.restore();
+    haloBala(px, py, b.tipo === "engrane" ? 16 : 13, ahora / 500 + b.giro);
+    if (b.tipo === "engrane") {
+      engranaje(px, py, 13, 8, b.giro + ahora / 160, "#8a6a3f", "#2b1d0e");
+      c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(253,224,140,.35)"; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 15, 0, TAU); c.stroke(); c.restore();
+    } else if (b.tipo === "estela") {                                     // la saeta: estela dorada + destello + engrane
+      const L = 90, tx = px - Math.cos(a) * L, ty = py - Math.sin(a) * L;
+      c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+      const g = c.createLinearGradient(tx, ty, px, py); g.addColorStop(0, "rgba(253,224,140,0)"); g.addColorStop(1, "rgba(255,247,214,.9)");
+      c.strokeStyle = g; c.lineWidth = 7; c.beginPath(); c.moveTo(tx, ty); c.lineTo(px, py); c.stroke();
+      c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.moveTo(px - Math.cos(a) * L * 0.6, py - Math.sin(a) * L * 0.6); c.lineTo(px, py); c.stroke();
+      c.restore();
+      destello(px - Math.cos(a) * 26, py - Math.sin(a) * 26, 14, 0.9, 0);
+      engranaje(px, py, 12, 8, ahora / 90, "#8a6a3f", "#2b1d0e");
+    } else destello(px, py, 13, 1, ahora / 300 + b.giro);
+  }
+  /* ----- Engranajes divinos (hoja de sprites sacada del modelo 3D de engranaje.html, recoloreada a bronce café) -----
+     Sprites/engranaje-divino-cafe.webp: 48 cuadros de 160×160 en 8 columnas. No es 3D en vivo: cada engranaje cuesta lo
+     mismo que dibujar una imagen. Ataques que los usan (de ataque-engranaje-divino.html):
+       · Lluvia de engranajes: salen alrededor de Áureo, te apuntan (línea punteada que se pone roja) y salen disparados; rebotan una vez.
+       · Engranaje colosal: uno gigante cae donde estás (mira la sombra), suelta una onda (pásala con el dash) y rueda de lado a lado.
+       · Mecanismo celestial: anillos de engranajes que salen girando y se van abriendo; busca el hueco.
+       · Engranaje perseguidor: se forma junto a Áureo, te persigue rebotando y revienta en destellos. */
+  const SPR_ENG = { img: new Image(), t: 160, cols: 8, cuadros: 48, fps: 30 };
+  SPR_ENG.img.src = new URL("Sprites/engranaje-divino-cafe.webp", document.baseURI).href;
+  function dibujarEngranajeSpr(x, y, tam, fase = 0, alfa = 1, vel = 1, ahora = performance.now()) {   // x, y: centro en píxeles del mundo
+    if (alfa <= 0.01) return;
+    const S = SPR_ENG, k = ((Math.floor(ahora / 1000 * S.fps * vel + fase) % S.cuadros) + S.cuadros) % S.cuadros;
+    c.save(); c.globalAlpha *= alfa; c.globalCompositeOperation = "lighter";
+    c.save(); c.translate(x, y); c.rotate(ahora / 2600 * vel + fase); c.fillStyle = "rgba(255,247,214,.09)"; c.beginPath();
+    for (let k = 0; k < 6; k++) { const a = k * TAU / 6, l = tam * (k % 2 ? 0.75 : 0.95); c.moveTo(0, 0); c.lineTo(Math.cos(a - 0.07) * l, Math.sin(a - 0.07) * l); c.lineTo(Math.cos(a + 0.07) * l, Math.sin(a + 0.07) * l); c.closePath(); }
+    c.fill(); c.restore();
+    const gl = c.createRadialGradient(x, y, 0, x, y, tam * 0.62); gl.addColorStop(0, "rgba(253,224,140,.28)"); gl.addColorStop(0.6, "rgba(180,110,40,.12)"); gl.addColorStop(1, "rgba(120,70,20,0)");
+    c.fillStyle = gl; c.beginPath(); c.arc(x, y, tam * 0.62, 0, TAU); c.fill(); c.globalCompositeOperation = "source-over";
+    if (S.img.complete && S.img.naturalWidth) c.drawImage(S.img, (k % S.cols) * S.t, Math.floor(k / S.cols) * S.t, S.t, S.t, x - tam / 2, y - tam / 2, tam, tam);
+    else engranaje(x, y, tam * 0.38, 14, ahora / 300 * vel, "#7c5a35", "#fde68a");                  // (si no cargó la imagen)
+    c.restore();
+    aureola(x, y - tam * 0.5 + Math.sin(ahora / 400 + fase) * 3, tam * 0.24, alfa * 0.9, ahora / 900 + fase);
+  }
+  const radioDiv = e => e.tam * 0.36 / S2;                                     // radio de golpe en casillas
+  const tocaDiv = (e, extra = 0) => Math.hypot(e.x - jug.x, e.y - jug.y) < radioDiv(e) + 0.3 + extra;
+  const FRASES_DIOS = { "«Ya es hora.»": "«Tu hora se acabó en cuanto tocaste el sello.»", "«Todas las horas son mías… menos una.»": "«Esta esencia hizo llorar a tu mundo. Ahora te toca a ti.»",
+    "«Escucha el péndulo. Cada vuelta, más cerca de ti.»": "«Cada vuelta del péndulo es una atrocidad que él dejó caer.»", "«Todo gira alrededor de mí. Siempre lo ha hecho.»": "«Todo lo que él derramó gira a mi alrededor.»",
+    "«Cada engranaje… una era que viste pasar.»": "«Cada pieza, un pecado que cayó sobre tu mundo.»", "«¡CONTEMPLA LA MAQUINARIA DEL TIEMPO!»": "«¡CONTEMPLA LO QUE ÉL DEJÓ ATRÁS!»" };
+  const avisarJefe = (en, txt) => { if (!(en && en.esDios)) return avisar(txt); const m = txt.match(/«.*»/); avisar(VOZ_DIOS + (m && FRASES_DIOS[m[0]] || (m ? m[0] : txt))); };
+  function divLluvia(en, f) {
+    const n = f >= 2 ? 9 : 6, oleadas = f >= 2 ? 3 : 2;
+    for (let o = 0; o < oleadas; o++) for (let i = 0; i < n; i++) { const a = i / n * TAU + o * 0.5, r = 3.8 + o * 0.8;
+      engrDiv.push({ tipo: "lluvia", en, a, r, x: en.x + Math.cos(a) * r, y: en.y + Math.sin(a) * r, z: 70, vx: 0, vy: 0, tam: 84, fase: Math.random() * 48,
+        est: "espera", t: -(o * 2.4 + i * 0.16), apunta: null, rebotes: 0, alfa: 0, vel: 1, f }); }
+    avisarJefe(en, "⚙️ ÁUREO: «Cada engranaje… una era que viste pasar.»");
+    return (oleadas - 1) * 2.4 + n * 0.16 + 1.6;
+  }
+  function divColosal(en, f) {
+    SANT.colosal = { caidas: f >= 2 ? 2 : 1, hechas: 0, f }; divCaida();
+    avisarJefe(en, "⚙️ ÁUREO: «¡CONTEMPLA LA MAQUINARIA DEL TIEMPO!»");
+    return SANT.colosal.caidas * 3.4;
+  }
+  function divCaida() { engrDiv.push({ tipo: "colosal", x: jug.x, y: jug.y, z: 900, vx: 0, tam: 300, fase: 0, est: "cae", t: 0, alfa: 1, vel: 0.6, idas: 0 }); engrSonido("orbita"); }
+  function divMecanismo(en, f) {
+    const anillos = f >= 2 ? 3 : 2, cx = en.x, cy = en.y;
+    for (let a = 0; a < anillos; a++) { const n = f >= 2 ? 14 : 12, hueco = Math.floor(Math.random() * n), giro = (a % 2 ? -1 : 1) * (f >= 2 ? 0.95 : 0.75);
+      for (let i = 0; i < n; i++) { if (i === hueco || i === (hueco + 1) % n) continue;              // el hueco por donde pasar
+        engrDiv.push({ tipo: "anillo", cx, cy, ang: i / n * TAU, giro, r: 1, vr: f >= 2 ? 4.3 : 3.6, t: -a * 1.9, x: cx, y: cy, z: 30, tam: 96, fase: i * 6, alfa: 0, vel: 1.4, f }); } }
+    avisarJefe(en, "⚙️ ÁUREO: «Todo gira alrededor de mí. Siempre lo ha hecho.»");
+    return (anillos - 1) * 1.9 + 2.6;
+  }
+  function actualizarDiv(dt) {
+    const ahora = performance.now();
+    if (dt > 0) { SANT.jvx = (jug.x - (SANT.jpx ?? jug.x)) / dt; SANT.jvy = (jug.y - (SANT.jpy ?? jug.y)) / dt; }   // (para apuntar adelante de ti)
+    SANT.jpx = jug.x; SANT.jpy = jug.y;
+    const lim = r => SANT.R - r;
+    for (const e of engrDiv) {
+      e.t += dt;
+      if (e.tipo === "lluvia") {
+        if (e.est === "espera" || e.est === "aparece" || e.est === "apunta") { if (enemigos.includes(e.en)) { e.x = e.en.x + Math.cos(e.a) * e.r; e.y = e.en.y + Math.sin(e.a) * e.r; } }
+        if (e.est === "espera") { if (e.t > 0) { e.est = "aparece"; e.t = 0; engrSonido("tic"); } continue; }
+        if (e.est === "aparece") { e.alfa = Math.min(1, e.t / 0.3); if (e.t > 0.45) { e.est = "apunta"; e.t = 0; } continue; }
+        if (e.est === "apunta") { e.vel = 1 + e.t * 4; e.apunta = [jug.x + acotar(SANT.jvx || 0, -8, 8) * 0.18, jug.y + acotar(SANT.jvy || 0, -8, 8) * 0.18];
+          if (e.t > (e.f >= 2 ? 0.5 : 0.65)) { const dx = e.apunta[0] - e.x, dy = e.apunta[1] - e.y, l = Math.hypot(dx, dy) || 1, v = e.f >= 2 ? 16 : 13;
+            e.vx = dx / l * v; e.vy = dy / l * v; e.est = "vuela"; e.t = 0; engrSonido("saeta"); }
+          continue; }
+        if (e.est === "vuela") { e.vel = 3; e.x += e.vx * dt; e.y += e.vy * dt; e.z = Math.max(18, e.z - dt * 120);
+          const dc = Math.hypot(e.x - SANT.cx, e.y - SANT.cy), L = lim(radioDiv(e));
+          if (dc > L) { const nx = (e.x - SANT.cx) / dc, ny = (e.y - SANT.cy) / dc, pr = e.vx * nx + e.vy * ny;
+            if (pr > 0) { e.vx -= 2 * pr * nx; e.vy -= 2 * pr * ny; } e.x = SANT.cx + nx * L; e.y = SANT.cy + ny * L;
+            e.rebotes++; engrSonido("engrane"); temblorEvento = Math.max(temblorEvento, 4); if (e.rebotes >= 3) { e.est = "sale"; e.t = 0; } }   // (rebotan 3 veces)
+          if (tocaDiv(e)) golpear(e.f >= 2 ? 16 : 13);
+          continue; }
+        if (e.est === "sale") { e.x += e.vx * dt * 0.4; e.y += e.vy * dt * 0.4; e.alfa = Math.max(0, 1 - e.t / 0.35); if (e.t > 0.4) e.muerto = true; }
+        continue;
+      }
+      if (e.tipo === "colosal") {
+        const C = SANT.colosal || { caidas: 1, hechas: 0, f: 1 };
+        if (e.est === "cae") { const dur = 1.25;
+          if (e.t < 0.7) { const k = Math.min(1, dt * 3); e.x += (jug.x - e.x) * k; e.y += (jug.y - e.y) * k; }   // te sigue un poquito y luego se fija
+          e.z = 900 * Math.pow(1 - Math.min(1, e.t / dur), 2);
+          if (e.t >= dur) { e.est = "choca"; e.t = 0; e.z = 0; temblorEvento = Math.max(temblorEvento, 30); engrSonido("pilar"); engrSonido("engrane");
+            if (tocaDiv(e, 0.25)) golpear(25);
+            chispa(e.x, e.y, 42, { vel: 10, sube: 160, vida: 1.3, disp: radioDiv(e), estrellas: 0.5, tam: 3.6 }); destellar(0.6);
+            ondasDiv.push({ x: e.x, y: e.y, r: radioDiv(e), v: 16, ancho: 0.65, t: 0, dura: 0.9, pego: false });
+            engrFx.push({ tipo: "onda", x: e.x, y: e.y, t0: ahora, dur: 900 }); }
+          continue; }
+        if (e.est === "choca") { if (e.t > 0.55) { e.est = "rueda"; e.t = 0; e.vx = (jug.x < e.x ? -1 : 1) * (C.f >= 2 ? 15.5 : 13); } continue; }
+        if (e.est === "rueda") { e.vel = 2.2; e.x += e.vx * dt; e.z = Math.abs(Math.sin(e.t * 9)) * 8;
+          const r = radioDiv(e), dy = e.y - SANT.cy, hw = Math.sqrt(Math.max(0, SANT.R * SANT.R - dy * dy)) - r * 0.6;
+          if (hw <= 0) e.idas = 2;
+          else if (Math.abs(e.x - SANT.cx) > hw) { e.vx *= -1; e.x = SANT.cx + Math.sign(e.x - SANT.cx) * hw; e.idas++; temblorEvento = Math.max(temblorEvento, 16); engrSonido("engrane"); }
+          if (tocaDiv(e)) golpear(18);
+          if (e.idas >= 2) { e.est = "sube"; e.t = 0; engrSonido("orbita"); }
+          continue; }
+        if (e.est === "sube") { e.z += dt * 1400; e.alfa = Math.max(0, 1 - e.t / 0.5);
+          if (e.t > 0.55) { e.muerto = true; C.hechas++; if (C.hechas < C.caidas && SANT.listo) divCaida(); } }
+        continue;
+      }
+      if (e.tipo === "anillo") {
+        if (e.t < 0) continue;
+        e.alfa = Math.min(1, e.t / 0.35); e.r += e.vr * dt; e.ang += e.giro * dt;
+        e.x = e.cx + Math.cos(e.ang) * e.r; e.y = e.cy + Math.sin(e.ang) * e.r;
+        if (e.alfa > 0.6 && tocaDiv(e)) golpear(e.f >= 2 ? 15 : 12);
+        if (e.r > SANT.R * 2.2) e.muerto = true;
+      }
+    }
+    engrDiv = engrDiv.filter(e => !e.muerto);
+    for (const o of ondasDiv) { o.t += dt; o.r += o.v * dt;
+      if (!o.pego && o.t < o.dura && Math.abs(Math.hypot(jug.x - o.x, jug.y - o.y) - o.r) < o.ancho) { o.pego = true; golpear(14); } }
+    ondasDiv = ondasDiv.filter(o => o.t < o.dura);
+  }
+  function pushDiv(dyn, ahora) {
+    engrDiv.forEach(e => {
+      if (e.alfa > 0.05) dyn.push({ k: e.x + e.y - 0.4, h: 60, fn: () => {                        // sombra y avisos en el piso
+        const [px, py] = P(e.x, e.y), r = radioDiv(e) * S2 * (e.tipo === "colosal" && e.est === "cae" ? 0.35 + 0.65 * (1 - e.z / 900) : 1);
+        c.save(); c.globalAlpha = 0.45 * Math.min(1, e.alfa); c.fillStyle = "#000"; c.beginPath(); c.ellipse(px, py + 4, r, r * 0.4, 0, 0, TAU); c.fill(); c.restore();
+        if (e.tipo === "lluvia" && e.est === "apunta" && e.apunta) {                                // línea de mira
+          const q = Math.min(1, e.t / 0.6), [ax, ay] = P(e.apunta[0], e.apunta[1]), dx = ax - px, dy = ay - py, l = Math.hypot(dx, dy) || 1;
+          c.save(); c.setLineDash([12, 10]); c.lineDashOffset = -ahora / 20; c.lineWidth = 2 + q * 2;
+          c.strokeStyle = q > 0.7 ? `rgba(248,113,113,${0.5 + 0.4 * Math.sin(ahora / 40)})` : `rgba(253,230,138,${0.25 + q * 0.4})`;
+          c.beginPath(); c.moveTo(px, py); c.lineTo(px + dx / l * 1600, py + dy / l * 1600); c.stroke(); c.restore(); }
+        if (e.tipo === "colosal" && e.est === "cae") {                                              // la sombra que avisa dónde cae
+          const q = Math.min(1, e.t / 1.25), R = (radioDiv(e) + 0.25) * S2;
+          c.save(); c.strokeStyle = `rgba(248,113,113,${0.4 + 0.5 * Math.sin(ahora / 50) * q})`; c.lineWidth = 3; c.setLineDash([14, 10]);
+          c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke(); c.fillStyle = `rgba(220,38,38,${0.08 + 0.14 * q})`; c.fill(); c.restore(); }
+        if (e.tipo === "colosal" && e.est === "choca") {                                            // el carril por donde va a rodar
+          const dy = e.y - SANT.cy, hw = Math.sqrt(Math.max(0, SANT.R * SANT.R - dy * dy)), [x0] = P(SANT.cx - hw, e.y), [x1] = P(SANT.cx + hw, e.y), r = radioDiv(e) * S2;
+          c.save(); c.fillStyle = `rgba(250,204,21,${0.1 + 0.08 * Math.sin(ahora / 40)})`; c.fillRect(x0, py - r * 0.5, x1 - x0, r); c.restore(); }
+      } });
+      dyn.push({ k: e.x + e.y, h: 98, fn: () => { const [px, py] = P(e.x, e.y); dibujarEngranajeSpr(px, py - e.z - e.tam * 0.32, e.tam, e.fase, e.alfa, e.vel, ahora); } });
+    });
+    ondasDiv.forEach(o => dyn.push({ k: -1, h: 61, fn: () => {
+      const k = o.t / o.dura, [px, py] = P(o.x, o.y), r = o.r * S2, w = o.ancho * S2;
+      c.save(); c.globalCompositeOperation = "lighter";
+      c.strokeStyle = `rgba(253,230,138,${0.8 * (1 - k)})`; c.lineWidth = w; c.beginPath(); c.arc(px, py, r, 0, TAU); c.stroke();
+      c.strokeStyle = `rgba(217,119,6,${0.6 * (1 - k)})`; c.lineWidth = w * 0.4; c.stroke(); c.restore(); } }));
+  }
+  function dibujarEngr3D(g, ahora) {                                         // el engranaje perseguidor
+    const [px, py0] = P(g.x, g.y), forma = acotar((ahora - g.nace) / 800, 0, 1), D = 230 * (0.25 + 0.75 * forma), py = py0 - D * 0.42 - Math.sin(ahora / 300 + g.fase) * 6;
+    if (forma <= 0) return;
+    c.save();
+    c.fillStyle = `rgba(0,0,0,${0.3 * forma})`; c.beginPath(); c.ellipse(px, py0, D * 0.32, D * 0.09, 0, 0, TAU); c.fill();
+    c.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 16; k++) {                                                   // brasas doradas que suben
+      const f = (ahora / 1000 * (0.4 + hashS(k, 3) * 0.6) + hashS(k, 1)) % 1, a = k * 2.4 + g.fase, r = D * (0.2 + hashS(k, 2) * 0.35);
+      c.fillStyle = k % 4 === 3 ? `rgba(255,255,255,${(1 - f) * forma})` : k % 2 ? `rgba(250,204,21,${(1 - f) * forma})` : `rgba(217,119,6,${(1 - f) * forma})`;
+      c.beginPath(); c.arc(px + Math.cos(a) * r + Math.sin(ahora / 500 + k) * 4, py + D * 0.25 - f * D * 0.9, 1.5 + (k % 3), 0, TAU); c.fill();
+    }
+    c.restore();
+    dibujarEngranajeSpr(px, py, D, g.fase * 8, forma, 1.2, ahora);
+  }
+  /* ----- Ataques del tiempo -----
+       · La hora marcada: números romanos del piso se ponen rojos y en esa rebanada de la carátula cae la luz.
+         Fase 1: 3 rebanadas · fase 2: dos oleadas de 4 · fase 3: dos oleadas donde TODO cae menos una rebanada.
+       · Péndulo: un péndulo gigante cuelga del cielo y barre la arena; baja poco a poco y su plano gira despacio
+         (como el de Foucault). Mira la línea punteada y la sombra. En fase 3 son dos, cruzados.
+       · Juicio del Primogénito (al 10 % de vida, una vez): se abre un ojo en el cielo, Áureo junta luz azul y dispara una
+         ráfaga de láseres rapidísimos. Cada uno te apunta (línea punteada), se FIJA un instante antes (se pone blanca) y
+         dispara: muévete de lado justo cuando se fija. Cada tercer disparo es un abanico de 3. Cada vez más rápido. */
+  let engrHoras = [], engrPendulos = [], engrJuicio = null;
+  const secDe = (x, y) => { const a = Math.atan2(y - SANT.cy, x - SANT.cx) + Math.PI / 2 + Math.PI / 12; return ((Math.floor(a / (TAU / 12)) % 12) + 12) % 12; };   // rebanada (0 = XII)
+  function divHora(en, f) {
+    const olas = f === 1 ? 1 : 2, n = f === 3 ? 11 : f === 2 ? 4 : 3, aviso = f === 3 ? 1700 : 1300, ahora = performance.now();
+    for (let o = 0; o < olas; o++) {
+      let secs;
+      if (n >= 11) { const libre = Math.floor(Math.random() * 12); secs = [...Array(12).keys()].filter(k => k !== libre); }
+      else { const base = Math.floor(Math.random() * 12), paso = Math.floor(12 / n); secs = Array.from({ length: n }, (_, i) => (base + i * paso + (Math.random() < 0.5 ? 0 : 1)) % 12); }
+      const t0 = ahora + o * (aviso + 700);
+      engrHoras.push({ secs: new Set(secs), aviso: t0, golpe: t0 + aviso, fin: t0 + aviso + 450, pego: false, sono: false });
+    }
+    avisarJefe(en, f === 3 ? "⚙️ ÁUREO: «Todas las horas son mías… menos una.»" : "⚙️ ÁUREO: «Ya es hora.»");
+    return olas * (aviso + 700) / 1000 + 0.3;
+  }
+  function divPendulo(en, f) {
+    const n = f === 3 ? 2 : 1, dur = f === 3 ? 9 : 7.5, per = f === 3 ? 1.7 : f === 2 ? 1.9 : 2.2, ahora = performance.now(), a0 = Math.atan2(jug.y - SANT.cy, jug.x - SANT.cx);
+    for (let i = 0; i < n; i++) engrPendulos.push({ t0: ahora, dur: dur * 1000, per, eje: a0 + i * Math.PI / 2, giroEje: (Math.random() < 0.5 ? 1 : -1) * (f >= 2 ? 0.3 : 0.22),
+      fase: i * Math.PI / 2, x: SANT.cx, y: SANT.cy, z: 320, golpeT: 0, lado: 0 });
+    avisarJefe(en, "⚙️ ÁUREO: «Escucha el péndulo. Cada vuelta, más cerca de ti.»");
+    return 2.5;
+  }
+  function empezarJuicio(en, dur = 7800, corto = false) {
+    const ahora = performance.now(), pre = corto ? 900 : 1200;
+    engrJuicio = { en, t0: ahora, rayo0: ahora + pre, fin: ahora + pre + dur, sig: ahora + pre, n: 0, tiros: [] };
+    if (corto) { avisar(en.esDios ? VOZ_DIOS + "«Te veo.»" : "✨ ¡Ráfaga de juicio!"); engrSonido("coro"); destellar(0.4); temblorEvento = Math.max(temblorEvento, 14); return; }
+    avisar(en.esDios ? VOZ_DIOS + "«Mira lo que él le hizo a tu mundo.» ¡JUICIO DE LA ESENCIA! Esquiva los rayos cuando se fijen." : "✨ ÁUREO: «…Él te está mirando.» ¡JUICIO DEL PRIMOGÉNITO! Esquiva los rayos cuando se fijen.");
+    engrSonido("campana"); engrSonido("coro"); destellar(0.9); temblorEvento = Math.max(temblorEvento, 28);
+  }
+  const largoJuicio = (en, a) => { const dx = en.x - SANT.cx, dy = en.y - SANT.cy, ux = Math.cos(a), uy = Math.sin(a), b = dx * ux + dy * uy, cc = dx * dx + dy * dy - SANT.R * SANT.R;
+    return Math.max(1, -b + Math.sqrt(Math.max(0, b * b - cc))) + 0.5; };          // hasta la orilla de la arena
+  function actualizarTiempo(dt) {
+    const ahora = performance.now();
+    for (let i = engrHoras.length - 1; i >= 0; i--) { const h = engrHoras[i];
+      if (ahora > h.fin) { engrHoras.splice(i, 1); continue; }
+      if (!h.sono && ahora >= h.aviso) { h.sono = true; engrSonido("campana"); }
+      if (!h.pego && ahora >= h.golpe) { h.pego = true; engrSonido("pilar"); temblorEvento = Math.max(temblorEvento, 14); destellar(0.5);
+        h.secs.forEach(k => { const am = (k * 30 - 90) * Math.PI / 180; [0.4, 0.8].forEach(s2 => chispa(SANT.cx + Math.cos(am) * SANT.R * s2, SANT.cy + Math.sin(am) * SANT.R * s2, 7, { vel: 4, sube: 150, vida: 1.1, disp: 0.6, estrellas: 0.5 })); });
+        if (Math.hypot(jug.x - SANT.cx, jug.y - SANT.cy) > 0.4 && h.secs.has(secDe(jug.x, jug.y))) golpear(22); } }
+    for (let i = engrPendulos.length - 1; i >= 0; i--) { const p = engrPendulos[i], t = (ahora - p.t0) / 1000;
+      if (ahora - p.t0 > p.dur) { engrPendulos.splice(i, 1); continue; }
+      p.eje += p.giroEje * dt;
+      const ph = t / p.per * TAU + p.fase, s = Math.sin(ph) * SANT.R * 0.92;
+      p.x = SANT.cx + Math.cos(p.eje) * s; p.y = SANT.cy + Math.sin(p.eje) * s;
+      const queda = p.dur / 1000 - t; p.z = queda < 1.2 ? (1.2 - queda) / 1.2 * 320 : Math.max(0, 320 * (1 - t / 2.6));   // baja poco a poco y al final se va
+      const lado = Math.sign(Math.cos(ph)); if (lado !== p.lado) { p.lado = lado; if (p.z < 200) engrSonido("tic"); }
+      if (p.z < 50 && Math.hypot(jug.x - p.x, jug.y - p.y) < 1.7 && ahora - p.golpeT > 700) { p.golpeT = ahora; golpear(20); temblorEvento = Math.max(temblorEvento, 8); } }
+    if (engrJuicio) { const J = engrJuicio, en = J.en;
+      if (ahora > J.fin || !enemigos.includes(en) || en.caeJefe) { engrJuicio = null; return; }
+      if (ahora < J.rayo0) { if (Math.random() < dt * 30) chispa(en.x + (Math.random() - 0.5) * 3, en.y + (Math.random() - 0.5) * 1.4, 1, { col: "186,230,253", alt: 30, vel: 0.5, sube: 90, vida: 0.8 }); return; }
+      if (ahora >= J.sig && ahora < J.fin - 900) {                              // el siguiente disparo (cada vez apunta menos tiempo)
+        const ap = Math.max(320, 680 - J.n * 30), abanico = J.n % 3 === 2;
+        (abanico ? [-0.42, 0, 0.42] : [0]).forEach(off => J.tiros.push({ off, ang: 0, t0: ahora, fuego: ahora + ap, fin: ahora + ap + 300, pego: false, sono: false }));
+        J.n++; J.sig = ahora + ap * 0.8; engrSonido("mira"); }
+      const obj = Math.atan2(jug.y - en.y, jug.x - en.x);
+      for (let i = J.tiros.length - 1; i >= 0; i--) { const r = J.tiros[i];
+        if (ahora > r.fin) { J.tiros.splice(i, 1); continue; }
+        if (ahora < r.fuego - 200 - 140 * (escLaser() - 1)) r.ang = obj + r.off;   // (con láseres más grandes se fija antes, para que se pueda esquivar)                          // te sigue y se fija 0.2 s antes de disparar
+        if (ahora < r.fuego) continue;
+        const ux = Math.cos(r.ang), uy = Math.sin(r.ang), largo = largoJuicio(en, r.ang);
+        if (!r.sono) { r.sono = true; engrSonido(r.off ? "rayo" : J.n === 1 ? "laser" : "rayo"); destellar(0.3); temblorEvento = Math.max(temblorEvento, 10);
+          chispa(en.x + ux * largo, en.y + uy * largo, 10, { col: "186,230,253", vel: 6, sube: 90, vida: 0.8, estrellas: 0.5 }); }
+        if (Math.random() < dt * 30) chispa(en.x + ux * largo * Math.random(), en.y + uy * largo * Math.random(), 1, { col: Math.random() < 0.5 ? "186,230,253" : "240,249,255", vel: 2, sube: 60, vida: 0.6, alt: 20 });
+        const qx = jug.x - en.x, qy = jug.y - en.y, tp = qx * ux + qy * uy;
+        if (!r.pego && tp > 0.6 && tp < largo && Math.abs(-qx * uy + qy * ux) < 0.6 * escLaser()) { r.pego = true; golpear(14); } }
+    }
+  }
+  function pushTiempo(dyn, ahora) {
+    engrHoras.forEach(h => { if (ahora >= h.aviso) dyn.push({ k: -2, h: 59, fn: () => dibujarHora(h, ahora) }); });
+    engrPendulos.forEach(p => { dyn.push({ k: -2, h: 59, fn: () => dibujarSombraPendulo(p) }); dyn.push({ k: p.x + p.y, h: 98, fn: () => dibujarPendulo(p, ahora) }); });
+    if (engrJuicio) { const J = engrJuicio;
+      dyn.push({ k: -1, h: 99, fn: () => dibujarRayoJuicio(J, ahora) }); }
+  }
+  function dibujarHora(h, ahora) {
+    const [px, py] = P(SANT.cx, SANT.cy), R = SANT.R * S2, golpe = ahora >= h.golpe;
+    const p = golpe ? Math.max(0, 1 - (ahora - h.golpe) / (h.fin - h.golpe)) : (ahora - h.aviso) / (h.golpe - h.aviso);
+    c.save();
+    h.secs.forEach(k => { const a0 = (k * 30 - 105) * Math.PI / 180, a1 = a0 + Math.PI / 6;
+      c.beginPath(); c.moveTo(px, py); c.arc(px, py, R, a0, a1); c.closePath();
+      if (!golpe) {
+        c.fillStyle = `rgba(220,38,38,${0.08 + 0.2 * p * (0.6 + 0.4 * Math.sin(ahora / 60))})`; c.fill();
+        c.strokeStyle = `rgba(248,113,113,${0.4 + 0.4 * p})`; c.lineWidth = 3; c.setLineDash([14, 10]); c.stroke(); c.setLineDash([]);
+        const am = (a0 + a1) / 2; c.font = `900 ${Math.round(R * 0.09)}px Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillStyle = `rgba(254,202,202,${0.6 + 0.4 * Math.sin(ahora / 80)})`; c.fillText(NUM_ROMANOS[k], px + Math.cos(am) * R * 0.82, py + Math.sin(am) * R * 0.82);
+      } else { c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(255,244,214,${0.7 * p})`; c.fill();
+        c.strokeStyle = `rgba(255,255,255,${0.9 * p})`; c.lineWidth = 4; c.stroke(); c.globalCompositeOperation = "source-over"; }
+    });
+    c.restore();
+    if (golpe) h.secs.forEach(k => { const am = (k * 30 - 90) * Math.PI / 180; [0.4, 0.8].forEach(s => dibujarPilar(px + Math.cos(am) * R * s, py + Math.sin(am) * R * s, p)); });
+  }
+  function dibujarSombraPendulo(p) {
+    const [cx, cy] = P(SANT.cx, SANT.cy), L = SANT.R * 0.95 * S2, ux = Math.cos(p.eje), uy = Math.sin(p.eje), [px, py] = P(p.x, p.y), baja = 1 - Math.min(1, p.z / 320);
+    c.save(); c.strokeStyle = "rgba(253,224,140,.3)"; c.lineWidth = 2; c.setLineDash([10, 12]);
+    c.beginPath(); c.moveTo(cx - ux * L, cy - uy * L); c.lineTo(cx + ux * L, cy + uy * L); c.stroke(); c.setLineDash([]);
+    const r = 1.7 * S2 * (0.45 + 0.55 * baja); c.fillStyle = p.z < 50 ? "rgba(127,29,29,.4)" : `rgba(0,0,0,${0.15 + 0.25 * baja})`;
+    c.beginPath(); c.ellipse(px, py, r, r * 0.55, 0, 0, TAU); c.fill(); c.restore();
+  }
+  function dibujarPendulo(p, ahora) {
+    const [px, py] = P(p.x, p.y), by = py - p.z - 46, t = ahora / 1000;
+    c.save(); c.lineCap = "round";
+    c.strokeStyle = "#6b4a24"; c.lineWidth = 7; c.beginPath(); c.moveTo(px, by - 1400); c.lineTo(px, by - 30); c.stroke();
+    c.strokeStyle = "rgba(253,224,140,.8)"; c.lineWidth = 2; c.beginPath(); c.moveTo(px - 2, by - 1400); c.lineTo(px - 2, by - 30); c.stroke();
+    c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(px, by, 0, px, by, 95); g.addColorStop(0, "rgba(253,224,140,.35)"); g.addColorStop(1, "rgba(253,224,140,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, by, 95, 0, TAU); c.fill();
+    c.fillStyle = "rgba(255,247,214,.12)"; c.beginPath();
+    for (let k = 0; k < 12; k++) { const a = k * TAU / 12 + t * 0.6, l = 130 + 25 * Math.sin(t * 3 + k); c.moveTo(px, by); c.lineTo(px + Math.cos(a - 0.04) * l, by + Math.sin(a - 0.04) * l); c.lineTo(px + Math.cos(a + 0.04) * l, by + Math.sin(a + 0.04) * l); c.closePath(); }
+    c.fill();
+    c.restore();
+    aureola(px, by - 72, 40, 1, t);
+    engranaje(px, by, 52, 18, t * 2 * (p.lado || 1), "#7c5a35", "#fde68a");
+    esferaReloj(px, by, 18, t);
+  }
+  function dibujarRayoJuicio(J, ahora) {
+    const en = J.en, [ox, oy0] = P(en.x, en.y), oy = oy0 - 20, k0 = Math.min(1, (ahora - J.t0) / (J.rayo0 - J.t0));
+    circuloSagrado(ox, oy0, 110 + 50 * k0, k0, ahora / 1000, 0.42, true);
+    if (ahora < J.rayo0) { laser(ox, oy, ox, oy - 1, { k: 0, carga: k0, azul: true }); return; }
+    laser(ox, oy, ox, oy - 1, { k: 0, carga: 0.4, azul: true });
+    c.save(); c.lineCap = "round";
+    for (const r of J.tiros) {
+      const ux = Math.cos(r.ang), uy = Math.sin(r.ang), L = largoJuicio(en, r.ang) * S2, ex = ox + ux * L, ey = oy + uy * L;
+      if (ahora < r.fuego) { const p = (ahora - r.t0) / (r.fuego - r.t0), fijo = ahora >= r.fuego - 200 - 140 * (escLaser() - 1);   // la mira: azul mientras te sigue, blanca cuando se fija
+        c.globalCompositeOperation = "source-over"; c.setLineDash(fijo ? [] : [16, 10]); c.lineDashOffset = -ahora / 12;
+        c.strokeStyle = fijo ? `rgba(255,255,255,${0.6 + 0.4 * Math.sin(ahora / 25)})` : `rgba(125,211,252,${0.25 + 0.45 * p})`; c.lineWidth = fijo ? 3 : 2;
+        c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.stroke(); c.setLineDash([]);
+        continue; }
+      const q = (ahora - r.fuego) / (r.fin - r.fuego), k = Math.min(1, q * 8) * (1 - Math.max(0, (q - 0.55) / 0.45));
+      if (!laser(ox, oy, ex, ey, { w: 40, k, azul: true })) { c.globalCompositeOperation = "lighter";
+        [[60, "rgba(56,189,248,.14)"], [30, "rgba(56,189,248,.3)"], [14, "rgba(125,211,252,.65)"], [6, "rgba(240,249,255,.95)"]].forEach(([w, col]) => {
+          c.globalAlpha = k; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey); c.stroke(); });
+        c.globalAlpha = 1; }
+    }
+    c.globalCompositeOperation = "lighter";
+    [[120, ahora / 1500, 24], [84, -ahora / 1000, 12]].forEach(([R, rot, n]) => {                // círculo de sello bajo Áureo
+      c.strokeStyle = "rgba(125,211,252,.7)"; c.lineWidth = 2; c.beginPath(); c.ellipse(ox, oy0, R, R * 0.42, 0, 0, TAU); c.stroke(); c.beginPath();
+      for (let k = 0; k < n; k++) { const a = rot + k * TAU / n; c.moveTo(ox + Math.cos(a) * R, oy0 + Math.sin(a) * R * 0.42); c.lineTo(ox + Math.cos(a) * R * 0.86, oy0 + Math.sin(a) * R * 0.86 * 0.42); }
+      c.stroke(); });
+    c.restore();
+  }
+  function dibujarOjoJuicio(x, y, S) {                                       // el ojo del Primogénito, en el cielo del santuario
+    const J = engrJuicio; if (!J) return;
+    const ahora = performance.now(), q = Math.min(1, (ahora - J.t0) / 1200, (J.fin - ahora) / 800); if (q <= 0) return;
+    const w = S * 0.28, h = S * 0.11 * q;
+    c.save(); c.globalCompositeOperation = "lighter";
+    const g = c.createRadialGradient(x, y, 0, x, y, S * 0.4); g.addColorStop(0, `rgba(125,211,252,${0.4 * q})`); g.addColorStop(1, "rgba(56,189,248,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, S * 0.4, 0, TAU); c.fill();
+    c.strokeStyle = `rgba(253,224,140,${0.5 * q})`; c.lineWidth = 3;
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + ahora / 4000, r0 = w * 1.1, r1 = w * (1.35 + 0.1 * Math.sin(ahora / 200 + k));
+      c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.5); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1 * 0.5); c.stroke(); }
+    c.globalCompositeOperation = "source-over";
+    c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y - h * 2, x + w, y); c.quadraticCurveTo(x, y + h * 2, x - w, y); c.closePath();
+    c.fillStyle = "rgba(240,249,255,.92)"; c.fill(); c.strokeStyle = "#fde68a"; c.lineWidth = 4; c.stroke();
+    c.clip();
+    const [jx, jy] = P(jug.x, jug.y), sx = ancho / 2 + (jx - (cam.px ?? jx)) * zoom, sy = alto / 2 + (jy - (cam.py ?? jy)) * zoom;   // mira hacia ti
+    const dx = sx - x, dy = sy - y, d = Math.hypot(dx, dy) || 1, ix = x + dx / d * w * 0.35, iy = y + dy / d * h * 0.5, ri = S * 0.075;
+    const gi = c.createRadialGradient(ix, iy, 0, ix, iy, ri); gi.addColorStop(0, "#e0f2fe"); gi.addColorStop(0.35, "#38bdf8"); gi.addColorStop(0.8, "#0c4a6e"); gi.addColorStop(1, "#082f49");
+    c.fillStyle = gi; c.beginPath(); c.arc(ix, iy, ri, 0, TAU); c.fill();
+    c.fillStyle = "#020617"; c.beginPath(); c.arc(ix, iy, ri * 0.42, 0, TAU); c.fill();
+    c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(ix - ri * 0.25, iy - ri * 0.3, ri * 0.14, 0, TAU); c.fill();
+    c.restore();
+  }
+  function dibujarEngr(en) {
+    if (en.esDios) return dibujarDios(en);
+    const ahora = performance.now(), t = ahora / 1000, [px, py] = P(en.x, en.y);
+    let alt = 150 + Math.sin(en.bob * 1.8) * 10;
+    if (en.estado === "intro") { const q = Math.min(1, (ahora - en.intro0) / 2200); alt += (1 - q) * (1 - q) * 700; }   // baja del cielo
+    const cy = py - alt;
+    c.save(); c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(px, py, 90, 26, 0, 0, TAU); c.fill();
+    c.globalCompositeOperation = "lighter";
+    const hr = en.fase === 3 ? 320 : 240, g = c.createRadialGradient(px, cy, 10, px, cy, hr);
+    g.addColorStop(0, en.fase === 3 ? "rgba(255,255,255,.5)" : "rgba(125,211,252,.38)"); g.addColorStop(0.45, "rgba(253,224,140,.16)"); g.addColorStop(1, "rgba(253,224,140,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, cy, hr, 0, TAU); c.fill();
+    if (en.fase >= 2 && !en.caeJefe) { const nR = en.fase === 3 ? 16 : 8;                       // rayos de luz (la esencia del Primogénito)
+      for (let k = 0; k < nR; k++) { const a = k / nR * TAU + t * 0.4, l = (en.fase === 3 ? 400 : 260) * (0.75 + 0.25 * Math.sin(t * 3 + k));
+        const gr = c.createLinearGradient(px, cy, px + Math.cos(a) * l, cy + Math.sin(a) * l); gr.addColorStop(0, "rgba(255,247,214,.32)"); gr.addColorStop(1, "rgba(255,247,214,0)");
+        c.fillStyle = gr; c.beginPath(); c.moveTo(px, cy); c.lineTo(px + Math.cos(a - 0.05) * l, cy + Math.sin(a - 0.05) * l); c.lineTo(px + Math.cos(a + 0.05) * l, cy + Math.sin(a + 0.05) * l); c.closePath(); c.fill(); } }
+    c.restore();
+    const orbitan = (atras) => { if (en.caeJefe) return;                 // engranes chiquitos que le dan la vuelta (los de atrás se dibujan primero)
+      for (let k = 0; k < 3; k++) { const a = t * 0.9 + k * TAU / 3, ox = Math.cos(a) * 175, oy = Math.sin(a) * 52; if ((oy < 0) !== atras) continue;
+        engranaje(px + ox, cy + oy + 16, 17 + k * 4, 8, t * 2 * (k % 2 ? 1 : -1), "#8a6a3f", "#3b2a17", atras ? 0.55 : 1); } };
+    orbitan(true);
+    conJugoJefe(en, () => {
+      if (IMG_AUREO.complete && IMG_AUREO.naturalWidth) {
+        const fr = Math.floor(ahora / (en.fase === 3 ? 50 : 70)) % 16, esc = 1.08;
+        c.drawImage(IMG_AUREO, (fr % 4) * 360, Math.floor(fr / 4) * 256, 360, 256, px - 180 * esc, cy - 128 * esc, 360 * esc, 256 * esc);
+      } else esferaReloj(px, cy, 76, t);
+    });
+    c.save(); c.globalCompositeOperation = "lighter";
+    const pul = 0.7 + 0.3 * Math.sin(t * 5), n = c.createRadialGradient(px, cy, 0, px, cy, 58 * pul);
+    n.addColorStop(0, "rgba(224,242,254,.85)"); n.addColorStop(0.4, "rgba(56,189,248,.4)"); n.addColorStop(1, "rgba(56,189,248,0)");
+    c.fillStyle = n; c.beginPath(); c.arc(px, cy, 58 * pul, 0, TAU); c.fill(); c.restore();
+    orbitan(false);
+    if (!en.caeJefe) aureola(px, cy - 158 + Math.sin(t * 1.8) * 4, en.fase === 3 ? 92 : 78, 1, t * 0.6);
+    if (!en.caeJefe) destello(px + Math.cos(t * 1.3) * 120, cy - 70 + Math.sin(t * 2.1) * 20, 18, 0.8, t);
+  }
+
+  /* ----- El santuario: el cielo del patio abierto (fondo en pantalla) y la plataforma (en el mundo) -----
+     El fondo va por capas, cada una con su parallax (las lejanas se mueven menos que la plataforma):
+     cielo → sol del Primogénito → estrellas → engranajes lejanos → haces de luz → armilla dorada → escombros → engranajes cercanos → niebla → polvo */
+  const hashS = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const ENGR_LEJOS = [[-0.42, -0.2, 0.26, 18, 0.04], [0.44, -0.28, 0.2, 14, -0.06], [0.36, 0.3, 0.28, 22, 0.03], [-0.5, 0.34, 0.17, 12, -0.08],
+    [0.05, -0.52, 0.13, 12, 0.09], [-0.15, 0.5, 0.11, 10, -0.11], [0.68, 0.04, 0.13, 10, 0.07], [-0.72, 0.02, 0.15, 12, -0.05]];
+  const ENGR_CERCA = [[-0.62, -0.46, 0.34, 20, 0.05], [0.66, 0.5, 0.4, 24, -0.04], [0.72, -0.52, 0.22, 14, 0.08], [-0.7, 0.56, 0.26, 16, -0.07]];
+  const ESCOMBROS = Array.from({ length: 16 }, (_, i) => ({ x: hashS(i, 1) * 2 - 1, y: hashS(i, 2) * 2 - 1, r: 7 + hashS(i, 3) * 20, v: (hashS(i, 4) - 0.5) * 0.7,
+    lados: 4 + Math.floor(hashS(i, 5) * 3), eng: hashS(i, 6) < 0.35, prof: 0.2 + hashS(i, 7) * 0.4, fase: hashS(i, 8) * TAU }));
+  const NEBULAS = [[-0.38, -0.22, 0.5, "45,212,191", 0.05], [0.42, -0.12, 0.55, "250,204,21", 0.04], [0.1, 0.38, 0.42, "129,140,248", 0.06],
+    [-0.48, 0.3, 0.36, "167,139,250", 0.03], [0.55, 0.42, 0.32, "56,189,248", 0.05], [0, -0.45, 0.4, "253,186,116", 0.035]];
+  const GRIETAS_CIELO = Array.from({ length: 9 }, (_, i) => { const a0 = i / 9 * TAU + hashS(i, 60) * 0.5; let a = a0, r = 0.06; const pts = [[Math.cos(a) * r, Math.sin(a) * r]];
+    for (let k = 0; k < 7; k++) { r += 0.06 + hashS(i, 61 + k) * 0.07; a = a0 + (hashS(i, 70 + k) - 0.5) * 0.35; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    return pts; });
+  function alasDivinas(x, y, S, t, br) {                                   // dos alas enormes de luz detrás del sol
+    const ab = Math.sin(t * 0.55) * 0.06;
+    c.save(); c.globalCompositeOperation = "lighter"; c.lineWidth = 1.4;
+    for (const lado of [-1, 1]) for (let capa = 0; capa < 2; capa++) for (let k = 0; k < 10; k++) {
+      const L = S * (capa ? 0.36 : 0.6) * (1 - k * 0.045), ang = -(0.08 + k * 0.15) - ab * (1 + k * 0.2) + (capa ? 0.1 : 0), a = (capa ? 0.07 : 0.045) * br;
+      c.save(); c.translate(x, y); c.scale(lado, 1); c.rotate(ang);
+      c.fillStyle = `rgba(253,224,140,${a})`; c.strokeStyle = `rgba(255,247,214,${a * 2.6})`;
+      c.beginPath(); c.ellipse(L * 0.55, 0, L * 0.5, L * 0.055, 0, 0, TAU); c.fill(); c.stroke(); c.restore(); }
+    c.restore();
+  }
+  function dibujarFondoSantuario() {
+    if (SANT.jefe && SANT.jefe.esDios) return dibujarFondoMitad();                // 🌀 contra el guardián ya no estás en el cielo del patio
+    const t = performance.now() / 1000, fase = SANT.jefe ? SANT.jefe.fase : 1, W = ancho, H = alto, b = fase === 3 ? 1.5 : fase === 2 ? 1.2 : 1;
+    const [ax, ay] = P(SANT.cx, SANT.cy), dx = (ax - (cam.px ?? ax)) * zoom, dy = (ay - (cam.py ?? ay)) * zoom;
+    const capa = k => [W / 2 + dx * k, H * 0.42 + dy * k];                 // centro del cielo visto con ese parallax
+    const S = Math.min(W, H) * 1.3, U = Math.max(W, H);
+    c.save();
+    // 1. cielo: verde-azul de fondo de mar
+    let g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, fase === 3 ? "#6b6440" : fase === 2 ? "#3d4a2c" : "#1c4a4b"); g.addColorStop(0.35, fase === 3 ? "#3a3a26" : fase === 2 ? "#1d2e26" : "#0f2e31"); g.addColorStop(0.7, fase >= 2 ? "#0d1712" : "#071b1f"); g.addColorStop(1, "#02080a");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // 1b. nebulosas de colores que se mueven despacio
+    c.globalCompositeOperation = "lighter";
+    const [nbx, nby] = capa(0.06);
+    NEBULAS.forEach(([x, y, r, col, v], i) => { const X = nbx + x * U + Math.sin(t * v + i) * 50, Y = nby + y * H + Math.cos(t * v * 0.8 + i) * 36, RR = r * U * (0.9 + 0.1 * Math.sin(t * 0.3 + i));
+      const gn = c.createRadialGradient(X, Y, 0, X, Y, RR); gn.addColorStop(0, `rgba(${col},${0.13 * b})`); gn.addColorStop(0.5, `rgba(${col},${0.05 * b})`); gn.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = gn; c.fillRect(X - RR, Y - RR, RR * 2, RR * 2); });
+    c.globalCompositeOperation = "source-over";
+    // 2. el sol del Primogénito, detrás de todo
+    const [ox, oy0] = capa(0.12), oy = oy0 - H * 0.08;
+    c.globalCompositeOperation = "lighter";
+    g = c.createRadialGradient(ox, oy, 0, ox, oy, U * 0.65);
+    g.addColorStop(0, `rgba(255,244,214,${0.32 * b})`); g.addColorStop(0.12, `rgba(253,224,140,${0.17 * b})`); g.addColorStop(0.35, "rgba(56,189,248,.06)"); g.addColorStop(1, "rgba(56,189,248,0)");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // 2a. al romperse TODO el reloj: destello desde el centro de todo y, desde ahí, un núcleo que late
+    if (SANT.rota && SANT.rota.total) { const k = (performance.now() - SANT.rota.total) / 1000, dios = SANT.jefe && SANT.jefe.esDios;
+      if (k < 2.4) { const a = Math.max(0, 1 - k / 2.4), R2 = U * (0.15 + k * 0.9);
+        const gf = c.createRadialGradient(ox, oy, 0, ox, oy, R2); gf.addColorStop(0, `rgba(255,255,255,${a})`); gf.addColorStop(0.45, `rgba(255,247,214,${0.6 * a})`); gf.addColorStop(1, "rgba(253,224,140,0)");
+        c.fillStyle = gf; c.fillRect(0, 0, W, H);
+        for (let j = 0; j < 4; j++) { const rr = U * (k * 1.1 - j * 0.14); if (rr <= 0) continue; c.strokeStyle = `rgba(255,255,255,${a * (1 - j * 0.22)})`; c.lineWidth = 3 + 14 * a; c.beginPath(); c.arc(ox, oy, rr, 0, TAU); c.stroke(); } }
+      const pul = 0.85 + 0.15 * Math.sin(t * 2.4), Rn = S * 0.16 * pul, gn = c.createRadialGradient(ox, oy, 0, ox, oy, Rn * 3.2);
+      gn.addColorStop(0, "rgba(255,255,255,.7)"); gn.addColorStop(0.18, dios ? "rgba(216,180,254,.7)" : "rgba(186,230,253,.65)"); gn.addColorStop(0.5, dios ? "rgba(124,58,237,.22)" : "rgba(56,189,248,.18)"); gn.addColorStop(1, "rgba(56,189,248,0)");
+      c.fillStyle = gn; c.beginPath(); c.arc(ox, oy, Rn * 3.2, 0, TAU); c.fill();
+      destello(ox, oy, S * 0.09 * pul, 1, t * 0.3); }
+    // 2b. corona: dos coronas de rayos finos que giran en sentidos contrarios
+    { const gc = c.createRadialGradient(ox, oy, S * 0.05, ox, oy, U * 0.75); gc.addColorStop(0, `rgba(255,247,214,${0.16 * b})`); gc.addColorStop(0.4, `rgba(253,224,140,${0.06 * b})`); gc.addColorStop(1, "rgba(253,224,140,0)");
+      c.fillStyle = gc; c.beginPath();
+      for (let i = 0; i < 48; i++) { const sent = i % 2 ? 1 : -1, a = i / 48 * TAU + t * 0.035 * sent * (fase >= 2 ? 2.2 : 1), w = 0.008 + hashS(i, 80) * 0.012, L = U * (0.45 + hashS(i, 81) * 0.35) * (0.85 + 0.15 * Math.sin(t * 1.3 + i));
+        c.moveTo(ox, oy); c.lineTo(ox + Math.cos(a - w) * L, oy + Math.sin(a - w) * L); c.lineTo(ox + Math.cos(a + w) * L, oy + Math.sin(a + w) * L); c.closePath(); }
+      c.fill(); }
+    // 2c. el reloj del cielo: una carátula gigante que gira detrás de todo
+    { const RC = S * 0.78, rotC = -t * 0.012 * (fase >= 2 ? 3 : 1), al = (fase >= 2 ? 0.3 : 0.18) * b;
+      c.strokeStyle = `rgba(253,224,140,${al})`; c.lineWidth = 3; c.beginPath(); c.arc(ox, oy, RC, 0, TAU); c.stroke();
+      c.lineWidth = 1; c.beginPath(); c.arc(ox, oy, RC * 0.9, 0, TAU); c.stroke();
+      c.beginPath(); for (let k = 0; k < 60; k++) { const a = rotC + k * TAU / 60, l = k % 5 ? 0.96 : 0.92; c.moveTo(ox + Math.cos(a) * RC * l, oy + Math.sin(a) * RC * l); c.lineTo(ox + Math.cos(a) * RC, oy + Math.sin(a) * RC); }
+      c.lineWidth = 2; c.stroke();
+      c.font = `700 ${Math.round(S * 0.05)}px Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = `rgba(253,224,140,${al * 1.1})`;
+      NUM_ROMANOS.forEach((nm, k) => { const a = rotC + k * TAU / 12 - Math.PI / 2; c.save(); c.translate(ox + Math.cos(a) * RC * 0.84, oy + Math.sin(a) * RC * 0.84); c.rotate(a + Math.PI / 2); c.fillText(nm, 0, 0); c.restore(); });
+      const h0 = t * 0.6; c.strokeStyle = `rgba(255,250,230,${al * 2.5})`; c.lineWidth = 4; c.beginPath(); c.arc(ox, oy, RC, h0, h0 + 0.5); c.stroke(); c.beginPath(); c.arc(ox, oy, RC, h0 + Math.PI, h0 + Math.PI + 0.5); c.stroke(); }
+    alasDivinas(ox, oy, S, t, b);
+    // 2d. al romperse el reloj (fase 2+) el cielo también se raja y sale luz blanca
+    if (SANT.rota) { const q = Math.min(1, (performance.now() - SANT.rota.t0) / 1600), pul = 0.75 + 0.25 * Math.sin(t * 3);
+      GRIETAS_CIELO.forEach(pts => { const n = Math.max(2, Math.ceil(pts.length * q));
+        [[16, `rgba(253,224,140,${0.1 * pul})`], [6, `rgba(255,247,214,${0.3 * pul})`], [2, `rgba(255,255,255,${0.85 * pul})`]].forEach(([w, col]) => {
+          c.strokeStyle = col; c.lineWidth = w; c.lineJoin = "round"; c.beginPath(); for (let k = 0; k < n; k++) c.lineTo(ox + pts[k][0] * U, oy + pts[k][1] * U); c.stroke(); }); }); }
+    // 2e. estelas de luz que cruzan el cielo de vez en cuando
+    for (let i = 0; i < (fase >= 2 ? 5 : 3); i++) { const per = 4.5 + i * 1.7, u = ((t + hashS(i, 90) * per) % per) / 1.1; if (u > 1) continue;
+      const y0 = H * (0.05 + hashS(i + Math.floor((t + hashS(i, 90) * per) / per), 91) * 0.4), x0 = -W * 0.1 + u * W * 1.3, y1 = y0 + u * H * 0.35, L = 160 + i * 30;
+      const gs = c.createLinearGradient(x0 - L, y1 - L * 0.27, x0, y1); gs.addColorStop(0, "rgba(253,224,140,0)"); gs.addColorStop(1, `rgba(255,250,230,${0.7 * (1 - u)})`);
+      c.strokeStyle = gs; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x0 - L, y1 - L * 0.27); c.lineTo(x0, y1); c.stroke(); destello(x0, y1, 10, 1 - u, t * 3); }
+    // 3. estrellas
+    const [ex, ey] = capa(0.04);
+    for (let i = 0; i < 180; i++) { const x = ((hashS(i, 11) * 1.4 - 0.7) * W + ex + W * 3) % W, y = ((hashS(i, 12) * 1.4 - 0.7) * H + ey + H * 3) % H, a = 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(t * (1 + hashS(i, 13) * 2) + i));
+      c.fillStyle = `rgba(255,250,230,${a})`; c.fillRect(x, y, 1 + (i % 7 === 0), 1 + (i % 7 === 0)); }
+    c.globalCompositeOperation = "source-over";
+    // 4. engranajes lejanos (siluetas casi del color del cielo)
+    const [lx, ly] = capa(0.1);
+    ENGR_LEJOS.forEach(([x, y, r, n, v], i) => engranaje(lx + x * U * 0.95, ly + y * U * 0.62, r * S * 0.55, n, t * v + i, "rgba(70,96,88,.28)", "rgba(253,224,140,.08)"));
+    // 5. haces de luz volumétricos que bajan del sol, en abanico
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 9; i++) {
+      const ang = Math.PI / 2 + (i - 4) * 0.17 + Math.sin(t * 0.15 + i * 2.1) * 0.04, L = U * 1.3, w = (0.03 + hashS(i, 21) * 0.05) * (1 + 0.25 * Math.sin(t * 0.6 + i));
+      const a = (0.05 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.5 + i * 1.7))) * b;
+      const x1 = ox + Math.cos(ang - w) * L, y1 = oy + Math.sin(ang - w) * L, x2 = ox + Math.cos(ang + w) * L, y2 = oy + Math.sin(ang + w) * L;
+      const gb = c.createLinearGradient(ox, oy, ox + Math.cos(ang) * L, oy + Math.sin(ang) * L);
+      gb.addColorStop(0, `rgba(255,244,214,${a * 2.2})`); gb.addColorStop(0.45, `rgba(253,224,140,${a})`); gb.addColorStop(1, "rgba(253,224,140,0)");
+      c.fillStyle = gb; c.beginPath(); c.moveTo(ox, oy); c.lineTo(x1, y1); c.lineTo(x2, y2); c.closePath(); c.fill();
+    }
+    // 6. la armilla: bandas doradas con marcas, que giran alrededor del sol
+    const [acx, acy0] = capa(0.18), acy = acy0 - H * 0.08;
+    const banda = (rx, ry, rot, w, br, marcas) => {
+      ry = Math.max(1.5, ry); const ky = ry / rx;
+      c.globalCompositeOperation = "source-over";
+      c.strokeStyle = `rgba(122,88,40,${0.42 * br})`; c.lineWidth = w; c.beginPath(); c.ellipse(acx, acy, rx, ry, rot, 0, TAU); c.stroke();   // cuerpo de bronce
+      c.globalCompositeOperation = "lighter";
+      c.strokeStyle = `rgba(253,186,116,${0.06 * br})`; c.lineWidth = w * 4; c.beginPath(); c.ellipse(acx, acy, rx, ry, rot, 0, TAU); c.stroke();  // resplandor
+      c.lineWidth = 1.6; c.strokeStyle = `rgba(253,224,140,${0.6 * br})`;
+      c.beginPath(); c.ellipse(acx, acy, rx + w / 2, ry + w / 2 * ky, rot, 0, TAU); c.stroke();
+      c.strokeStyle = `rgba(253,224,140,${0.35 * br})`; c.beginPath(); c.ellipse(acx, acy, Math.max(1, rx - w / 2), Math.max(1, ry - w / 2 * ky), rot, 0, TAU); c.stroke();
+      if (marcas) { c.strokeStyle = `rgba(253,224,140,${0.4 * br})`; c.lineWidth = 1; c.beginPath();
+        const cr = Math.cos(rot), sr = Math.sin(rot);
+        for (let k = 0; k < marcas; k++) { const a = k / marcas * TAU + t * 0.02, ca = Math.cos(a), sa = Math.sin(a), l = k % 6 ? 0.35 : 0.5;
+          const ix = ca * (rx - w * l), iy = sa * (ry - w * l * ky), ux = ca * (rx + w * l), uy = sa * (ry + w * l * ky);
+          c.moveTo(acx + ix * cr - iy * sr, acy + ix * sr + iy * cr); c.lineTo(acx + ux * cr - uy * sr, acy + ux * sr + uy * cr); }
+        c.stroke(); }
+      const h0 = t * 0.45 + rx * 0.01; c.strokeStyle = `rgba(255,250,230,${0.75 * br})`; c.lineWidth = Math.max(1.2, w * 0.35);   // brillo que corre por la banda
+      c.beginPath(); c.ellipse(acx, acy, rx, ry, rot, h0, h0 + 0.9); c.stroke();
+      return (a) => { const ca = Math.cos(a) * rx, sa = Math.sin(a) * ry, cr = Math.cos(rot), sr = Math.sin(rot); return [acx + ca * cr - sa * sr, acy + ca * sr + sa * cr, Math.sin(a)]; };
+    };
+    const enAnillo = [];
+    enAnillo.push(banda(S * 0.47, S * (0.13 + 0.025 * Math.sin(t * 0.3)), 0.15 + Math.sin(t * 0.1) * 0.05, 14, b, 96));
+    enAnillo.push(banda(S * 0.33, S * 0.33 * Math.abs(Math.cos(t * 0.22)), Math.PI / 2 - 0.35, 8, b, 48));
+    enAnillo.push(banda(S * 0.39, S * 0.16, -0.55 + t * 0.04, 6, b * 0.9, 0));
+    banda(S * 0.13, S * 0.13 * Math.abs(Math.sin(t * 0.35)), t * 0.1, 4, b, 0);
+    banda(S * 0.21, S * 0.2, 0, 9, b, 60);                                          // la carátula
+    c.globalCompositeOperation = "source-over";
+    c.font = `700 ${Math.round(S * 0.022)}px Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = `rgba(253,224,140,${0.45 * b})`;
+    NUM_ROMANOS.forEach((nm, k) => { const a = k * TAU / 12 - Math.PI / 2 - t * 0.02; c.fillText(nm, acx + Math.cos(a) * S * 0.17, acy + Math.sin(a) * S * 0.162); });
+    enAnillo.forEach((pos, i) => { for (let k = 0; k < 2; k++) { const [x, y, z] = pos(t * (0.12 + i * 0.05) * (i % 2 ? -1 : 1) + k * Math.PI + i);   // engranes que viajan sobre los anillos
+      engranaje(x, y, S * (0.018 + 0.006 * i), 8, t * (2 - i * 0.4), z < 0 ? "rgba(90,66,36,.55)" : "#8a6a3f", "rgba(253,224,140,.4)", z < 0 ? 0.6 : 1); } });
+    c.globalCompositeOperation = "lighter";
+    g = c.createRadialGradient(acx, acy, 0, acx, acy, S * 0.1); g.addColorStop(0, `rgba(224,242,254,${0.5 * b})`); g.addColorStop(0.35, `rgba(56,189,248,${0.22 * b})`); g.addColorStop(1, "rgba(56,189,248,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(acx, acy, S * 0.1, 0, TAU); c.fill();          // la luz azul del Primogénito en el centro
+    destello(acx, acy, S * 0.035 * (0.85 + 0.15 * Math.sin(t * 2)), 0.9, t * 0.2);
+    dibujarOjoJuicio(acx, acy, S);
+    c.globalCompositeOperation = "source-over";
+    // 7. escombros de bronce flotando
+    ESCOMBROS.forEach((e, i) => { const [px0, py0] = capa(e.prof), x = px0 + e.x * U * 0.62, y = py0 + e.y * H * 0.62 + Math.sin(t * 0.6 + e.fase) * 10, rot = t * e.v + e.fase;
+      if (e.eng) { engranaje(x, y, e.r, 8, rot, "#2a2014", "rgba(253,224,140,.35)"); return; }
+      c.save(); c.translate(x, y); c.rotate(rot); c.beginPath();
+      for (let k = 0; k < e.lados; k++) { const a = k / e.lados * TAU, rr = e.r * (0.7 + 0.3 * hashS(i, k + 30)); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.7); }
+      c.closePath(); c.fillStyle = "#1f1a12"; c.fill(); c.strokeStyle = "rgba(253,224,140,.3)"; c.lineWidth = 1.2; c.stroke(); c.restore(); });
+    // 8. engranajes cercanos en las esquinas (oscuros, con filo de luz)
+    const [nx, ny] = capa(0.4);
+    ENGR_CERCA.forEach(([x, y, r, n, v], i) => { const X = nx + x * U * 0.85, Y = ny + y * H * 1.05, R = r * S;
+      engranaje(X, Y, R, n, t * v + i, "#120e08", "rgba(253,224,140,.28)");
+      c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(253,224,140,.12)"; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, R * 0.6, -2.4, -0.8); c.stroke(); c.restore(); });
+    // 9. niebla verde-azul que se arrastra abajo
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 6; i++) { const x = ((hashS(i, 40) * W + t * (8 + i * 3)) % (W * 1.4)) - W * 0.2, y = H * (0.72 + hashS(i, 41) * 0.25), r = W * (0.18 + hashS(i, 42) * 0.15);
+      const gn = c.createRadialGradient(x, y, 0, x, y, r); gn.addColorStop(0, "rgba(45,150,145,.09)"); gn.addColorStop(1, "rgba(45,150,145,0)"); c.fillStyle = gn; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    // 10. polvo dorado y destellos
+    for (let i = 0; i < 80; i++) {
+      const x = ((hashS(i, 50) * W + Math.sin(t * 0.3 + i) * 30 + dx * 0.2) % W + W) % W, y = ((hashS(i, 51) * H - t * (5 + i % 4 * 3) + dy * 0.2) % H + H) % H;
+      if (i % 9 === 0) destello(x, y, 5 + i % 3 * 2, 0.4 + 0.4 * Math.sin(t * 2 + i), t * 0.5);
+      else { c.fillStyle = `rgba(253,224,140,${0.2 + 0.25 * Math.sin(t * 2 + i)})`; c.beginPath(); c.arc(x, y, 0.8 + i % 3 * 0.7, 0, TAU); c.fill(); }
+    }
+    c.restore();
+  }
+  function pintarPisoReloj(g, px, py, R, t) {                              // la carátula del piso (sin el grosor ni el brillo de afuera)
+    g.save();
+    let gr = g.createRadialGradient(px, py - R * 0.2, R * 0.1, px, py, R); gr.addColorStop(0, "rgba(70,58,36,.62)"); gr.addColorStop(0.7, "rgba(42,36,24,.55)"); gr.addColorStop(1, "rgba(26,22,15,.7)");
+    g.fillStyle = gr; g.beginPath(); g.arc(px, py, R, 0, TAU); g.fill();
+    g.globalCompositeOperation = "lighter";                              // reflejo de agua que se mueve encima
+    for (let k = 0; k < 5; k++) { const rr = R * (0.2 + ((t * 0.05 + k / 5) % 1) * 0.8); g.strokeStyle = `rgba(125,211,252,${0.07 * (1 - rr / R)})`; g.lineWidth = 10; g.beginPath(); g.arc(px, py, rr, 0, TAU); g.stroke(); }
+    g.globalCompositeOperation = "source-over";
+    g.strokeStyle = "rgba(233,196,106,.35)"; g.lineWidth = 2; [0.92, 0.7, 0.46, 0.24].forEach(s => { g.beginPath(); g.arc(px, py, R * s, 0, TAU); g.stroke(); });
+    g.strokeStyle = "rgba(233,196,106,.16)"; g.lineWidth = 1.5;          // rayos grabados entre anillos
+    for (let k = 0; k < 24; k++) { const a = k * TAU / 24 + t * 0.01; g.beginPath(); g.moveTo(px + Math.cos(a) * R * 0.27, py + Math.sin(a) * R * 0.27); g.lineTo(px + Math.cos(a) * R * 0.9, py + Math.sin(a) * R * 0.9); g.stroke(); }
+    for (let k = 0; k < 120; k++) { const a = k * TAU / 120, l = k % 10 ? (k % 2 ? 0.965 : 0.95) : 0.92;
+      g.strokeStyle = k % 10 ? "rgba(233,196,106,.4)" : "rgba(253,224,140,.85)"; g.lineWidth = k % 10 ? 1.5 : 3.5;
+      g.beginPath(); g.moveTo(px + Math.cos(a) * R * l, py + Math.sin(a) * R * l); g.lineTo(px + Math.cos(a) * R * 0.985, py + Math.sin(a) * R * 0.985); g.stroke(); }
+    g.font = `700 ${Math.round(R * 0.07)}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "rgba(253,224,140,.55)";
+    NUM_ROMANOS.forEach((nm, k) => { const a = k * TAU / 12 - Math.PI / 2; g.fillText(nm, px + Math.cos(a) * R * 0.82, py + Math.sin(a) * R * 0.82); });
+    g.strokeStyle = "rgba(253,224,140,.85)"; g.lineWidth = 5; g.beginPath(); g.arc(px, py, R * 0.995, 0, TAU); g.stroke();
+    g.restore();
+  }
+  /* 💥 Al pasar a fase 2 el reloj del piso se rompe: se toma una foto de la carátula, se parte en ~66 pedazos
+     (anillos × rebanadas con orillas chuecas), primero salen grietas de luz y a los 0.7 s revientan hacia afuera
+     y se quedan flotando separados, con luz dorada que sale por las rendijas. (Solo es visual: se sigue pisando todo.) */
+  function romperReloj() {
+    const R = SANT.R * S2, ahora = performance.now();
+    SANT.rota = { t0: ahora, estallo: false, piezas: [] };
+    engrSonido("grieta");
+    let foto = null; const esc = 0.6, M = Math.ceil(R * 2.1 * esc);
+    try { foto = document.createElement("canvas"); foto.width = M; foto.height = M; const g = foto.getContext("2d");
+      g.setTransform(esc, 0, 0, esc, M / 2, M / 2); pintarPisoReloj(g, 0, 0, R, ahora / 1000); } catch (e) { foto = null; }
+    const ond = (r, a) => r >= 0.999 || r <= 0 ? r : r * (1 + 0.035 * Math.sin(a * 9 + r * 20) + 0.02 * Math.sin(a * 23 + r * 7));   // orillas chuecas (las comparten los vecinos)
+    [[0, 0.24, 5], [0.24, 0.46, 9], [0.46, 0.7, 13], [0.7, 0.92, 17], [0.92, 1, 22]].forEach(([r0, r1, n], ia) => {
+      const off = Math.random() * TAU, angs = Array.from({ length: n }, (_, i) => off + (i + (Math.random() - 0.5) * 0.45) / n * TAU);
+      for (let i = 0; i < n; i++) { const a0 = angs[i], a1 = i + 1 < n ? angs[i + 1] : angs[0] + TAU, pasos = Math.max(3, Math.ceil((a1 - a0) * r1 * 10)), pts = [];
+        for (let k = 0; k <= pasos; k++) { const a = a0 + (a1 - a0) * k / pasos, r = ond(r1, a) * R; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+        if (r0 > 0) for (let k = pasos; k >= 0; k--) { const a = a0 + (a1 - a0) * k / pasos, r = ond(r0, a) * R; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+        else pts.push([0, 0]);
+        const am = (a0 + a1) / 2, rm = (r0 + r1) / 2 * R, cx = Math.cos(am) * rm, cy = Math.sin(am) * rm;
+        const loc = pts.map(([x, y]) => [x - cx, y - cy]);
+        const xs = loc.map(p => p[0]), ys = loc.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+        let img = null;
+        if (foto) try { img = document.createElement("canvas"); img.width = Math.max(1, Math.ceil(w * esc)); img.height = Math.max(1, Math.ceil(h * esc)); const g = img.getContext("2d");
+          g.beginPath(); loc.forEach(([x, y]) => g.lineTo((x - x0) * esc, (y - y0) * esc)); g.closePath(); g.clip();
+          g.drawImage(foto, -(cx + x0) * esc - M / 2, -(cy + y0) * esc - M / 2); } catch (e) { img = null; }
+        const d = Math.hypot(cx, cy) || 1;
+        SANT.rota.piezas.push({ loc, cx, cy, x0, y0, w, h, img, ux: cx / d || Math.cos(am), uy: cy / d || Math.sin(am), ia,
+          sep: 14 + ia * 9 + Math.random() * 14, pico: 45 + Math.random() * 45, rot: (Math.random() - 0.5) * 0.12, fase: Math.random() * TAU }); }
+    });
+  }
+  function dibujarPisoRoto(px, py, R, t) {
+    const S = SANT.rota, u = (performance.now() - S.t0) / 1000, v = Math.max(0, u - 0.7), w = S.total ? (performance.now() - S.total) / 1000 : 0;
+    if (w > 0.6) dibujarSueloLuz(px, py, R, t, Math.min(1, (w - 0.6) / 1.2));
+    if (w > 2.6) return;                                                  // ya no queda reloj: se pelea sobre el cielo
+    const sale = v > 0 ? 1 - Math.exp(-v * 8) : 0, brinco = v > 0 ? Math.exp(-v * 2.5) - Math.exp(-v * 14) : 0, grieta = Math.min(1, u / 0.6);
+    c.save(); c.globalCompositeOperation = "lighter";                    // la luz que sale por las rendijas
+    const gl = c.createRadialGradient(px, py, 0, px, py, R * 1.05); gl.addColorStop(0, `rgba(255,247,214,${0.5 * Math.min(1, v * 2) * Math.max(0, 1 - w / 1.5)})`); gl.addColorStop(0.6, `rgba(253,224,140,${0.3 * Math.min(1, v * 2) * Math.max(0, 1 - w / 1.5)})`); gl.addColorStop(1, "rgba(253,186,116,0)");
+    c.fillStyle = gl; c.beginPath(); c.arc(px, py, R * 1.05, 0, TAU); c.fill(); c.restore();
+    for (const p of S.piezas) {
+      const d = p.sep * sale + p.pico * brinco, bob = v > 0 ? Math.sin(t * 1.3 + p.fase) * 3 * Math.min(1, v) : 0;
+      const gi = v > 0 ? (p.ia % 2 ? -1 : 1) * (0.1 + 0.025 * p.ia) * (v - (1 - Math.exp(-v))) : 0, cg = Math.cos(gi), sg = Math.sin(gi);   // giro del anillo (arranca suave)
+      const ex = w > 0 ? (160 + p.sep * 5) * w : 0, lx = p.cx + p.ux * (d + ex), ly = p.cy + p.uy * (d + ex);   // (al romperse todo salen volando y caen)
+      const x = px + lx * cg - ly * sg, y = py + lx * sg + ly * cg - p.pico * 0.7 * brinco + bob + (w > 0 ? 600 * w * w * (0.4 + p.fase / TAU) : 0), r = p.rot * (sale + 2 * brinco) + gi + w * p.rot * 30;
+      c.save(); c.translate(x, y); c.rotate(r); if (w > 0) c.globalAlpha = Math.max(0, 1 - w / 2.4);
+      const camino = (dy = 0) => { c.beginPath(); p.loc.forEach(([lx, ly]) => c.lineTo(lx, ly + dy)); c.closePath(); };
+      if (v > 0) { const ga = c.globalAlpha; c.globalAlpha = ga * 0.55; c.fillStyle = "#120e08"; camino(14); c.fill(); c.globalAlpha = ga; }   // el grosor del pedazo
+      if (p.img) c.drawImage(p.img, p.x0, p.y0, p.w, p.h); else { c.fillStyle = "rgba(42,36,24,.6)"; camino(); c.fill(); }
+      c.globalCompositeOperation = "lighter"; camino();
+      c.strokeStyle = `rgba(255,247,214,${v > 0 ? 0.35 + 0.5 * brinco : grieta * (0.6 + 0.4 * Math.sin(u * 40 + p.fase))})`; c.lineWidth = v > 0 ? 1.5 : 1 + 2.5 * grieta; c.stroke();
+      c.restore();
+    }
+  }
+  function dibujarPisoSantuario() {                                     // plataforma semitransparente: se ve el cielo a través
+    const t = performance.now() / 1000, [px, py] = P(SANT.cx, SANT.cy), R = SANT.R * S2;
+    c.save();
+    const cg = SANT.jefe && SANT.jefe.esDios ? "240,171,252" : "253,224,140", g = c.createRadialGradient(px, py, R * 0.86, px, py, R * 1.3);   // (solo un halo en la orilla, no por dentro)
+    g.addColorStop(0, `rgba(${cg},0)`); g.addColorStop(0.14, `rgba(${cg},.2)`); g.addColorStop(1, `rgba(${cg},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(px, py, R * 1.3, 0, TAU); c.fill();
+    c.restore();
+    if (SANT.jefe && SANT.jefe.esDios && !(SANT.rota && SANT.rota.total)) { dibujarSueloLuz(px, py, R, t, 1); return; }   // contra el guardián ya no hay reloj (aunque a Áureo lo hayas matado sin romperlo)
+    if (SANT.rota) { dibujarPisoRoto(px, py, R, t); return; }
+    c.save();
+    c.globalAlpha = 0.45; c.fillStyle = "#120e08"; c.beginPath(); c.arc(px, py + 26, R, 0, TAU); c.fill(); c.globalAlpha = 1;   // el grosor
+    c.strokeStyle = "rgba(233,196,106,.3)"; c.lineWidth = 2; c.beginPath(); c.arc(px, py + 26, R, 0.15, Math.PI - 0.15); c.stroke();
+    c.restore();
+    pintarPisoReloj(c, px, py, R, t);
+    engranaje(px, py, R * 0.22, 28, t * 0.08, "rgba(120,92,52,.3)", "rgba(253,224,140,.3)");
+    engranaje(px + R * 0.55, py - R * 0.3, R * 0.09, 12, -t * 0.2, "rgba(120,92,52,.18)", "rgba(253,224,140,.18)");
+    engranaje(px - R * 0.5, py + R * 0.4, R * 0.11, 14, t * 0.16, "rgba(120,92,52,.18)", "rgba(253,224,140,.18)");
+    c.save(); c.globalCompositeOperation = "lighter";
+    c.strokeStyle = "rgba(253,224,140,.85)"; c.lineWidth = 5; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke();
+    const a0 = t * 0.5; c.strokeStyle = "rgba(255,250,230,.9)"; c.lineWidth = 3;
+    for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(px, py, R, a0 + k * TAU / 3, a0 + k * TAU / 3 + 0.7); c.stroke(); }
+    c.restore();
+  }
+  /* =====================================================================================================
+     🌀 EL NÚCLEO Y EL PRIMOGÉNITO
+     Al 25 % de vida de Áureo el reloj se rompe por completo (se pelea sobre el cielo, con un suelo de luz bajo tus pies).
+     Al vencer a Áureo (si aún no has vencido al Primogénito) empieza la cinemática con Bury the Light (Musica/BuryLight.mp3):
+     caminas solo al centro, del vacío se arma un aro de piedra roto con un remolino de agua (shader WebGL), cadenas, rocas,
+     el núcleo azul de Áureo y el sello del Primogénito, que se agrieta hasta el 2:01 (ESC_FIN). Ahí el sello se rompe, el
+     dios deja el alma de David y se manifiesta con cuerpo propio: pelea contra EL PRIMOGÉNITO (Sprites/primogenito.webp,
+     4×4 cuadros de 384×256) con la rola desde el 2:01 en bucle. Enter salta la cinemática.
+     ===================================================================================================== */
+  const ESC_FIN = 121;
+  const DIOS = { nombre: "EL GUARDIÁN ARCANO · Última defensa del Sello", hp: 9000, radio: 2.6, recompensa: 20000 };
+  const VOZ_DIOS = "🔮 EL GUARDIÁN ARCANO: ";
+  const IMG_DIOS = new Image(); IMG_DIOS.src = new URL("Sprites/primogenito.webp", document.baseURI).href;
+  const ESC_LINEAS = [
+    [0, "Áureo", "«…Así que esto se siente detenerse.»"],
+    [6, "Áureo", "«Él me prestó su luz para vigilar el sello. Nunca para romperlo.»"],
+    [13, "Áureo", "«Pero tú me quitaste la cuerda. Y sin cuerda… ya nadie cuida la puerta.»"],
+    [21, "", "*El último engranaje de Áureo cae hacia el centro del cielo… y no llega al fondo.*"],
+    [28, "", "*Del vacío sube piedra antigua. Un aro roto se arma solo, pedazo por pedazo.*"],
+    [36, "", "*Dentro del aro, el cielo se vuelve agua: un remolino azul que no hace ningún ruido.*"],
+    [45, "???", "«…David.»"],
+    [50, "", "*La voz no viene de ningún lado. Viene de dentro del remolino. Viene de dentro de ti.*"],
+    [58, "???", "«Me encerraron en el alma de un muchacho para que olvidara que era eterno.»"],
+    [66, "???", "«Le pusieron un aro dorado donde iba su cara, y al resto lo llamaron David.»"],
+    [74, "???", "«Cada vez que él dormía, yo soñaba con tener manos.»"],
+    [82, "", "*El núcleo azul de Áureo sube sobre el remolino. Late. Cada latido agrieta el sello que lo rodea.*"],
+    [91, "???", "«Tú le diste cuerda al reloj. Tú lo rompiste. Ábrelo… y David quedará libre.»"],
+    [99, "", "*El núcleo de Áureo empieza a desatar el sello. Las runas se apagan una por una.*"],
+    [104, "", "*Pero algo despierta DENTRO del sello. No es el Primogénito: es lo que lo mantenía cerrado.*"],
+    [109, "LA ÚLTIMA DEFENSA DEL SELLO", "«Lo que él dejó en el mundo espiritual… lo que pudrió su mundo real… ahora me obedece a mí.»"],
+    [115.4, "EL GUARDIÁN ARCANO", "«Con su propia esencia te voy a borrar. EL SELLO NO SE ABRE.»"]];
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  if (typeof addEventListener === "function") addEventListener("keydown", ev => { if (SANT.escena && SANT.escena.iniciada && ev.key === "Enter") SANT.escena.saltar = true; });
+  let cineActivo = false;
+  function modoCine(on) {                                                        // en la cinemática se esconde el HUD (los subtítulos van abajo)
+    if (on === cineActivo) return; cineActivo = on;
+    try { const cab = raiz.querySelector("[data-r=dineroCaja]"), sel = [cab && cab.closest("header"), ...raiz.querySelectorAll(".ee-controles, .ee-mision-hud, .ee-pista, .ee-aviso, .ee-joy, .ee-disparar")];
+      sel.forEach(e => { if (e) e.style.visibility = on ? "hidden" : ""; }); } catch (e) {}
+  }
+  function romperTodo() {
+    const ahora = performance.now(); SANT.rota.total = ahora; SANT.rota.estallo = true;
+    engrSonido("rompe"); engrSonido("coro"); engrSonido("manifiesta"); destellar(1); temblorEvento = Math.max(temblorEvento, 40);
+    for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * SANT.R; chispa(SANT.cx + Math.cos(a) * r, SANT.cy + Math.sin(a) * r, 6, { vel: 7, sube: 180, vida: 1.6, alt: 4, estrellas: 0.5, tam: 3.6 }); }
+  }
+  function dibujarSueloLuz(px, py, R, t, q) {                              // sin reloj: la orilla de la arena y luz bajo tus pies
+    const dios = SANT.jefe && SANT.jefe.esDios, col = dios ? "196,181,253" : "253,224,140";
+    c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha *= q;
+    c.strokeStyle = `rgba(${col},.45)`; c.lineWidth = 3; c.setLineDash([26, 18]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = `rgba(${col},.12)`; c.lineWidth = 22; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke();
+    const [jx, jy] = P(jug.x, jug.y), g = c.createRadialGradient(jx, jy, 0, jx, jy, 80); g.addColorStop(0, `rgba(${col},.45)`); g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g; c.beginPath(); c.ellipse(jx, jy, 80, 34, 0, 0, TAU); c.fill();
+    for (let k = 0; k < 2; k++) { const p = (t * 0.8 + k / 2) % 1; c.strokeStyle = `rgba(${col},${0.5 * (1 - p)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(jx, jy, 20 + p * 70, (20 + p * 70) * 0.42, 0, 0, TAU); c.stroke(); }
+    c.restore();
+  }
+
+  /* ----- 🌀 LA MITAD DEL TODO: el fondo de la pelea contra el Guardián Arcano -----
+     Ni mundo ni cielo: un horizonte que parte todo en dos, un agujero negro con su disco, un brazo de galaxia,
+     pedazos de otros mundos flotando (el real ardiendo, el cielo, el estanque), torres de cabeza, ojos enormes que te
+     siguen, la esencia roja del Primogénito subiendo como humo y franjas que se descomponen (glitch). */
+  const MITAD_OJOS = [[-0.42, 0.16, 1], [0.39, -0.3, 0.8], [-0.24, 0.3, 0.62], [0.31, 0.27, 0.72], [0.04, -0.4, 0.5], [-0.46, 0.06, 0.45], [0.47, 0.04, 0.5]];
+  const MITAD_TROZOS = Array.from({ length: 10 }, (_, i) => ({ a: hashS(i, 201) * TAU, r: 0.3 + hashS(i, 202) * 0.18, v: (hashS(i, 203) - 0.5) * 0.09, s: 0.03 + hashS(i, 204) * 0.032, tipo: i % 4, rot: hashS(i, 205) * TAU, vr: (hashS(i, 207) - 0.5) * 0.3, lados: 4 + Math.floor(hashS(i, 206) * 3) }));
+  const MITAD_TORRES = Array.from({ length: 18 }, (_, i) => ({ x: (i + hashS(i, 210) * 0.7) / 18, w: 0.018 + hashS(i, 211) * 0.035, h: 0.07 + hashS(i, 212) * 0.18, pico: hashS(i, 213) > 0.45, arco: hashS(i, 214) > 0.6 }));
+  const MITAD_RUNAS = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ☉⧗∴⟁";
+  function torreSil(x, base, w, h, dir, pico, arco) {                     // silueta de torre (dir 1 = de pie, -1 = de cabeza)
+    c.beginPath(); c.moveTo(x - w / 2, base); c.lineTo(x - w / 2, base - dir * h); if (pico) c.lineTo(x, base - dir * (h + w * 1.6)); c.lineTo(x + w / 2, base - dir * h); c.lineTo(x + w / 2, base); c.closePath(); c.fill();
+    if (arco) { c.beginPath(); c.moveTo(x - w * 1.3, base - dir * h * 0.4); c.lineTo(x + w * 1.3, base - dir * h * 0.4); c.lineTo(x + w * 1.3, base - dir * h * 0.48); c.lineTo(x - w * 1.3, base - dir * h * 0.48); c.fill(); }
+  }
+  function trozoMundo(tipo, R, t, ira) {                                    // lo que se ve dentro de cada pedazo flotante
+    let g;
+    if (tipo === 0) {                                                        // tu mundo, ardiendo (las atrocidades)
+      g = c.createLinearGradient(0, -R, 0, R); g.addColorStop(0, "#1e3a8a"); g.addColorStop(0.5, "#7f1d1d"); g.addColorStop(1, "#f97316"); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2);
+      c.fillStyle = "#0a0507"; for (let k = -5; k <= 5; k++) { const h = R * (0.25 + hashS(k, 220) * 0.55), w = R * 0.16; c.fillRect(k * R * 0.19 - w / 2, R - h, w, h); }
+      c.globalCompositeOperation = "lighter"; for (let k = 0; k < 5; k++) { const x = (hashS(k, 221) - 0.5) * R * 1.6, y = R * 0.55 + Math.sin(t * 6 + k) * R * 0.05;
+        const gf = c.createRadialGradient(x, y, 0, x, y, R * 0.4); gf.addColorStop(0, `rgba(253,186,116,${0.5 + 0.2 * Math.sin(t * 9 + k)})`); gf.addColorStop(1, "rgba(239,68,68,0)"); c.fillStyle = gf; c.fillRect(x - R * 0.4, y - R * 0.4, R * 0.8, R * 0.8); }
+      c.globalCompositeOperation = "source-over"; c.fillStyle = "rgba(20,10,10,.45)"; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc((hashS(k, 222) - 0.5) * R * 1.4, -R * 0.2 - ((t * 0.2 + k * 0.25) % 1) * R * 0.6, R * 0.25, 0, TAU); c.fill(); }
+    } else if (tipo === 1) {                                                 // el cielo dorado (lo divino, lejísimos)
+      g = c.createRadialGradient(0, -R * 0.3, 0, 0, -R * 0.3, R * 1.4); g.addColorStop(0, "#fffbeb"); g.addColorStop(0.3, "#fde68a"); g.addColorStop(1, "#92400e"); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2);
+      c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,251,235,.25)";
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + t * 0.2; c.beginPath(); c.moveTo(0, -R * 0.3); c.lineTo(Math.cos(a - 0.08) * R * 2, -R * 0.3 + Math.sin(a - 0.08) * R * 2); c.lineTo(Math.cos(a + 0.08) * R * 2, -R * 0.3 + Math.sin(a + 0.08) * R * 2); c.fill(); }
+    } else if (tipo === 2) {                                                 // el estanque
+      g = c.createLinearGradient(0, -R, 0, R); g.addColorStop(0, "#134e4a"); g.addColorStop(1, "#042f2e"); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2);
+      c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(153,246,228,.35)"; c.lineWidth = 1.5;
+      for (let k = 0; k < 3; k++) { const p = (t * 0.4 + k / 3) % 1; c.beginPath(); c.ellipse(0, 0, R * p, R * p * 0.4, 0, 0, TAU); c.stroke(); }
+    } else {                                                                  // lo que su esencia hizo: rojo, humo y ojos
+      g = c.createLinearGradient(0, -R, 0, R); g.addColorStop(0, "#450a0a"); g.addColorStop(1, "#000"); c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2);
+      c.fillStyle = `rgba(239,68,68,${0.5 + 0.3 * ira})`; c.beginPath(); c.ellipse(0, 0, R * 0.42, R * 0.17 * (0.3 + 0.7 * Math.abs(Math.sin(t * 0.7))), 0, 0, TAU); c.fill();
+      c.fillStyle = "#000"; c.beginPath(); c.ellipse(0, 0, R * 0.05, R * 0.15, 0, 0, TAU); c.fill();
+    }
+    c.globalCompositeOperation = "source-over";
+  }
+  function ojoVacio(x, y, r, abre, mx, my, rojo) {                          // un ojo enorme en el vacío que sigue al jugador
+    if (abre <= 0.02) { c.strokeStyle = "rgba(240,171,252,.35)"; c.lineWidth = 2; c.beginPath(); c.moveTo(x - r, y); c.quadraticCurveTo(x, y + r * 0.25, x + r, y); c.stroke(); return; }
+    c.save();
+    c.globalCompositeOperation = "lighter"; const gh = c.createRadialGradient(x, y, 0, x, y, r * 1.8); gh.addColorStop(0, `rgba(${rojo ? "239,68,68" : "168,85,247"},${0.22 * abre})`); gh.addColorStop(1, "rgba(168,85,247,0)");
+    c.fillStyle = gh; c.fillRect(x - r * 1.8, y - r * 1.8, r * 3.6, r * 3.6); c.globalCompositeOperation = "source-over";
+    const h = r * 0.55 * abre; c.beginPath(); c.moveTo(x - r, y); c.quadraticCurveTo(x, y - h * 2, x + r, y); c.quadraticCurveTo(x, y + h * 2, x - r, y); c.closePath();
+    const gs = c.createRadialGradient(x, y, 0, x, y, r); gs.addColorStop(0, "#fdf2f8"); gs.addColorStop(0.7, "#f5d0fe"); gs.addColorStop(1, rojo ? "#7f1d1d" : "#4c1d95");
+    c.fillStyle = gs; c.fill(); c.save(); c.clip();
+    c.strokeStyle = "rgba(190,18,60,.35)"; c.lineWidth = 1; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; c.beginPath(); c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * h); c.lineTo(x + Math.cos(a + 0.3) * r * 0.5, y + Math.sin(a + 0.3) * h * 0.5); c.stroke(); }
+    const ix = x + mx * r * 0.35, iy = y + my * h * 0.4, ri = r * 0.38, gi = c.createRadialGradient(ix, iy, 0, ix, iy, ri);
+    gi.addColorStop(0, rojo ? "#fecaca" : "#f5d0fe"); gi.addColorStop(0.45, rojo ? "#dc2626" : "#a855f7"); gi.addColorStop(1, rojo ? "#450a0a" : "#2e1065");
+    c.fillStyle = gi; c.beginPath(); c.arc(ix, iy, ri, 0, TAU); c.fill();
+    c.fillStyle = "#000"; c.beginPath(); c.ellipse(ix, iy, ri * 0.16, ri * 0.78, 0, 0, TAU); c.fill();
+    c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.arc(ix - ri * 0.3, iy - ri * 0.35, ri * 0.13, 0, TAU); c.fill();
+    c.restore();
+    c.strokeStyle = "#1a0510"; c.lineWidth = 3; c.beginPath(); c.moveTo(x - r, y); c.quadraticCurveTo(x, y - h * 2, x + r, y); c.quadraticCurveTo(x, y + h * 2, x - r, y); c.stroke();
+    c.restore();
+  }
+  /* ----- 🌀 La Mitad del Todo «de verdad»: shader WebGL (agujero negro con lente gravitacional, disco de acreción con
+     efecto Doppler, nebulosas, humo de la esencia del Primogénito, ojos del vacío que te siguen, glitch y grano de película).
+     Se pinta a media resolución en un canvas aparte y se estira. Si no hay WebGL se usa el dibujo 2D de abajo. ----- */
+  const MITAD = { cv: null, gl: null, u: null, falla: false, esc: 0.4, escMax: 0.5, escMin: 0.22, maxPx: 360000, prom: 0, ultF: 0, ajT: 0, n: 0, listo: false, ojos: new Float32Array(20), pulso: 0, abre: 0, abrio: false, plan: [0, 0, 0], mem: 1 };
+  /* ----- 🎵 el agujero late con Bury the Light: se decodifica la rola una vez (en pedacitos, sin trabar) y se saca la energía
+     de los bajos cada ~23 ms; luego se lee según el segundo en que va la música. Si no se puede (file://), un latido aproximado. ----- */
+  const PULSO = { env: null, estado: "nada", hop: 1024, sr: 44100, v: 0, ult: 0 };
+  function cargarPulso() {
+    if (PULSO.estado !== "nada") return; PULSO.estado = "cargando";
+    try {
+      fetch(new URL(cfg.musicaNucleo, document.baseURI).href).then(r => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); }).then(buf => {
+        const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new AC(1, 1, 44100);
+        return new Promise((ok, mal) => { const p = oc.decodeAudioData(buf, ok, mal); if (p && p.then) p.then(ok, mal); });
+      }).then(ab => {
+        const sr = ab.sampleRate, hop = 1024, m = Math.floor(ab.length / hop), c0 = ab.getChannelData(0), c1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : null, env = new Float32Array(m);
+        const k = 1 - Math.exp(-2 * Math.PI * 140 / sr); let y = 0, i = 0;
+        const paso = () => { const fin = Math.min(m, i + 120);
+          for (; i < fin; i++) { let e2 = 0; for (let j = i * hop, e = j + hop; j < e; j++) { const x = c1 ? (c0[j] + c1[j]) * 0.5 : c0[j]; y += k * (x - y); e2 += y * y; } env[i] = Math.sqrt(e2 / hop); }
+          if (i < m) { setTimeout(paso, 0); return; }
+          const ord = Array.from(env).sort((p, q) => p - q), alto = ord[Math.floor(m * 0.96)] || 1, bajo = ord[Math.floor(m * 0.35)] || 0;
+          for (let j = 0; j < m; j++) env[j] = Math.pow(clamp01((env[j] - bajo) / Math.max(1e-6, alto - bajo)), 1.6);
+          PULSO.env = env; PULSO.hop = hop; PULSO.sr = sr; PULSO.estado = "listo"; };
+        paso();
+      }).catch(e => { PULSO.estado = "falla"; try { console.warn("Pulso de la música: sin análisis (se usa un latido aproximado).", e); } catch (_) {} });
+    } catch (e) { PULSO.estado = "falla"; }
+  }
+  function pulsoMusica() {
+    const ahora = performance.now(), dt = Math.min(0.1, Math.max(0, (ahora - PULSO.ult) / 1000)); PULSO.ult = ahora;
+    let a = null, obj = 0; try { a = ambiente.nucleo.audio; } catch (e) {}
+    if (a && !a.paused) {
+      if (PULSO.env) { const j = Math.floor((a.currentTime + 0.03) * PULSO.sr / PULSO.hop); obj = PULSO.env[Math.max(0, Math.min(PULSO.env.length - 1, j))] || 0; }
+      else obj = Math.pow(Math.max(0, Math.sin(a.currentTime * Math.PI * 2.25)), 8) * 0.7;
+    }
+    PULSO.v = obj > PULSO.v ? PULSO.v + (obj - PULSO.v) * Math.min(1, dt * 35) : PULSO.v * Math.exp(-dt * 6);
+    return PULSO.v;
+  }
+  const MITAD_FS = `precision highp float;
+uniform vec2 uRes, uC, uJug; uniform float uEsc, uT, uIra, uGlitch, uR, uPulso, uAbre, uMem; uniform vec3 uPlan; uniform vec4 uOjo[5];
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+const mat2 RM = mat2(1.6, 1.2, -1.2, 1.6);
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 4; i++){ v += a * ruido(p); p = RM * p + vec2(1.7, 9.2); a *= .5; } return v / .9375; }
+float fbm3(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++){ v += a * ruido(p); p = RM * p + vec2(3.1, 4.7); a *= .5; } return v / .875; }
+vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 calor(float x){ return mix(mix(vec3(.75, .05, .28), vec3(1., .42, .1), smoothstep(0., .5, x)), vec3(1., .96, .88), smoothstep(.55, 1., x)); }
+vec3 estrellas(vec2 p){
+  vec3 c = vec3(0.);
+  for (int i = 0; i < 3; i++){
+    float fi = float(i), s = 24. + fi * 29.;
+    vec2 g = p / s + fi * 7.3, id = floor(g), f = fract(g) - .5;
+    float h = h21(id + fi * 13.1);
+    if (h > .8){
+      vec2 o = (vec2(h21(id + 3.7), h21(id + 9.1)) - .5) * .7;
+      float d = length(f - o) * s, b = (h - .8) / .2, tw = .6 + .4 * sin(uT * (1.5 + h * 5.) + h * 60.);
+      vec3 tinte = mix(vec3(.72, .8, 1.), vec3(1., .78, .6), h21(id + 5.5));
+      c += tinte * (exp(-d * d * .8) * 2.4 + exp(-d * .5) * .1) * b * tw;
+    }
+  }
+  return c;
+}
+vec3 cielo(vec2 p, float abajo){
+  vec2 q = p / 520.;
+  float n = fbm(q * 1.1 + vec2(uT * .006, 0.)), n2 = fbm(q * 2.3 + n * 1.7 - vec2(0., uT * .01));
+  float polvo = smoothstep(.28, .75, fbm3(q * 5.2 + n2 * 2.));
+  vec3 arr = mix(vec3(.012, .008, .035), vec3(.24, .08, .4), smoothstep(.3, .85, n2));
+  arr = mix(arr, vec3(.14, .3, .68), smoothstep(.5, .95, n * n2 * 1.9) * .55);
+  arr = mix(arr, vec3(1., .6, .8), pow(smoothstep(.6, 1., n2), 3.) * .55);
+  vec3 ab = mix(vec3(.02, 0., .01), vec3(.32, .02, .07), smoothstep(.35, .9, n2));
+  ab = mix(ab, vec3(1., .42, .12), pow(smoothstep(.55, 1., n2 * n * 1.3), 2.) * .6);
+  vec3 col = mix(arr, ab, abajo) * (.4 + .8 * polvo);
+  return col + estrellas(p) * (1. - .6 * abajo) * (.55 + .45 * polvo);
+}
+vec4 ojo(vec2 fc, vec4 O){
+  float rojo = step(1.5, O.w), abre = O.w - 2. * rojo;
+  vec2 v = (fc - O.xy) / O.z;
+  if (O.z < 1. || abs(v.x) > 1.3 || abs(v.y) > 1.) return vec4(0.);
+  float lid = .56 * abre * max(0., 1. - v.x * v.x), borde = abs(v.y) - lid;
+  vec3 brillo = mix(vec3(.65, .35, 1.), vec3(1., .25, .2), rojo);
+  vec3 piel = mix(vec3(.1, .02, .09), vec3(.3, .04, .08), rojo) * (.5 + .6 * fbm3(v * 7.));
+  float aura = exp(-max(0., borde) * 7.) * smoothstep(1.3, .85, abs(v.x));
+  if (borde > 0. || abre < .03) {
+    float linea = exp(-abs(abs(v.y) - lid) * 45.) * smoothstep(1., .6, abs(v.x));
+    return vec4(piel * aura + linea * brillo * .7, aura * .8);
+  }
+  vec2 hacia = uJug - O.xy; vec2 mira = hacia / (length(hacia) + 1e-3) * .3 * min(1., length(hacia) / (O.z * 3.));
+  vec2 iv = v - mira; float ir = length(iv) / .44;
+  vec3 col = mix(vec3(.88, .82, .84), vec3(.9, .78, .76), rojo) * (1. - .5 * v.x * v.x);
+  float vena = pow(1. - abs(ruido(v * 9. + 3.) - .5) * 2., 14.) + pow(1. - abs(ruido(v * 19. + 8.) - .5) * 2., 18.) * .7;
+  col = mix(col, vec3(.6, .04, .07), clamp(vena * smoothstep(.2, 1.1, length(v)) * (.6 + .5 * rojo), 0., 1.));
+  if (ir < 1.){
+    vec2 dv = iv / max(length(iv), 1e-4);
+    float fib = fbm3(dv * 6. + ir * 1.6) * .6 + ruido(dv * 30. + ir) * .4;
+    vec3 ic = rojo > .5 ? mix(vec3(.35, .01, .02), vec3(1., .5, .12), fib) : mix(vec3(.14, .02, .34), vec3(.85, .55, 1.), fib);
+    ic = mix(ic, ic * .2, smoothstep(.72, 1., ir));
+    ic += brillo * exp(-ir * 3.5) * .55;
+    float pup = abs(iv.x) / (.06 + .07 * (1. - abre)) + pow(abs(iv.y) / .36, 2.);
+    ic *= smoothstep(.85, 1.2, pup);
+    col = mix(ic, col, smoothstep(.94, 1., ir));
+  }
+  col *= .3 + .7 * smoothstep(-lid, -lid + .38, v.y);
+  col *= .6 + .4 * smoothstep(lid, lid - .22, v.y);
+  col += vec3(1.) * exp(-length(v - mira * .5 - vec2(-.15, -.18)) * 30.) * 1.4;
+  float orilla = smoothstep(0., -.05, borde);
+  return vec4(col * orilla + piel * aura * (1. - orilla), max(orilla, aura * .8));
+}
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
+// recuerdos del mundo real (dentro del disco). uv: x 0..1 a lo ancho, y 0 abajo .. 1 arriba. Devuelve (silueta, luz de fuego)
+vec2 recuerdo(vec2 uv, float tipo, float sem){
+  float sil = 0., fuego = 0.;
+  if (tipo < 1.){                                                    // la ciudad en llamas
+    float cl = floor(uv.x * 16.), hb = .2 + .5 * h21(vec2(cl, sem));
+    hb += .2 * step(.7, h21(vec2(cl, sem + 3.))) * step(abs(fract(uv.x * 16.) - .5), .12);
+    sil = step(uv.y, hb);
+    sil -= step(.7, h21(floor(uv * vec2(110., 40.)) + sem)) * step(uv.y, hb - .05) * step(.06, uv.y) * .5;
+    fuego = smoothstep(.4, 0., uv.y - hb) * step(hb, uv.y) * (.45 + .55 * ruido(vec2(uv.x * 22., uv.y * 7. - uT * 5.)));
+  } else if (tipo < 2.){                                             // gente corriendo
+    vec2 p = uv * vec2(3.2, 1.);
+    for (int j = 0; j < 6; j++){ float fj = float(j);
+      float x = fract(h21(vec2(fj, sem)) + uT * (.1 + .06 * h21(vec2(sem, fj)))) * 3.2, paso = sin(uT * 15. + fj * 2.);
+      vec2 c0 = vec2(x, .14);
+      float dd = min(sdSeg(p, c0 + vec2(0., .14), c0 + vec2(.04, .46)) - .05, length(p - c0 - vec2(.06, .57)) - .065);
+      dd = min(dd, sdSeg(p, c0 + vec2(0., .14), c0 + vec2(.11 * paso, -.1)) - .028);
+      dd = min(dd, sdSeg(p, c0 + vec2(0., .14), c0 + vec2(-.11 * paso, -.1)) - .028);
+      dd = min(dd, sdSeg(p, c0 + vec2(.03, .4), c0 + vec2(-.12 * paso, .24)) - .022);
+      sil = max(sil, smoothstep(.012, -.012, dd)); }
+    sil = max(sil, step(uv.y, .04));
+    fuego = smoothstep(1., .1, uv.y) * .7 * (.6 + .4 * ruido(vec2(uv.x * 9., uT * 3.)));
+  } else {                                                           // el patio de la escuela
+    float edif = step(.18, uv.x) * step(uv.x, .82) * step(uv.y, .55);
+    float torre = step(.44, uv.x) * step(uv.x, .56) * step(uv.y, .72 + .1 * (1. - abs(uv.x - .5) / .06));
+    float arbol = step(length((uv - vec2(.09, .4)) * vec2(1., .75)), .1) + step(abs(uv.x - .09), .012) * step(uv.y, .32);
+    float asta = step(abs(uv.x - .92), .005) * step(uv.y, .75) + step(abs(uv.x - .95), .03) * step(abs(uv.y - .7), .035);
+    sil = clamp(edif + torre + arbol + asta + step(uv.y, .08), 0., 1.);
+    float vent = step(.5, fract(uv.x * 18.)) * step(.45, fract(uv.y * 9.)) * edif * step(.14, uv.y) * step(uv.y, .5);
+    sil -= vent * .85; fuego = vent * (.6 + .4 * step(.5, h21(floor(uv * vec2(18., 9.)) + sem)));
+  }
+  return vec2(clamp(sil, 0., 1.), fuego);
+}
+// la escuela, de cabeza, reflejada bajo la costura (altura en px)
+float escuela(float x){
+  float ax = abs(x), h = step(ax, 520.) * 150.;
+  h = max(h, step(ax, 90.) * (250. + max(0., 46. - ax * .5)));
+  h = max(h, step(abs(x + 330.), 60.) * 200.);
+  h = max(h, step(abs(x - 360.), 45.) * 215.);
+  h = max(h, step(abs(x - 700.), 6.) * 240.);
+  h = max(h, step(abs(x + 760.), 75.) * (70. + 45. * cos(clamp((x + 760.) / 75., -1., 1.) * 1.57)));
+  return h;
+}
+// un planeta (tu mundo) partido a la mitad, iluminado por el disco. Devuelve (color, opacidad); con a = 0 el color se suma
+vec4 planeta(vec2 fc, vec3 Pl){
+  vec2 p = (fc - Pl.xy) / Pl.z;
+  if (Pl.z < 1. || dot(p, p) > 2.4) return vec4(0.);
+  vec2 n = normalize(vec2(.55, 1.)), tg = vec2(n.y, -n.x);
+  float gd = dot(p, n), lado = gd > 0. ? 1. : -1., sep = .15 + .03 * sin(uT * .5);
+  vec2 q = p - n * lado * sep + tg * lado * .04 * sin(uT * .3); float rq = length(q), corte = dot(q, n) * lado;
+  vec3 L = normalize(vec3((uC - Pl.xy) / max(length(uC - Pl.xy), 1.), .35));
+  vec4 res = vec4(0.);
+  if (rq < 1. && corte > 0.){
+    vec3 N = vec3(q, sqrt(1. - rq * rq)); float lamb = max(dot(N, L), 0.);
+    vec2 tex = q / (1. + N.z) * 2.6 + vec2(uT * .012, 0.);
+    float tierra = fbm(tex * 1.6), nube = fbm(tex * 2.6 + vec2(uT * .02, 5.));
+    vec3 base = tierra > .53 ? mix(vec3(.22, .3, .12), vec3(.45, .36, .25), smoothstep(.53, .75, tierra)) : mix(vec3(.01, .05, .18), vec3(.04, .18, .42), tierra / .53);
+    base = mix(base, vec3(.95), smoothstep(.55, .8, nube) * .75);
+    vec3 c = base * (lamb * 1.35 + .025);
+    float noche = smoothstep(.12, -.08, dot(N, L));
+    c += vec3(1., .45, .1) * step(.53, tierra) * pow(ruido(tex * 38.), 5.) * 2.5 * noche;            // incendios en el lado oscuro
+    c += vec3(.35, .55, 1.) * pow(1. - N.z, 3.) * (.25 + lamb);                                       // atmósfera
+    c = mix(c, vec3(1., .38, .06) * (1. + fbm(q * 11. + uT * .3)), smoothstep(.06, 0., corte));      // el corte: magma
+    res = vec4(c, 1.);
+  } else if (corte > 0.) res = vec4(vec3(.35, .55, 1.) * exp(-max(rq - 1., 0.) * 13.) * .55, 0.);
+  if (abs(gd) < sep && length(p) < 1.04){                                                              // la grieta: magma y escombros
+    vec2 t2 = vec2(dot(p, tg), gd) * vec2(16., 34.);
+    float roca = step(.8, h21(floor(t2))) * step(length(fract(t2) - .5), .33);
+    vec3 mg = vec3(1., .42, .1) * exp(-abs(gd) * 13.) * .9;
+    res = vec4(mix(res.rgb + mg, vec3(.12, .05, .03), roca), max(res.a, roca));
+  }
+  return res;
+}
+void main(){
+  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uEsc;
+  float fr = floor(uT * 9.), banda = floor(fc.y / 13.), gh = h21(vec2(banda, fr));
+  float corre = step(1. - uGlitch * .1, gh) * (h21(vec2(fr, banda + 7.)) - .5) * 100. * uGlitch;
+  fc.x += corre;
+  // 0. en la fase 3 la costura se abre: las dos mitades del universo se separan
+  float hz0 = fc.y - uC.y, hh = uAbre * (12. + 36. * exp(-abs(fc.x - uC.x) / 600.)) * (1. + .15 * sin(fc.x * .02 + uT * 3.)) * (1. + .25 * uPulso);
+  float enGrieta = 1. - smoothstep(hh - 1.5, hh + 1.5, abs(hz0));
+  fc.y -= sign(hz0) * hh;
+  float R = uR * (1. + .035 * uPulso);
+  vec2 d = fc - uC; float r = length(d), s = r / R; vec2 nd = d / max(r, 1e-3);
+  float horiz = fc.y - uC.y, alto = uRes.y / uEsc;
+  float abajo = smoothstep(-30., 180., horiz + sin(fc.x * .006 + uT * .4) * 30.);
+  // 1. el universo detrás, doblado por la gravedad
+  vec2 q = fc - nd * (R * R * 2.3 / max(r, R * .6)) + vec2(uT * 3., 0.);
+  vec3 col = cielo(q, abajo);
+  // 2. tu mundo, partido a la mitad
+  vec4 pl = planeta(fc, uPlan); col = col * (1. - pl.a) + pl.rgb;
+  // 3. los ojos del vacío
+  for (int i = 0; i < 5; i++){ vec4 e = ojo(fc, uOjo[i]); col = mix(col, e.rgb, e.a * .94); }
+  // 5. la esencia del Primogénito: humo y hilos rojos que suben hacia el centro
+  if (abajo > .01){
+    float sube = clamp(horiz / max(alto - uC.y, 1.), 0., 1.);
+    vec2 hp = vec2((fc.x - uC.x) / (.22 + sube * 1.3), fc.y) / 260.;
+    float humo = fbm(hp * vec2(2.2, 1.2) + vec2(0., uT * .35));
+    float hilos = pow(1. - abs(fbm3(hp * vec2(5., 1.5) + vec2(humo * 2., uT * .5)) - .5) * 2., 7.);
+    float ess = abajo * (.45 + .55 * uIra);
+    col = mix(col, col * .15, smoothstep(.4, .85, humo) * ess * .9);
+    col += vec3(.95, .1, .25) * hilos * ess * (.05 + .16 * humo) * smoothstep(.0, .5, sube + .2) * (1. + uPulso);
+  }
+  // 6. la costura: la mitad del todo
+  float ond = sin(fc.x * .011 - uT * 2.) * 2. * (1. + 2. * uIra) * clamp(abs(fc.x - uC.x) / 600., 0., 1.);
+  col += vec3(1., .84, .95) * (exp(-abs(horiz + ond) * .5) * .9 + exp(-abs(horiz) * .03) * .12) * smoothstep(R * 1.5, R * 5., abs(fc.x - uC.x)) * (1. + .8 * uPulso);
+  // 7. el agujero: sombra, anillo de fotones, la imagen doblada del disco y el disco (late con la música)
+  float sombra = smoothstep(1., .965, s);
+  float tex1 = 0.;
+  if (s < 2.){ float giro = uT * .9; vec2 rot = mat2(cos(giro), -sin(giro), sin(giro), cos(giro)) * nd; tex1 = fbm3(rot * 3. + s * 5.); }
+  float arriba = smoothstep(.35, -.85, nd.y);
+  float lensado = smoothstep(1.04, 1.12, s) * smoothstep(1.95, 1.25, s) * (arriba + (1. - arriba) * .3 * smoothstep(1.4, 1.1, s));
+  vec2 dp = vec2(d.x, d.y / .19); float er = length(dp) / R; vec2 dn = dp / max(length(dp), 1e-3);
+  float turb = 0.;
+  if (er < 5.45){ float w = uT * 2.4 / pow(max(er, 1.), 1.5); vec2 rp = mat2(cos(w), -sin(w), sin(w), cos(w)) * dn;
+    turb = fbm(rp * 2.5 + er * 1.8) * .7 + fbm3(rp * 9. + er * 6.) * .3; }
+  float enDisco = smoothstep(1.45, 1.85, er) * smoothstep(5.4, 3.4, er), temp = clamp(1. - (er - 1.6) / 3.6, 0., 1.);
+  float dop = 1. + .8 * -dn.x;
+  vec3 disco = calor(temp) * enDisco * (.2 + 1.2 * turb) * (.75 + .25 * sin(er * 9. + turb * 6.)) * dop * (1.25 + .9 * uIra) * (1. + 1.1 * uPulso);
+  float delante = step(0., d.y);
+  col *= 1. - sombra;
+  col += calor(1. - (s - 1.04) / .9) * lensado * (.45 + 1.1 * tex1) * 1.5 * (1. + .6 * uIra) * (1. + .8 * uPulso) * (1. - sombra);
+  col += vec3(1., .9, .86) * (exp(-abs(s - 1.03) * 70.) * 2.2 + exp(-abs(s - 1.03) * 12.) * .3) * (1. + 1.6 * uPulso) * (1. - sombra * .9);
+  col += disco * mix(1. - sombra, 1., delante);
+  col += vec3(.9, .35, .6) * exp(-max(r - R, 0.) / (R * 1.5)) * .22 * (1. + uIra) * (1. + 2. * uPulso) * (1. - sombra);
+  // 7c. la escuela de cabeza, reflejada como en agua bajo la costura
+  if (horiz > 0.){
+    float yy = (horiz + sin(fc.x * .03 + uT * 1.5) * 2. * (1. + horiz * .012)) / .62, xx = (fc.x - uC.x + sin(horiz * .05 - uT * 2.) * (3. + horiz * .02)) / .62;
+    float hb = escuela(xx);
+    float fade = exp(-yy / 260.) * .9 * (1. - enDisco * delante * .85) * (1. - sombra);
+    float borde = abs(step(yy, escuela(xx - 3.)) - step(yy, escuela(xx + 3.))) * step(yy, hb + 3.) + exp(-abs(yy - hb) * .5) * step(yy, hb + 6.) * step(1., hb);
+    if (yy < hb){
+      vec2 wc = vec2(xx / 34., yy / 28.);
+      float vent = step(.35, fract(wc.x)) * step(fract(wc.x), .75) * step(.3, fract(wc.y)) * step(fract(wc.y), .72) * step(18., yy) * step(yy, hb - 16.) * step(abs(xx), 520.);
+      float prende = step(.62, h21(floor(wc))) * (.75 + .25 * sin(uT * 3. + h21(floor(wc) + 2.) * 20.));
+      col = mix(col, vec3(.02, .0, .025), fade * .92);
+      col += vec3(1., .62, .3) * vent * prende * fade * .8;
+    }
+    col += vec3(.95, .6, .9) * borde * fade * .55;
+  }
+  // 7b. recuerdos del mundo real: visiones que se levantan del disco, giran con él y se deshacen
+  if (uMem > 0.) for (int i = 0; i < 3; i++){
+    float fi = float(i), per = 5.2 + fi * .9, fz = uT / per + h21(vec2(fi, 1.7)), ep = floor(fz), f = fract(fz);
+    if (h21(vec2(fi, ep)) < .25) continue;
+    float vida = smoothstep(0., .1, f) * smoothstep(.5, .3, f);
+    if (vida <= 0.) continue;
+    float ang = h21(vec2(ep, fi + 4.)) * 6.2832 + uT * .42, rad = 3. * R;
+    vec2 M = uC + vec2(cos(ang), sin(ang) * .19) * rad;
+    vec2 tam = vec2(2.6, 1.25) * R;
+    vec2 uvm = vec2((fc.x - M.x) / tam.x + .5, (M.y - fc.y) / tam.y + .12);
+    if (uvm.x < 0. || uvm.x > 1. || uvm.y < 0. || uvm.y > 1.) continue;
+    vec2 m = recuerdo(uvm, floor(h21(vec2(fi, ep + .3)) * 3.), ep + fi * 11.);
+    float ven = smoothstep(1., .55, length((uvm - vec2(.5, .42)) * vec2(2.05, 2.3)));
+    float a = vida * ven * smoothstep(vida * 1.25, vida * 1.25 - .25, fbm3(uvm * vec2(14., 8.) + ep * 3.)) * uMem * (1. - sombra);
+    col += vec3(1., .5, .22) * a * .22 * (1. - uvm.y);                                          // la luz de atrás (el recuerdo arde)
+    col = mix(col, vec3(.02, .005, .01), m.x * a * .9);
+    col += vec3(1., .5, .15) * m.y * a * 1.3;
+  }
+  // 8. estrellas fugaces y escombros que caen al agujero (se estiran antes de desaparecer)
+  for (int i = 0; i < 10; i++){
+    float fi = float(i), sp = .045 + .05 * h21(vec2(fi, 4.1)), ph = uT * sp + h21(vec2(fi, 2.3)), cy = floor(ph), p = fract(ph);
+    float a0 = h21(vec2(fi, cy)) * 6.2832, r0 = 900. + 600. * h21(vec2(cy, fi)), p2 = max(p - .03 - .1 * p * p, 0.);
+    vec2 P1 = uC + vec2(cos(a0 + p * p * 3.), sin(a0 + p * p * 3.) * .55) * (R + (r0 - R) * pow(1. - p, 1.6));
+    vec2 P2 = uC + vec2(cos(a0 + p2 * p2 * 3.), sin(a0 + p2 * p2 * 3.) * .55) * (R + (r0 - R) * pow(1. - p2, 1.6));
+    float dd = sdSeg(fc, P1, P2), fade = smoothstep(1., .86, p) * smoothstep(0., .05, p);
+    if (h21(vec2(fi, 9.)) > .6){
+      float dr = length(fc - P1) - (4. + 5. * h21(vec2(fi, 1.))) * (1. - p * .6);
+      col = mix(col, vec3(.04, .02, .03), smoothstep(1., -1., dr) * fade);
+      col += vec3(1., .6, .4) * (exp(-abs(dr) * .6) * .5 + exp(-dd * .4) * .25) * fade;
+    } else col += mix(vec3(.8, .9, 1.), vec3(1., .7, .5), p) * (exp(-dd * .9) * 1.5 + exp(-dd * .15) * .12) * fade;
+  }
+  // 9. la grieta abierta: del otro lado, la luz imposible del todo
+  if (uAbre > .001){
+    float fl = fbm(vec2(fc.x * .004 - uT * .3, hz0 / max(hh, 1.) * 1.5 + uT * .2));
+    float rayos = pow(ruido(vec2(fc.x * .025 + uT * .6, 3.)), 3.) + pow(ruido(vec2(fc.x * .07 - uT * 1.1, 9.)), 5.) * .6;
+    vec3 iris = vec3(sin(fc.x * .008 + uT), sin(fc.x * .008 + uT + 2.1), sin(fc.x * .008 + uT + 4.2)) * .5 + .5;
+    vec3 todo = mix(vec3(.75, .7, .9), vec3(1.6, 1.5, 1.7), smoothstep(.2, .8, fl + rayos * .6)) + iris * .25 * (1. - abs(hz0) / max(hh, 1.));
+    float bg = exp(-abs(abs(hz0) - hh) * .35), ph2 = abs(hz0) * .3 - uT * 4.;
+    vec3 prisma = vec3(sin(ph2), sin(ph2 + 2.1), sin(ph2 + 4.2)) * .5 + .5;
+    col = mix(col, todo, enGrieta);
+    col += (prisma * 1.4 + .8) * bg * uAbre * .7;
+    col += vec3(1., .92, 1.) * exp(-max(abs(hz0) - hh, 0.) * .03) * uAbre * (.14 + .2 * uPulso);
+  }
+  // 10. cámara: viñeta, tono de película, grano y el glitch
+  vec2 uv = gl_FragCoord.xy / uRes;
+  col *= .3 + .7 * pow(16. * uv.x * uv.y * (1. - uv.x) * (1. - uv.y), .22);
+  col = aces(col * 1.2);
+  if (abs(corre) > .5) col = col.bgr * vec3(1.15, .9, 1.25);
+  col += (h21(gl_FragCoord.xy + fract(uT * 7.) * 100.) - .5) * .04 * (1. - sombra * .8);
+  gl_FragColor = vec4(col, 1.);
+}`;
+  function mitadGL(W, H, t, ira, glitch, cx, cy, R, jx, jy) {
+    if (MITAD.falla) return null;
+    try {
+      if (!MITAD.gl) {
+        const cv = document.createElement("canvas");
+        const gl = cv.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: true }); if (!gl) throw new Error("sin WebGL");
+        const sh = (ty, src) => { const x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+        const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, LASER_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, MITAD_FS));
+        gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        gl.useProgram(p); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        const U = n => gl.getUniformLocation(p, n);
+        MITAD.u = { res: U("uRes"), esc: U("uEsc"), t: U("uT"), ira: U("uIra"), gli: U("uGlitch"), c: U("uC"), r: U("uR"), jug: U("uJug"), ojo: U("uOjo[0]"), pulso: U("uPulso"), abre: U("uAbre"), mem: U("uMem"), plan: U("uPlan") };
+        MITAD.cv = cv; MITAD.gl = gl; }
+      const ahora = performance.now(), dtf = ahora - MITAD.ultF; MITAD.ultF = ahora;
+      if (dtf > 0 && dtf < 250) { MITAD.prom = MITAD.prom ? MITAD.prom * 0.93 + dtf * 0.07 : dtf;                 // ¿cuánto tarda cada cuadro?
+        if (ahora - MITAD.ajT > 1200) { MITAD.ajT = ahora;
+          if (MITAD.prom > 21 && MITAD.esc > MITAD.escMin) MITAD.esc = Math.max(MITAD.escMin, MITAD.esc - 0.06);
+          else if (MITAD.prom < 14.5 && MITAD.esc < MITAD.escMax) MITAD.esc = Math.min(MITAD.escMax, MITAD.esc + 0.03); } }
+      const lento = MITAD.esc <= MITAD.escMin + 0.001 && MITAD.prom > 24;
+      if (lento && MITAD.listo && (MITAD.n++ & 1)) return MITAD.cv;                                               // (muy lento: reusa el cuadro anterior)
+      const esc = Math.min(MITAD.esc, Math.sqrt(MITAD.maxPx / Math.max(1, W * H)));
+      const gl = MITAD.gl, u = MITAD.u, w = Math.max(1, Math.round(W * esc)), h = Math.max(1, Math.round(H * esc));
+      if (MITAD.cv.width !== w || MITAD.cv.height !== h) { MITAD.cv.width = w; MITAD.cv.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(u.res, w, h); gl.uniform1f(u.esc, esc); gl.uniform1f(u.t, t % 600); gl.uniform1f(u.ira, ira); gl.uniform1f(u.gli, glitch);
+      gl.uniform2f(u.c, cx, cy); gl.uniform1f(u.r, R); gl.uniform2f(u.jug, jx, jy); gl.uniform4fv(u.ojo, MITAD.ojos);
+      gl.uniform1f(u.pulso, MITAD.pulso); gl.uniform1f(u.abre, MITAD.abre); gl.uniform1f(u.mem, MITAD.mem); gl.uniform3f(u.plan, MITAD.plan[0], MITAD.plan[1], MITAD.plan[2]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); MITAD.listo = true;
+      return MITAD.cv;
+    } catch (e) { MITAD.falla = true; try { console.warn("La Mitad del Todo sin WebGL (se usa el dibujo 2D):", e); } catch (_) {} return null; }
+  }
+  function precalentarMitad() {                                            // compila el shader con un dibujo chiquito
+    if (MITAD.gl || MITAD.falla || MITAD.precal) return; MITAD.precal = true;
+    const esc0 = MITAD.esc; MITAD.esc = 0.02; MITAD.ultF = 0;
+    mitadGL(64, 36, 0, 0, 0, 32, 18, 6, 0, 0);
+    MITAD.esc = esc0; MITAD.ultF = 0; MITAD.prom = 0; MITAD.listo = false;
+  }
+  function trozosMitadGL(ox, oy, t, ira, W, H, U) {                     // los pedazos de otros mundos, encima del shader
+    MITAD_TROZOS.forEach((k, i) => { const a = k.a + t * k.v, z = Math.sin(a);
+      const x = ox + Math.cos(a) * k.r * W * 1.05, y = oy + z * k.r * H * 0.55 + Math.sin(t * 0.7 + i) * 10, R = k.s * U * (0.85 + 0.25 * z);
+      c.save(); c.translate(x, y); c.rotate(k.rot + t * k.vr); c.globalAlpha = z < 0 ? 0.45 : 0.8;
+      c.beginPath(); for (let j = 0; j < k.lados; j++) { const aa = j / k.lados * TAU, rr = R * (0.65 + 0.35 * hashS(i, j + 260)); c.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); } c.closePath();
+      c.save(); c.clip(); trozoMundo(k.tipo, R, t + i, ira);
+      const gv = c.createRadialGradient(0, 0, R * 0.25, 0, 0, R); gv.addColorStop(0, "rgba(6,0,12,0)"); gv.addColorStop(1, "rgba(6,0,12,.8)"); c.fillStyle = gv; c.fillRect(-R, -R, R * 2, R * 2); c.restore();
+      c.globalCompositeOperation = "lighter"; c.strokeStyle = k.tipo === 0 || k.tipo === 3 ? "rgba(252,165,165,.55)" : "rgba(233,213,255,.55)"; c.lineWidth = 1.5; c.stroke();
+      c.lineWidth = 8; c.strokeStyle = "rgba(216,180,254,.08)"; c.stroke(); c.restore(); });
+  }
+  /* ----- 🛠 Debug del jefe del santuario: F2 durante la pelea (Áureo, la cinemática o el Guardián Arcano) -----
+     Vida y fase, forzar cualquier ataque, pausar la IA, limpiar ataques, invencible, tamaño de los láseres,
+     fondo shader/2D, saltar por la cinemática o invocar al Guardián de una vez. */
+  let dbgJefeEl = null, dbgJefeInfoT = 0;
+  const DBG_ATAQUES = ["miras", "engranes", "estela", "destellos", "orbita", "manecillas", "lluvia", "hora", "pendulo", "colosal", "mecanismo", "engranaje3d", "rafaga", "campanada", "juicio", "sentencia", "ojos", "estrella", "singularidad", "plumas", "eclipse", "orbital"];
+  function dbgJefeAlternar() {
+    DBG_JEFE.abierto = !DBG_JEFE.abierto;
+    if (!dbgJefeEl) {
+      dbgJefeEl = document.createElement("div"); dbgJefeEl.className = "ee-dbg-jefe";
+      dbgJefeEl.style.cssText = "position:fixed;top:70px;right:12px;z-index:99999;width:330px;max-height:calc(100vh - 90px);overflow:auto;background:rgba(14,6,24,.94);color:#f5f3ff;border:1px solid rgba(240,171,252,.6);border-radius:12px;padding:10px 12px;font:12px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6)";
+      dbgJefeEl.addEventListener("click", ev => { const b = ev.target.closest("[data-d]"); if (!b) return; ev.preventDefault(); dbgJefeAccion(b.dataset.d, b.dataset.v); dbgJefePintar(); try { lienzo.focus(); } catch (e) {} });
+      document.body.appendChild(dbgJefeEl);
+    }
+    dbgJefeEl.style.display = DBG_JEFE.abierto ? "block" : "none";
+    if (DBG_JEFE.abierto) dbgJefePintar();
+  }
+  function dbgJefePintar() {
+    if (!dbgJefeEl || !DBG_JEFE.abierto) return;
+    const bt = (d, v, txt, on) => `<button type="button" data-d="${d}" data-v="${v}" style="margin:2px;padding:3px 7px;border-radius:7px;border:1px solid ${on ? "#f0abfc" : "rgba(196,181,253,.35)"};background:${on ? "rgba(168,85,247,.45)" : "rgba(255,255,255,.06)"};color:#fff;font:600 11px system-ui;cursor:pointer">${txt}</button>`;
+    const h = txt => `<div style="margin:8px 0 3px;font:700 11px system-ui;color:#f0abfc;letter-spacing:.06em">${txt}</div>`;
+    dbgJefeEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">🛠 Debug del jefe</b>${bt("cerrar", "", "✕ (F2)")}</div>
+      <div data-info style="margin-top:6px;padding:6px;border-radius:8px;background:rgba(0,0,0,.35);font:11px ui-monospace,monospace;white-space:pre-wrap"></div>
+      ${h("VIDA DEL JEFE")}${[100, 75, 51, 50, 26, 25, 11, 10, 3].map(p => bt("vida", p, p + "%")).join("")}${bt("matar", "", "☠ Matar")}
+      ${h("FORZAR ATAQUE")}${DBG_ATAQUES.map(a => bt("atq", a, a)).join("")}
+      ${h("IA Y ATAQUES")}${bt("pausa", "", "IA en pausa: " + (DBG_JEFE.pausa ? "SÍ" : "no"), DBG_JEFE.pausa)}${bt("limpiar", "", "Borrar ataques")}
+      ${h("JUGADOR")}${bt("inv", "", "Invencible: " + (adminDios ? "SÍ" : "no"), adminDios)}${bt("curar", "", "Vida al máximo")}
+      ${h("TAMAÑO DE LOS LÁSERES")}${[1, 1.8, 2.6, 3.5, 5].map(x => bt("laser", x, x + "×", DBG_JEFE.laser === x)).join("")}
+      ${h("FONDO (MITAD DEL TODO)")}${bt("fondo", "", DBG_JEFE.fondo2D ? "Dibujo 2D" : "Shader realista", !DBG_JEFE.fondo2D)}${bt("ira", "", "Forzar fase visual: " + (DBG_JEFE.ira == null ? "auto" : DBG_JEFE.ira + 1))}
+      ${h("CINEMÁTICA Y GUARDIÁN")}${bt("escena", "", "▶ Ir a la cinemática")}${[0, 22, 36, 58, 82, 99, 109, 116].map(s => bt("seg", s, Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"))).join("")}${bt("guardian", "", "🔮 Invocar al Guardián ya")}`;
+    dbgJefeInfo(true);
+  }
+  function dbgJefeInfo(ya) {
+    if (!dbgJefeEl || !DBG_JEFE.abierto) return;
+    const ahora = performance.now(); if (!ya && ahora - dbgJefeInfoT < 200) return; dbgJefeInfoT = ahora;
+    const box = dbgJefeEl.querySelector("[data-info]"); if (!box) return;
+    const en = SANT.jefe, E = SANT.escena;
+    box.textContent = !SANT.activo ? "El santuario no está activo." :
+      (en ? `${en.esDios ? "Guardián Arcano" : "Áureo"} · fase ${en.fase}\nvida ${Math.ceil(en.hp)} / ${en.hpMax} (${Math.round(en.hp / en.hpMax * 100)}%)\nestado ${en.estado}${en.ataque ? " · " + en.ataque : ""} · t ${(en.t || 0).toFixed(1)}` : "Sin jefe") +
+      (E ? `\ncinemática ${E.iniciada ? E.reloj.toFixed(1) + " s / " + ESC_FIN : "por empezar"}` : "") +
+      `\nláser ${DBG_JEFE.laser}× · reloj ${SANT.rota ? (SANT.rota.total ? "roto del todo" : "agrietado") : "entero"} · fondo ${SANT.jefe && SANT.jefe.esDios ? (DBG_JEFE.fondo2D || MITAD.falla ? "2D" : "shader") : "santuario"}`;
+  }
+  function dbgJefeAccion(d, v) {
+    const en = SANT.jefe, ahora = performance.now();
+    if (d === "cerrar") { dbgJefeAlternar(); return; }
+    if (d === "inv") { adminDios = !adminDios; return; }
+    if (d === "curar") { vida = cfg.vidaMax; actualizarVida(); return; }
+    if (d === "laser") { DBG_JEFE.laser = +v; return; }
+    if (d === "fondo") { DBG_JEFE.fondo2D = !DBG_JEFE.fondo2D; return; }
+    if (d === "ira") { DBG_JEFE.ira = DBG_JEFE.ira == null ? 0 : DBG_JEFE.ira >= 2 ? null : DBG_JEFE.ira + 1; return; }
+    if (d === "pausa") { DBG_JEFE.pausa = !DBG_JEFE.pausa; return; }
+    if (d === "limpiar") { engrLimpiar(); balasJefe = []; if (en) { en.cola = []; en.espiral = null; en.estado = en.estado === "intro" ? "intro" : "mover"; en.quieto = false; en.sig = ahora + 1500; } return; }
+    if (!SANT.activo) { avisar("🛠 Primero empieza la pelea del santuario."); return; }
+    if (d === "seg") { const E = SANT.escena; if (!E || !E.iniciada) { avisar("🛠 La cinemática no está corriendo."); return; }
+      E.reloj = +v; E.hechos = {}; try { const a = ambiente.nucleo.audio; if (a) a.currentTime = +v; } catch (e) {} return; }
+    if (d === "escena") { if (SANT.escena) return; if (en && !en.esDios) { en.hp = 0; derrotarEnemigo(en, ahora); } else avisar("🛠 La cinemática sale al vencer a Áureo."); return; }
+    if (d === "guardian") {
+      if (en && en.esDios) return;
+      if (en) { const i = enemigos.indexOf(en); if (i >= 0) enemigos.splice(i, 1); SANT.jefe = null; }
+      engrLimpiar(); balasJefe = []; if (!SANT.rota) romperReloj(); if (!SANT.rota.total) romperTodo();
+      SANT.escena = null; manifestarDios(); return; }
+    if (!en || en.caeJefe) { avisar("🛠 No hay jefe en pie."); return; }
+    if (d === "vida") { en.hp = Math.max(1, en.hpMax * v / 100); if (en.estado === "intro") { en.estado = "mover"; en.sig = ahora + 500; } return; }
+    if (d === "matar") { en.hp = 0; derrotarEnemigo(en, ahora); return; }
+    if (d === "atq") { if (en.estado === "intro") { en.estado = "mover"; }
+      en.cola = []; en.espiral = null;
+      if (v === "juicio") { en.juicioHecho = true; en.estado = "atq"; en.ataque = "juicio"; en.quieto = true; engrManos = null; en.t = 9.6; empezarJuicio(en); return; }
+      en.ultAtq = v; en.ataque = v; en.estado = "prep"; en.t = 0.25; en.quieto = ["manecillas", "campanada", "mecanismo", "rafaga", "estrella", "eclipse", "orbital"].includes(v); return; }
+  }
+  function dibujarFondoMitad() {
+    const t = performance.now() / 1000, en = SANT.jefe, fase = en ? en.fase : 1, W = ancho, H = alto, U = Math.max(W, H), S = Math.min(W, H);
+    const [ax, ay] = P(SANT.cx, SANT.cy), dx = (ax - (cam.px ?? ax)) * zoom, dy = (ay - (cam.py ?? ay)) * zoom;
+    const capa = k => [W / 2 + dx * k, H * 0.42 + dy * k];
+    const fv = DBG_JEFE.ira != null ? DBG_JEFE.ira + 1 : fase;
+    const [ox, oy0] = capa(0.1), oy = oy0 - H * 0.2, ira = fv === 3 ? 1 : fv === 2 ? 0.55 : 0.15, hz = Math.max(0.12, Math.min(0.88, oy / H));
+    if (!DBG_JEFE.fondo2D) {                                                // 🌌 la versión realista (shader)
+      const [ex0, ey0] = capa(0.08), [jx, jy] = P(jug.x, jug.y), sjx = W / 2 + (jx - (cam.px ?? jx)) * zoom, sjy = H / 2 + (jy - (cam.py ?? jy)) * zoom;
+      MITAD.ojos.fill(0);
+      MITAD_OJOS.slice(0, 5).forEach(([fx, fy, sz], i) => { if (i >= 2 + fv * 1.2) return;
+        const ciclo = (t * 0.11 + i * 0.37) % 1, abre = clamp01(Math.min(ciclo / 0.05, (0.9 - ciclo) / 0.04)) * (ciclo < 0.9 ? 1 : 0);
+        MITAD.ojos.set([ex0 + fx * W * 1.1, ey0 + fy * H * 1.1, sz * S * 0.1 * (1 + 0.2 * ira), abre + (i % 2 === 1 || fv === 3 ? 2 : 0)], i * 4); });
+      const sem = Math.floor(t * 7), glitch = hashS(sem, 300) < 0.15 + 0.35 * ira ? 0.4 + ira : 0;
+      cargarPulso(); MITAD.pulso = pulsoMusica();
+      { const dtA = Math.min(0.1, Math.max(0, (performance.now() - (MITAD.tA || 0)) / 1000)); MITAD.tA = performance.now();
+        MITAD.abre += ((fv === 3 ? 1 : 0) - MITAD.abre) * Math.min(1, dtA * 0.7);
+        if (fv === 3 && !MITAD.abrio && MITAD.abre > 0.05) { MITAD.abrio = true; engrSonido("grieta"); engrSonido("coro"); destellar(0.8); temblorEvento = Math.max(temblorEvento, 20);
+          avisar("🌀 La costura de la Mitad del Todo se abre… del otro lado hay una luz que no debería existir."); }
+        if (fv !== 3) MITAD.abrio = false; }
+      const [plx, ply] = capa(0.05); MITAD.plan = [plx - W * 0.31, ply - H * 0.2, S * 0.13];
+      const cvm = mitadGL(W, H, t, ira, glitch, ox, oy, S * 0.12 * (1 + 0.25 * ira), sjx, sjy);
+      if (cvm) { c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "low"; c.drawImage(cvm, 0, 0, W, H); if (DBG_JEFE.trozos) trozosMitadGL(ox, oy, t, ira, W, H, U); c.restore(); return; }   // (los pedazos 2D se ven de caricatura sobre el shader: apagados)
+    }
+    c.save();
+    // 1. el vacío partido en dos: arriba violeta, abajo un abismo rojo
+    let g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#05010b"); g.addColorStop(hz - 0.1, "#1b0930"); g.addColorStop(hz, "#3d1257"); g.addColorStop(hz + 0.1, `rgb(${110 + 60 * ira},12,48)`); g.addColorStop(Math.min(0.97, hz + 0.42), "#2a0418"); g.addColorStop(1, "#06000a");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = "lighter";
+    { const gr = c.createRadialGradient(W / 2, H * 1.1, 0, W / 2, H * 1.1, U * 0.7); gr.addColorStop(0, `rgba(225,29,72,${0.22 + 0.2 * ira})`); gr.addColorStop(1, "rgba(225,29,72,0)"); c.fillStyle = gr; c.fillRect(0, 0, W, H); }   // el abismo arde abajo
+    // 2. estrellas arriba y su reflejo (rojo, ondulado) abajo
+    { const [sx0, sy0] = capa(0.03);
+      for (let i = 0; i < 170; i++) { const x = ((hashS(i, 230) * 1.4 - 0.2) * W + sx0 - W / 2 + W * 3) % (W * 1.2) - W * 0.1, h = hashS(i, 231) * hz * H * 1.1, y = sy0 - H * 0.42 + oy - h;
+        const tw = 0.5 + 0.5 * Math.sin(t * (1 + hashS(i, 232) * 3) + i), r = 0.6 + hashS(i, 233) * 1.6;
+        if (y > -4) { c.fillStyle = `rgba(245,235,255,${0.75 * tw})`; c.fillRect(x - r / 2, y - r / 2, r, r); }
+        const yr = oy + h * 0.9 + Math.sin(t * 2 + x * 0.02) * 4; if (yr < H + 4) { c.fillStyle = `rgba(248,113,113,${0.4 * tw})`; c.fillRect(x - r / 2 + Math.sin(t * 3 + i) * 2, yr - r / 2, r, r * 0.6); } } }
+    // 3. brazos de galaxia girando alrededor del centro de todo
+    for (let brazo = 0; brazo < 3; brazo++) for (let k = 0; k < 70; k++) { const f = k / 70, a = brazo * TAU / 3 + f * 5.2 + t * 0.05, r = S * (0.12 + f * 0.75);
+      const x = ox + Math.cos(a) * r * 1.35, y = oy + Math.sin(a) * r * 0.42, sz = (1 - f) * 22 + 4;
+      const gq = c.createRadialGradient(x, y, 0, x, y, sz); gq.addColorStop(0, brazo === 1 ? `rgba(248,113,113,${0.12 * (1 - f)})` : `rgba(196,181,253,${0.14 * (1 - f)})`); gq.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = gq; c.fillRect(x - sz, y - sz, sz * 2, sz * 2); }
+    c.globalCompositeOperation = "source-over";
+    // 4. torres de cabeza colgando del cielo, y ruinas que arden de pie en el abismo
+    { const [tx0] = capa(0.05);
+      MITAD_TORRES.forEach((k, i) => { const x = (k.x * W * 1.3 - W * 0.15 + (tx0 - W / 2)), w = k.w * W, h = k.h * H * (1 + 0.15 * ira);
+        c.fillStyle = "#0c0418"; torreSil(x, -2, w, h, -1, k.pico, k.arco);
+        c.fillStyle = `rgba(216,180,254,${0.35 + 0.25 * Math.sin(t * 2 + i)})`; for (let j = 1; j < 4; j++) if (hashS(i, 240 + j) > 0.4) c.fillRect(x - 2, h * j / 4.2, 4, 6);
+        const xb = W - x, hb = h * 0.75; c.fillStyle = "#070005"; torreSil(xb, H + 2, w * 1.1, hb, 1, !k.pico, k.arco);
+        c.fillStyle = `rgba(251,146,60,${0.4 + 0.3 * Math.sin(t * 7 + i * 2)})`; for (let j = 1; j < 4; j++) if (hashS(i, 250 + j) > 0.45) c.fillRect(xb - 2, H - hb * j / 4.2, 4, 6); }); }
+    // 5. la costura: la mitad del todo, una línea de luz que lo parte (con ondas)
+    c.globalCompositeOperation = "lighter";
+    g = c.createLinearGradient(0, oy - 60, 0, oy + 60); g.addColorStop(0, "rgba(240,171,252,0)"); g.addColorStop(0.5, `rgba(250,232,255,${0.35 + 0.2 * ira})`); g.addColorStop(1, "rgba(239,68,68,0)");
+    c.fillStyle = g; c.fillRect(0, oy - 60, W, 120);
+    c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 2; c.beginPath();
+    for (let x = 0; x <= W; x += 12) { const d = Math.abs(x - ox) / U, y = oy + Math.sin(x * 0.02 - t * 3) * 3 * d * (1 + 2 * ira); x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    // 6. pedazos de otros mundos flotando (detrás del agujero los de arriba)
+    const Rh = S * 0.12 * (1 + 0.25 * ira);
+    const trozos = atras => MITAD_TROZOS.forEach((k, i) => { const a = k.a + t * k.v, z = Math.sin(a); if ((z < 0) !== atras) return;
+      const x = ox + Math.cos(a) * k.r * W * 1.05, y = oy + z * k.r * H * 0.55 + Math.sin(t * 0.7 + i) * 10, R = k.s * U * (0.85 + 0.25 * z);
+      c.save(); c.translate(x, y); c.rotate(k.rot + t * k.vr); c.globalCompositeOperation = "source-over";
+      c.beginPath(); for (let j = 0; j < k.lados; j++) { const aa = j / k.lados * TAU, rr = R * (0.65 + 0.35 * hashS(i, j + 260)); c.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); } c.closePath();
+      c.globalAlpha = 0.9; c.save(); c.clip(); trozoMundo(k.tipo, R, t + i, ira);
+      const gv = c.createRadialGradient(0, 0, R * 0.3, 0, 0, R); gv.addColorStop(0, "rgba(10,0,20,0)"); gv.addColorStop(1, "rgba(10,0,20,.7)"); c.fillStyle = gv; c.fillRect(-R, -R, R * 2, R * 2); c.restore(); c.globalAlpha = 1;
+      c.globalCompositeOperation = "lighter"; c.strokeStyle = k.tipo === 0 || k.tipo === 3 ? "rgba(252,165,165,.7)" : "rgba(233,213,255,.75)"; c.lineWidth = 2; c.stroke();
+      c.lineWidth = 7; c.strokeStyle = "rgba(216,180,254,.12)"; c.stroke(); c.restore(); });
+    trozos(true);
+    // 7. el agujero en el centro de todo, con su disco
+    const disco = (a0, a1) => {                                               // el disco: un anillo de luz aplastado que gira
+      c.save(); c.translate(ox, oy); c.rotate(-0.08); c.scale(1, 0.17);
+      const Rd = Rh * 2.6, gd = c.createRadialGradient(0, 0, Rh * 1.25, 0, 0, Rh * 4.2);
+      gd.addColorStop(0, "rgba(255,247,237,.95)"); gd.addColorStop(0.18, "rgba(253,186,116,.8)"); gd.addColorStop(0.45, "rgba(236,72,153,.5)"); gd.addColorStop(0.75, "rgba(147,51,234,.25)"); gd.addColorStop(1, "rgba(124,58,237,0)");
+      c.strokeStyle = gd; c.lineWidth = Rh * 2.9; c.beginPath(); c.arc(0, 0, Rd, a0, a1); c.stroke();
+      for (let j = 0; j < 9; j++) { const rr = Rh * (1.5 + hashS(j, 280) * 2.4); c.strokeStyle = `rgba(255,237,213,${Math.max(0.05, 0.35 - rr / Rh * 0.06)})`; c.lineWidth = 3;
+        c.setLineDash([rr * 0.5, rr * 0.9]); c.lineDashOffset = -t * rr * (3.2 - rr / Rh * 0.6); c.beginPath(); c.arc(0, 0, rr, a0, a1); c.stroke(); }
+      c.setLineDash([]); c.restore(); };
+    c.globalCompositeOperation = "lighter";
+    disco(Math.PI, TAU);
+    for (let j = 0; j < 3; j++) { c.strokeStyle = `rgba(253,224,200,${0.45 - j * 0.12})`; c.lineWidth = 6 - j * 1.5; c.beginPath(); c.ellipse(ox, oy - Rh * 0.08, Rh * (1.28 + j * 0.12), Rh * (1.22 + j * 0.12), 0, Math.PI * 1.02, Math.PI * 1.98); c.stroke(); }   // la luz doblada por arriba
+    g = c.createRadialGradient(ox, oy, Rh * 0.9, ox, oy, Rh * 3.4); g.addColorStop(0, `rgba(240,171,252,${0.35 + 0.25 * ira})`); g.addColorStop(1, "rgba(124,58,237,0)"); c.fillStyle = g; c.beginPath(); c.arc(ox, oy, Rh * 3.4, 0, TAU); c.fill();
+    c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.beginPath(); c.arc(ox, oy, Rh, 0, TAU); c.fill();
+    c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 2.5; c.beginPath(); c.arc(ox, oy, Rh * 1.03, 0, TAU); c.stroke();
+    disco(0, Math.PI);
+    trozos(false);
+    // 8. los ojos del vacío (con más vida, más se abren)
+    { const [ex0, ey0] = capa(0.08), [jx, jy] = P(jug.x, jug.y), sjx = W / 2 + (jx - (cam.px ?? jx)) * zoom, sjy = H / 2 + (jy - (cam.py ?? jy)) * zoom;
+      c.globalCompositeOperation = "source-over";
+      MITAD_OJOS.forEach(([fx, fy, sz], i) => { if (i >= 3 + fase * 1.4) return;
+        const x = ex0 + fx * W * 1.1, y = ey0 + fy * H * 1.1, r = sz * S * 0.075 * (1 + 0.2 * ira), ciclo = (t * 0.13 + i * 0.37) % 1;
+        const abre = clamp01(Math.min(ciclo / 0.06, (0.9 - ciclo) / 0.05)) * (ciclo < 0.9 ? 1 : 0), vx = sjx - x, vy = sjy - y, vl = Math.hypot(vx, vy) || 1;
+        ojoVacio(x, y, r, abre, vx / vl, vy / vl, i % 2 === 1 || fase === 3); }); }
+    // 9. la esencia del Primogénito subiendo como humo rojo hacia el centro
+    c.lineCap = "round";
+    for (let k = 0; k < 9; k++) { const x0 = W * (k + 0.5) / 9 + Math.sin(t * 0.4 + k) * 40, y0 = H + 20, sw = Math.sin(t * 0.9 + k * 1.3) * 120;
+      const cx1 = x0 + sw, cy1 = H - (H - oy) * 0.4, cx2 = ox + (x0 - ox) * 0.3 - sw * 0.5, cy2 = oy + (H - oy) * 0.25, ex = ox + (x0 - ox) * 0.08, ey = oy + Rh * 0.6;
+      [[16 + 8 * ira, `rgba(40,2,14,${0.16 + 0.12 * ira})`, "source-over"], [9, `rgba(190,18,60,${0.22 + 0.2 * ira})`, "lighter"], [2.5, `rgba(253,164,175,${0.25 + 0.25 * ira})`, "lighter"]].forEach(([lw, col, op]) => {
+        c.globalCompositeOperation = op; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x0, y0); c.bezierCurveTo(cx1, cy1, cx2, cy2, ex, ey); c.stroke(); }); }
+    // 10. runas sueltas que flotan
+    c.globalCompositeOperation = "lighter"; c.textAlign = "center"; c.textBaseline = "middle";
+    for (let k = 0; k < 22; k++) { const p = (t * 0.03 + hashS(k, 270)) % 1, x = hashS(k, 271) * W, y = H * (1.05 - p * 1.1), a = Math.sin(p * Math.PI);
+      c.font = `${Math.round(14 + hashS(k, 272) * 18)}px Georgia, serif`; c.fillStyle = `rgba(233,213,255,${0.35 * a})`; c.fillText(MITAD_RUNAS[k % MITAD_RUNAS.length], x + Math.sin(t + k) * 12, y); }
+    // 11. la realidad se descompone en franjas (más con menos vida)
+    c.globalCompositeOperation = "source-over";
+    const sem = Math.floor(t * 7);
+    if (hashS(sem, 300) < 0.18 + 0.4 * ira) { const n = 1 + Math.floor(hashS(sem, 301) * (1 + 3 * ira)), cv = c.canvas, rx = cv && cv.width ? cv.width / W : 1;
+      for (let k = 0; k < n; k++) { const y = hashS(sem, 302 + k) * H, h = 4 + hashS(sem, 310 + k) * 40 * (0.5 + ira), off = (hashS(sem, 320 + k) - 0.5) * 70 * (0.5 + ira);
+        try { if (cv && cv.width) c.drawImage(cv, 0, y * rx, W * rx, h * rx, off, y, W, h); } catch (e) {}
+        c.globalCompositeOperation = "lighter"; c.fillStyle = k % 2 ? "rgba(255,0,90,.1)" : "rgba(0,220,255,.08)"; c.fillRect(0, y, W, h); c.globalCompositeOperation = "source-over"; } }
+    // 12. viñeta
+    const v = c.createRadialGradient(W / 2, H / 2, S * 0.3, W / 2, H / 2, U * 0.75); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(10,0,6,.8)"); c.fillStyle = v; c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+
+  /* ----- el remolino (shader WebGL aparte; si no hay, espiral 2D) ----- */
+  const VORT = { cv: null, gl: null, u: null, falla: false, N: 320 };
+  const VORT_FS = `precision highp float;
+uniform vec2 uRes; uniform float uT, uLuz, uMora;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * ruido(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes * 2. - 1.; float r = length(uv);
+  if (r > 1.) { gl_FragColor = vec4(0.); return; }
+  float a = atan(uv.y, uv.x), lr = log(r + .03), sw = a + 1.8 * lr - uT * .9;
+  vec2 q = vec2(cos(sw), sin(sw)) * (1.2 + r) + vec2(-lr * 1.6 + uT * .5, lr * .9);
+  float n = fbm(q * 1.7), n2 = fbm(q * 3.6 + vec2(4.1, 7.3) - uT * .3);
+  vec3 hondo = mix(vec3(.01, .06, .2), vec3(.08, .02, .22), uMora), azul = mix(vec3(.15, .5, .95), vec3(.55, .3, .95), uMora);
+  vec3 col = mix(hondo, azul, smoothstep(.25, .8, n));
+  col = mix(col, vec3(.9, .96, 1.), smoothstep(.55, .78, n2) * (.4 + .6 * r));
+  float filo = pow(max(0., 1. - abs(sin((sw + n * 2.) * 5.))), 18.) * .9;
+  col += filo * vec3(.8, .9, 1.);
+  col = mix(col, vec3(.85, .93, 1.), smoothstep(.8, 1., r) * .7 * fbm(q * 5.));
+  col += exp(-r * 6.) * uLuz * vec3(1., .97, .92) * 1.6;
+  float al = smoothstep(1., .94, r);
+  gl_FragColor = vec4(col * al, al);
+}`;
+  function vorticeGL(t, luz, mora) {
+    if (VORT.falla) return null;
+    try {
+      if (!VORT.gl) {
+        const cv = document.createElement("canvas"); cv.width = cv.height = VORT.N;
+        const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl) throw new Error("sin WebGL");
+        const sh = (ty, src) => { const x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+        const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, LASER_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, VORT_FS));
+        gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        gl.useProgram(p); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        const U = n => gl.getUniformLocation(p, n); VORT.u = { res: U("uRes"), t: U("uT"), luz: U("uLuz"), mora: U("uMora") };
+        VORT.cv = cv; VORT.gl = gl; }
+      const gl = VORT.gl, u = VORT.u; gl.viewport(0, 0, VORT.N, VORT.N); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(u.res, VORT.N, VORT.N); gl.uniform1f(u.t, t % 600); gl.uniform1f(u.luz, luz); gl.uniform1f(u.mora, mora); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return VORT.cv;
+    } catch (e) { VORT.falla = true; try { console.warn("Remolino sin WebGL (se usa la espiral 2D):", e); } catch (_) {} return null; }
+  }
+  function vorticeFallback(X, Y, Rv, ahora) {
+    c.save(); c.beginPath(); c.arc(X, Y, Rv, 0, TAU); c.clip();
+    const g = c.createRadialGradient(X, Y, 0, X, Y, Rv); g.addColorStop(0, "#e0f2fe"); g.addColorStop(0.3, "#3b82f6"); g.addColorStop(1, "#0b1f4a"); c.fillStyle = g; c.fillRect(X - Rv, Y - Rv, Rv * 2, Rv * 2);
+    c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(224,242,254,.35)"; c.lineWidth = 2;
+    for (let k = 0; k < 6; k++) { c.beginPath(); for (let j = 1; j < 60; j++) { const r = Rv * j / 60, a = k * TAU / 6 - ahora / 600 + Math.log(r + 5) * 2.2; c.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } c.stroke(); }
+    c.restore();
+  }
+  /* ----- el portal: pila de piedra, aro roto, cadenas, rocas, enredaderas, núcleo y sello ----- */
+  const PORTAL_ROCAS = Array.from({ length: 16 }, (_, i) => ({ a: hashS(i, 101) * TAU, r: 0.75 + hashS(i, 102) * 0.7, v: (hashS(i, 103) - 0.5) * 0.3, s: 8 + hashS(i, 104) * 22, h: hashS(i, 105), lados: 5 + Math.floor(hashS(i, 106) * 3) }));
+  function cadena(x0, y0, x1, y1, q) {
+    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.floor(L / 16 * q), ux = (x1 - x0) / L, uy = (y1 - y0) / L, ang = Math.atan2(uy, ux);
+    c.save();
+    for (let k = 0; k < n; k++) { const x = x0 + ux * k * 16, y = y0 + uy * k * 16 + Math.sin(k / n * Math.PI) * 18, ry = k % 2 ? 2.5 : 5.5;   // cuelga un poquito
+      c.lineWidth = 5; c.strokeStyle = "#1d1a16"; c.beginPath(); c.ellipse(x, y, 9.5, ry, ang, 0, TAU); c.stroke();
+      c.lineWidth = 2.2; c.strokeStyle = k % 2 ? "#5d574d" : "#7a7366"; c.beginPath(); c.ellipse(x, y, 9.5, ry, ang, 0, TAU); c.stroke();
+      c.lineWidth = 1; c.strokeStyle = "rgba(230,225,210,.55)"; c.beginPath(); c.ellipse(x, y, 9.5, ry, ang, Math.PI * 1.1, Math.PI * 1.6); c.stroke(); }
+    c.globalCompositeOperation = "lighter"; c.lineWidth = 1; c.strokeStyle = "rgba(186,230,253,.22)";
+    for (let k = 0; k < n; k += 2) { c.beginPath(); c.ellipse(x0 + ux * k * 16, y0 + uy * k * 16 + Math.sin(k / n * Math.PI) * 18, 9, 5, ang, Math.PI, TAU); c.stroke(); }
+    c.restore();
+  }
+  function dibujarRocas(X, Yr, q, atras, ahora) {
+    if (q <= 0) return;
+    PORTAL_ROCAS.forEach((k, i) => { const a = k.a + ahora / 1000 * k.v, z = Math.sin(a); if ((z < 0) !== atras) return;
+      const x = X + Math.cos(a) * 340 * k.r, y = Yr + z * 120 * k.r - 70 * k.h + Math.sin(ahora / 800 + i) * 8 + (1 - q) * (1 - q) * 500, sz = k.s * (0.8 + 0.25 * z);
+      c.save(); c.globalAlpha *= q * (atras ? 0.7 : 1); c.translate(x, y);
+      c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(4, sz * 0.9 + 6, sz * 0.8, sz * 0.22, 0, 0, TAU); c.fill();
+      c.rotate(ahora / 1000 * k.v * 3 + i);
+      const forma = () => { c.beginPath(); for (let j = 0; j < k.lados; j++) { const aa = j / k.lados * TAU, rr = sz * (0.7 + 0.3 * hashS(i, j + 110)); c.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr * 0.8); } c.closePath(); };
+      forma(); const g = c.createLinearGradient(-sz, -sz, sz, sz); g.addColorStop(0, "#8d8577"); g.addColorStop(0.5, "#4a443b"); g.addColorStop(1, "#211d19");
+      c.fillStyle = g; c.fill(); c.strokeStyle = "#141210"; c.lineWidth = 1.5; c.stroke();
+      c.save(); forma(); c.clip(); c.fillStyle = "rgba(74,122,46,.55)"; c.beginPath(); c.ellipse(-sz * 0.2, -sz * 0.75, sz * 0.7, sz * 0.25, 0.2, 0, TAU); c.fill(); c.restore();   // musgo arriba
+      c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(186,230,253,.35)"; c.lineWidth = 1.5; c.beginPath();                                         // filo de luz del remolino
+      for (let j = 0; j < 3; j++) { const aa = j / k.lados * TAU, rr = sz * (0.7 + 0.3 * hashS(i, j + 110)); c.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr * 0.8); } c.stroke();
+      c.restore(); });
+  }
+  function dibujarPila(X, Y, q, vimg, ahora) {
+    if (q <= 0) return;
+    const rx = 300, ry = 105, sube = (1 - q) * (1 - q) * 300;
+    c.save(); c.globalAlpha *= q; c.translate(0, sube);
+    c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(X, Y + 40, rx * 1.08, ry * 1.05, 0, 0, TAU); c.fill();   // sombra
+    c.fillStyle = "#1f1b17"; c.beginPath(); c.ellipse(X, Y + 24, rx, ry, 0, 0, TAU); c.fill();                          // el grosor de la pila
+    c.fillStyle = "#2c2822"; c.fillRect(X - rx, Y, rx * 2, 24);
+    c.strokeStyle = "rgba(10,8,6,.6)"; c.lineWidth = 1.5;
+    for (let k = 1; k < 12; k++) { const a = Math.PI * k / 12, x = X - Math.cos(a) * rx; c.beginPath(); c.moveTo(x, Y + Math.sin(a) * ry); c.lineTo(x, Y + Math.sin(a) * ry + 24); c.stroke(); }
+    const g = c.createLinearGradient(0, Y - ry, 0, Y + ry); g.addColorStop(0, "#b3ab9b"); g.addColorStop(0.5, "#7d7568"); g.addColorStop(1, "#4b453d");
+    c.fillStyle = g; c.beginPath(); c.ellipse(X, Y, rx, ry, 0, 0, TAU); c.fill(); c.strokeStyle = "#1e1b17"; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = "rgba(30,27,23,.55)"; c.lineWidth = 1.4;                                                                // bloques del borde
+    for (let k = 0; k < 20; k++) { const a = k / 20 * TAU + 0.1; c.beginPath(); c.moveTo(X + Math.cos(a) * rx, Y + Math.sin(a) * ry); c.lineTo(X + Math.cos(a) * rx * 0.84, Y + Math.sin(a) * ry * 0.8); c.stroke(); }
+    c.strokeStyle = "rgba(255,250,235,.3)"; c.lineWidth = 2; c.beginPath(); c.ellipse(X, Y - 2, rx - 3, ry - 3, 0, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+    c.fillStyle = "rgba(74,122,46,.6)"; for (let k = 0; k < 9; k++) { const a = Math.PI + 0.25 + k * 0.33; c.beginPath(); c.ellipse(X + Math.cos(a) * rx * 0.93, Y + Math.sin(a) * ry * 0.93, 14, 4.5, a, 0, TAU); c.fill(); }
+    c.beginPath(); c.ellipse(X, Y + 4, rx * 0.84, ry * 0.78, 0, 0, TAU); c.clip();
+    const ga = c.createLinearGradient(0, Y - ry, 0, Y + ry); ga.addColorStop(0, "#071d36"); ga.addColorStop(1, "#1d4f7a"); c.fillStyle = ga; c.fillRect(X - rx, Y - ry, rx * 2, ry * 2);
+    c.fillStyle = "rgba(0,0,0,.45)"; c.beginPath(); c.ellipse(X, Y - ry * 0.55, rx * 0.84, ry * 0.4, 0, 0, TAU); c.fill();          // sombra del borde sobre el agua
+    if (vimg) { c.globalAlpha *= 0.5; c.drawImage(vimg, X - rx * 0.75, Y - ry * 0.75, rx * 1.5, ry * 1.5); c.globalAlpha /= 0.5; }   // el reflejo del remolino
+    c.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 3; k++) { const p = (ahora / 3000 + k / 3) % 1; c.strokeStyle = `rgba(186,230,253,${0.35 * (1 - p)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(X, Y + 4, rx * 0.84 * p, ry * 0.78 * p, 0, 0, TAU); c.stroke(); }
+    c.strokeStyle = "rgba(186,230,253,.18)"; c.lineWidth = 1.2;                                                              // destellos del agua
+    for (let k = 0; k < 14; k++) { const x = X + (hashS(k, 150) - 0.5) * rx * 1.5, y = Y + (hashS(k, 151) - 0.5) * ry * 1.2, l = 10 + 14 * Math.sin(ahora / 500 + k);
+      if (l > 2) { c.beginPath(); c.moveTo(x - l, y); c.quadraticCurveTo(x, y - 3, x + l, y); c.stroke(); } }
+    c.restore();
+  }
+  const RUNAS_ARO = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈ";
+  const mezclaRGB = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",")})`;
+  function dibujarAroPiedra(X, Yr, T, ahora) {
+    const n = 14, R0 = 182, R1 = 238, Rm = (R0 + R1) / 2, esc = SANT.escena, qk = esc ? clamp01((T - 100) / (ESC_FIN - 100)) : 1, luzR = clamp01((T - 36) / 4);
+    const rc = qk > 0.45 || (SANT.jefe && SANT.jefe.esDios) ? "216,180,254" : "125,211,252", LUZ = -2.3;        // la luz viene de arriba a la izquierda
+    for (let i = 0; i < n; i++) { if (i === 3 || i === 9) continue;                          // pedazos que faltan (está roto)
+      const ap = clamp01((T - 22 - i * 0.8) / 1.6); if (ap <= 0) continue;
+      const a0 = i / n * TAU + 0.035 - Math.PI / 2, a1 = (i + 1) / n * TAU - 0.035 - Math.PI / 2, am = (a0 + a1) / 2;
+      const flota = i === 4 ? 26 + Math.sin(ahora / 700) * 7 : Math.sin(ahora / 900 + i) * 2, dy = (1 - ap) * (1 - ap) * 560, gira = i === 4 ? Math.sin(ahora / 1100) * 0.04 : 0;
+      const ox = Math.cos(am) * flota, oy = Math.sin(am) * flota + dy, cx0 = X + ox, cy0 = Yr + oy;
+      const seg = (dx2, dy2, r0 = R0, r1 = R1) => { c.beginPath(); c.arc(cx0 + dx2, cy0 + dy2, r1, a0 + gira, a1 + gira); c.arc(cx0 + dx2, cy0 + dy2, r0, a1 + gira, a0 + gira, true); c.closePath(); };
+      const sh = 0.5 + 0.5 * Math.cos(am - LUZ);
+      c.save(); c.globalAlpha *= Math.min(1, ap * 2);
+      seg(14, 22); c.fillStyle = "rgba(0,0,0,.3)"; c.fill();                                    // sombra
+      seg(8, 12); c.fillStyle = "#1a1612"; c.fill();                                             // el grosor
+      const g = c.createRadialGradient(cx0, cy0, R0, cx0, cy0, R1), cara = mezclaRGB([78, 72, 63], [196, 187, 170], sh);
+      g.addColorStop(0, "#2d2822"); g.addColorStop(0.12, cara); g.addColorStop(0.55, mezclaRGB([70, 64, 56], [170, 161, 145], sh)); g.addColorStop(0.9, cara); g.addColorStop(1, "#38322b");
+      seg(0, 0); c.fillStyle = g; c.fill(); c.strokeStyle = "#16130f"; c.lineWidth = 2.2; c.stroke();
+      c.save(); seg(0, 0); c.clip();
+      c.strokeStyle = `rgba(255,250,235,${0.12 + 0.3 * sh})`; c.lineWidth = 2.5; c.beginPath(); c.arc(cx0, cy0, R1 - 3, a0 + gira, a1 + gira); c.stroke();   // bisel de afuera
+      c.strokeStyle = "rgba(20,17,13,.55)"; c.lineWidth = 1.4; c.beginPath(); c.arc(cx0, cy0, R0 + 9, a0 + gira, a1 + gira); c.stroke(); c.beginPath(); c.arc(cx0, cy0, R1 - 9, a0 + gira, a1 + gira); c.stroke();   // la banda tallada
+      c.fillStyle = "rgba(20,17,13,.5)"; for (let k = 0; k < 5; k++) { const aa = a0 + (a1 - a0) * hashS(i, 160 + k), rr = R0 + (R1 - R0) * hashS(i, 170 + k); c.beginPath(); c.arc(cx0 + Math.cos(aa + gira) * rr, cy0 + Math.sin(aa + gira) * rr, 1.5 + hashS(i, 180 + k) * 2.5, 0, TAU); c.fill(); }   // desportilladas
+      if (Math.sin(am) < 0.1) { c.fillStyle = "rgba(74,122,46,.7)"; for (let k = 0; k < 4; k++) { const aa = a0 + (a1 - a0) * (k + 0.5) / 4 + gira; c.beginPath(); c.ellipse(cx0 + Math.cos(aa) * (R1 - 4), cy0 + Math.sin(aa) * (R1 - 4), 9 + hashS(i, 190 + k) * 8, 4, aa + Math.PI / 2, 0, TAU); c.fill(); } }   // musgo
+      c.restore();
+      c.strokeStyle = "rgba(20,17,13,.8)"; c.lineWidth = 1.3; c.beginPath();                    // grieta
+      const aj = am + (hashS(i, 120) - 0.5) * 0.12 + gira; c.moveTo(cx0 + Math.cos(aj) * R0, cy0 + Math.sin(aj) * R0); c.lineTo(cx0 + Math.cos(aj + 0.05) * Rm, cy0 + Math.sin(aj + 0.05) * Rm); c.lineTo(cx0 + Math.cos(aj - 0.02) * R1, cy0 + Math.sin(aj - 0.02) * R1); c.stroke();
+      // la runa tallada: hundida en la piedra y prendida con la luz del remolino
+      const ar = am + gira + 0.09, rx = cx0 + Math.cos(ar) * Rm, ry = cy0 + Math.sin(ar) * Rm, ru = RUNAS_ARO[i % RUNAS_ARO.length];
+      const brilla = luzR * (0.55 + 0.45 * Math.sin(ahora / 380 + i * 0.9)) * (esc && qk > 0 ? Math.max(0.15, 1 - clamp01(qk * n - (n - 1 - i))) : 1);
+      c.save(); c.translate(rx, ry); c.rotate(ar + Math.PI / 2); c.font = "700 30px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = "rgba(255,250,235,.25)"; c.fillText(ru, 1, 1.5); c.fillStyle = "rgba(15,12,9,.85)"; c.fillText(ru, 0, 0);
+      if (brilla > 0.02) { c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(${rc},${0.9 * brilla})`; c.fillText(ru, 0, 0); c.font = "700 34px Georgia, serif"; c.fillStyle = `rgba(${rc},${0.25 * brilla})`; c.fillText(ru, 0, 0); }
+      c.restore();
+      c.globalCompositeOperation = "lighter";                                                     // filo de luz del remolino
+      c.strokeStyle = `rgba(${rc},${0.5 * luzR})`; c.lineWidth = 3; c.beginPath(); c.arc(cx0, cy0, R0 + 2, a0 + gira, a1 + gira); c.stroke();
+      c.strokeStyle = `rgba(${rc},${0.12 * luzR})`; c.lineWidth = 12; c.beginPath(); c.arc(cx0, cy0, R0 + 5, a0 + gira, a1 + gira); c.stroke();
+      c.restore(); }
+    // la piedra clave de arriba, con el ojo del sello
+    const ak = clamp01((T - 22) / 1.6); if (ak <= 0) return;
+    const yk = Yr - R1 + 6 + (1 - ak) * (1 - ak) * 560, w0 = 34, w1 = 48, hk = 82;
+    c.save(); c.globalAlpha *= Math.min(1, ak * 2);
+    const clave = (ddx, ddy) => { c.beginPath(); c.moveTo(X - w1 + ddx, yk - 18 + ddy); c.lineTo(X + w1 + ddx, yk - 18 + ddy); c.lineTo(X + w0 + ddx, yk - 18 + hk + ddy); c.lineTo(X - w0 + ddx, yk - 18 + hk + ddy); c.closePath(); };
+    clave(10, 14); c.fillStyle = "rgba(0,0,0,.3)"; c.fill(); clave(6, 8); c.fillStyle = "#1a1612"; c.fill();
+    const gk = c.createLinearGradient(X - w1, yk - 18, X + w1, yk + hk); gk.addColorStop(0, "#cfc6b4"); gk.addColorStop(0.5, "#8f8676"); gk.addColorStop(1, "#4b443a");
+    clave(0, 0); c.fillStyle = gk; c.fill(); c.strokeStyle = "#16130f"; c.lineWidth = 2.2; c.stroke();
+    c.strokeStyle = "rgba(255,250,235,.4)"; c.lineWidth = 2; c.beginPath(); c.moveTo(X - w1 + 3, yk - 15); c.lineTo(X + w1 - 3, yk - 15); c.stroke();
+    const ey = yk + 22, br = luzR * (0.7 + 0.3 * Math.sin(ahora / 300));
+    c.fillStyle = "#15110d"; c.beginPath(); c.moveTo(X - 24, ey); c.quadraticCurveTo(X, ey - 18, X + 24, ey); c.quadraticCurveTo(X, ey + 18, X - 24, ey); c.fill();
+    c.globalCompositeOperation = "lighter";
+    const ge = c.createRadialGradient(X, ey, 0, X, ey, 46); ge.addColorStop(0, `rgba(${rc},${0.8 * br})`); ge.addColorStop(1, `rgba(${rc},0)`); c.fillStyle = ge; c.fillRect(X - 46, ey - 46, 92, 92);
+    c.fillStyle = `rgba(255,255,255,${0.9 * br})`; c.beginPath(); c.ellipse(X, ey, 3.5, 10, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  function enredaderas(X, Yr, q, ahora) {
+    if (q <= 0) return;
+    c.save(); c.globalAlpha *= q; c.lineCap = "round";
+    [[-2.75, -1.95], [-1.25, -0.45], [0.35, 1.05]].forEach(([a0, a1], j) => {
+      c.strokeStyle = "#3f6b2a"; c.lineWidth = 3.5; c.beginPath();
+      for (let k = 0; k <= 14; k++) { const a = a0 + (a1 - a0) * k / 14, r = 240 + Math.sin(k * 1.3 + j) * 6; c.lineTo(X + Math.cos(a) * r, Yr + Math.sin(a) * r); } c.stroke();
+      for (let k = 0; k <= 14; k += 2) { const a = a0 + (a1 - a0) * k / 14, r = 242; c.fillStyle = k % 4 ? "#5c8f3a" : "#4a7a2e"; c.beginPath(); c.ellipse(X + Math.cos(a) * r, Yr + Math.sin(a) * r + 3, 7, 3.5, a, 0, TAU); c.fill(); }
+      for (let k = 3; k <= 14; k += 5) { const a = a0 + (a1 - a0) * k / 14, x = X + Math.cos(a) * 240, y = Yr + Math.sin(a) * 240, L = 40 + hashS(j, k) * 70, sw = Math.sin(ahora / 900 + k) * 8;   // colgando
+        c.strokeStyle = "#3f6b2a"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sw, y + L * 0.6, x + sw * 0.5, y + L); c.stroke(); } });
+    c.restore();
+  }
+  function dibujarNucleoSello(X, Yc, T, ahora) {
+    const qn = clamp01((T - 80) / 6), qs = clamp01((T - 84) / 4), qk = clamp01((T - 100) / (ESC_FIN - 100)); if (qn <= 0) return;
+    const y = Yc - 30 * qn + Math.sin(ahora / 600) * 6, pul = 0.8 + 0.2 * Math.sin(ahora / (180 - 90 * qk)), r = 34 * qn * pul;
+    c.save(); c.globalCompositeOperation = "lighter";
+    const g = c.createRadialGradient(X, y, 0, X, y, r * 3.2); g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(0.25, `rgba(186,230,253,${0.8})`); g.addColorStop(0.6, qk > 0.5 ? "rgba(167,139,250,.35)" : "rgba(56,189,248,.35)"); g.addColorStop(1, "rgba(56,189,248,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(X, y, r * 3.2, 0, TAU); c.fill(); c.restore();
+    esferaReloj(X, y, r, ahora / 1000);
+    if (qs > 0) { circuloSagrado(X, y, 125 + 8 * Math.sin(ahora / 400), qs * (1 - clamp01((qk - 0.9) / 0.1)), ahora / 1000 * (1 + qk * 5), 1, false);
+      if (qk > 0) { const n = Math.ceil(qk * 14);                                                   // grietas del sello
+        c.save(); c.globalCompositeOperation = "lighter"; c.lineJoin = "round";
+        for (let i = 0; i < n; i++) { const a0 = hashS(i, 130) * TAU; let rr = 24, a = a0;
+          [[10, "rgba(216,180,254,.25)"], [3, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(ahora / 40 + i)})`]].forEach(([lw, col]) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); rr = 24; a = a0; c.moveTo(X + Math.cos(a) * rr, y + Math.sin(a) * rr);
+            for (let k = 0; k < 4; k++) { rr += 30; a = a0 + (hashS(i, 131 + k) - 0.5) * 0.4; c.lineTo(X + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.stroke(); }); }
+        c.restore(); } }
+  }
+  function dibujarPortal(ahora) {
+    const T = SANT.escena ? SANT.escena.reloj : 999, [X, Y] = P(SANT.cx, SANT.cy), Yr = Y - 250;
+    const qb = clamp01((T - 18) / 4), qv = clamp01((T - 34) / 5), qc = clamp01((T - 42) / 6), qr = clamp01((T - 26) / 8), qk = clamp01((T - 100) / (ESC_FIN - 100));
+    const qve = qv * qv * (3 - 2 * qv), luz = 0.35 + 0.65 * clamp01((T - 80) / 6) + qk * 1.2, dios = SANT.jefe && SANT.jefe.esDios, mora = dios ? 1 : qk;
+    const vimg = qv > 0 ? vorticeGL(ahora / 1000, T >= 999 ? 0.6 : luz, mora) : null;
+    c.save(); if (dios) c.globalAlpha *= 0.55;                                        // (en la pelea el portal queda de fondo)
+    if (qc > 0) [[-520, -1100, -212, -110], [520, -1100, 212, -110], [-150, -1250, -72, -230], [160, -1200, 82, -228]].forEach(([x0, y0, x1, y1]) => cadena(X + x0, Yr + y0, X + x1, Yr + y1, qc));
+    dibujarRocas(X, Yr, qr, true, ahora);
+    dibujarPila(X, Y, qb, vimg, ahora);
+    if (qv > 0) { const Rv = 188 * qve;
+      c.save(); c.globalCompositeOperation = "lighter";
+      const g = c.createRadialGradient(X, Yr, Rv * 0.5, X, Yr, Rv * 1.7); g.addColorStop(0, mora > 0.5 ? `rgba(167,139,250,${0.45 * qv})` : `rgba(125,211,252,${0.45 * qv})`); g.addColorStop(1, "rgba(56,189,248,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(X, Yr, Rv * 1.7, 0, TAU); c.fill(); c.restore();
+      if (vimg) c.drawImage(vimg, X - Rv, Yr - Rv, Rv * 2, Rv * 2); else vorticeFallback(X, Yr, Rv, ahora);
+      const rc = mora > 0.5 ? "216,180,254" : "186,230,253";
+      c.save(); c.beginPath(); c.arc(X, Yr, Rv, 0, TAU); c.clip();
+      const gs = c.createRadialGradient(X, Yr, Rv * 0.7, X, Yr, Rv); gs.addColorStop(0, "rgba(0,0,0,0)"); gs.addColorStop(1, "rgba(2,6,23,.65)"); c.fillStyle = gs; c.fillRect(X - Rv, Yr - Rv, Rv * 2, Rv * 2);   // hondura
+      c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 46; k++) { const p = (ahora / 1000 * (0.18 + hashS(k, 141) * 0.2) + hashS(k, 140)) % 1, rr = Rv * Math.pow(1 - p, 0.8), a = hashS(k, 142) * TAU + p * 6 + ahora / 2400;   // lo que se traga
+        const al = Math.sin(p * Math.PI) * qv, sz = 1 + 2.5 * (1 - p);
+        c.fillStyle = `rgba(${rc},${0.75 * al})`; c.beginPath(); c.arc(X + Math.cos(a) * rr, Yr + Math.sin(a) * rr, sz, 0, TAU); c.fill();
+        c.strokeStyle = `rgba(${rc},${0.25 * al})`; c.lineWidth = sz; c.beginPath(); c.arc(X, Yr, rr, a - 0.25, a); c.stroke(); }
+      c.restore();
+      c.save(); c.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 3; k++) { const p = (ahora / 2600 + k / 3) % 1; c.strokeStyle = `rgba(${rc},${0.22 * (1 - p) * qv})`; c.lineWidth = 2; c.beginPath(); c.arc(X, Yr, 245 + p * 170, 0, TAU); c.stroke(); }   // ondas en el aire
+      const qk2 = SANT.escena ? qk : 0;
+      if (qk2 > 0) { const w = 40 + 260 * qk2 * qk2, gc = c.createLinearGradient(X - w, 0, X + w, 0);                                                    // la columna de luz del sello abriéndose
+        gc.addColorStop(0, "rgba(216,180,254,0)"); gc.addColorStop(0.5, `rgba(250,240,255,${0.5 * qk2})`); gc.addColorStop(1, "rgba(216,180,254,0)"); c.fillStyle = gc; c.fillRect(X - w, Yr - 2400, w * 2, 2400 + 60); }
+      c.restore(); }
+    dibujarAroPiedra(X, Yr, T, ahora);
+    enredaderas(X, Yr, clamp01((T - 30) / 6), ahora);
+    dibujarRocas(X, Yr, qr, false, ahora);
+    if (SANT.escena) dibujarNucleoSello(X, Yr, T, ahora);
+    c.restore();
+  }
+
+  /* ----- la cinemática ----- */
+  function actualizarEscena(dt, ahora) {
+    const E = SANT.escena; if (ahora < E.t0) return;
+    if (!E.iniciada) { E.iniciada = true; E.reloj = 0; balasJefe = []; cargarPulso(); }
+    if (E.reloj > 3 && !MITAD.precal) precalentarMitad();                       // (en plena cinemática nadie nota el tirón)
+    let a = null; try { a = ambiente.nucleo.audio; } catch (e) {}
+    if (a && !a.paused && a.currentTime > 0.05 && a.currentTime < ESC_FIN + 5) E.reloj = a.currentTime; else E.reloj += dt;   // va al ritmo de la rola
+    const tx = SANT.cx, ty = SANT.cy + 4.4;
+    if (E.saltar) { E.saltar = false; if (E.reloj < ESC_FIN - 5) { E.reloj = ESC_FIN - 5; jug.x = tx; jug.y = ty; try { if (a) a.currentTime = ESC_FIN - 5; } catch (e) {} } }
+    const T = E.reloj, una = (k, fn) => { if (!E.hechos[k]) { E.hechos[k] = 1; fn(); } };
+    teclas.clear();                                                                // caminas solo al frente del portal
+    if (Math.hypot(tx - jug.x, ty - jug.y) > 0.15) ruta = [[tx, ty]];
+    else { ruta = []; jug.dir = "up"; try { quietoHasta = Math.max(quietoHasta, ahora + 300); } catch (e) {} }
+    if (T > 18) una("pila", () => { engrSonido("engrane"); temblorEvento = Math.max(temblorEvento, 8); });
+    [23, 26, 29, 32].forEach(s2 => { if (T > s2) una("aro" + s2, () => { engrSonido("engrane"); temblorEvento = Math.max(temblorEvento, 6); }); });
+    if (T > 36) una("vortice", () => { engrSonido("coro"); destellar(0.45); });
+    if (T > 42) una("cadenas", () => engrSonido("cuerda"));
+    if (T > 82) una("nucleo", () => { engrSonido("campana"); destellar(0.3); });
+    if (T > 100) { una("g" + Math.floor((T - 100) / 2.5), () => engrSonido("grieta")); temblorEvento = Math.max(temblorEvento, (T - 100) * 0.9); }
+    if (T > 36 && Math.random() < dt * 14) { const an = Math.random() * TAU, rr = Math.random() * 4.2;
+      chispa(SANT.cx + Math.cos(an) * rr, SANT.cy + Math.sin(an) * rr * 0.4, 1, { col: T > 100 ? "216,180,254" : "186,230,253", alt: 120 + Math.random() * 220, sube: 50, vida: 1.6, vel: 0.6 }); }
+    if (T >= ESC_FIN) manifestarDios();
+  }
+  function manifestarDios() {                                                     // 2:01: el sello se rompe y el dios toma cuerpo
+    const ahora = performance.now();
+    SANT.escena = null; SANT.manif = ahora; ruta = [];
+    engrSonido("manifiesta"); engrSonido("rompe"); engrSonido("coro"); destellar(1); temblorEvento = Math.max(temblorEvento, 44);
+    const en = { id: "dios-primogenito", esEngr: true, esDios: true, nombreJefe: DIOS.nombre, x: SANT.cx, y: SANT.cy - 1.5, hp: DIOS.hp, hpMax: DIOS.hp, radio: DIOS.radio,
+      estado: "intro", t: 3.4, sig: 0, fase: 1, bob: 0, cola: [], ultAtq: null, ang: -Math.PI / 2, intro0: ahora };
+    enemigos.push(en); SANT.jefe = en;
+    chispa(en.x, en.y, 90, { col: "216,180,254", vel: 12, sube: 200, alt: 200, vida: 2, disp: 1.5, estrellas: 0.6, tam: 4 });
+    avisar(VOZ_DIOS + "«Esta es la mitad del todo. Aquí no llega ni tu mundo ni tu cielo.»"); anunciar("Empieza la pelea contra el Guardián Arcano, última defensa del sello.");
+  }
+  function diosVencido(en) {
+    const primera = !DIM.dios, pago = primera ? DIOS.recompensa : Math.round(DIOS.recompensa * 0.2);
+    DIM.dios = true; guardarDim(); saldo += pago; guardarSaldo();
+    engrLimpiar(); balasJefe = []; engrSonido("manifiesta"); engrSonido("coro"); destellar(1);
+    chispa(en.x, en.y, 120, { col: "216,180,254", vel: 14, sube: 180, alt: 180, vida: 2.4, disp: 1.5, estrellas: 0.6, tam: 4.4 });
+    engrFx.push({ tipo: "estallido", x: en.x, y: en.y, t0: performance.now(), dur: 2200 });
+    temblorEvento = Math.max(temblorEvento, 34);
+    avisar(`🔮 ¡Cae la última defensa del sello! +$${pago}`); anunciar("Jefe vencido: el Guardián Arcano. El sello se abre.");
+    setTimeout(() => { if (SANT.activo) { SANT.salida = { t0: performance.now() }; engrSonido("cuerda"); } }, 3200);
+    if (primera) setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "El Guardián Arcano", icono: "🔮", idTitulo: "eePersTit", paginas: [
+      "*Los anillos del guardián se detienen. La esencia morada se le escapa por las grietas, como humo que por fin vuelve a casa.*",
+      "«…Yo no era su carcelero. Era la tapa. Mientras el sello siguiera cerrado, lo que él dejó aquí no terminaba de caer sobre tu mundo.»",
+      "«Me lo bebí todo para detenerte: cada guerra, cada crueldad que su esencia sembró allá abajo. Y aun así perdí.»",
+      "«Ábrelo, entonces. Que salga del muchacho. Y que tu mundo aguante lo que viene.»",
+      "*El sello se parte en dos, justo por la mitad del todo. Por primera vez en eones, el Primogénito suelta el alma de David… y toma un cuerpo propio, lejos de aquí.*",
+      ["*Lejos del estanque, David Pro despierta. Por primera vez en mucho tiempo sueña solo sus propios sueños.*", `🏆 Venciste a la Última Defensa del Sello. +$${pago}`]] }), 4800);
+  }
+  /* ----- el Guardián Arcano (sprite), con la esencia del Primogénito saliéndole ----- */
+  function dibujarDios(en) {
+    const ahora = performance.now(), t = ahora / 1000, [px, py] = P(en.x, en.y);
+    const q = en.estado === "intro" ? Math.min(1, (ahora - en.intro0) / 3000) : 1, e = q * q * (3 - 2 * q);
+    const alt = 40 + 170 * e + Math.sin(en.bob * 1.6) * 12, cy = py - alt, esc = 1.75 * (0.35 + 0.65 * e);
+    c.save(); c.fillStyle = `rgba(0,0,0,${0.35 * e})`; c.beginPath(); c.ellipse(px, py, 120, 34, 0, 0, TAU); c.fill();
+    c.globalCompositeOperation = "lighter";
+    const hr = (en.fase === 3 ? 380 : 300) * (0.5 + 0.5 * e), g = c.createRadialGradient(px, cy, 10, px, cy, hr);
+    g.addColorStop(0, "rgba(233,213,255,.5)"); g.addColorStop(0.4, "rgba(139,92,246,.22)"); g.addColorStop(1, "rgba(124,58,237,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, cy, hr, 0, TAU); c.fill();
+    if (!en.caeJefe) { const nR = en.fase === 3 ? 20 : en.fase === 2 ? 14 : 10;                   // rayos de luz morada
+      for (let k = 0; k < nR; k++) { const a = k / nR * TAU + t * 0.35 * (k % 2 ? 1 : -1), l = (en.fase === 3 ? 460 : 340) * (0.7 + 0.3 * Math.sin(t * 3 + k)) * e;
+        const gr = c.createLinearGradient(px, cy, px + Math.cos(a) * l, cy + Math.sin(a) * l); gr.addColorStop(0, "rgba(233,213,255,.3)"); gr.addColorStop(1, "rgba(167,139,250,0)");
+        c.fillStyle = gr; c.beginPath(); c.moveTo(px, cy); c.lineTo(px + Math.cos(a - 0.045) * l, cy + Math.sin(a - 0.045) * l); c.lineTo(px + Math.cos(a + 0.045) * l, cy + Math.sin(a + 0.045) * l); c.closePath(); c.fill(); } }
+    c.restore();
+    if (!en.caeJefe) { c.save(); c.lineCap = "round";                                            // la esencia del Primogénito que el guardián usa
+      const nT = en.fase === 3 ? 9 : en.fase === 2 ? 7 : 5;
+      for (let k = 0; k < nT; k++) { const a = k / nT * TAU + t * 0.25, L = (220 + 60 * Math.sin(t * 1.3 + k)) * e, sw = Math.sin(t * 2 + k * 1.7) * 60;
+        const ex = px + Math.cos(a) * L, ey = cy + Math.sin(a) * L * 0.7, mx = px + Math.cos(a + 0.5) * L * 0.5 + sw, my = cy + Math.sin(a + 0.5) * L * 0.35;
+        [[20, "rgba(70,4,24,.35)", "source-over"], [7, "rgba(225,29,72,.2)", "lighter"], [2, "rgba(254,205,211,.18)", "lighter"]].forEach(([lw, col, op]) => {
+          c.globalCompositeOperation = op; c.strokeStyle = col; c.lineWidth = lw * e; c.beginPath(); c.moveTo(px, cy); c.quadraticCurveTo(mx, my, ex, ey); c.stroke(); }); }
+      c.restore(); }
+    conJugoJefe(en, () => {
+      c.save(); c.globalAlpha *= Math.min(1, e * 1.4);
+      if (IMG_DIOS.complete && IMG_DIOS.naturalWidth) { const fr = Math.floor(ahora / (en.fase === 3 ? 55 : 75)) % 16, sx = (fr % 4) * 384, sy = Math.floor(fr / 4) * 256;
+        (en.rastro || []).forEach(r => { const a = 1 - (ahora - r.t) / 500; if (a <= 0) return; const [rx, ry] = P(r.x, r.y);   // estela de sombras moradas
+          c.save(); c.globalAlpha *= a * 0.4; c.globalCompositeOperation = "lighter"; c.drawImage(IMG_DIOS, sx, sy, 384, 256, rx - 192 * esc, ry - alt - 128 * esc, 384 * esc, 256 * esc); c.restore(); });
+        const inc = Math.max(-0.2, Math.min(0.2, (en.vx || 0) * 0.03));
+        c.save(); c.translate(px, cy); c.rotate(inc); c.drawImage(IMG_DIOS, sx, sy, 384, 256, -192 * esc, -128 * esc, 384 * esc, 256 * esc); c.restore(); }
+      else esferaReloj(px, cy, 80, t);
+      c.restore(); });
+    c.save(); c.globalCompositeOperation = "lighter";
+    const pul = 0.7 + 0.3 * Math.sin(t * 4), n = c.createRadialGradient(px, cy, 0, px, cy, 70 * pul * e);
+    n.addColorStop(0, "rgba(245,235,255,.8)"); n.addColorStop(0.4, "rgba(139,92,246,.4)"); n.addColorStop(1, "rgba(124,58,237,0)");
+    c.fillStyle = n; c.beginPath(); c.arc(px, cy, Math.max(1, 70 * pul * e), 0, TAU); c.fill(); c.restore();
+    if (!en.caeJefe) {
+      circuloSagrado(px, cy + 128 * esc * 0.55, 150 + (en.fase === 3 ? 30 : 0), e * 0.8, t * (en.fase === 3 ? -1.4 : -0.6), 0.34, false);
+      destello(px + Math.cos(t * 1.1) * 160, cy - 40 + Math.sin(t * 1.9) * 30, 18, 0.8 * e, t); destello(px - Math.cos(t * 0.9) * 170, cy + 30 + Math.cos(t * 1.4) * 26, 14, 0.7 * e, -t); }
+  }
+  /* ----- en pantalla: franjas de cine, subtítulos y el destello de la manifestación ----- */
+  function dibujarEscenaPantalla(ahora) {
+    if (orbCine) dibujarOrbitalPantalla(ahora);
+    if (SANT.manif && ahora - SANT.manif < 1800) { const p = (ahora - SANT.manif) / 1800, a = p < 0.1 ? p / 0.1 : 1 - (p - 0.1) / 0.9;
+      c.save(); c.fillStyle = `rgba(250,245,255,${a})`; c.fillRect(0, 0, ancho, alto);
+      c.globalCompositeOperation = "lighter"; c.lineWidth = 8;
+      for (let k = 0; k < 4; k++) { const qq = (p * 1.4 + k * 0.18) % 1; c.strokeStyle = `rgba(167,139,250,${a * (1 - qq)})`; c.beginPath(); c.arc(ancho / 2, alto / 2, qq * Math.hypot(ancho, alto) / 2, 0, TAU); c.stroke(); }
+      c.restore(); }
+    if (SANT.manif && ahora - SANT.manif > 1200 && ahora - SANT.manif < 7600) {                      // el título del lugar
+      const k = (ahora - SANT.manif - 1200) / 6400, a = clamp01(Math.min(k / 0.18, (1 - k) / 0.25)), fz = Math.max(26, Math.round(Math.min(ancho, alto) * 0.075)), y0 = alto * 0.3;
+      c.save(); c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = a;
+      const gl = c.createLinearGradient(ancho * 0.15, 0, ancho * 0.85, 0); gl.addColorStop(0, "rgba(240,171,252,0)"); gl.addColorStop(0.5, "rgba(240,171,252,.9)"); gl.addColorStop(1, "rgba(240,171,252,0)");
+      const gb = c.createLinearGradient(0, 0, ancho, 0); gb.addColorStop(0, "rgba(8,0,14,0)"); gb.addColorStop(0.5, "rgba(8,0,14,.7)"); gb.addColorStop(1, "rgba(8,0,14,0)"); c.fillStyle = gb; c.fillRect(0, y0 - fz * 1.1, ancho, fz * 2.7);
+      c.fillStyle = gl; c.fillRect(ancho * 0.15, y0 + fz * 0.72, ancho * 0.7, 2); c.fillRect(ancho * 0.15, y0 - fz * 0.78, ancho * 0.7, 1);
+      const txt = "LA MITAD DEL TODO", esp = fz * 0.18 * (1 + (1 - a) * 0.8);
+      c.font = `700 ${fz}px Georgia, serif`; const ws = [...txt].map(ch => (c.measureText(ch) || {}).width || fz * 0.6), tot = ws.reduce((x, y) => x + y, 0) + esp * (txt.length - 1);
+      let x = ancho / 2 - tot / 2;
+      [...txt].forEach((ch, i) => { const jit = Math.sin(ahora / 37 + i * 1.7) > 0.93 ? (Math.random() - 0.5) * 8 : 0, cx2 = x + ws[i] / 2;
+        c.fillStyle = "rgba(255,0,90,.55)"; c.fillText(ch, cx2 - 2 + jit, y0); c.fillStyle = "rgba(0,220,255,.45)"; c.fillText(ch, cx2 + 2 - jit, y0);
+        c.fillStyle = "#fdf4ff"; c.fillText(ch, cx2, y0); x += ws[i] + esp; });
+      c.restore(); }
+    const E = SANT.escena; if (!E || !E.iniciada) return;
+    const T = E.reloj, q = clamp01(Math.min(T / 1.5, (ESC_FIN - T) / 0.8)), bar = alto * 0.12 * q;
+    c.save(); c.fillStyle = "#000"; c.fillRect(0, 0, ancho, bar); c.fillRect(0, alto - bar, ancho, bar);
+    let li = -1; for (let i = 0; i < ESC_LINEAS.length; i++) if (ESC_LINEAS[i][0] <= T) li = i;
+    if (li >= 0) { const [t0, quien, txt] = ESC_LINEAS[li], fin = li + 1 < ESC_LINEAS.length ? ESC_LINEAS[li + 1][0] : ESC_FIN, al = clamp01(Math.min((T - t0) / 0.5, (fin - T) / 0.4));
+      const narr = txt.startsWith("*"), limpio = txt.replace(/\*/g, ""), fz = Math.max(14, Math.round(alto * 0.024)), yb = alto - bar / 2;
+      c.globalAlpha = al; c.textAlign = "center"; c.textBaseline = "middle";
+      if (quien) { c.font = `700 ${Math.round(fz * 0.8)}px Georgia, serif`; c.fillStyle = quien.includes("GUARDI") || quien.includes("DEFENSA") ? "#f0abfc" : quien.includes("PRIMOG") ? "#d8b4fe" : quien === "???" ? "#c4b5fd" : "#fde68a"; c.fillText(quien, ancho / 2, yb - fz * 1.05); }
+      c.font = `${narr ? "italic " : ""}${fz}px Georgia, serif`; c.fillStyle = narr ? "#e2e8f0" : "#ffffff";
+      const max = Math.min(ancho * 0.8, 900), lin = []; let cur = "";
+      for (const pal of limpio.split(" ")) { const pr = cur ? cur + " " + pal : pal; if (((c.measureText(pr) || {}).width || 0) > max && cur) { lin.push(cur); cur = pal; } else cur = pr; }
+      if (cur) lin.push(cur);
+      lin.forEach((l, i) => c.fillText(l, ancho / 2, yb + (quien ? fz * 0.2 : 0) + (i - (lin.length - 1) / 2) * fz * 1.2)); }
+    c.globalAlpha = q * 0.6; c.font = `600 ${Math.max(11, Math.round(alto * 0.016))}px system-ui, sans-serif`; c.textAlign = "right"; c.textBaseline = "middle"; c.fillStyle = "#cbd5e1";
+    c.fillText("Enter: saltar", ancho - 18, bar / 2);
+    c.restore();
+  }
+  // Encima de todo (en pantalla): luz que baja, viñeta verde-azul, el letrero y el destello de entrada/salida
+  function dibujarSantuarioPantalla() {
+    const ahora = performance.now(), t = ahora / 1000;
+    laserPintar();
+    if (santVisible()) {
+      const fase = SANT.jefe ? SANT.jefe.fase : 1;
+      c.save(); c.globalCompositeOperation = "lighter";
+      const mitad = SANT.jefe && SANT.jefe.esDios;
+      for (let i = 0; i < (mitad ? 0 : 3); i++) { const x0 = ancho * (0.25 + i * 0.25) + Math.sin(t * 0.3 + i) * 40, a = 0.035 + 0.025 * Math.sin(t * 0.8 + i);
+        const gb = c.createLinearGradient(0, 0, 0, alto); gb.addColorStop(0, `rgba(253,224,140,${a * 2})`); gb.addColorStop(1, "rgba(253,224,140,0)");
+        c.fillStyle = gb; c.beginPath(); c.moveTo(x0 - 40, 0); c.lineTo(x0 + 40, 0); c.lineTo(x0 + 220, alto); c.lineTo(x0 - 220, alto); c.closePath(); c.fill(); }
+      if (mitad) { c.fillStyle = `rgba(139,92,246,${0.035 + 0.02 * Math.sin(t * 1.5)})`; c.fillRect(0, 0, ancho, alto); }   // con el guardián todo se pone morado
+      if (engrJuicio) { c.fillStyle = "rgba(56,189,248,.07)"; c.fillRect(0, 0, ancho, alto); }   // todo se pone azul en el Juicio
+      if (fase === 3 && !mitad) { c.fillStyle = `rgba(255,247,214,${0.05 + 0.03 * Math.sin(t * 2)})`; c.fillRect(0, 0, ancho, alto); }
+      c.globalCompositeOperation = "source-over";
+      const v = c.createRadialGradient(ancho / 2, alto / 2, Math.min(ancho, alto) * 0.38, ancho / 2, alto / 2, Math.max(ancho, alto) * 0.75);
+      v.addColorStop(0, mitad ? "rgba(20,0,10,0)" : "rgba(2,16,18,0)"); v.addColorStop(1, mitad ? "rgba(20,0,10,.75)" : "rgba(2,16,18,.7)"); c.fillStyle = v; c.fillRect(0, 0, ancho, alto);
+      if (mitad) pill(c, ancho / 2, 46, "🌀 La Mitad del Todo · ni mundo, ni cielo", null, { bg: "rgba(30,6,30,.85)", borde: "rgba(240,171,252,.7)", fs: 12 });
+      else pill(c, ancho / 2, 46, "⚙️ Santuario de Relojería · el cielo del patio", null, { bg: "rgba(40,28,10,.85)", borde: "rgba(253,224,140,.7)", fs: 12 });
+      c.restore();
+    }
+    const flash = (t0) => { const p = (ahora - t0) / 1400; if (p < 0 || p >= 1) return; const a = 1 - Math.abs(2 * p - 1), R = Math.hypot(ancho, alto) / 2;
+      c.save(); c.fillStyle = `rgba(255,244,214,${a * 0.95})`; c.fillRect(0, 0, ancho, alto);
+      c.globalCompositeOperation = "lighter"; c.lineWidth = 6;
+      for (let k = 0; k < 5; k++) { const q = (p * 1.6 + k * 0.2) % 1; c.strokeStyle = `rgba(253,186,116,${a * (1 - q) * 0.8})`; c.beginPath(); c.arc(ancho / 2, alto / 2, q * R, 0, TAU); c.stroke(); }
+      c.restore(); };
+    if (engrBrillo > 0.01 && santVisible()) { const b = engrBrillo, g = c.createRadialGradient(ancho / 2, alto / 2, 0, ancho / 2, alto / 2, Math.hypot(ancho, alto) / 2);
+      g.addColorStop(0, `rgba(255,250,230,${0.45 * b})`); g.addColorStop(1, `rgba(253,186,116,${0.2 * b})`);
+      c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(0, 0, ancho, alto); c.restore(); }
+    dibujarEscenaPantalla(ahora);
+    flash(SANT.t0); if (SANT.salida) flash(SANT.salida.t0);
+  }
+  function engrSonido(tipo) {
+    try {
+      const ctx = getAudioCtx(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume();
+      const t0 = ctx.currentTime, sal = salidaSfx(ctx);
+      const tono = (forma, f0, f1, dur, vol, t = t0) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = forma; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(sal); o.start(t); o.stop(t + dur + 0.02); };
+      const ruido = (dur, fc, vol, t = t0) => { const n = Math.max(1, Math.floor(ctx.sampleRate * dur)), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = "bandpass"; f.frequency.value = fc; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(sal); s.start(t); };
+      switch (tipo) {
+        case "tic": ruido(0.03, 3200, 0.35); tono("square", 1800, 1800, 0.03, 0.03); break;
+        case "campana": [1, 2.76, 5.4, 8.93].forEach((m, i) => tono("sine", 196 * m, 196 * m, 2.6 / (i + 1), 0.15 / (i + 1))); break;
+        case "cuerda": for (let k = 0; k < 8; k++) ruido(0.025, 2600 + k * 200, 0.3, t0 + k * 0.07); tono("sine", 220, 880, 0.7, 0.07); break;
+        case "mira": tono("sine", 1320, 1760, 0.12, 0.05); break;
+        case "pilar": tono("sawtooth", 900, 120, 0.35, 0.06); ruido(0.3, 1200, 0.25); break;
+        case "engrane": ruido(0.08, 900, 0.4); tono("square", 140, 90, 0.1, 0.05); break;
+        case "saeta": tono("triangle", 1600, 400, 0.18, 0.07); break;
+        case "orbita": tono("sine", 330, 660, 0.5, 0.07); tono("sine", 495, 990, 0.5, 0.045); break;
+        case "laser": [523.3, 659.3, 784, 1046.5].forEach((f, i) => tono("sine", f, f, 1.6, 0.04, t0 + i * 0.02)); tono("sine", 140, 40, 0.7, 0.35); ruido(0.5, 2400, 0.15); break;
+        case "rayo": tono("sine", 1500, 320, 0.22, 0.05); tono("sine", 120, 45, 0.3, 0.22); ruido(0.18, 2600, 0.12); break;
+        case "rompe": for (let k = 0; k < 18; k++) ruido(0.04 + Math.random() * 0.1, 2500 + Math.random() * 5000, 0.3, t0 + Math.random() * 0.6);
+          tono("sine", 95, 28, 0.9, 0.45); ruido(0.7, 500, 0.35); [1, 2.76, 5.4].forEach((m, i) => tono("sine", 155 * m, 155 * m, 2 / (i + 1), 0.1 / (i + 1))); break;
+        case "grieta": for (let k = 0; k < 6; k++) ruido(0.03, 3500 + k * 400, 0.25, t0 + k * 0.09); tono("square", 2400, 1200, 0.05, 0.02); break;
+        case "manifiesta": tono("sine", 55, 30, 3, 0.5); tono("sawtooth", 110, 55, 2.2, 0.05); [261.6, 311.1, 392, 466.2, 523.3].forEach((f, i) => tono("sine", f, f, 3.4, 0.045, t0 + i * 0.05)); ruido(1.6, 900, 0.35); break;
+        case "coro": [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.03 / (1 + i * 0.3), t0 + 0.35 + i * 0.06);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 2.4); g.connect(sal);
+            [["sine", 1], ["triangle", 1.004]].forEach(([ty, d]) => { const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f * d; o.connect(g); o.start(t0); o.stop(t0 + 2.5); }); });
+          for (let k = 0; k < 6; k++) tono("sine", 2093 * (1 + k * 0.12), 2093 * (1 + k * 0.12), 0.5, 0.012, t0 + 0.1 + k * 0.08); break;
+      }
+    } catch (e) {}
+  }
   /* ---- Accesorios que se recogen del piso ---- */
   { const [rx, ry] = RECT(30.3, 40.3, 30.3, 40.3);                    // la Raqueta de pádel, tirada en el baño de la derecha
     const o = objetoInteractivo({ id: "obj-raqueta", nombre: "Raqueta de pádel", icono: "🏓", etiquetaAccion: "Recoger la", x: rx, y: ry, solido: [0, 0, 0, 0],
@@ -7486,6 +11029,7 @@ function montar(raiz, opciones = {}) {
       if (en.t <= 0) {
         const op = ["pisoton", "rugido", "platos", "explosivo"].filter(a => a !== en.ultimo);
         const atq = op[Math.floor(Math.random() * op.length)]; en.ultimo = atq; en.estado = atq; en.mov = false;
+        anticiparJefe(en, (atq === "pisoton" ? 1000 : atq === "rugido" ? 650 : 450) * k);
         if (atq === "pisoton") { avisoGuardian(en.x, en.y, 4.6, 1.0 * k, 18, "pisoton"); en.t = 1.3 * k; avisar("¡Pisotón colosal!"); }
         if (atq === "rugido") { en.t = 0.7 * k; en.rugeEn = ahora + 650 * k; avisar("¡Rugido del hambre!"); }
         if (atq === "platos") {
@@ -8138,6 +11682,7 @@ function montar(raiz, opciones = {}) {
   // Noche: el reloj de arriba marca la hora de la misión y todo se ve más oscuro (el aula 304, con las luces apagadas)
   function dibujarDiaNoche() {
     if (nocheLDP()) return;                                    // esa noche ya tiene su propia oscuridad
+    if (SANT && (SANT.activo || SANT.listo)) return;            // el santuario tiene su propio cielo (ni sol ni noche del patio)
     const zona = nombreZona(jug.x, jug.y), afuera = zona === "Estacionamiento" || zona === "Patio" || zona === "Coliseo";
     const adentroCasa = zona === "Tu casa";                     // en tu casa están las luces prendidas: casi no se oscurece y sin tono naranja
     const v = nivelNoche() * (adentroCasa ? 0.35 : 1); if (v <= 0) return;
@@ -8490,7 +12035,9 @@ function montar(raiz, opciones = {}) {
         paginas: ["*Las luces de la tele gigante parpadean. El público del show se va aplaudiendo por la explanada.*",
           `PugBerto: «¡UN ${r.calif}! ¡APROBASTE ADMINISTRACIÓN DE EMPRESAS!»`, "PugBerto: «Toma. Es mi micrófono de repuesto. Con él, cada golpe que das suena a gong.»",
           "PugBerto: «¡Qué show! Gracias por jugar, de verdad.»",
-          m ? `Misión completada: ¡PUGBERTO SHOW! · ${Misiones.textoRecompensa(MISIONES.pugbertoShow)}` : "Misión completada."] });
+          m ? `Misión completada: ¡PUGBERTO SHOW! · ${Misiones.textoRecompensa(MISIONES.pugbertoShow)}` : "Misión completada.",
+          "*Te vibra el celular. Un número que no tienes guardado:*", ["📱 «Hermano en la fe. La vela ardió azul.»", "«Ven a la sala de estudio del tercer piso. —B.»"],
+          "(Nueva misión disponible con el Buscador: «La USB de la discordia».)"] });
     } else if (r.aprobado) {
       dialogoPersonaje(el.dlgPersonaje, { nombre: "Lic. PugBerto", apariencia: AP_PUG, idTitulo: "eePersTit", paginas: [`PugBerto: «¡Otro ${r.calif}! ¡Eres una leyenda del PugBerto Show!»`, "Ganaste $100 por el rating."] });
       saldo += 100; guardarSaldo();
@@ -9130,7 +12677,7 @@ function montar(raiz, opciones = {}) {
       if (en.t <= 0) {
         let op = ["coches", "pedo", "fecal"].filter(a => a !== en.ultimo);
         if (ahora - en.ultimoTruck > (f2 ? 16000 : 24000)) op = ["camion"];
-        const atq = op[Math.floor(Math.random() * op.length)]; en.ultimo = atq; en.estado = "ataca"; en.mov = false;
+        const atq = op[Math.floor(Math.random() * op.length)]; en.ultimo = atq; en.estado = "ataca"; en.mov = false; anticiparJefe(en, 450);
         if (atq === "coches") {
           const n = f2 ? 6 : 4;
           for (let i = 0; i < n; i++) setTimeout(() => {
@@ -9218,7 +12765,12 @@ function montar(raiz, opciones = {}) {
     const [px, py] = P(en.x, en.y, 0), e = 2.4, ahora = performance.now(), f2 = en.fase === 2;
     if (f2) { const g = c.createRadialGradient(px, py - 40, 10, px, py - 40, 150); g.addColorStop(0, "rgba(132,204,22,.45)"); g.addColorStop(1, "rgba(132,204,22,0)"); c.fillStyle = g; c.beginPath(); c.ellipse(px, py - 40, 150, 110, 0, 0, TAU); c.fill(); }
     let yy = py;
-    if (en.derrotado) yy = py + 22;                                    // de rodillas
+    if (en.derrotado) {                                                // cae de rodillas con rebote y se tambalea
+      const t = (ahora - en.derrotado) / 1000, caer = Math.min(1, t / 0.35);
+      yy = py + 22 * caer - (t > 0.35 && t < 0.7 ? Math.sin((t - 0.35) / 0.35 * Math.PI) * 8 : 0);
+      if (t < 0.4 && Math.floor(t * 14) % 2 === 0) c.filter = "brightness(2.4) saturate(.3)";
+      if (t > 0.7) { c.translate(px, yy); c.rotate(Math.sin(t * 3) * 0.05 * Math.min(1, t - 0.7)); c.translate(-px, -yy); }
+    }
     dibujarAvatar(c, AP_MARIO, { x: px, y: yy, dir: en.derrotado ? "down" : en.dir, mov: en.mov, paso: en.paso, esc: e, sentado: !!en.derrotado });
     c.strokeStyle = "rgba(132,204,22,.8)"; c.lineWidth = 3;
     for (let k = 0; k < 4; k++) { const f = (ahora / 1500 + k * 0.25) % 1; c.globalAlpha = 1 - f; c.beginPath();
@@ -9302,6 +12854,15 @@ function montar(raiz, opciones = {}) {
     c.restore();
   }
   // Pantalla verde en la segunda fase y humo verde en el salón después de ganarle
+  function dibujarBarberiaCerrada() {   // luces apagadas: solo entra la luz de la calle
+    if (!jpAusente() || nombreZona(jug.x, jug.y) !== "LIONS BARBER SHOP") return;
+    c.save();
+    c.fillStyle = "rgba(6,8,22,.5)"; c.fillRect(0, 0, ancho, alto);
+    const g = c.createRadialGradient(ancho / 2, alto / 2, Math.min(ancho, alto) * 0.25, ancho / 2, alto / 2, Math.max(ancho, alto) * 0.75);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.55)");
+    c.fillStyle = g; c.fillRect(0, 0, ancho, alto);
+    c.restore();
+  }
   function dibujarVerdeMario() {
     const m = enemigos.find(e => e.esMario);
     if (m && m.fase === 2) { c.save(); c.fillStyle = "rgba(101,163,13,.20)"; c.fillRect(0, 0, ancho, alto); c.restore(); }
@@ -9715,15 +13276,15 @@ function montar(raiz, opciones = {}) {
   const vvPaso = i => !!Misiones.estado.activas.verdaderaVerdad && Misiones.objetivoListo("verdaderaVerdad", i);
   const vvHecha = () => Misiones.estado.completadas.includes("verdaderaVerdad");
   const ARTILUGIOS = ["reliquia-guero", "historias-culto", "botella-brandon"];
-  // Brandon en la sala del culto (desde que lo llevas; y ya para siempre, en su "trono")
+  // Brandon en la sala del culto solo mientras dura esta misión (desde que lo llevas); al terminarla regresa al gimnasio
   const NPC_BRANDON_CULTO = npcHablante({ id: "vv-brandon", nombre: "Brandon", x: SALA_CULTO.mesa[0], y: SALA_CULTO.mesa[1] + 2.6,
     apariencia: NPC_BRANDON.apariencia,
     paginas: () => vvHecha()
       ? ["Brandon: «Me hicieron un trono con sillas del salón, bro.»", "Brandon: «El Profeta me trae agua cada 20 minutos. No le digo que no porque se pone triste.»",
          "Brandon: «Y lo de David… neta, no le vuelvo a hablar sin el visor ese.»"]
       : ["Brandon: «Estos vatos me caen bien. Están bien raros, pero me caen bien.»"] });
-  NPC_BRANDON_CULTO.visible = () => vvPaso(1) || vvHecha();
-  { const v = NPC_BRANDON.visible; NPC_BRANDON.visible = () => (!v || v()) && !(vvPaso(1) || vvHecha()); }   // ya no está en el gimnasio
+  NPC_BRANDON_CULTO.visible = () => vvPaso(1);
+  { const v = NPC_BRANDON.visible; NPC_BRANDON.visible = () => (!v || v()) && !vvPaso(1); }   // mientras está en la sala del culto no está en el gimnasio
   // La Smith: comprimir los 3 artilugios
   function comprimirEnSmith() {
     const base = { nombre: "Máquina Smith", icono: "🏋️", idTitulo: "eePersTit" };
@@ -9748,6 +13309,78 @@ function montar(raiz, opciones = {}) {
   { const prev = NPC_BUSCADOR.alHablar;
     NPC_BUSCADOR.alHablar = () => (Misiones.disponible("verdaderaVerdad") || Misiones.estado.activas.verdaderaVerdad)
       ? dialogoPersonaje(el.dlgPersonaje, { nombre: "El Buscador", apariencia: NPC_BUSCADOR.apariencia, idTitulo: "eePersTit", npcId: "npc-buscador", paginas: ["Hermano en la fe."] }) : prev(); }
+
+  /* ---------------- 💾 LA USB DE LA DISCORDIA (misión del culto del Güero; se desbloquea con el PugBerto Show) ----------------
+     El Profeta sueña con un cuarto artilugio: la USB de JP (sus modelos de Blender para los de Diseño). Vas a la barbería,
+     le cuentas a Brandon, lo espías mientras JP le hace el fade (la USB se cae y Brandon se la lleva) y desde la mesa del
+     culto el Buscador le marca por holograma: ahí empieza la cinemática «Brandon vs JP» y luego la pelea, que viven en
+     otra carpeta (cfg.urlBrandonJP / cfg.urlBrandonJPPelea). Al volver, el resultado viene en CLAVE_BJP. */
+  const CLAVE_BJP = "espacio.brandonjp.v1";
+  // Después de «La USB de la discordia» (o en cuanto le ganas la pelea a JP) JP ya no está en la escuela: desaparece
+  // del patio y de la barbería, LIONS BARBER SHOP queda cerrada y su tienda de merma se queda sola (todo gratis).
+  // Si tienes activa una misión que lo necesita, se queda hasta que la termines.
+  var jpAusenteCache = { t: -1e9, v: false };
+  function jpAusente() {                                             // se consulta muchas veces por cuadro: se recalcula cada medio segundo
+    const ahora = performance.now();
+    if (ahora - jpAusenteCache.t < 500) return jpAusenteCache.v;
+    const m = Misiones.estado, fue = m.completadas.includes("usbDiscordia") || !!(leer(CLAVE_BJP, {}) || {}).jpMuerto;
+    jpAusenteCache = { t: ahora, v: fue && !m.activas.compareOcupoPelo && !m.activas.switchJP };
+    return jpAusenteCache.v;
+  }
+  // Los pasos de hablar usan ids propios (bjp-…) para no chocar con lo que esos NPCs ya hacen en otras misiones
+  const pasoBJP = oid => { if (!Misiones.esperando(oid)) return null; Misiones.hablo(oid); const p = Misiones._pendiente || []; Misiones._pendiente = null; return p; };
+  const envolverBJP = (n, oid) => { const prev = n.alHablar;
+    n.alHablar = () => { const p = pasoBJP(oid); if (!p) return prev(); dialogoPersonaje(el.dlgPersonaje, { nombre: n.nombre, apariencia: n.apariencia, idTitulo: "eePersTit", paginas: p }); }; };
+  envolverBJP(NPC_JP_BARBERO, "bjp-jp");
+  envolverBJP(NPC_BRANDON, "bjp-brandon");
+  envolverBJP(NPC_BRANDON_CULTO, "bjp-brandon");
+  envolverBJP(NPC_BUSCADOR, "bjp-buscador");
+  // La silla de espera de la barbería: desde ahí espías el fade de Brandon
+  objetoInteractivo({ id: "bjp-usb", nombre: "Silla de espera", icono: "💈", etiquetaAccion: "Sentarte en la", x: 12.2, y: BARBERIA.y0 + 3.8, solido: [0, 0, 0, 0],
+    paginas: ["*Una silla de espera con una revista de 2009.*"], visible: () => Misiones.esperando("bjp-usb"),
+    dibujar: o => { if (!o.visible()) return; const [px, py] = P(o.x, o.y - 0.4, 0.5), b = Math.sin(performance.now() / 250) * 2; c.font = "18px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💾", px, py + b); } });
+  // El holograma de la mesa ritual: conecta la llamada con el Güero (cinemática + pelea)
+  const OBJ_BJP_HOLO = objetoInteractivo({ id: "bjp-holo", nombre: "Holograma del culto", icono: "📡", etiquetaAccion: "Conectar el", x: SALA_CULTO.mesa[0], y: SALA_CULTO.mesa[1] + 0.3, solido: [0, 0, 0, 0],
+    paginas: ["…"], visible: () => Misiones.esperando("bjp-holo"),
+    dibujar: o => { if (!o.visible()) return; const [px, py] = P(o.x, o.y, 0.9), t = performance.now() / 1000;
+      c.save(); c.globalAlpha = 0.3 + 0.18 * Math.sin(t * 3); c.fillStyle = "#67e8f9"; c.beginPath(); c.ellipse(px, py - 16, 15, 24, 0, 0, TAU); c.fill(); c.restore();
+      c.font = "18px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("📡", px, py + Math.sin(t * 4) * 2); } });
+  OBJ_BJP_HOLO.alHablar = () => {
+    const base = { nombre: "Holograma del culto", icono: "📡", idTitulo: "eePersTit" }, st = leer(CLAVE_BJP, {}) || {};
+    if (!Misiones.esperando("bjp-holo")) return dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*El proyector está apagado.*"] });
+    if (st.intentos) return dialogoPersonaje(el.dlgPersonaje, { ...base,
+      paginas: ["*El proyector sigue tibio. Del otro lado, la calle frente al Altai.*", "El Buscador: «El Güero cayó… pero el Güero siempre se levanta. ¿Volvemos a conectar?»"],
+      botones: [{ texto: "⚔️ Directo a la pelea", accion: "bjpPelea" }, { texto: "🎬 Ver la llamada otra vez", accion: "bjpIr" }, { texto: "Todavía no", accion: "cerrarDlg" }] });
+    dialogoPersonaje(el.dlgPersonaje, { ...base,
+      paginas: ["*El Buscador enciende un proyector viejo en medio de la mesa ritual. Las velas tiemblan.*", "El Buscador: «Hermano en la fe… ¿me copias?»",
+        "*Al otro lado, el atardecer. La calle frente al Altai. Brandon en su chopper.*", "(Lo que sigue es una cinemática y luego la pelea Brandon vs JP. Con sonido, de preferencia.)"],
+      botones: [{ texto: "📡 Conectar la llamada", accion: "bjpIr" }, { texto: "Todavía no", accion: "cerrarDlg" }] });
+  };
+  function irBrandonJP(directo) {
+    cerrarDlg(el.dlgPersonaje);
+    const st = leer(CLAVE_BJP, {}) || {};
+    escribir(CLAVE_BJP, Object.assign(st, { pendiente: true, resultado: null, regreso: [OBJ_BJP_HOLO.ancla[0], OBJ_BJP_HOLO.ancla[1] + 0.8] }));
+    const destino = new URL(directo ? cfg.urlBrandonJPPelea : cfg.urlBrandonJP, document.baseURI);
+    destino.searchParams.set("volver", location.href.split("#")[0]);
+    avisar(directo ? "⚔️ Frente al Altai…" : "📡 Conectando con el Güero…");
+    setTimeout(() => { location.href = destino.href; }, 400);
+  }
+  // Al volver de la pelea (PELEA-Filo-Carmesi.html escribe { resultado: "ganado" | "perdido" } en CLAVE_BJP)
+  function revisarRegresoBJP() {
+    const st = leer(CLAVE_BJP, null);
+    if (!st || !st.pendiente) return;
+    st.pendiente = false; if (st.resultado) st.intentos = (st.intentos || 0) + 1; escribir(CLAVE_BJP, st);
+    if (Array.isArray(st.regreso)) { jug.x = st.regreso[0]; jug.y = st.regreso[1]; cam.px = undefined; }
+    const base = { nombre: "Holograma del culto", icono: "📡", idTitulo: "eePersTit" };
+    if (st.resultado === "ganado") { st.jpMuerto = true; escribir(CLAVE_BJP, st); }
+    if (st.resultado === "ganado" && Misiones.esperando("bjp-holo")) {
+      Misiones.hablo("bjp-holo"); const p = Misiones._pendiente || []; Misiones._pendiente = null;
+      dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p });
+    } else if (st.resultado === "perdido") {
+      dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: ["*El holograma se llena de estática. Lo último que se ve es a JP guardándose la USB.*",
+        "El Buscador: «El Güero cayó… pero el Güero siempre se levanta.»", "(Vuelve a conectar el holograma cuando estés listo.)"] });
+    }
+  }
   // Lo que dicen después de que Hora Simen deja de existir
   { const prev = NPC_SALA.paginas;
     NPC_SALA.paginas = () => hvExtinta()
@@ -10879,6 +14512,77 @@ function montar(raiz, opciones = {}) {
       recompensa: { saldo: 800, accesorio: "microfonoPug" },
       dialogos: { ofrecer: ["PugBerto: «¡Has sido seleccionado!»"], enCurso: ["PugBerto: «¡El set te espera!»"], completar: ["PugBerto: «¡APROBASTE!»"] },
     },
+    // Misión del culto del Güero que lleva a la cinemática «Brandon vs JP» y a la pelea (../Brandon-vs-JP/). Se desbloquea con el PugBerto Show.
+    usbDiscordia: {
+      titulo: "💾 La USB de la discordia", npc: "npc-buscador", secuencial: true, requisitos: ["pugbertoShow"],
+      descripcion: "Misión del culto del Güero. El Profeta soñó con un cuarto artilugio: una USB azul que brilla junto a una silla que gira y una navaja. El culto quiere que llegue a manos del Güero… aunque a JP no le guste.",
+      textoEntregar: "Recibir el cuarto artilugio",
+      objetivos: [
+        { tipo: "hablar", npc: "bjp-jp", texto: "Busca el cuarto artilugio en LIONS BARBER SHOP (cruzando la calle, frente al estacionamiento)",
+          dialogo: ["*JP está barriendo pelo del piso. En el mostrador, junto a la silla y junto a su navaja, brilla una USB azul.*",
+            "JP: «¡Eeeee, hermano! ¿Corte? Hoy ando solo, pero aquí andamos.»",
+            "JP: «¿La USB? Ni la toques, hermano. Ahí están mis modelos de Blender. Meses de topología.»",
+            "JP: «Cada vértice, cada textura… todo hecho con cariño.»",
+            "JP: «Los de Diseño me los van a comprar. Ya tengo apartados quinientos pesos.»",
+            "JP: «Hoy viene Brandon por su fade, por cierto. Ese güero nunca deja propina.»",
+            "(Una USB. Junto a la silla que gira. Junto a la navaja. Es el artilugio del sueño del Profeta.)",
+            "(El culto quiere que llegue a manos del Güero. Ve a hablar con Brandon.)"] },
+        { tipo: "hablar", npc: "bjp-brandon", texto: "Cuéntale a Brandon lo de la USB (gimnasio)",
+          dialogo: ["Brandon: «¿Qué onda? Aquí nomás, estirando.»",
+            "Brandon: «¿Que hay una USB en la barbería de JP y los vatos del tercer piso dicen que es… mía?»",
+            "Brandon: «Bro, yo no robo. Ni USBs ni nada.»",
+            "Brandon: «Pero hoy sí me toca el fade con JP. Ya me crecieron mucho los picos.»",
+            "Brandon: «Y si algo está tirado en el piso… pues lo levanto. Es educación, bro.»",
+            "*Brandon agarra su casco y sale hacia su chopper.*", "(Síguelo a LIONS BARBER SHOP y espía desde la silla de espera.)"] },
+        { tipo: "hablar", npc: "bjp-usb", texto: "Espía a Brandon en la barbería mientras JP le hace el fade",
+          dialogo: ["*Te sientas en la silla de espera con una revista de 2009. Brandon ya está en la silla de JP.*",
+            "JP: «¿Lo de siempre, hermano? ¿Picos y fade?»", "Brandon: «Lo de siempre.»",
+            "*La máquina zumba. Cae un mechón dorado. Luego otro.*",
+            "*Al girar la silla, el codo de JP golpea el mostrador. La USB azul cae al piso… justo junto a la silla.*",
+            "*Le suena el celular a JP.* JP: «¿Los de Diseño? Sí, hermano, mañana les llevo los modelos…»",
+            "*Brandon ve la USB en el piso. Se agacha, la recoge y se la guarda en la sudadera. Ni la mira.*",
+            "Brandon: «Ahí te dejé en la silla, JP. Gracias.»", "*Afuera ruge la chopper. Brandon se va hacia el Altai.*",
+            "*Diez segundos después…*", "JP: «…¿y mi USB?»", "JP: «¿HERMANO? ¿Y MI USB?»",
+            "*JP silba. De la trastienda sale un perro robot con los ojos rojos.* JP: «Rexi. Rastréala.»",
+            "(Corre a contarle al culto. Sala de estudio del tercer piso.)"] },
+        { tipo: "hablar", npc: "bjp-buscador", texto: "Cuéntale al Buscador lo que viste (sala del culto, tercer piso)",
+          dialogo: ["El Buscador: «Ya lo sabemos, hermano. El Iluminado lo vio en el reflejo de la vela.»",
+            "El Iluminado: «El Güero se llevó el artilugio. Sin saberlo. Como los verdaderos elegidos.»",
+            "El Profeta: «Pero también soñé otra cosa: un perro de metal rastreando… y una katana roja al atardecer.»",
+            "El Buscador: «JP va a ir por él. Hay que advertirle al Güero antes de que lo alcance.»",
+            "El Buscador: «Tenemos su número. No preguntes cómo.»",
+            "(Conecta el holograma en la mesa ritual del culto.)"] },
+        { tipo: "hablar", npc: "bjp-holo", texto: "Conecta el holograma del culto (mesa ritual) y ayuda al Güero contra JP frente al Altai",
+          dialogo: ["*El holograma parpadea. Del otro lado se escucha una moto apagándose… y luego, silencio.*",
+            "Brandon (holograma): «…ya estuvo, bro. Frente al Altai.»",
+            "Brandon (holograma): «JP peleó con todo. Con la katana, a puño limpio… hasta cuando ya no se podía ni parar.»",
+            "Brandon (holograma): «Me quedé con su katana roja. Y Rexi se vino conmigo. Dice que alguien tiene que acordarse de él.»",
+            "El Profeta: *llorando* «El cuarto artilugio está a salvo.»",
+            "(Habla con el Buscador.)"] },
+      ],
+      recompensa: { saldo: 700, item: "usb-jp", arma: "katana" },
+      dialogos: {
+        ofrecer: ["*La vela del culto arde azul. Nunca había ardido azul.*",
+          "El Buscador: «Hermano. Te vimos en el PugBerto Show. El Güero premia a los que no se rinden.»",
+          "El Profeta: «Anoche lo soñé. Un cuarto artilugio. Pequeño. Rectangular. Brilla azul.»",
+          "El Profeta: «Estaba junto a una silla que gira… y junto a una navaja.»",
+          "El Buscador: «Una silla que gira y una navaja. Solo hay un lugar así cerca de la escuela: LIONS BARBER SHOP.»",
+          "El Iluminado: «La barbería de JP.»",
+          "El Buscador: «El artilugio debe llegar a manos del Güero. No a las nuestras: a las SUYAS. Así está escrito.»",
+          "El Buscador: «Ve a la barbería y averigua qué es.»"],
+        enCurso: ["El Buscador: «La vela sigue azul, hermano. El artilugio todavía no está a salvo.»"],
+        completar: ["*Brandon entra a la sala del culto con la USB en la mano. Trae el fade a medio hacer.*",
+          "Brandon: «Ahí está su artilugio, bro. Son unos muñequitos 3D.»",
+          "El Buscador: *la sostiene con las dos manos* «El cuarto artilugio del Güero.»"],
+        final: ["El Buscador: «No la vamos a abrir. Los artilugios no se abren. Se veneran.»",
+          "Brandon: «…son modelos de Blender, bro. Para los de Diseño.»", "El Profeta: «Lo que el Güero diga.»",
+          "*La vela vuelve a arder normal.*",
+          "*Antes de irse, Brandon se detiene en la puerta y te avienta algo envuelto en su sudadera.*",
+          "Brandon: «Ten, bro. La katana de JP. Yo no sé usar eso… y tú sí le entraste.»",
+          "Brandon: «Se llama Filo Carmesí. Corta hasta las balas, neta. Nomás no se la enseñes a Rexi.»",
+          ["Misión completada: La USB de la discordia", "• 700 monedas", "• USB de JP (el cuarto artilugio)", "• ⚔️ Filo Carmesí (katana de JP): equípala desde tu Inventario"]],
+      },
+    },
     hidratacion: {
       titulo: "Hidratación", npc: "npc-gimnasio", requisitos: ["favorCoach"],
       descripcion: "Al Coach se le acabó el agua y no puede dejar el gimnasio.",
@@ -11061,7 +14765,7 @@ function montar(raiz, opciones = {}) {
         final: ["El Buscador: «Dicen que despierta el poder del visor de energía. Que con él se ve lo que no se puede ver.»",
           "El Profeta: «Úsalo cuando el aro dorado aparezca. Lo soñé.»", "Brandon: «Y si ves a David… salúdamelo. Creo.»",
           ["Misión completada: El encuentro de la verdadera verdad", "• 400 monedas", "• La Reliquia Suprema del Dios Benevolente",
-            "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon ahora simen en la sala del culto"]],
+            "• Ya puedes equipar el VISOR DE ENERGÍA con el encargado de objetos perdidos (lobby)", "• Brandon regresó al gimnasio (sigue sin entender nada)"]],
       },
     },
     // ── MISIÓN FINAL (al final de la lista) ──
@@ -11098,7 +14802,8 @@ function montar(raiz, opciones = {}) {
     nombreNpc(id) { const n = [NPC, NPC_JP, NPC_GYM, ...npcsDelMundo()].find(q => q.id === id); return n ? n.nombre : id; },
     disponible(id) {
       const m = MISIONES[id];
-      return !!m && !this.estado.activas[id] && !this.estado.completadas.includes(id) && (m.requisitos || []).every(r => this.estado.completadas.includes(r));
+      return !!m && !this.estado.activas[id] && !this.estado.completadas.includes(id) && (m.requisitos || []).every(r => this.estado.completadas.includes(r))
+        && !((id === "compareOcupoPelo" || id === "switchJP") && jpAusente());   // sin JP no hay barbería
     },
     cantidad: o => o.cantidad || 1,
     tengo: o => (o.item ? (inventario.misiones.includes(o.item) ? 1 : 0) : inventario.comida[o.producto] || 0),
@@ -11141,6 +14846,7 @@ function montar(raiz, opciones = {}) {
       if (r.item && ITEMS_MISION[r.item]) partes.push(ITEMS_MISION[r.item].nombre);
       (r.items || []).forEach(it => { if (ITEMS_MISION[it]) partes.push(ITEMS_MISION[it].nombre); });
       if (r.accesorio && ACCESORIOS_TIENDA[r.accesorio]) partes.push(ACCESORIOS_TIENDA[r.accesorio].nombre);
+      if (r.arma && ARMAS[r.arma]) partes.push(ARMAS[r.arma].nombre);
       return partes.join(", ") || "Ninguna";
     },
     avisarAvance(id, i) {
@@ -11248,6 +14954,7 @@ function montar(raiz, opciones = {}) {
       (r.items || []).forEach(it => { if (!inventario.misiones.includes(it)) inventario.misiones.push(it); });
       guardarInventario();
       if (r.accesorio && ACCESORIOS_TIENDA[r.accesorio] && !accesorios.obtenidos.includes(r.accesorio)) { accesorios.obtenidos.push(r.accesorio); guardarAccesorios(); }
+      if (r.arma && ARMAS[r.arma] && !armasCompradas.includes(r.arma)) { armasCompradas.push(r.arma); guardarArmasCompradas(); }
       delete this.estado.activas[id];
       this.estado.completadas.push(id);
       this.guardar();
@@ -12040,6 +15747,7 @@ function montar(raiz, opciones = {}) {
         () => {
         if (n.visible && !n.visible()) return;
         const [px, py] = P(n.x, n.y, 0);
+        if (DIM.activa) return;   // 🌀 del otro lado solo queda su eco
         if (n.dibujar && n.dibujar(px, py)) return;            // NPC con dibujo propio (p. ej. Rexi con sprites)
         dibujarAvatar(c, n.apariencia, { x: px, y: py, dir: "down" });
         c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -12477,7 +16185,7 @@ function montar(raiz, opciones = {}) {
     // Poste de barbero (rayas que giran)
     solidos.push([x1 - 1.3, y0 + 0.3, x1 - 0.5, y0 + 1.1]);
     agregar(x1 - 0.9, y0 + 0.7, 3.6, () => {
-      const [a, b] = P(x1 - 1.2, y0 - 0.6, 0), [c2, d] = P(x1 - 0.6, y0 + 1.1, 0), w = c2 - a, h = d - b, mov = (performance.now() / 60) % 12;
+      const [a, b] = P(x1 - 1.2, y0 - 0.6, 0), [c2, d] = P(x1 - 0.6, y0 + 1.1, 0), w = c2 - a, h = d - b, mov = jpAusente() ? 0 : (performance.now() / 60) % 12;
       c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
       c.fillStyle = "#fff"; c.fillRect(a, b, w, h);
       for (let k = -2; k < h / 12 + 2; k++) { c.fillStyle = k % 2 ? "#1d4ed8" : "#dc2626"; c.beginPath(); c.moveTo(a, b + k * 12 + mov); c.lineTo(c2, b + k * 12 + mov - 8); c.lineTo(c2, b + k * 12 + mov - 2); c.lineTo(a, b + k * 12 + mov + 6); c.fill(); }
@@ -12492,7 +16200,7 @@ function montar(raiz, opciones = {}) {
       rr(c, bx - 6, by - 6, 12, 8, 2, "#1f2937");                                                // base
       const sx = bx - lado / 2, sy = by - 6 - lado - marco;
       rr(c, sx - marco, sy - marco, lado + marco * 2, lado + marco * 2, 6, "#111827");             // marco
-      if (videoTele.readyState >= 2) c.drawImage(videoTele, sx, sy, lado, lado);
+      if (videoTele.readyState >= 2 && !jpAusente()) c.drawImage(videoTele, sx, sy, lado, lado);
       else { c.fillStyle = "#0f172a"; c.fillRect(sx, sy, lado, lado); }
       c.fillStyle = "rgba(255,255,255,.08)"; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + lado * 0.6, sy); c.lineTo(sx, sy + lado * 0.45); c.fill();   // brillo
       c.fillStyle = "#ef4444"; c.beginPath(); c.arc(sx + lado + marco - 4, sy + lado + marco - 3, 1.6, 0, TAU); c.fill();   // foquito
@@ -13157,8 +16865,10 @@ function montar(raiz, opciones = {}) {
     });
 
     // NPC "JP", frente al letrero del patio: da el invocador para el jefe
-    solidos.push([NPC_JP.x - 0.3, NPC_JP.y - 0.3, NPC_JP.x + 0.3, NPC_JP.y + 0.3]);
+    const solidoJP = [NPC_JP.x - 0.3, NPC_JP.y - 0.3, NPC_JP.x + 0.3, NPC_JP.y + 0.3];
+    solidos.push(solidoJP);
     agregar(NPC_JP.x, NPC_JP.y, 1.9, () => {
+      if (jpAusente()) { const i = solidos.indexOf(solidoJP); if (i >= 0) solidos.splice(i, 1); return; }
       const [px, py] = P(NPC_JP.x, NPC_JP.y, 0);
       dibujarAvatar(c, NPC_JP.apariencia, { x: px, y: py, dir: "down" });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -13182,7 +16892,7 @@ function montar(raiz, opciones = {}) {
       items.forEach((ic, k) => { const ix = a + 8 + paso * (k + 0.5), iy = b + 40 + Math.sin(t * 2 + k) * 1.2;
         rr(c, ix - paso * 0.42, b + 30, paso * 0.84, 22, 4, "rgba(255,255,255,.18)");
         c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(ic, ix, iy);
-        rr(c, ix - 10, b + 52, 20, 9, 3, "#facc15"); c.fillStyle = "#422006"; c.font = "800 6.5px system-ui"; c.fillText("$" + (50 + k * 25), ix, b + 56.5); });
+        rr(c, ix - 10, b + 52, 20, 9, 3, "#facc15"); c.fillStyle = "#422006"; c.font = "800 6.5px system-ui"; c.fillText(jpAusente() ? "GRATIS" : "$" + (50 + k * 25), ix, b + 56.5); });
       // toldo de rayas
       const tw = w + 20, tx = a - 10, ty = b - 22, n = 8;
       for (let k = 0; k < n; k++) { c.fillStyle = k % 2 ? "#f9a8d4" : "#7c3aed"; c.beginPath(); c.moveTo(tx + tw * k / n, ty); c.lineTo(tx + tw * (k + 1) / n, ty);
@@ -13272,11 +16982,13 @@ function montar(raiz, opciones = {}) {
   setTimeout(revisarRegresoJP, 700);                                 // ¿vienes de regreso de la pelea contra JP?
   setTimeout(revisarRegresoBaile, 700);
   setTimeout(revisarRegresoArgh, 820);                              // ¿vienes de regreso de la pelea bajo el escenario?
+  setTimeout(revisarRegresoBJP, 780);                               // ¿vienes de regreso de la pelea Brandon vs JP?
   setTimeout(revisarRegresoShow, 760);                              // ¿vienes de regreso del PugBerto Show?                              // ¿vienes de regreso del duelo de baile?
 
   /* ---------- 5.8 Colisión y rutas ---------- */
   // Nombre del lugar donde está el jugador: se muestra arriba, en el encabezado del mapa
   function nombreZona(x, y) {
+    if (SANT && (SANT.activo || SANT.listo)) return SANT.jefe && SANT.jefe.esDios ? "La Mitad del Todo" : "Santuario de Relojería";   // ⚙️ en la arena del jefe ya no estás ni en el patio ni en el lobby
     if (y >= CASA.y0 - 1) return "Tu casa";
     if (y >= DISCO.y0 - 1) return "Salón de baile";
     if (mundo.gimnasio && y < mundo.limiteLobby && x >= mundo.gimnasio.x0) return "Gimnasio";
@@ -13316,10 +17028,12 @@ function montar(raiz, opciones = {}) {
   }
   // Verdadero si (x,y) quedó fuera de la zona que le toca a ese punto (no del alto global del lobby)
   function fueraDeZona(x, y, m) {
+    if (SANT && SANT.listo) return Math.hypot(x - SANT.cx, y - SANT.cy) > SANT.R - m;   // ⚙️ santuario de Áureo
     const [lx0, ly0, lx1, ly1] = limitesEn(y);
     return x < lx0 + m || y < ly0 + m || x > lx1 - m || y > ly1 - m;
   }
   function colisiona(x, y, r = RJ) {
+    if (SANT && SANT.listo) return Math.hypot(x - SANT.cx, y - SANT.cy) > SANT.R - r - 0.15;   // ⚙️ santuario de Áureo
     const [lx0, ly0, lx1, ly1] = limitesEn(y);
     if (x - r < lx0 + 0.2 || y - r < ly0 + 0.2 || x + r > lx1 - 0.2 || y + r > ly1 - 0.2) return true;
     for (const s of solidos) if (x + r > s[0] && x - r < s[2] && y + r > s[1] && y - r < s[3]) return true;
@@ -13562,6 +17276,7 @@ function montar(raiz, opciones = {}) {
   addEventListener("keydown", ev => {
     if (ev.key === "F2") {                                           // modo admin (cambia "F2" si tu teclado la ocupa)
       ev.preventDefault();
+      if (SANT.activo || DBG_JEFE.abierto) { dbgJefeAlternar(); return; }        // 🛠 en la pelea del santuario F2 abre el debug del jefe
       if (cfg.laGorda) { GORDA.alternarDebugGorda?.(); return; }              // La Gorda: F2 abre el debug del Gordo (no el menú admin)
       if (el.dlgAdmin.open) cerrarDlg(el.dlgAdmin); else abrirAdmin();
       return;
@@ -13735,7 +17450,7 @@ function montar(raiz, opciones = {}) {
       jug.dir = Math.abs(spx) > Math.abs(spy) * 1.2 ? (spx < 0 ? "left" : "right") : (spy < 0 ? "up" : "down");
       jug.dir8 = dir8De(spx, spy);
     }
-    if (ratonFuego === "f" && performance.now() - ratonT0 > UMBRAL_CLIC_G) ratonFuego = "g";
+    if (ratonFuego === "f" && armaActual && armaActual.esRayo && performance.now() - ratonT0 > UMBRAL_CLIC_G) ratonFuego = "g";   // (solo el visor se «carga»: la katana y las demás siguen atacando solas mientras lo dejes picado)
     if (ratonFuego === "f" && armaActual && !hayDialogo() && !panelId) disparar();
     actualizarRayoCargado(dt);
     actualizarRayoUltra(dt);
@@ -13747,12 +17462,16 @@ function montar(raiz, opciones = {}) {
     actualizarEnemigos(dt);
     actualizarColiseo(dt);
     // Cámara (en una cinemática sigue a otro punto)
-    const [px, py] = camObjetivo ? P(camObjetivo[0], camObjetivo[1], 0.6) : P(jug.x, jug.y, 0.6);
+    const camCine = (SANT.escena && SANT.escena.iniciada) || (SANT.jefe && SANT.jefe.esDios && SANT.jefe.estado === "intro");   // 🌀 cinemática del sello: la cámara mira al aro
+    if (camCine) { if (SANT.zoomPrevio == null) SANT.zoomPrevio = zoom; zoom += (Math.min(SANT.zoomPrevio, alto * 0.74 / 800) - zoom) * (1 - Math.exp(-dt * 2.2)); }
+    else if (SANT.zoomPrevio != null) { zoom += (SANT.zoomPrevio - zoom) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(zoom - SANT.zoomPrevio) < 0.004) { zoom = SANT.zoomPrevio; SANT.zoomPrevio = null; } }
+    const [px, py] = camCine ? P(SANT.cx, SANT.cy - 4) : camObjetivo ? P(camObjetivo[0], camObjetivo[1], 0.6) : P(jug.x, jug.y, 0.6);
     if (cam.px === undefined) { cam.px = px; cam.py = py; }
     const k = 1 - Math.exp(-dt * 7); cam.px += (px - cam.px) * k; cam.py += (py - cam.py) * k;
     // Pequeña sacudida de cámara mientras dura el rayo definitivo (tecla P)
     if (rayoUltra) { cam.px += (Math.random() - 0.5) * 9; cam.py += (Math.random() - 0.5) * 9; }
-    { const tb = temblorActual(); if (tb > 0.05) { cam.px += (Math.random() - 0.5) * tb; cam.py += (Math.random() - 0.5) * tb; } }   // pasos de Mayrrano, pisotones, invocación
+    { let tb = temblorActual(); if (SANT && (SANT.activo || SANT.listo)) tb = Math.min(7, tb * 0.3);   // en el santuario tiembla mucho menos (si no, no se ve)
+      if (tb > 0.05) { cam.px += (Math.random() - 0.5) * tb; cam.py += (Math.random() - 0.5) * tb; } }   // pasos de Mayrrano, pisotones, invocación
     // Interacción cercana (espacios reservables y el NPC de la pistola)
     let mejor = null, md = 1e9, esNPC = false;
     for (const e of espacios) {
@@ -13763,7 +17482,7 @@ function montar(raiz, opciones = {}) {
     if (jug.x >= NPC.zona[0] && jug.x <= NPC.zona[2] && jug.y >= NPC.zona[1] && jug.y <= NPC.zona[3]) {
       const d = Math.hypot(jug.x - NPC.ancla[0], jug.y - NPC.ancla[1]); if (d < md) { md = d; mejor = NPC; esNPC = true; }
     }
-    if (jug.x >= NPC_JP.zona[0] && jug.x <= NPC_JP.zona[2] && jug.y >= NPC_JP.zona[1] && jug.y <= NPC_JP.zona[3]) {
+    if (!jpAusente() && jug.x >= NPC_JP.zona[0] && jug.x <= NPC_JP.zona[2] && jug.y >= NPC_JP.zona[1] && jug.y <= NPC_JP.zona[3]) {
       const d = Math.hypot(jug.x - NPC_JP.ancla[0], jug.y - NPC_JP.ancla[1]); if (d < md) { md = d; mejor = NPC_JP; esNPC = true; }
     }
     for (const t of npcsActivos()) {
@@ -13793,6 +17512,7 @@ function montar(raiz, opciones = {}) {
       for (const t of npcsActivos()) { if (t.visible && !t.visible()) continue;
         if (jug.x >= t.zona[0] && jug.x <= t.zona[2] && jug.y >= t.zona[1] && jug.y <= t.zona[3]) { mejor = t; esNPC = true; } }
     }
+    if (DIM.activa && mejor && !(ESCALERAS_BASE.has(mejor) || mejor === OBJ_ESTANQUE || mejor === OBJ_SELLO)) { mejor = null; esNPC = false; }   // 🌀 del otro lado no hay nadie con quien hablar
     if (mejor !== cercano) {
       cercano = mejor; cercanoEsNPC = esNPC;
       if (cercano && esNPC) { el.pista.hidden = false; el.pista.innerHTML = `<kbd>E</kbd> ${esc(cercano.etiquetaAccion || "Hablar con")} ${esc(cercano.nombre)}`; el.pista.onclick = () => hablarCon(cercano); }
@@ -13840,18 +17560,21 @@ function montar(raiz, opciones = {}) {
     posicionarPista();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = PAL.fondo; c.fillRect(0, 0, ancho, alto);
+    const santo = santVisible();                                   // ⚙️ en la pelea contra Áureo el patio se vuelve el santuario
+    if (santo) dibujarFondoSantuario();
     c.save();
     c.translate(ancho / 2, alto / 2); c.scale(zoom, zoom); c.translate(-cam.px, -cam.py);
 
-    decals.forEach(f => f());
+    if (santo) dibujarPisoSantuario(); else decals.forEach(f => f());
 
     // Objetos dinámicos: jugador y personas sentadas
     const dyn = [];
-    HOOKS_DYN.forEach(f => f(dyn));
+    const dynHooks = DIM.activa ? [] : dyn;                         // 🌀 del otro lado no hay nadie: lo que dibujan los NPCs se tira (su lógica sigue)
+    HOOKS_DYN.forEach(f => f(f === HOOK_SANT ? dyn : dynHooks));
     const f = hoyISO(), hActual = horaDec();
     espacios.forEach(e => {
       const st = estados[e.id];
-      if (st && st.e === "ocupado" && st.reserva && asientosDe[e.id]) {
+      if (!DIM.activa && st && st.e === "ocupado" && st.reserva && asientosDe[e.id]) {
         const seats = asientosDe[e.id], n = Math.min(st.reserva.personas, seats.length);
         for (let i = 0; i < n; i++) {
           const [sx, sy, lado] = seats[i], ap = avatarAleatorio(hash(st.reserva.id + ":" + i));
@@ -13875,6 +17598,7 @@ function montar(raiz, opciones = {}) {
       const v8 = { dir: jug.dir };                    // (las 8 direcciones se quitaron: el prota usa las 4 de siempre)
       dibujarAvatar(c, avatar, { x: px, y: py, dir: v8.dir, tq: v8.tq, espejo: v8.espejo, paso: jug.paso, mov: jug.mov, visorEnergia: armaId === "visor",
         dirCabeza: v8.dirCabeza || (armaActual && !(v8.tq || v8.espejo) ? dirCab : null), giroCabeza: armaActual ? giroCab * (v8.espejo ? -1 : 1) : 0 });
+      if (armaActual && armaActual.esEspada) dibujarKatanaEnMano(px, py, ahoraD);
       dibujarOlorJugador(px, py);                     // si no te has bañado: olorcito (2 días) y moscas (3+)   // la cabeza ve (y se ladea) hacia donde apuntas
       { const q = (ahoraD - tortaT) / 1100; if (q < 1) { const tam = 40 * (q < 0.15 ? q / 0.15 : 1); c.save(); c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; c.font = `${Math.round(tam)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🥪", px, py - 92 - q * 22);
         c.globalCompositeOperation = "lighter"; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + q * 2, r = 18 + q * 60; c.fillStyle = `rgba(74,222,128,${1 - q})`; c.beginPath(); c.arc(px + Math.cos(a) * r, py - 30 + Math.sin(a) * r * 0.6 - q * 26, 3.5, 0, TAU); c.fill(); } c.restore(); } }
@@ -13882,8 +17606,8 @@ function montar(raiz, opciones = {}) {
       const w = c.measureText(avatar.nombre).width + 12; rr(c, px - w / 2, py - 70, w, 16, 8, "rgba(7,48,31,.86)");
       c.fillStyle = "#eaf6ef"; c.fillText(avatar.nombre, px, py - 61.5);
     } });
-    dibujarAcompanantes(dyn); dibujarAvisosGuardian(dyn); dibujarAvisosCentinela(dyn);
-    if (marshFase() === "sigue") dyn.push({ k: marshPos.x + marshPos.y + 0.005, h: 99, fn: dibujarMarshSiguiendo });
+    if (!DIM.activa) dibujarAcompanantes(dyn); dibujarAvisosGuardian(dyn); dibujarAvisosCentinela(dyn); dibujarKatanaEfectos(dyn);
+    if (marshFase() === "sigue" && !DIM.activa) dyn.push({ k: marshPos.x + marshPos.y + 0.005, h: 99, fn: dibujarMarshSiguiendo });
     revisarMesasSala(); dibujarMesasVolando(dyn); dibujarExplosiones(dyn); dibujarPeligrosMario(dyn); dibujarPeligrosHV(dyn); dibujarPeligrosJP(dyn); dibujarCineDavid(dyn);
     // Pelea con Rexi: alumnos evacuando, ondas del aullido, estrellas de aturdido y puertas cerradas
     { const ahora = performance.now();
@@ -13923,18 +17647,19 @@ function montar(raiz, opciones = {}) {
     // Enemigos de práctica (maniquíes que deambulan; barra de vida propia encima de cada uno)
     enemigos.forEach(en => dyn.push({ k: en.x + en.y + 0.015, h: 98, fn: () => {
       if (en.esColiseo) {
-        if (en.muriendo) { c.save(); const t = performance.now() - en.muriendo; c.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(t / 45)); if (Math.floor(t / 90) % 2) c.filter = "brightness(2.2) saturate(.4)"; dibujarGranHocico(en); c.restore(); return; }
         dibujarGranHocico(en); return;
       }
-      if (en.esRexi) { dibujarRexi(en); return; }
-      if (en.esGuardian) { dibujarGuardian(en); return; }
+      if (en.esEngr) { dibujarEngr(en); return; }
+      if (en.esRexi) { conJugoJefe(en, () => dibujarRexi(en)); return; }
+      if (en.esGuardian) { conJugoJefe(en, () => dibujarGuardian(en)); return; }
       if (en.esGordoJefe) { GORDA.dibujarGordoJefe?.(en); return; }
       if (en.esGordiMason) { GORDA.dibujarGordi?.(en); return; }
-      if (en.esMario) { dibujarMarioJefe(en); return; }
+      if (en.esMario) { conJugoJefe(en, () => dibujarMarioJefe(en)); return; }
       if (en.esJPJefe) { dibujarJPJefe(en); return; }
       if (en.esLiderHV) { dibujarLiderHV(en); return; }
       if (en.esJefe) {
-        dibujarJefe(en);
+        conJugoJefe(en, () => dibujarJefe(en));
+        if (en.caeJefe) return;
         const [bpx, bpy] = P(en.x, en.y, 1.15 + Math.sin((en.bob || 0) * 2.2) * 0.18);
         const wB = 74, hB = 7, pct = acotar(en.hp / en.hpMax, 0, 1);
         rr(c, bpx - wB / 2, bpy - 64, wB, hB, 3, "rgba(0,0,0,.5)");
@@ -14026,7 +17751,7 @@ function montar(raiz, opciones = {}) {
     pushPiso1Dyn(dyn);
     // Recorte: los objetos fijos muy lejos de la cámara (otros pisos) no se dibujan. Margen amplio por los muros largos.
     const camY = cam.py / S2, mediaVista = alto / 2 / zoom / S2 + 36;
-    const lista = estaticos.filter(it => it.cy === undefined || Math.abs(it.cy - camY) < mediaVista).concat(dyn);
+    const lista = (santo ? [] : estaticos.filter(it => it.cy === undefined || Math.abs(it.cy - camY) < mediaVista)).concat(dyn);
     lista.sort((a, b) => a.h - b.h || a.k - b.k);
     if (!cfg.laGorda) lista.forEach(it => it.fn());
     else { enListaDibujo = true;                                     // La Gorda: los NPCs ocultos se saltan sin dejar el lienzo a medias
@@ -14035,9 +17760,11 @@ function montar(raiz, opciones = {}) {
     c.restore();
     dibujarNieblaHV();
     dibujarNocheLDP();
+    dibujarDimension();
     dibujarDiaNoche();
     dibujarVeneno();
     dibujarVerdeMario();
+    dibujarBarberiaCerrada();
     dibujarFuegoHV();
 
     dibujarPantallaJP(ancho, alto);
@@ -14059,7 +17786,7 @@ function montar(raiz, opciones = {}) {
     etiquetasPantalla.length = 0;
     const toPant = (x, y) => { const [px, py] = P(x, y); return [ancho / 2 + (px - cam.px) * zoom, alto / 2 + (py - cam.py) * zoom - 8]; };
     espacios.forEach(e => {
-      const st = estados[e.id]; if (!st) return;
+      const st = estados[e.id]; if (!st || DIM.activa) return;
       const [sx, sy] = toPant(e.etiqueta[0], e.etiqueta[1], e.etiqueta[2]);
       if (sx < -80 || sx > ancho + 80 || sy < -40 || sy > alto + 40) return;
       const cerca = cercano === e || panelId === e.id || Math.hypot(jug.x - e.etiqueta[0], jug.y - e.etiqueta[1]) < 5;
@@ -14074,9 +17801,9 @@ function montar(raiz, opciones = {}) {
       etiquetasPantalla.push({ id: e.id, ...r });
     });
     // Rótulo del portal al coliseo
-    { const [sx, sy] = toPant(SEP.gapX + SEP.gapAncho / 2, SEP.y - 0.9, 0.2); pill(c, sx, sy, "Coliseo", null, { bg: "rgba(70,30,90,.7)", fs: 11 }); }
+    if (!DIM.activa) { const [sx, sy] = toPant(SEP.gapX + SEP.gapAncho / 2, SEP.y - 0.9, 0.2); pill(c, sx, sy, "Coliseo", null, { bg: "rgba(70,30,90,.7)", fs: 11 }); }
     // Rótulo de entrada
-    { const [sx, sy] = toPant(mundo.inicio.x, (mundo.limiteLobby || H) - 0.6, 0.2); pill(c, sx, sy, "Entrada", null, { bg: "rgba(40,70,55,.6)", fs: 11 }); }
+    if (!DIM.activa) { const [sx, sy] = toPant(mundo.inicio.x, (mundo.limiteLobby || H) - 0.6, 0.2); pill(c, sx, sy, "Entrada", null, { bg: "rgba(40,70,55,.6)", fs: 11 }); }
   }
 
   /* ---------- 5.12 Bucle ---------- */
@@ -14106,6 +17833,13 @@ function montar(raiz, opciones = {}) {
       const tm = `LOS LÍDERES DE HORA SIMEN · ${pie} de ${hvL.length} en pie`; if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(hp / mx, 0, 1) * 100).toFixed(1) + "%"; return; }
     if (mario) { barraJefe.hidden = false; const tm = "LUIGI · El Doctor de la Pestilencia" + (mario.fase === 2 ? " · ¡DESPIERTO!" : "") + ` · ${Math.max(0, Math.ceil(mario.hp))} / ${mario.hpMax}`;
       if (nombreBarraJefe.textContent !== tm) nombreBarraJefe.textContent = tm; jefeRelleno.style.width = (acotar(mario.hp / mario.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
+    const eg = enemigos.find(e => e.esEngr);
+    if (eg) { barraJefe.hidden = false; jefeRelleno.dataset.engr = "1"; jefeRelleno.style.background = "linear-gradient(90deg,#92400e,#e9c46a,#fff7d6)";
+      if (eg.esDios) jefeRelleno.style.background = "linear-gradient(90deg,#4c0519,#7c3aed,#f0abfc)";
+      const te = eg.esDios ? `${DIOS.nombre}${eg.fase === 3 ? " · ☠️ ESENCIA DESBORDADA" : eg.fase === 2 ? " · La esencia arde" : ""} · ${Math.max(0, Math.ceil(eg.hp))} / ${eg.hpMax}`
+        : `ÁUREO · Centinela del Primogénito${eg.fase === 3 ? " · ✨ ESENCIA DEL PRIMOGÉNITO" : eg.fase === 2 ? " · Engranes desatados" : ""} · ${Math.max(0, Math.ceil(eg.hp))} / ${eg.hpMax}`;
+      if (nombreBarraJefe.textContent !== te) nombreBarraJefe.textContent = te; jefeRelleno.style.width = (acotar(eg.hp / eg.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
+    if (jefeRelleno.dataset.engr) { delete jefeRelleno.dataset.engr; jefeRelleno.style.background = ""; }
     const j = guardian || rexi || (bossCol && bossCol.mecha && enemigos.includes(bossCol) ? bossCol : null);
     barraJefe.hidden = !j;
     if (!j) return;
@@ -14244,6 +17978,7 @@ function montar(raiz, opciones = {}) {
     else if (a === "avatar") abrirAvatar(); else if (a === "lista") abrirLista(); else if (a === "ayuda") abrirAyuda(); else if (a === "partidas") { partidaConfirmar = null; abrirPartidas(); }
     else if (a === "cerrarPanel") cerrarPanel();
     else if (a === "inventario") abrirInventario();
+    else if (a === "invArma") { const id = b.dataset.arma; if (armaId === id) quitarArma(); else equiparArma(id); abrirInventario(); }
     else if (a === "comprar") comprarProducto(b.dataset.id, b.dataset.tienda);
     else if (a === "misiones") abrirMisiones();
     else if (a === "rexiProvocar") dialogoPersonaje(el.dlgPersonaje, { nombre: "Rexi", retrato: retratoRexi, idTitulo: "eePersTit",
@@ -14300,6 +18035,8 @@ function montar(raiz, opciones = {}) {
     else if (a === "marioDespertar") despertarMario();
     else if (a === "davidDistraido") { cerrarDlg(el.dlgPersonaje); iniciarCineDavid(); }
     else if (a === "davidEntrar") { cerrarDlg(el.dlgPersonaje); entrarPlano(); }
+    else if (a === "bjpIr") irBrandonJP(false);
+    else if (a === "bjpPelea") irBrandonJP(true);
     else if (a === "dueloBaile") { cerrarDlg(el.dlgPersonaje); entrarDueloBaile(); }
     else if (a === "pugAcepta") aceptarShowPug();
     else if (a === "pugShow") irAlShow();
@@ -14337,6 +18074,10 @@ function montar(raiz, opciones = {}) {
       if (saldo < 50) dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [`El Iluminado: «Traes $${saldo}. El Güero no acepta ofrendas incompletas.»`, "(Consigue más dinero y regresa.)"] });
       else { saldo -= 50; guardarSaldo(); Misiones.hablo("ofrenda-culto"); const p = Misiones._pendiente || []; Misiones._pendiente = null; dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: p }); }
     }
+    else if (a === "dimEntrar") { cerrarDlg(b.closest("dialog")); dimEntrar(); }
+    else if (a === "dimSalir") { cerrarDlg(b.closest("dialog")); dimSalir(false); }
+    else if (a === "dimPescar") abrirPesca();
+    else if (a === "engrEmpezar") { cerrarDlg(b.closest("dialog")); engrEmpezar(); }
     else if (a === "swEmpezar") {                                    // arranca el chipeo (siempre truena)
       Misiones.hablo("jp-switch");
       abrirChipeoSim(() => { desbloquearLogro("tecnico-youtube"); Misiones.evento("switchChipeo"); escenaSwitchRota(); });
@@ -14455,7 +18196,7 @@ function montar(raiz, opciones = {}) {
     else if (a === "ejemplos") { ejemplosOn = !ejemplosOn; escribir(cfg.claveEjemplos, ejemplosOn); recalcular(); refrescarEstados(); renderInfo(); renderLista(); abrirAyuda(true); }
     else if (a === "invocarJefe") {
       if (enemigos.some(e => e.esJefe)) { avisar("El Centinela ya anda suelto en el patio."); }
-      else { generarJefe(); abrirJP(); }
+      else { generarJefe(); if (jpAusente()) { if (el.dlgNPC.open) el.dlgNPC.close(); } else abrirJP(); }
     }
   }, sig);
 
@@ -14471,19 +18212,8 @@ function montar(raiz, opciones = {}) {
   // ---- NPC: menú de armas de práctica
   el.dlgNPC.addEventListener("click", ev => {
     const b = ev.target.closest("[data-npc]");
-    if (!b || !(b.dataset.npc === "ninguna" || ARMAS[b.dataset.npc])) return;
-    if (b.dataset.npc === "ninguna") {
-      armaId = null; armaActual = null; tienePistola = false;
-      escribir(cfg.clavePistola, null);
-      rayoActivo = null; rayoUltra = null; ultraHasta = 0; terminarRitmo();
-      if (cargandoRayo) { cargandoRayo = false; detenerSonidoCarga(); }
-      if (audioUltra) { audioUltra.pause(); audioUltra = null; }
-      actualizarEquipo();
-      avisar("Ya no tienes ningún arma equipada.");
-      anunciar("Arma retirada.");
-      abrirNPC();
-      return;
-    }
+    if (!b || !(b.dataset.npc === "ninguna" || (ARMAS[b.dataset.npc] && !ARMAS[b.dataset.npc].especial))) return;
+    if (b.dataset.npc === "ninguna") { quitarArma(); abrirNPC(); return; }
     const nuevo = b.dataset.npc, pr = PRECIO_ARMA[nuevo]; let compro = 0;
     if (pr && pr.item && !armasCompradas.includes(nuevo)) {
       if (!tieneObj(pr.item)) { avisar(`El encargado no te la da: necesitas ${nombreObj(pr.item)}.`); return; }
@@ -14638,6 +18368,10 @@ function montar(raiz, opciones = {}) {
     el.dlgInv.innerHTML = `<div class="ee-dlg-caja">
       <div class="ee-dlg-cab"><h2 id="eeInvTit">Inventario</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <p class="ee-nota">Saldo: <b>$${saldo}</b> · ganas dinero completando misiones.</p>
+      <h3 class="ee-inv-sub">Armas ⚔️</h3>
+      <p class="ee-nota">Equipa la que quieras usar (una a la vez). Se dispara/corta con clic o F.</p>
+      ${armasCompradas.filter(id => ARMAS[id]).length ? `<ul class="ee-arma-lista">${armasCompradas.filter(id => ARMAS[id]).map(id => `<li class="ee-arma-op${armaId === id ? " ee-arma-op--actual" : ""}"><div style="flex:1"><b>${id === "katana" ? "⚔️ " : ""}${esc(ARMAS[id].nombre)}</b>${armaId === id ? " <span class=\"ee-nota\">(equipada)</span>" : ""}<br><span class="ee-nota">${esc(ARMAS[id].descripcion)}</span></div>
+        <button type="button" class="ee-btn ee-btn--chico${armaId === id ? " ee-btn--sec" : ""}" data-a="invArma" data-arma="${id}">${armaId === id ? "Desequipar" : "Equipar"}</button></li>`).join("")}</ul>` : '<p class="ee-nota">Aún no tienes armas. El encargado de objetos perdidos vende algunas.</p>'}
       <h3 class="ee-inv-sub">Comida y bebidas</h3>
       ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op"><div><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">${PRODUCTOS[id].antidoto ? "Cura el veneno (y +10 de vida)." : `Recupera ${PRODUCTOS[id].energia} de vida.${LOXO_IDS.has(id) ? " (Del Loxo: puede venir envenenada.)" : ""}`}</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el Loxo o en El Cremas del primer piso.</p>'}
       <h3 class="ee-inv-sub">Materiales (mesa de crafteo de la Smith) 🛠️</h3>
@@ -14800,7 +18534,12 @@ function montar(raiz, opciones = {}) {
   refrescarEstados();
   actualizarVida();
   actualizarEquipo();
-  if (tienePistola) proxEnemigo = performance.now() + 1500;    // ya tenía la pistola de una sesión anterior
+  if (tienePistola) proxEnemigo = performance.now() + 1500;
+  dimEstanqueEtiqueta();                                               // «Asomarte al estanque» si ya se abrió la dimensión
+  if (Misiones.estado.completadas.includes("usbDiscordia") && !armasCompradas.includes("katana")) {   // ya habías terminado la misión antes de que existiera
+    armasCompradas.push("katana"); guardarArmasCompradas();
+    setTimeout(() => avisar("⚔️ Brandon te dejó el Filo Carmesí, la katana de JP. Equípala desde tu Inventario."), 2500);
+  }    // ya tenía la pistola de una sesión anterior
   ajustarLienzo();
   Misiones.renderHud();
   [el.dlgAvatar, el.dlgLista, el.dlgAyuda, el.dlgNPC, el.dlgJP, el.dlgInv, el.dlgGym, el.dlgAdmin, el.dlgTienda, el.dlgPersonaje, el.dlgMisiones].forEach(d => d.addEventListener("cancel", () => {}, sig));

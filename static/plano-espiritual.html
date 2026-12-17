@@ -89,6 +89,7 @@
   <button id="btnGanar" type="button">✔ Ganar (prueba)</button>
   <button id="btnPerder" type="button">✖ Perder (prueba)</button>
 </div>
+<script src="katana-comun.js?v=2026-12-13b"></script>
 <script>
 /* =====================================================================================
    PLANO ESPIRITUAL · EL VERDADERO FINAL DEL JUEGO
@@ -1842,6 +1843,7 @@
     escopeta: { nombre: "Escopeta", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5, sonido: "escopeta" },
     rifle: { nombre: "Rifle", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
     visor: { nombre: "Visor de energía", dano: 18, cadencia: 500, alcance: 20, esRayo: true, sonido: "rayo" },   // alcance un poco mayor que en el mapa (aquí todo es más grande)
+    katana: { nombre: "Filo Carmesí", dano: 30, cadencia: 300, esEspada: true, sonido: "espada" },   // ⚔️ la katana de JP (katana-comun.js) — aquí con más alcance
   };
   const armaGuardada = (() => { try { const v = JSON.parse(localStorage.getItem("espacio.pistola.v1")); return v === true ? "pistola" : ARMAS[v] ? v : null; } catch (e) { return null; } })();
   const ARMA = ARMAS[armaGuardada || "pistola"], armaPrestada = !armaGuardada;
@@ -1849,6 +1851,21 @@
   const BALA_VIDA = 1.6;                                              // segundos que vuela una bala
   let hpDavid = DAVID_HP, disparando = false, ultimoDisparoJ = 0, golpeDavidT = 0;
   const balasJ = [], rayosJ = [], chispasD = [];
+  /* ⚔️ FILO CARMESÍ: corte en arco hacia el mouse (deja picado el clic: corta solo). Le pega a David, a tu sombra del espejo
+     y a los Diseñers/mini jefes del salón, y parte las balas del Arsenal y de tu sombra. Aquí todo es más grande: más alcance. */
+  const katanaP = crearKatana({
+    jug: () => { const { ux, uy } = apuntado(); return { x: jug.x, y: jug.y, apX: ux, apY: uy, dir: jug.dir, mov: jug.mov, paso: jug.paso }; },
+    centroY: 0.5, alcance: 7, arco: 1.2, ondaVel: 20, ondaR: 3.4, ondaVida: 950, dano: () => ARMA.dano,
+    zonas: () => [{ id: "david", toca: dentroDeDavid, golpe: (d, x, y) => danarDavid(Math.round(d), x, y) },
+      { id: "sombra", toca: tocaSombra, golpe: (d, x, y) => golpearSombra(Math.round(d), x, y) }],
+    blancos: () => { const L = []; if (!salon || (salon.fase !== "pelea" && salon.fase !== "minis")) return L;
+      salon.alumnos.forEach(a => { if (!a.muere) L.push({ id: a, x: a.x, y: a.y - 0.9, r: 0.8, golpe: (d, x, y) => golpeAlumno(x, y, Math.round(d)) }); });
+      if (salon.fase === "minis") salon.minis.forEach(b => { if (b.listo) L.push({ id: b, x: b.x, y: b.y - b.def.alto * 0.4, r: b.def.radio, golpe: (d, x, y) => golpeAlumno(x, y, Math.round(d)) }); });
+      return L; },
+    cortarBalas: f => { let n = 0; [balasA, balasEsp].forEach(B => { for (let i = B.length - 1; i >= 0; i--) if (f(B[i].x, B[i].y, 0.3)) { B.splice(i, 1); n++; } }); return n; },
+    temblor: n => sacudir(120 + n * 20, n * 1.5 * R),
+    audio: () => { if (!volSfx) return null; try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } return { ctx: actx, vol: volSfx * 0.7 }; },
+  });
   function apuntado() {                                               // dirección de ti hacia el mouse
     if (muerte && muerte.apunta) return muerte.apunta;                 // muerto: te quedas viendo a donde estabas
     if (!mouse) return { ux: 0, uy: -1 };
@@ -1878,7 +1895,7 @@
     if (hpDavid <= 0 && !desesp && !finCut) { iniciarDesesp(); return; }   // ¡0 %! → FASE DE DESESPERACIÓN (portales) → cutscene final
   }
   function sonidoArma(tipo) {
-    if (!volSfx) return;
+    if (!volSfx || tipo === "espada") return;                         // (la katana suena desde katana-comun.js)
     try {
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
       const t0 = actx.currentTime, sal = actx.createGain(); sal.gain.value = volSfx * 0.7; sal.connect(actx.destination);
@@ -1901,6 +1918,7 @@
     ultimoDisparoJ = ahora; sonidoArma(ARMA.sonido);
     const { ux, uy } = apuntado(), x0 = jug.x, y0 = jug.y - 0.5;
     if (espejo && espejo.fase === "pelea") espejo.disparos.push({ t: ahora, dx: ux, dy: uy });   // tu sombra lo va a repetir
+    if (ARMA.esEspada) { katanaP.cortar(ahora); return; }              // ⚔️ corte en arco
     if (ARMA.esRayo) { rayoInstantaneo(); return; }                   // visor: rayo rojo instantáneo (ver «EL VISOR DE ENERGÍA»)
     const base = Math.atan2(uy, ux), n = ARMA.proyectiles;
     for (let k = 0; k < n; k++) {
@@ -1913,6 +1931,7 @@
     actualizarVisor(dt);
     if (disparando && ratonFuego !== "g") dispararJ();
     const ahora = performance.now();
+    if (ARMA.esEspada) katanaP.actualizar(dt, ahora);
     for (let k = balasJ.length - 1; k >= 0; k--) {
       const b = balasJ[k]; b.x += b.dx * ARMA.velBala * dt; b.y += b.dy * ARMA.velBala * dt;
       if (tocaSombra(b.x, b.y)) { balasJ.splice(k, 1); golpearSombra(ARMA.dano, b.x, b.y); continue; }
@@ -1925,7 +1944,11 @@
   function dibujarArma() {
     const ahora = performance.now(), u = UNIDAD * R, { ux, uy } = apuntado(), [px, py] = aPant(jug.x, jug.y - 0.55);
     g.save(); g.lineCap = "round";
-    g.strokeStyle = "#111827"; g.lineWidth = 6 * R; g.beginPath(); g.moveTo(px + ux * 8 * R, py + uy * 8 * R); g.lineTo(px + ux * 26 * R, py + uy * 26 * R); g.stroke();   // el cañón
+    if (ARMA.esEspada) {                                              // ⚔️ la katana en tu mano (siguiendo tu cuerpo) y sus cortes
+      if (!(salon && salon.ocultaJug) && !(nav && nav.ocultaJug)) { const [jx, jy] = aPant(jug.x, jug.y), s = 1.6 * R * (UNIDAD / 42), yb = jy + Math.sin(ahora / 1000 * 2) * 4 * R;
+        katanaP.dibujarMano(g, jx, yb - 5 * s, ahora, { piel: ap.piel, esc: s * 0.72, manoDx: 9 * s, deLado: jug.dir === "left" || jug.dir === "right", giro: giroMundo }); }
+      katanaP.dibujarEfectos(g, aPant, u, giroMundo);
+    } else { g.strokeStyle = "#111827"; g.lineWidth = 6 * R; g.beginPath(); g.moveTo(px + ux * 8 * R, py + uy * 8 * R); g.lineTo(px + ux * 26 * R, py + uy * 26 * R); g.stroke(); }   // el cañón
     balasJ.forEach(b => { const [x, y] = aPant(b.x, b.y); g.strokeStyle = "#fde047"; g.lineWidth = 3 * R; g.shadowColor = "#facc15"; g.shadowBlur = 8 * R;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x - b.dx * 0.45 * u, y - b.dy * 0.45 * u); g.stroke(); });
     g.shadowBlur = 0;

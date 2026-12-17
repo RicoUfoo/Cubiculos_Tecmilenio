@@ -128,6 +128,7 @@
   </div>
 </div>
 
+<script src="katana-comun.js?v=2026-12-13b"></script>
 <script>
 "use strict";
 /* ===================================================================================
@@ -870,9 +871,23 @@ const ARMAS_JP = {
   escopeta: { nombre: "Escopeta", mult: 0.7, cad: 650, n: 5, disp: 0.5, vel: 13 },
   rifle: { nombre: "Rifle", mult: 3.6, cad: 520, n: 1, disp: 0.012, vel: 36 },   // ►► más daño por segundo que la escopeta y balas más rápidas
   visor: { nombre: "Visor de energía", mult: 1.8, cad: 500, rayo: true, alcance: 9 },
+  katana: { nombre: "Filo Carmesí", mult: 3, cad: 300, espada: true },   // ⚔️ la katana de JP… contra JP (katana-comun.js)
 };
 const ARMA = ARMAS_JP[new URLSearchParams(location.search).get("arma")] || ARMAS_JP.pistola;
 let rayos = [];
+/* ---- ⚔️ FILO CARMESÍ: corte en arco hacia el mouse (deja picado el clic y corta solo); parte los peines y demás proyectiles ---- */
+const dirJugK = () => { const ca = Math.cos(jug.ang), sa = Math.sin(jug.ang); return Math.abs(ca) > Math.abs(sa) ? (ca < 0 ? "left" : "right") : (sa < 0 ? "up" : "down"); };
+const katanaJ = crearKatana({
+  jug: () => ({ x: jug.x, y: jug.y, apX: Math.cos(jug.ang), apY: Math.sin(jug.ang), dir: dirJugK(), paso: jug.paso,
+    mov: ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].some(k => teclas.has(k)) }),
+  centroY: 0, alcance: 4.5, dano: () => danoBala * ARMA.mult,
+  blancos: () => jpSinDano() ? [] : [{ id: jp, x: jp.x, y: jp.y, r: jp.radio, golpe: d => {
+    jp.hp -= performance.now() < jp.vulnHasta ? d * 2 : d;                 // le entra el doble mientras está agotado
+    if (jp.hp <= 0 && estadoJuego === "jugando") { if (jp.fase === 4 && !jp.psicoMax) entrarPsicoMax(); else jpTirado(); } } }],
+  cortarBalas: f => { let n = 0; for (let i = proy.length - 1; i >= 0; i--) if (f(proy[i].x, proy[i].y, proy[i].r || 0.3)) { proy.splice(i, 1); n++; } return n; },
+  choca: (x, y) => fuera(x, y, 0) || chocaMueble(x, y, 0.1), temblor: n => sacudir(n), impacto: () => {},
+  audio: () => { try { sfxCtx = sfxCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } return { ctx: sfxCtx, vol: volEfectos }; },
+});
 /* ---- VISOR: RAYO CARGADO (igual que en la pelea de David Pro) ----
    Clic rápido = rayo chiquito instantáneo. Si DEJAS PICADO el clic (o la P), sale un rayo continuo que sigue pegando mientras lo sostengas. */
 const VISOR_CARGA = { umbral: 260, dpsMult: 3, alcanceMult: 1.15 };   // ►► ms que hay que dejar picado · daño por segundo (× el daño de un tiro) · alcance extra
@@ -1316,6 +1331,7 @@ function pasoJP(ahora) {
 }
 
 function resolver(ahora) {
+  if (ARMA.espada) katanaJ.actualizar(dt, ahora);
   for (let i = avisos.length - 1; i >= 0; i--) {
     const a = avisos[i];
     if (!a.hecho && ahora >= a.golpe) {
@@ -1392,7 +1408,8 @@ function pasoJugador(ahora) {
   actualizarRayoCargado(ahora);
   if (disparando && !sinArma && !rayoCargado && ahora - ultimoTiro > ARMA.cad) {
     ultimoTiro = ahora;
-    if (ARMA.rayo) {                                                   // visor: rayo rojo instantáneo
+    if (ARMA.espada) katanaJ.cortar(ahora);
+    else if (ARMA.rayo) {                                                   // visor: rayo rojo instantáneo
       const ux = Math.cos(jug.ang), uy = Math.sin(jug.ang), dx = jp.x - jug.x, dy = jp.y - jug.y;
       const al = dx * ux + dy * uy, lat = Math.abs(-dx * uy + dy * ux);
       let largo = ARMA.alcance;
@@ -2390,7 +2407,8 @@ function dibujarJug() {
   c.save();
   const ARMA_MAPA = params.get("arma");
   dibujarAvatar(c, AVATAR, { x: px, y: py + S * 0.2, dir, paso: jug.paso, mov, esc: S / 40, visorEnergia: ARMA_MAPA === "visor" && !sinArma });
-  if (ARMA_MAPA !== "visor" && !sinArma) { c.save(); c.translate(px, py - S * 0.4); c.rotate(jug.ang);   // arma apuntando al mouse
+  if (ARMA.espada && !sinArma) katanaJ.dibujarMano(c, px, py + S * 0.2 - 15.6 * (S / 40), ahora, { piel: AVATAR.piel, esc: S / 40, deLado: dir === "left" || dir === "right" });   // ⚔️
+  else if (ARMA_MAPA !== "visor" && !sinArma) { c.save(); c.translate(px, py - S * 0.4); c.rotate(jug.ang);   // arma apuntando al mouse
     rr(c, 4, -2.5, S * 0.36, 5, 2, "#111827"); c.restore(); }
   c.restore();
   // etiqueta con tu nombre, igual que en el mapa
@@ -2401,6 +2419,7 @@ function dibujarJug() {
   c.fillStyle = ahora >= jug.dashListo ? "rgba(134,239,172,.9)" : "rgba(120,113,108,.6)";   // marquita del dash
   c.beginPath(); c.arc(px, py + S * 0.36, 4, 0, TAU); c.fill();
   dibujarTorta();
+  if (ARMA.espada) katanaJ.dibujarEfectos(c, P, S);                    // ⚔️ los cortes y la media luna
   if (accEquipado("ninja") && ahora >= ninjaListoEn) { c.save(); c.strokeStyle = "rgba(148,163,184,.55)"; c.lineWidth = 2; c.setLineDash([3, 4]); c.beginPath(); c.arc(px, py - S * 0.45, S * 0.75, 0, TAU); c.stroke(); c.restore(); }   // escudo ninja listo
   { const q = (ahora - ninjaT) / 500; if (q < 1) { c.save(); c.strokeStyle = `rgba(226,232,240,${1 - q})`; c.lineWidth = 5 * (1 - q); c.beginPath(); c.arc(px, py - S * 0.45, S * (0.8 + q), 0, TAU); c.stroke(); c.restore(); } }
   { const q = (ahora - raquetaSwingT) / 400; if (q < 1) { c.save(); c.translate(px, py - S * 0.5); c.rotate(-1.2 + q * 2.6); c.font = `${Math.round(S * 0.9)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🏓", S * 0.55, 0); c.restore(); } }

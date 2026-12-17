@@ -773,6 +773,7 @@ function dibujarBateria(g, x, y, e, col = "#b91c1c", logo = "ARGH", golpe = 0) {
 }
 
 </script>
+<script src="katana-comun.js?v=2026-12-13b"></script>
 <script>
 /* =====================================================================================================
    🔊 BAJO EL ESCENARIO · JEFES: ANGEL y EL ALMA DE BEETHOVEN
@@ -799,6 +800,7 @@ const ARMAS = {
   escopeta: { nombre: "Escopeta", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5 },
   rifle: { nombre: "Rifle", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012 },
   visor: { nombre: "Visor de energía", dano: 18, cadencia: 500, alcance: 9, esRayo: true },
+  katana: { nombre: "Filo Carmesí", dano: 30, cadencia: 300, esEspada: true },   // ⚔️ la katana de JP (katana-comun.js)
 };
 /* ---------- mando (mando.js): cruceta/stick = moverte, A = dash, B = disparar al jefe, Start = continuar ---------- */
 window.mandoModoShow = () => ({ teclas: { B: "j", RT: "j", RB: "x", X: "v", Y: "c", LB: "r", LT: "f" }, ayuda: [["CRUZ", "Moverte"], ["A", "Dash"], ["B", "Disparar al jefe"], ["RB", "Agacharte"], ["X", "Parry"], ["Y", "Cuerno"], ["LB", "Teletransporte"], ["LT", "Torta"]] });
@@ -926,6 +928,7 @@ function disparar(alJefe = false) {
   if (desmayado || dlgAbierto()) return;
   const ahora = performance.now(); if (ahora - ultimoDisparo < ARMA.cadencia) return; ultimoDisparo = ahora;
   if (alJefe) { const mus = musicosB.filter(m => m.vivo && m.entra >= 1).sort((p, q) => Math.hypot(p.x - jug.x, p.y - jug.y) - Math.hypot(q.x - jug.x, q.y - jug.y))[0], j = mus || jefe(); if (j) { const dx = j.x - jug.x, dy = j.y - 0.8 - jug.y, l = Math.hypot(dx, dy) || 1; jug.apX = dx / l; jug.apY = dy / l; } }
+  if (ARMA.esEspada) { if (!corrB) katanaB.cortar(ahora); return; }   // ⚔️ corte en arco (mantén el clic: corta solo)
   sonido(ARMA.esRayo ? 900 : 520 + Math.random() * 80, 0.05, "square", 0.05);
   if (ARMA.esRayo) {
     let x = jug.x, y = jug.y; const alc = ARMA.alcance;
@@ -943,6 +946,14 @@ function danar(en, d) {
   if (en.derrotado || en.radio < 0.01) return; if (en.desesp || en.estado === "agotado") { impactos.push({ x: en.x, y: en.y - 1, t: performance.now() }); return; }   // inmortal en la desesperación
   en.golpeado = performance.now(); en.hp -= d; if (ilusB) golpeRealIlusion(en); impactos.push({ x: en.x, y: en.y - 1, t: performance.now() }); if (en.hp <= 0) { if (en.esBeethoven && !en.desespero) iniciarDesesperacion(en); else derrotar(en); } }
 
+/* ---------- ⚔️ Filo Carmesí: corta a los músicos, a los hologramas y a los jefes, y parte flechas, notas y fantasmas ---------- */
+const katanaB = crearKatana({
+  jug: () => jug, centroY: 0.6, alcance: 4.5, dano: () => ARMA.dano * DANO_JUG,
+  blancos: () => blancosB().map(e => ({ id: e, x: e.x, y: e.y - 0.6, r: (e.radio || 0.5) + 0.2, golpe: d => danar(e, d) })),
+  cortarBalas: f => { let n = 0; const ah = performance.now(); [flechasO, notasA, fantasmasB].forEach(L => { for (let i = L.length - 1; i >= 0; i--) if (f(L[i].x, L[i].y)) { impactos.push({ x: L[i].x, y: L[i].y, t: ah }); L.splice(i, 1); n++; } }); return n; },
+  choca: (x, y) => colisiona(x, y, 0.1), temblor: n => { temblor = Math.max(temblor, n); }, impacto: (x, y) => impactos.push({ x, y, t: performance.now() }),
+  audio: () => silencioTotal ? null : { ctx: ctxA(), vol: volumen.sfx },
+});
 /* ---------- sonido ---------- */
 let actx = null;
 const ctxA = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { actx = null; } return actx; };
@@ -3443,6 +3454,7 @@ function actualizar(dt) {
   for (let i = balas.length - 1; i >= 0; i--) { const b = balas[i]; if (congeladoF) { b.nace += dt * 1000; continue; } b.x += b.dx * b.vel * dt; b.y += b.dy * b.vel * dt;
     if (ahora - b.nace > 900 || colisiona(b.x, b.y, 0.05)) { balas.splice(i, 1); continue; }
     const en = blancosB().find(e => Math.hypot(b.x - e.x, b.y - (e.y - 0.6)) < e.radio + 0.2); if (en) { danar(en, b.dano); balas.splice(i, 1); } }
+  if (ARMA.esEspada && !congeladoF) katanaB.actualizar(dt, ahora);
   efectosTP = efectosTP.filter(e => ahora - e.t0 < 500);
   impactos = impactos.filter(p => ahora - p.t < 300); rayos = rayos.filter(r => ahora - r.t < 140); fantasmasDash = fantasmasDash.filter(f => ahora - f.t < 260);
   // música: en la sordera se calla
@@ -3660,7 +3672,8 @@ function dibujarJugador() {
   if (!parpadea && (jug.z || jug.giro)) { c.save(); c.translate(px, py - (jug.z || 0) * S2 - 30); c.rotate(jug.giro || 0); dibujarAvatar(c, AV, { x: 0, y: 30, dir: jug.dir }); c.restore(); return; }   // te lleva en el aire (cuerdas)
   if (!parpadea && jug.agachado) { c.save(); c.translate(px, py); c.scale(1.1, 0.6); dibujarAvatar(c, AV, { x: 0, y: 0, dir: jug.dir }); c.restore(); }
   else if (!parpadea) dibujarAvatar(c, AV, { x: px, y: py, dir: jug.dir, mov: jug.mov, paso: jug.paso, sentado: desmayado, brazos: silencioTotal ? "oidos" : null });
-  c.strokeStyle = "#27272a"; c.lineWidth = 5; c.lineCap = "round"; c.beginPath(); c.moveTo(px + jug.apX * 8, py - 22 + jug.apY * 8); c.lineTo(px + jug.apX * 24, py - 22 + jug.apY * 24); c.stroke();   // el arma
+  if (ARMA.esEspada) { if (!parpadea && !jug.z && !jug.giro) katanaB.dibujarMano(c, px, py - 15.6, ahora, { piel: AV.piel, deLado: jug.dir === "left" || jug.dir === "right" }); katanaB.dibujarEfectos(c, P, S2); }   // ⚔️ la katana en tu mano y sus cortes
+  else { c.strokeStyle = "#27272a"; c.lineWidth = 5; c.lineCap = "round"; c.beginPath(); c.moveTo(px + jug.apX * 8, py - 22 + jug.apY * 8); c.lineTo(px + jug.apX * 24, py - 22 + jug.apY * 24); c.stroke(); }   // el arma
   if (jug.raquetaSwing && ahora - jug.raquetaSwing < 400) { const k = (ahora - jug.raquetaSwing) / 400, an = -1.8 + k * 3.4; c.save(); c.translate(px, py - 26); c.rotate(an);
     c.strokeStyle = "#78350f"; c.lineWidth = 4; c.beginPath(); c.moveTo(10, 0); c.lineTo(26, 0); c.stroke(); c.fillStyle = "#22c55e"; c.beginPath(); c.ellipse(36, 0, 11, 9, 0, 0, TAU); c.fill(); c.strokeStyle = "#14532d"; c.lineWidth = 2; c.stroke(); c.restore(); }
   if (ahora - parryT < 500) { c.save(); c.globalAlpha = 1 - (ahora - parryT) / 500; c.font = "900 22px system-ui"; c.textAlign = "center"; c.fillStyle = "#86efac"; c.strokeStyle = "#14532d"; c.lineWidth = 4; c.strokeText("¡PARRY!", px, py - 92); c.fillText("¡PARRY!", px, py - 92); c.restore(); }
