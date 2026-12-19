@@ -684,7 +684,8 @@ function volverAlMapa(repetir) {
   if (repetir) { location.reload(); return; }
   escribir(CLAVE, Object.assign(leer(CLAVE, {}) || {}, { pendiente: true, resultado, t: Date.now() }));
   document.body.style.transition = "opacity .6s"; document.body.style.opacity = 0;
-  setTimeout(() => { location.href = VOLVER; }, 650);
+  const ir = () => { location.href = VOLVER; };
+  if (resultado && resultado.aprobado && window.PantallaCarga) { document.body.style.opacity = 1; musica(null); window.PantallaCarga.mostrar("pugberto", { negro: true, despues: ir }); } else setTimeout(ir, 650);
 }
 
 /* ======================= ENTRADA POR ESCENA ======================= */
@@ -934,6 +935,7 @@ window.__show = { get escena() { return escena; }, get puntos() { return puntos;
   castigo: v => { castigo = v; }, get R() { return { R1, R2, R3, R4, R5, R6, R7 }; } };
 })();
 </script>
+<script src="carga.js?v=8"></script>   <!-- ✦ la pantalla de carga -->
 <script src="mando.js"></script>
 </body>
 </html>

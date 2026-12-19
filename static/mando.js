@@ -475,7 +475,7 @@ function entrarSeleccion() {
   if (!lista.length) return;
   seleccion = true; cursorForzado = false; cursorVisible = false;
   // Empieza en la barra de controles del mapa (no en un enlace que te saque del juego sin querer).
-  if (!lista.includes(elegido)) elegido = lista.find(e => e.matches(".ee-controles [data-a='inventario']")) || lista.find(e => e.tagName !== "A") || lista[0];
+  if (!lista.includes(elegido)) elegido = lista.find(e => e.matches(".ee-controles [data-a='menu']")) || lista.find(e => e.tagName !== "A") || lista[0];
   elegido.focus({ preventScroll: true, focusVisible: true });
 }
 function salirSeleccion() {

@@ -507,7 +507,8 @@
   function salirAlMapa() {
     if (salidaT) return; salidaT = performance.now(); guardarResultado("ganado");
     const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0.0001, t + FADE_SALIDA);
-    setTimeout(() => { location.href = VOLVER || "mapa.html"; }, FADE_SALIDA * 1000 + 150);
+    const ir = () => { location.href = VOLVER || "mapa.html"; };
+    setTimeout(() => window.PantallaCarga ? window.PantallaCarga.mostrar("axel", { negro: true, despues: ir }) : ir(), FADE_SALIDA * 1000 + 150);
   }
   function tomaVictoria(now) {
     if (estado !== "victoria" || !VIC) return null; const s = (now - VIC.t0) / 1000;
@@ -1052,6 +1053,7 @@
   requestAnimationFrame(cuadro);
 })();
 </script>
+<script src="carga.js?v=8"></script>   <!-- ✦ la pantalla de carga -->
 <script src="mando.js?v=2026-12-01c"></script>   <!-- soporte para mando (ver mando.js) -->
 </body>
 </html>

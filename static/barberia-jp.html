@@ -58,6 +58,7 @@
   .ajustes label { display: block; font-size: 12px; color: #ddd6fe; margin: 6px 0 4px; }
   .ajustes input[type=range] { width: 100%; }
 </style>
+<link rel="stylesheet" href="platica.css?v=2">   <!-- 💬 diálogos estilo Persona 5 -->
 </head>
 <body>
 <canvas id="lienzo"></canvas>
@@ -2760,7 +2761,7 @@ function terminar(ganaste) { zumbidoVisor(false); rayoCargado = null; pararSande
   otra.hidden = ganaste;
   document.getElementById("fin").hidden = false;
 }
-document.getElementById("btnSeguir").addEventListener("click", () => { location.href = urlVolver(resultadoFinal); });
+document.getElementById("btnSeguir").addEventListener("click", () => { const ir = () => { location.href = urlVolver(resultadoFinal); }; if (resultadoFinal === "ganado" && window.PantallaCarga) window.PantallaCarga.mostrar("jp", { negro: true, antes: () => document.querySelectorAll("audio,video").forEach(a => a.pause()), despues: ir }); else ir(); });
 document.getElementById("btnOtra").addEventListener("click", () => location.reload());
 document.getElementById("btnEmpezar").addEventListener("click", () => {
   document.getElementById("intro").hidden = true;
@@ -2921,6 +2922,7 @@ function bucle(ahora) {
 }
 requestAnimationFrame(bucle);
 </script>
+<script src="carga.js?v=8"></script>   <!-- ✦ la pantalla de carga -->
 <script src="mando.js"></script>
 </body>
 </html>

@@ -30,6 +30,7 @@
   #debug button:hover { background: #3f3f46; } #debug button.on { background: #7e22ce; border-color: #c084fc; }
   #debug .estado { font: 12px ui-monospace, monospace; color: #a7f3d0; white-space: pre-line; margin-top: 8px; }
 </style>
+<link rel="stylesheet" href="platica.css?v=2">   <!-- 💬 diálogos estilo Persona 5 -->
 </head>
 <body>
 <canvas id="lienzo" tabindex="0" aria-label="Pelea contra Angel y el alma de Beethoven, bajo el escenario"></canvas>
@@ -3275,7 +3276,7 @@ function derrotar(en) { if (en.derrotado) return; if (en.virus && !en.corrida) {
 function angelVencido(en) {
   enemigos = []; limpiar(); angelTirado = [en.x, en.y]; guardarEst({ angelCaido: true }); ponerMusica(null);
   dialogo("Angel", AP_ANGEL, ["*Angel cae de espaldas. La guitarra suelta un último acorde desafinado.*", "Angel: «Yo… era… el mejor… cantante… del mundo…»", "*Las bocinas se apagan. Todas. Al mismo tiempo.*",
-    "*Silencio total.*", "*…y entonces, desde todas las bocinas, suena un acorde de orquesta que hace temblar el piso.*"], [{ texto: "…¿qué fue eso?", fn: escenaBeethoven }]);
+    "*Silencio total.*", "*…y entonces, desde todas las bocinas, suena un acorde de orquesta que hace temblar el piso.*"], [{ texto: "…¿qué fue eso?", fn: () => window.PantallaCarga ? window.PantallaCarga.mostrar("angel", { despues: escenaBeethoven }) : escenaBeethoven() }]);
 }
 function escenaBeethoven() {
   temblor = 30; tocarAcordeB(); if (!angelTirado) angelTirado = [29, 10];
@@ -3403,7 +3404,8 @@ function terminar(resultado, botin = false) {
   if (yaTermino) return; yaTermino = true;
   guardarEst({ pendiente: !!VOLVER, resultado, botin, t: Date.now() });
   document.body.style.transition = "opacity .6s"; document.body.style.opacity = 0;
-  setTimeout(() => { if (VOLVER) location.href = VOLVER; else location.reload(); }, 650);
+  const ir = () => { if (VOLVER) location.href = VOLVER; else location.reload(); };
+  if (resultado === "ganado" && window.PantallaCarga) { document.body.style.opacity = 1; ponerMusica(null); window.PantallaCarga.mostrar("beethoven", { negro: true, despues: ir }); } else setTimeout(ir, 650);
 }
 
 /* ---------- actualizar ---------- */
@@ -3907,6 +3909,7 @@ setInterval(() => { if (panelDbg.hidden) return; const j = jefe();
 window.__boss = { enemigos: () => enemigos, jug, setVida: v => { vida = v; }, matar: () => { if (enemigos[0]) danar(enemigos[0], 1e6); } };   // (para probar)
 
 </script>
+<script src="carga.js?v=8"></script>   <!-- ✦ la pantalla de carga -->
 <script src="mando.js"></script>
 </body>
 </html>

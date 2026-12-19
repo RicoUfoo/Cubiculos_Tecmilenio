@@ -3335,7 +3335,7 @@ function gordoJefeVencido() {
   if (mapaFL) { bolasGordo = []; window.ParedFuego?.ocultar(); }      // en FL Studio: te quedas ahí hasta cerrar el diálogo (no regresa la escuela)
   else { terminarFase2(); setTimeout(() => { if (regenerarMapa()) avisar("Todo lo que rompió el Gordo vuelve a su lugar."); }, 400); }
   temblorEvento = Math.max(temblorEvento, 12);
-  avisar("¡Derrotaste al Gordo!"); anunciar("Jefe derrotado: el Gordo.");
+  avisar("¡Derrotaste al Gordo!"); anunciar("Jefe derrotado: el Gordo."); if (typeof cargaM === "function") cargaM("gordo");
   setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "Gordo", apariencia: MARRANO.ap, idTitulo: "eePersTit", sinMision: true,
     paginas: ["*El Gordo cae sentado en su banca, sin aire. Gordi Mason se hace bolita junto a él.*", "Gordo: «Ya… ya estuvo, mano…»", "Gordo: «Pero a Funda ni la voltees a ver, ¿eh?»"] }), 700);
   // en cuanto cierras el diálogo de la victoria, regresas a la escuela (al mapa de donde viniste)
@@ -4639,7 +4639,7 @@ function pintarUIFL(W, H) {                                             // barra
   }
   return { top, izq, cab };
 }
-function ritmoFL() {                                                  // en qué tiempo va NIGGISER y qué tan fuerte (para que todo brinque igual)
+function ritmoFL() {                                                  // en qué tiempo va ENERGIZER y qué tan fuerte (para que todo brinque igual)
   const tm = musicaFL ? audioFL.currentTime || 0 : 0, en = musicaFL ? +(ENERGIA_FL[Math.floor(tm)] || 0) : 0;
   return { tm, en, bf: (tm - BARRAS.inicio) / (60 / BARRAS.bpm), veces: en >= 7 ? 2 : 1, quieto: !musicaFL || !!vidaFL?.fin };
 }
@@ -4718,7 +4718,7 @@ function entrarFL() {                                                   // (con 
   jug.x = A.x0 + (A.x1 - A.x0) * 0.3; jug.y = my; ruta = []; caidaFL.jx = jug.x; caidaFL.jy = jug.y;
   enemigos = enemigos.filter(e => !e.esGordiMason); cerrarRuptura(); terminarGrito(false);   // en FL Studio Gordi Mason desaparece (solo queda el Gordo)
   crearVidaFL();                                                      // barra de vida del Gordo (la bajan las barras que llegan a la línea)
-  empezarMusicaFL();                                                  // suena NIGGISER y empiezan las barras al ritmo
+  empezarMusicaFL();                                                  // suena ENERGIZER y empiezan las barras al ritmo
 }
 function terminarCaidaFL() {
   if (!caidaFL) return;
@@ -4779,12 +4779,12 @@ HOOKS_DYN.push(dyn => {
   } });
 });
 
-/* --- BARRAS AL RITMO (FL Studio): suena NIGGISER (Musica/niggiser.mp3, en bucle) y en cada golpe del bombo sale un clip
+/* --- BARRAS AL RITMO (FL Studio): suena ENERGIZER (Musica/energizer.mp3, en bucle) y en cada golpe del bombo sale un clip
    ("barra") en alguna pista de la playlist y la cruza de derecha a izquierda. Si te pega, te quita vida.
    Los golpes se sacaron de la canción (160 BPM): GOLPES_FL son los segundos donde pega el bombo. */
 const ENERGIA_FL = "33333333333333333334444446666666666666666666666666777777777777777777777776433334444444444444444444566677777777777777777777777779999999999999999999999991199999999999999999999999988765543221";   // intensidad de cada segundo (0-9), marcada a mano en «tiempos de ritmo.txt»: decide cuántas barras salen y qué tan rápido avanzan
 const BARRAS = { bpm: 160, inicio: 0.08, largo: [2, 6], dano: 5, cada: 0.7, haciaTi: 0.35 };   // (cuánto avanzan por tiempo depende de la fuerza de la canción: ENERGIA_FL)
-const audioFL = new Audio("Musica/niggiser.mp3"); audioFL.preload = "auto"; audioFL.loop = false;   // (suena una sola vez: al terminar ya no se repite)
+const audioFL = new Audio("Musica/energizer.mp3"); audioFL.preload = "auto"; audioFL.loop = false;   // (suena una sola vez: al terminar ya no se repite)
 let musicaFL = null, barrasFL = [], barrasT = performance.now(), ultBeatFL = -1, ultGolpeBarra = 0, sigFila = 0, movTFL = 0, movDurFL = 0.5;   // (ultBeatFL cuenta MEDIOS tiempos)
 const COLORES_FL = [{ cab: "#7d8466", cuerpo: "#5b634c", onda: "#e8e4c8", nom: "hauhgh #2" }, { cab: "#9a5865", cuerpo: "#6f3e48", onda: "#f2c9d1", nom: "VFX2 Impacts 28" },
   { cab: "#6c7882", cuerpo: "#4a555e", onda: "#c9d6de", nom: "Serum 2" }, { cab: "#6f7a56", cuerpo: "#505a3c", onda: "#dfe7c2", nom: "170_amenstretch" }];
@@ -4792,7 +4792,7 @@ function geomFL() {                                                    // la pla
   const A = ARENA_GORDA, e = FL.escala;
   return { x0: A.x0 + (FL.navegador + FL.cabecera) * e / S2, x1: A.x1, y0: A.y0 + FL.arriba * e / S2, fila: FL.fila * e / S2, y1: A.y1 };
 }
-function empezarMusicaFL() {                                          // en FL Studio solo suena NIGGISER: la música del mapa se calla (sin tocar mapa.js)
+function empezarMusicaFL() {                                          // en FL Studio solo suena ENERGIZER: la música del mapa se calla (sin tocar mapa.js)
   terminarTurbofat(false);                                            // (si sonaba turbofat, se quita)
   if (musicaFL) return;
   musicaFL = {};
@@ -4999,7 +4999,7 @@ HOOKS_DYN.push(dyn => {
   } });
 });
 
-/* --- Osciloscopio ("WWW") y medidor de nivel de la barra de arriba de FL: se mueven con NIGGISER.
+/* --- Osciloscopio ("WWW") y medidor de nivel de la barra de arriba de FL: se mueven con ENERGIZER.
    Si el juego corre en un servidor (http://, como Live Server) se lee la onda de verdad con un analizador de Web Audio;
    si no (file://, donde el navegador no deja leerla), se arma con el ritmo y la fuerza de la canción. */
 let analFL = null, datosFL = null, acFL = null;
@@ -5300,7 +5300,8 @@ Object.assign(GORDA, {
 });
 //# sourceURL=LaGorda-jefe.js
 </script>
-<script src="mapa.js?v=2026-12-15c"></script>   <!-- cambia el ?v= cuando actualices mapa.js (igual que en mapa.html) -->
-<script src="mando.js?v=2026-12-02a"></script>   <!-- soporte para mando -->
+<script src="carga.js?v=8"></script>   <!-- ✦ la pantalla de carga -->
+<script src="mapa.js?v=2026-12-20m"></script>   <!-- cambia el ?v= cuando actualices mapa.js (igual que en mapa.html) -->
+<script src="mando.js?v=2026-12-20a"></script>   <!-- soporte para mando -->
 </body>
 </html>
