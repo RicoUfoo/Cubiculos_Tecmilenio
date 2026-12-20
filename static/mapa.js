@@ -414,7 +414,7 @@ function dibujarAvatar0(g, ap, o) {
   let tq = (!!ap.tresCuartos || !!o.tq) && dir === "down";
   const sw = o.mov ? Math.sin(o.paso) * 3.4 : 0;
   g.save(); g.translate(o.x, o.y); g.scale(o.esc || 1, o.esc || 1); if (o.espejo) g.scale(-1, 1);   // espejo: para las diagonales hacia la izquierda
-  if (!o._soloPeloAtras) { g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(0, 0, 11, 4.5, 0, 0, TAU); g.fill(); }
+  if (!o._soloPeloAtras && !o.soloCabeza) { g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(0, 0, 11, 4.5, 0, 0, TAU); g.fill(); }
 
   const pierna = sent ? 5 : 13, cad = -pierna, torsoH = 17, top = cad - torsoH;
   let lado = dir === "left" || dir === "right";
@@ -428,6 +428,7 @@ function dibujarAvatar0(g, ap, o) {
     else rr(g, -10, cyPelo - 1, 20, 16, 7, tono(ap.pelo, 0.92));
   }
   if (o._soloPeloAtras) { if (dir === "up") rr(g, -10, cyPelo - 1, 20, 17, 7, ap.pelo); g.restore(); return; }
+  if (!o.soloCabeza) {
   // Mochila detrás del torso (de frente o de lado)
   if (ap.mochila && dir === "down") rr(g, -9.5, top + 2, 19, 14, 4, mochCol);
   if (ap.mochila && lado) rr(g, sgn > 0 ? -10 : 4, top + 2, 6, 13, 3, mochCol);
@@ -468,6 +469,7 @@ function dibujarAvatar0(g, ap, o) {
   }
   if (ap.mochila && dir === "up") rr(g, -7.5, top + 3, 15, 13, 4, mochCol);
 
+  }
   // Cabeza (puede ver hacia otro lado que el cuerpo: p. ej. hacia donde apuntas)
   if (o.dirCabeza && o.dirCabeza !== dir) { dir = o.dirCabeza; lado = dir === "left" || dir === "right"; sgn = dir === "left" ? -1 : 1; tq = !!ap.tresCuartos && dir === "down"; }
   const cy = top - 8.2, R = 9;
@@ -5240,6 +5242,7 @@ function montar(raiz, opciones = {}) {
     if (!play0.__rola) {
       const todosM = window.__audiosM = new Set();                     // lo que ha sonado (sin efectos): el menú de pausa lo calla
       const play1 = function () {
+        if (this.hasAttribute("data-apertura")) return play0.apply(this, arguments);   // el título mantiene en pausa el resto de la música
         if (this instanceof HTMLVideoElement || /\/Musica\//.test(this.currentSrc || this.src || "")) todosM.add(this);
         try { if (!this.__rola && !(this instanceof HTMLVideoElement)) { this.__rola = true; const el = this;
           el.addEventListener("pause", () => { el.__pausaT = performance.now(); });
@@ -23979,8 +23982,39 @@ void main(){
     for (let i = 0; i < n; i++) { const a = salT(en * 1.5 - i * 0.06), v = entT((s - TI.abre - Math.abs(i - 3.5) * 0.035) / 0.52), l = i % 2 ? 1 : -1; if (v >= 1) continue; const y = l * (a - 1) * -H * 1.3 + l * v * H * 1.35, x = i * w, g2 = w * (1 - v * 0.5) + 1.5; g.fillStyle = col[i]; g.beginPath(); g.moveTo(x, y - 2); g.lineTo(x + g2, y - 2); g.lineTo(x + g2 - inc, y + H + 2); g.lineTo(x - inc, y + H + 2); g.fill(); if (v > 0.02) { g.fillStyle = "#ffffff"; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * 0.05, y); g.lineTo(x + w * 0.05 - inc, y + H); g.lineTo(x - inc, y + H); g.fill(); } }
     const t = trT(s, TI.golpe - 0.02, TI.golpe + 0.12), f = entT(trT(s, TI.abre + 0.04, TI.abre + 0.34)); if (t > 0 && f < 1) { const z = Math.min(W * 0.125, H * 0.26), k = 2.4 - 1.4 * salT(t) + f * 1.6; g.save(); g.translate(W / 2 + f * W * 0.35, H / 2); g.rotate(-0.12 - f * 0.4); g.scale(k, k); g.globalAlpha = t * (1 - f); g.font = `400 ${z}px ArchivoP3,"Arial Black",Impact,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; for (const [c, a, d] of [["#19e584", 0.22, 0.09], ["#00120b", 0.24, 0.03], ["#00120b", 0.13, 0]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = z * a; g.strokeText("¡A CLASES!", z * d, z * d); } g.fillStyle = "#fff"; g.fillText("¡A CLASES!", 0, 0); g.restore(); }
   }
+  // La apertura hereda la pausa del título y conserva el avatar de esta partida.
+  let apertura = null;
+  const botonOP = document.createElement("button");
+  botonOP.type = "button";
+  botonOP.className = "ver-op";
+  botonOP.textContent = "▶  OPENING 1  ·  O";
+  const botonSpin = botonOP.cloneNode();
+  botonSpin.classList.add("ver-spin");
+  botonSpin.textContent = "▶  SPIN  ·  P";
+  dlgT.append(botonOP, botonSpin);
+  function verApertura(spin = false) {
+    if (idaT || apertura || !global.Apertura) return;
+    const musica = ROLA_M.a;
+    if (musica) musica.pause();
+    if (rolaEl && rolaEl.parentNode === dlgT) rolaEl.style.opacity = "0";
+    cancelAnimationFrame(rafT);
+    apertura = global.Apertura.iniciar({
+      donde: dlgT, mundo, spin, volumen: volumen.musica, dibujarAvatar, visor: armaId === "visor",
+      elenco: { prota: avatar, pug: AP_PUG, brandon: NPC_BRANDON.apariencia, jp: NPC_JP.apariencia },
+      alTerminar(error) {
+        apertura = null;
+        if (!dlgT.open || sig.signal.aborted) return;
+        t0T = realM() - 3000;
+        if (musica) musica.play().catch(() => {});
+        if (error) (spin ? botonSpin : botonOP).textContent = spin ? "↻  REINTENTAR SPIN  ·  P" : "↻  REINTENTAR OPENING  ·  O";
+        dlgT.querySelector("[autofocus]").focus({ preventScroll: true });
+        cuadroT();
+      }
+    });
+  }
+  sig.signal.addEventListener("abort", () => apertura?.cerrar(), { once: true });
   function cuadroT() {
-    if (!dlgT.open) { rafT = 0; return; } rafT = global.requestAnimationFrame(cuadroT); const a = realM(), t = (a - t0T) / 1000, s = idaT ? (a - idaT) / 1000 : 0, k = Math.min(global.devicePixelRatio || 1, 1600 / innerWidth, 1.5), g = gT;
+    if (!dlgT.open || apertura) { rafT = 0; return; } rafT = global.requestAnimationFrame(cuadroT); const a = realM(), t = (a - t0T) / 1000, s = idaT ? (a - idaT) / 1000 : 0, k = Math.min(global.devicePixelRatio || 1, 1600 / innerWidth, 1.5), g = gT;
     if (!mT || cvT.width !== Math.round(innerWidth * k) || cvT.height !== Math.round(innerHeight * k)) medirT();
     try { sonidosT(t, s || (idaT ? 0.0001 : 0)); } catch (e) {}
     pxM.x += (pxM.X - pxM.x) * 0.06; pxM.y += (pxM.Y - pxM.y) * 0.06; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; const W = mT.W, H = mT.H, te = s > 0 && !calmaM.matches ? Math.max(0, 0.016 * (1 - trT(s, 0, 0.3)) + (s > TI.golpe ? 0.02 * (1 - trT(s, TI.golpe, TI.golpe + 0.22)) : 0)) * H : 0;
@@ -23995,18 +24029,31 @@ void main(){
     if (!s && suena) { if (cruza(0.02)) suenaM("franja"); for (let i = 0; i < 15; i++) if (cruza(0.36 + i * 0.055)) suenaM("letra", i); if (cruza(1.2)) suenaM("listo"); if (seg !== a.seg && t > 1.6) suenaM("tic", seg); if (t > a.gota) { suenaM("gota", a.n++); a.gota = t + 1.6 + Math.random() * 2.4; } }
     if (s) { const l = ENTRADA_T.filter(([x]) => a.s < x && s >= x); if (l.length) suenaM(l[l.length - 1][1]); a.s = s; } a.t = t; a.seg = seg;                       // (si te la saltas, solo suena lo último)
   }
-  function empezarT() { const a = realM(); if (idaT) { if (a - idaT > 450 && a - idaT < TI.abre * 1000) idaT = a - TI.abre * 1000; return; } if (a - t0T < 250) return; idaT = a; if (ROLA_M.a && ROLA_M.a.paused) { const p = ROLA_M.a.play(); if (p && p.catch) p.catch(() => {}); }   // (si el navegador no la dejó sonar antes)
+  function empezarT() { const a = realM(); if (idaT) { if (a - idaT > 450 && a - idaT < TI.abre * 1000) idaT = a - TI.abre * 1000; return; } if (a - t0T < 250) return; botonSpin.hidden = botonOP.hidden = true; idaT = a; if (ROLA_M.a && ROLA_M.a.paused) { const p = ROLA_M.a.play(); if (p && p.catch) p.catch(() => {}); }   // (si el navegador no la dejó sonar antes)
     const ctx = getAudioCtx(); if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); }
   function revelarT() {                                                                      // atrás ya va el mapa: se quita la pausa y entra la interfaz
     revelaT = true; raiz.classList.remove("ee--titulo"); if (pausaMiaT && PAUSA.desde) { PAUSA.ms += realM() - PAUSA.desde; PAUSA.desde = 0; } pausaMiaT = false; rolaMenuM(false); if (rolaPendT) { const f = rolaPendT; rolaPendT = null; mostrarRola(f); } mueveM(lienzo, [{ scale: 1.35, filter: "brightness(1.6)" }, { scale: 1, filter: "brightness(1)" }], { duration: 900, easing: SALE_M });
   }
   function cerrarT() { if (dlgT.open) dlgT.close(); }
-  dlgT.addEventListener("close", () => { if (!revelaT) revelarT(); if (rolaEl && rolaEl.parentNode === dlgT) document.body.append(rolaEl); teclas.clear(); mT = null; cvT.width = cvT.height = 1; lienzo.focus({ preventScroll: true }); soltarColaT(); }, sig);
-  dlgT.addEventListener("cancel", ev => { ev.preventDefault(); empezarT(); }, sig);
-  dlgT.addEventListener("click", empezarT, sig);
-  dlgT.addEventListener("keydown", ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(F\d+|Tab|Shift|Control|Alt|Meta|CapsLock|Audio.*|Volume.*)$/.test(ev.key)) { if (ev.key === "F2") ev.stopPropagation(); return; } ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) empezarT(); }, sig);
+  dlgT.addEventListener("close", () => { apertura?.cerrar(); if (!revelaT) revelarT(); if (rolaEl && rolaEl.parentNode === dlgT) document.body.append(rolaEl); teclas.clear(); mT = null; cvT.width = cvT.height = 1; lienzo.focus({ preventScroll: true }); soltarColaT(); }, sig);
+  dlgT.addEventListener("cancel", ev => { ev.preventDefault(); if (apertura) apertura.cerrar(); else empezarT(); }, sig);
+  dlgT.addEventListener("click", ev => {
+    if (apertura) return;
+    if (ev.target === botonOP || ev.target === botonSpin) verApertura(ev.target === botonSpin);
+    else empezarT();
+  }, sig);
+  dlgT.addEventListener("keydown", ev => {
+    if (apertura) { ev.stopPropagation(); apertura.tecla(ev); return; }
+    const atajo = ev.key.toLowerCase(), activar = ev.key === " " || ev.key === "Enter";
+    const spin = atajo === "p" || (ev.target === botonSpin && activar);
+    if (!idaT && !ev.ctrlKey && !ev.altKey && !ev.metaKey &&
+        (spin ? !botonSpin.hidden : !botonOP.hidden && (atajo === "o" || (ev.target === botonOP && activar)))) {
+      ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) verApertura(spin); return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(F\d+|Tab|Shift|Control|Alt|Meta|CapsLock|Audio.*|Volume.*)$/.test(ev.key)) { if (ev.key === "F2") ev.stopPropagation(); return; } ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) empezarT(); }, sig);
   function abrirTituloT() {
-    if (dlgT.open || hayDialogo()) return false; raiz.classList.add("ee--titulo"); idaT = 0; revelaT = false; mT = null; rolaPendT = null; sonInicioT = { t: -1, s: -1, seg: -1, gota: 2.2, n: 0 }; dlgT.showModal(); t0T = realM(); ROLA_M.dicha = realM(); rolaMenuM(true); if (ROLA_M.a) ROLA_M.a.addEventListener("playing", () => { if (dlgT.open && !idaT) mostrarRola(decodeURIComponent(ROLA_M.a.src).split("/").pop().replace(/\.[a-z0-9]+$/i, "")); }, { once: true, signal: sig.signal });
+    botonSpin.hidden = !global.Apertura || !global.Spin;
+    if (dlgT.open || hayDialogo()) return false; botonOP.hidden = !global.Apertura; raiz.classList.add("ee--titulo"); idaT = 0; revelaT = false; mT = null; rolaPendT = null; sonInicioT = { t: -1, s: -1, seg: -1, gota: 2.2, n: 0 }; dlgT.showModal(); t0T = realM(); ROLA_M.dicha = realM(); rolaMenuM(true); if (ROLA_M.a) ROLA_M.a.addEventListener("playing", () => { if (dlgT.open && !idaT) mostrarRola(decodeURIComponent(ROLA_M.a.src).split("/").pop().replace(/\.[a-z0-9]+$/i, "")); }, { once: true, signal: sig.signal });
     setTimeout(() => { if (dlgT.open && !revelaT && !PAUSA.desde) { PAUSA.desde = realM(); pausaMiaT = true; } }, 900);                  // (tantito después, para que el mapa ya quede dibujado atrás)
     Promise.all(['400 40px ArchivoP3', '600 20px BarlowP3'].map(f => document.fonts.load(f))).catch(() => {}).then(() => { mT = null; }); cancelAnimationFrame(rafT); cuadroT(); return true;
   }
@@ -24496,6 +24543,10 @@ function inyectarEstilos() {
   .ee-cerrar.p5-x { position:absolute; z-index:5; right:18px; top:16px; width:42px; height:42px; display:grid; place-items:center; border:0; border-radius:0; background:#000; color:#fff; font:400 24px/1 var(--p3-gorda); box-shadow:0 0 0 3px #fff; transform:rotate(6deg); cursor:pointer; } .ee-cerrar.p5-x:is(:hover,:focus-visible) { background:var(--p3-lima); color:#000; outline:none; }
   /* las decisiones */
   @media (max-height:560px) { .p5-globo { zoom:1; margin-bottom:22px; } }
+  .ee .t5 > button.ver-op { inset:auto max(18px,3vw) max(16px,3vh) auto; width:auto; height:auto; padding:10px 18px; color:#fff; background:#021b18e6; border:2px solid #a8ffdc; border-radius:4px; font:600 16px BarlowP3,sans-serif; letter-spacing:1px; transform:skew(-7deg); }
+  .ee .t5 > button.ver-spin { bottom:calc(max(16px,3vh) + 55px); color:#fff4ce; border-color:#ffcb66; background:#291643ee; }
+  .ee .t5 > .ver-op:hover, .ee .t5 > .ver-op:focus-visible { background:#e2ff3b; color:#00120b; }
+  .ee .t5 > .ver-op[hidden] { display:none; }
   .t5 { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; overflow:hidden; background:none; cursor:pointer; } .t5::backdrop { background:none; } .t5 canvas { position:absolute; inset:0; width:100%; height:100%; display:block; } .ee .t5 > button { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; background:none; cursor:pointer; outline:none; box-shadow:none; }
   .ee--titulo > :not(dialog):not(.ee-lienzo) { visibility:hidden; } .ee--titulo > :not(dialog), .ee--titulo > :not(dialog) * { animation:none !important; }
   .p5-zona { position:relative; z-index:2; flex:1; min-height:0; display:flex; justify-content:flex-end; align-items:flex-end; padding:24px min(30vw,430px) 34px 2vw; pointer-events:none; }
