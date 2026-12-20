@@ -30,7 +30,7 @@
   #debug button:hover { background: #3f3f46; } #debug button.on { background: #7e22ce; border-color: #c084fc; }
   #debug .estado { font: 12px ui-monospace, monospace; color: #a7f3d0; white-space: pre-line; margin-top: 8px; }
 </style>
-<link rel="stylesheet" href="platica.css?v=2">   <!-- 💬 diálogos estilo Persona 5 -->
+<script src="platica.js?v=1"></script><link rel="stylesheet" href="platica.css?v=3">   <!-- 💬 diálogos estilo Persona 5 -->
 </head>
 <body>
 <canvas id="lienzo" tabindex="0" aria-label="Pelea contra Angel y el alma de Beethoven, bajo el escenario"></canvas>
@@ -645,6 +645,7 @@ function dibujarAvatar0(g, ap, o) {
   };
   // Cara
   const cara = () => {
+    if (o.viva && dir === "down" && !tq) { Platica.cara(g, ap, cy, o.viva, false); return; }   // en los diálogos (platica.js)
     const ojo = "#1d1d1f";
     if (tq) {                                                      // ojos y boca corridos: mira hacia un lado, no a quien le habla
       g.fillStyle = tono(ap.piel, 0.86); g.beginPath(); g.ellipse(-6.6, cy + 2.2, 1.8, 2.6, 0, 0, TAU); g.fill();   // oreja
@@ -1033,12 +1034,17 @@ const dlgAbierto = () => !!dlgEstado;
 function dialogo(nombre, ap, paginas, botones = [{ texto: "Continuar", fn: cerrarDlg }]) {
   dlgEstado = { nombre, ap, paginas, botones, i: 0 }; dlg.hidden = false; teclas.clear(); raton.abajo = false; mostrarPag();
 }
+let humorDlg = null, dlgViva = null;
+function pintarCaraDlg(viva) {                                             // el retrato, a cada cuadro (viva: ver platica.js)
+  const rc = dlgRetrato.getContext("2d"), ap = dlgViva; rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, 120, 120);
+  if (ap === AP_BEETH && dibujarSpriteBeethoven(rc, 60, 128, 0, Math.floor(performance.now() / 140) % 8, false, 0.72)) return; if (ap) { rc.save(); dibujarAvatar(rc, ap, { x: 60, y: 112, dir: "down", esc: 1.9, viva }); rc.restore(); }
+}
 function mostrarPag() {
   const s = dlgEstado, pag = s.paginas[s.i], lineas = Array.isArray(pag) ? pag : [pag];
   const habla = /^T[uú]:/.test(lineas[0]) ? { nombre: AV.nombre || "Tú", ap: AV } : { nombre: s.nombre, ap: s.ap };
   dlgNombre.textContent = habla.nombre;
-  const rc = dlgRetrato.getContext("2d"); rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, 120, 120); if (habla.ap === AP_BEETH && dibujarSpriteBeethoven(rc, 60, 128, 0, Math.floor(performance.now() / 140) % 8, false, 0.72)) {} else if (habla.ap) { rc.save(); dibujarAvatar(rc, habla.ap, { x: 60, y: 112, dir: "down", esc: 1.9 }); rc.restore(); }
-  dlgTexto.innerHTML = lineas.map(t => `<p>${esc(t)}</p>`).join("");
+  dlgViva = habla.ap; pintarCaraDlg({}); if (!humorDlg) humorDlg = Platica.anima(dlgRetrato, dlg, pintarCaraDlg); humorDlg(lineas.join(" "));
+  dlgTexto.innerHTML = lineas.map(t => `<p>${esc(Platica.limpia(t))}</p>`).join("");
   const ultima = s.i === s.paginas.length - 1;
   dlgBotones.innerHTML = "";
   const conteo = document.createElement("span"); conteo.className = "conteo"; conteo.textContent = s.paginas.length > 1 ? `${s.i + 1} / ${s.paginas.length}` : ""; dlgBotones.appendChild(conteo);

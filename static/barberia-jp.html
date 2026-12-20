@@ -58,7 +58,7 @@
   .ajustes label { display: block; font-size: 12px; color: #ddd6fe; margin: 6px 0 4px; }
   .ajustes input[type=range] { width: 100%; }
 </style>
-<link rel="stylesheet" href="platica.css?v=2">   <!-- 💬 diálogos estilo Persona 5 -->
+<script src="platica.js?v=1"></script><link rel="stylesheet" href="platica.css?v=3">   <!-- 💬 diálogos estilo Persona 5 -->
 </head>
 <body>
 <canvas id="lienzo"></canvas>
@@ -291,7 +291,8 @@ function abrirDialogo(paginas, alTerminar) {
   dlgPaginas = paginas; dlgI = 0; dlgFin = alTerminar;
   $("dlgImg").src = JP_TIRADO.src; $("dlgImg").style.width = "70px"; $("dialogo").hidden = false; mostrarPagina();
 }
-function mostrarPagina() { $("dlgTxt").textContent = dlgPaginas[dlgI]; $("dlgNum").textContent = `${dlgI + 1} / ${dlgPaginas.length}`;
+let humorJP = null;
+function mostrarPagina() { if (!humorJP) humorJP = Platica.anima($("dlgImg"), $("dialogo")); humorJP(dlgPaginas[dlgI]); $("dlgTxt").textContent = Platica.limpia(dlgPaginas[dlgI]); $("dlgNum").textContent = `${dlgI + 1} / ${dlgPaginas.length}`;
   $("dlgSig").textContent = dlgI === dlgPaginas.length - 1 ? "Continuar" : "Siguiente ›"; }
 function siguientePagina() {
   if (dlgI < dlgPaginas.length - 1) { dlgI++; mostrarPagina(); return; }
