@@ -56,6 +56,7 @@ const BASE = {
   musicaMensajeria: "Musica/snowy-world.mp3",   // Mensajería Hora Simen
   musicaRexi: "Musica/stains-of-time.mp3",      // pelea contra Rexi en la sala de estudio
   musicaMario: "Musica/meme-messiah.mp3",       // pelea contra Luigi (Stream Meme Messiah)
+  musicaLuigiCine: "Musica/climax-jumping.mp3",   // 🎬 la cinemática de Luigi al entrar en fase 2 (entra cuando se rompe el collar)
   musicaDavid: "Musica/Chris Christodoulou -  …con lentitud poderosa _ Risk of Rain 2 (2020).mp3",   // cutscene «El pasado de David Pro» (cine-david.js)
   musicaDios: "Musica/Cries of His Only Friend - Mashup of Yharon (Phase 2) (V3) (1).mp3",   // la revancha: la pelea contra el Primogénito en la escuela real
   musicaEllos: "Musica/Renoir Boss Theme (Une vie à taimer) _ Clair Obscur_ Expedition 33.mp3",   // el final: la plática, la pelea contra los dos y lo que queda (ver ELLOS)
@@ -544,8 +545,10 @@ function dibujarAvatar0(g, ap, o) {
       g.fillStyle = tono(ap.piel, 0.9); g.beginPath(); g.moveTo(8.4, cy + 2.2); g.lineTo(9.4, cy + 3.6); g.lineTo(8.2, cy + 4.0); g.fill();   // nariz de perfil
       g.strokeStyle = "#8a4a3a"; g.lineWidth = 1.1; g.beginPath(); g.moveTo(3.6, cy + 5.4); g.quadraticCurveTo(5.4, cy + 6.2, 7, cy + 5.2); g.stroke();
     } else if (dir === "down") {
-      g.fillStyle = ojo; g.beginPath(); g.arc(-3.4, cy + 1.6, 1.4, 0, TAU); g.arc(3.4, cy + 1.6, 1.4, 0, TAU); g.fill();
-      g.strokeStyle = "#8a4a3a"; g.lineWidth = 1.1; g.beginPath(); g.arc(0, cy + 4.2, 2.2, 0.2, Math.PI - 0.2); g.stroke();
+      if (o.cierra) { g.strokeStyle = ojo; g.lineWidth = 1.1; g.beginPath(); g.moveTo(-4.8, cy + 1.6); g.quadraticCurveTo(-3.4, cy + 2.5, -2, cy + 1.6); g.moveTo(2, cy + 1.6); g.quadraticCurveTo(3.4, cy + 2.5, 4.8, cy + 1.6); g.stroke(); }   // parpadeo
+      else { g.fillStyle = ojo; g.beginPath(); g.arc(-3.4, cy + 1.6, 1.4, 0, TAU); g.arc(3.4, cy + 1.6, 1.4, 0, TAU); g.fill();
+        if (o.brillo) { g.fillStyle = "#fff"; g.beginPath(); g.arc(-3.0, cy + 1.1, 0.45, 0, TAU); g.arc(3.8, cy + 1.1, 0.45, 0, TAU); g.fill(); } }
+      g.strokeStyle = "#8a4a3a"; g.lineWidth = 1.1; g.beginPath(); if (o.boca === "o") g.arc(0, cy + 5, 1.3, 0, TAU); else g.arc(0, cy + 4.2, 2.2, 0.2, Math.PI - 0.2); g.stroke();
     } else if (lado) {
       g.fillStyle = ojo; g.beginPath(); g.arc(sgn * 4.4, cy + 1.6, 1.4, 0, TAU); g.fill();
       g.fillStyle = tono(ap.piel, 0.88); g.beginPath(); g.arc(sgn * 9, cy + 2.6, 1.7, 0, TAU); g.fill();
@@ -618,6 +621,7 @@ function dibujarAvatar0(g, ap, o) {
       g.beginPath(); g.arc(hx + 0.4, hy + 0.4, 2.9, 0, TAU); g.fillStyle = ap.piel; g.fill(); g.strokeStyle = ESTILO.linea; g.lineWidth = 0.9; g.stroke(); g.lineWidth = 0.7; for (const k of [0.1, 1.5]) { g.beginPath(); g.moveTo(hx - 1.9, hy + k + 0.5); g.lineTo(hx + 0.3, hy + k + 0.1); g.stroke(); }   // los demás dedos, cerrados
     } else if (o.brazos === "oidos") { brazo(-8.5, top + 3, -R - 0.6, cy + 1.5); brazo(8.5, top + 3, R + 0.6, cy + 1.5); }
     else if (o.brazos === "arma") { if (!(o.sinBrazo && o.sinBrazo[0])) brazo(-9.2, top + 4, -9.8, top + 13.5); brazo(9, top + 4, o.mano[0], o.mano[1]); }   // el arma en la mano derecha (cutscenes)
+    else if (o.brazos === "pistolas") { brazo(-8.5, top + 3, -15, top + 5); brazo(8.5, top + 3, 15, top + 5); }   // estirados a los lados (las pistolitas de la cutscene de Luigi)
     else if (o.brazos === "arriba") { brazo(-8.5, top + 3, -12 + Math.sin(w) * 2, cy - 9 + Math.cos(w) * 2); brazo(8.5, top + 3, 12 + Math.sin(w + 1) * 2, cy - 9 + Math.cos(w + 1) * 2); }
     else if (o.brazos === "tocar") { brazo(-8.5, top + 3, -4 + Math.sin(w) * 1.5, top + 11); brazo(8.5, top + 3, 6 + Math.sin(w * 1.7) * 2, top + 9 + Math.cos(w * 1.7) * 1.5); }
   }
@@ -998,7 +1002,7 @@ function montar(raiz, opciones = {}) {
     <dialog class="ee-dlg" data-r="dlgPersonaje" aria-labelledby="eePersTit"></dialog>
     <dialog class="ee-dlg" data-r="dlgMisiones" aria-labelledby="eeMisTit"></dialog>`;
   const $ = s => raiz.querySelector(`[data-r="${s}"]`);
-  const lienzo = raiz.querySelector(".ee-lienzo"), c = lienzo.getContext("2d");
+  const lienzo = raiz.querySelector(".ee-lienzo"); let c = lienzo.getContext("2d"); const CTX0 = c;   // (let: el jardín de Luigi lo cambia un momento para dibujarse en caché)
   if (cfg.laGorda) raiz.querySelectorAll('.ee-controles [data-a="lista"], .ee-controles [data-a="partidas"]').forEach(b => b.remove());   // La Gorda: sin "Espacios" (ir a otros lugares) ni "Partidas"
   // La Gorda: las capas de fuego negro (las animaciones que están dentro de LaGorda.html) van justo encima del mapa y debajo de las barras
   if (cfg.laGorda) document.querySelectorAll("canvas[data-capa-fuego]").forEach(cv => { cv.style.zIndex = "auto"; lienzo.after(cv); });
@@ -4231,7 +4235,7 @@ function montar(raiz, opciones = {}) {
     if (en.esColiseo && en.estado === "revivir") { en.hp = en.hpMax; return; }
     if (en.esColiseo && !en.mecha) { revivirComoMecha(en, ahora); return; }
     if (en.esColiseo && !en.muriendo) {                             // no muere de golpe: explota
-      en.muriendo = ahora; en.hp = 0; balasJefe = []; charcos = []; rayosPend = []; ondas = [];
+      en.muriendo = ahora; en.hp = 0; balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
       avisar(`¡${NOMBRE_HOCICO} está explotando!`);
       return;
     }
@@ -4445,7 +4449,9 @@ function montar(raiz, opciones = {}) {
     c.beginPath(); c.arc(x, y, pr, 0, TAU); c.fillStyle = gr; c.fill();
     if (ESTILO.activo) { c.strokeStyle = ESTILO.linea; c.lineWidth = ESTILO.grosor; c.stroke(); }
   }
+  const enVista = (x, y, r) => c !== CTX0 || !Number.isFinite(cam.px) || !(ancho > 0) || (Math.abs(x - cam.px / S2) < ancho / 2 / zoom / S2 + r + 1.5 && Math.abs(y - cam.py / S2) < alto / 2 / zoom / S2 + r + 1.5);   // ⚡ (en casillas) ¿se ve en pantalla?
   function discoPiso(cx, cy, r, fill, stroke, lw = 1.5) {
+    if (!enVista(cx, cy, r)) return;                                  // ⚡ fuera de la pantalla: no se dibuja
     const pts = []; for (let i = 0; i < 40; i++) pts.push(P(cx + Math.cos(i / 40 * TAU) * r, cy + Math.sin(i / 40 * TAU) * r));
     poli(pts, fill, stroke, lw);
   }
@@ -4490,8 +4496,9 @@ function montar(raiz, opciones = {}) {
   // Velocidad de los 8 láseres giratorios (radianes por segundo). Cambia estos números para ajustarla:
   // arranca en LASER_GIRO.velInicial y sube hasta LASER_GIRO.velMaxima en LASER_GIRO.segundosParaMaxima.
   const LASER_GIRO = { velInicial: 0.35, velMaxima: 1.2, segundosParaMaxima: 7 };
-  const AVISO_HOCICO = { radial: 0.6, abanico: 0.7, embestida: 1.0, charcos: 1.0, espiral: 0.8, lluvia: 1.2, onda: 0.9, relampagos: 0.5, rafaga: 0.8, laser: 0.9, dashes: 0.6, giro: 1.0 };
-  const DURA_HOCICO = { radial: 0.3, abanico: 0.3, embestida: 0.7, charcos: 0.3, espiral: 2.2, lluvia: 0.3, onda: 0.3, relampagos: 0.8, rafaga: 0.8, laser: 0.6, dashes: 3.5, giro: 6.5 };
+  // (los láseres —laser, giro, barrido, cruz— ya avisan solos: el rayo sale delgadito y se carga antes de encenderse)
+  const AVISO_HOCICO = { radial: 0.6, abanico: 0.7, embestida: 1.0, charcos: 1.0, espiral: 0.8, lluvia: 1.2, onda: 0.9, relampagos: 0.5, rafaga: 0.8, laser: 0.3, dashes: 0.6, giro: 0.4, barrido: 0.3, cruz: 0.3, acoso: 0.4 };
+  const DURA_HOCICO = { radial: 0.3, abanico: 0.3, embestida: 0.7, charcos: 0.3, espiral: 2.2, lluvia: 0.3, onda: 0.3, relampagos: 0.8, rafaga: 0.8, laser: 2.0, dashes: 3.5, giro: 7.1, barrido: 2.3, cruz: 3.1, acoso: 3.0 };
   const COOLDOWN_HOCICO = [1.1, 0.8, 0.55];
   const COOLDOWN_MECHA = [0.5, 0.4, 0.3];                  // la versión mecánica ataca casi el doble de seguido
   const MECHA_HP = HOCICO_HP * 3, MECHA_MULT = 3;          // triple de vida y triple de proyectiles
@@ -4695,6 +4702,7 @@ function montar(raiz, opciones = {}) {
   let charcos = [];                                       // charcos de daño en el piso
   let rayosPend = [];                                     // círculos de telegrafía: rayo del cielo que cae en ellos
   let rayosCielo = [];                                    // rayos visibles cayendo (efecto)
+  let hacesAglo = [];                                     // 💗 láseres rosas de La Aglomeración (el láser divino de Áureo, en rosa)
   let marcasRayo = [];                                    // quemaduras que dejan los rayos
   let ondas = [];                                         // ondas de choque con un hueco seguro
   let transicion = null;                                  // fundido a negro al cruzar el portal
@@ -4755,14 +4763,84 @@ function montar(raiz, opciones = {}) {
     for (let i = 0; i < n; i++) dispararHocico(x, y, off + (i / n) * TAU, vel, dano, col);
   }
   function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
+  /* ----- 💗 Láseres rosas de La Aglomeración (mismo shader que el láser divino de Áureo, tinte rosa) -----
+     Cada haz: n rayos separados sep radianes. Primero se CARGA (rayo delgadito + luz en el origen = aviso, no hace daño),
+     luego se enciende dura ms. giro: rad/s (número o función del tiempo encendido), sigue: rad/s con que te persigue. */
+  function hazAglo(o) {
+    const h = Object.assign({ x: 0, y: 0, ang: 0, n: 1, sep: 0, centro: true, len: 40, w: 34, hit: 0.85, carga: 800, dura: 1200, dano: 12, giro: 0, sigue: 0, apunta: true, golpe: 0 }, o);
+    if (h.jefe) { h.x = h.jefe.x; h.y = h.jefe.y; }
+    h.t0 = performance.now(); hacesAglo.push(h); engrSonido("mira"); return h;
+  }
+  const angHaz = (h, k) => h.ang + (h.centro ? k - (h.n - 1) / 2 : k) * h.sep;
+  function estadoHaz(h, e) {                              // [k encendido 0–1, carga 0–1, hace daño]
+    if (e < h.carga) { const q = e / h.carga; return [0.08 + 0.14 * q, q, false]; }
+    const a = e - h.carga, k = Math.min(1, a / 110) * Math.min(1, Math.max(0, (h.dura - a) / 220));
+    return [k, Math.max(0, 1 - a / 260), k > 0.45];
+  }
+  function actualizarHacesAglo(dt, ahora) {
+    for (let i = hacesAglo.length - 1; i >= 0; i--) {
+      const h = hacesAglo[i], e = ahora - h.t0;
+      if (e > h.carga + h.dura || (h.jefe && (!enemigos.includes(h.jefe) || h.jefe.muriendo))) { hacesAglo.splice(i, 1); continue; }
+      if (h.jefe) { h.x = h.jefe.x; h.y = h.jefe.y; }
+      const [, , dana] = estadoHaz(h, e), obj = Math.atan2(jug.y - h.y, jug.x - h.x);
+      if (e < h.carga) {                                  // mientras se carga, te apunta (rápido)
+        if (h.apunta) { const d = angDiff(obj, h.ang); h.ang += Math.sign(d) * Math.min(Math.abs(d), 2.6 * dt); }
+        continue;
+      }
+      if (!h.sono) { h.sono = true; engrSonido("laser"); temblorEvento = Math.max(temblorEvento, 9); impactos.push({ x: h.x, y: h.y, t: ahora, col: "#ff3fb4" }); }
+      h.ang += (typeof h.giro === "function" ? h.giro((e - h.carga) / 1000, h) : h.giro) * dt;
+      if (h.sigue) { const d = angDiff(obj, h.ang); h.ang += Math.sign(d) * Math.min(Math.abs(d), h.sigue * dt); }
+      if (!dana || ahora - h.golpe < 450) continue;
+      const px = jug.x - h.x, py = jug.y - h.y;
+      for (let k = 0; k < h.n; k++) {
+        const a = angHaz(h, k), cs = Math.cos(a), sn = Math.sin(a), pr = px * cs + py * sn, pe = Math.abs(-px * sn + py * cs);
+        if (pr > 0.3 && pr < h.len && pe < h.hit) { h.golpe = ahora; golpear(h.dano); break; }
+      }
+    }
+  }
+  function dibujarHazAglo(h, ahora) {
+    const e = ahora - h.t0, [k, carga] = estadoHaz(h, e), cargando = e < h.carga;
+    const [ox, oy] = P(h.x, h.y, 0.55);
+    for (let j = 0; j < h.n; j++) {
+      const a = angHaz(h, j), [ex, ey] = P(h.x + Math.cos(a) * h.len, h.y + Math.sin(a) * h.len, 0.55);
+      const gpu = laser(ox, oy, ex, ey, { w: h.w, k, carga: j === 0 ? carga : 0, rosa: true });
+      c.save(); c.lineCap = "round";
+      if (cargando) {                                     // aviso en el piso: línea punteada rosa que parpadea más rápido al final
+        const [fx, fy] = P(h.x, h.y, 0), [gx, gy] = P(h.x + Math.cos(a) * h.len, h.y + Math.sin(a) * h.len, 0);
+        c.globalAlpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(ahora / (90 - 60 * carga)));
+        c.setLineDash([14, 10]); c.lineDashOffset = -ahora / 20; c.lineWidth = 3 + h.hit * 4 * carga; c.strokeStyle = "#ff5fc4";
+        c.beginPath(); c.moveTo(fx, fy); c.lineTo(gx, gy); c.stroke(); c.setLineDash([]);
+      } else if (gpu && k > 0.01) {                       // base magenta debajo de la luz: en la arena clara el rayo se ve ROSA y no blanco
+        c.globalAlpha = k; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey);
+        c.lineWidth = h.w * 1.6; c.strokeStyle = "rgba(225,20,140,.3)"; c.stroke();
+        c.lineWidth = h.w * 0.75; c.strokeStyle = "rgba(200,0,120,.4)"; c.stroke();
+      } else if (!gpu && k > 0.01) {                      // (sin WebGL: el dibujo 2D de antes, en rosa)
+        c.globalAlpha = k; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, ey);
+        c.lineWidth = h.w * 1.1; c.strokeStyle = "rgba(255,63,180,.35)"; c.stroke();
+        c.lineWidth = h.w * 0.3; c.strokeStyle = "#ffd6ef"; c.stroke();
+      }
+      c.restore();
+    }
+  }
+  /* Balas rosas: un sprite brillante por color (se pinta una vez) + una estelita */
+  const SPR_BAGLO = {};
+  function sprBalaAglo(col) {
+    if (SPR_BAGLO[col]) return SPR_BAGLO[col];
+    const s = document.createElement("canvas"); s.width = s.height = 40; const g = s.getContext("2d"), m = 20;
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.2, "#fff0fa"); gr.addColorStop(0.36, col); gr.addColorStop(0.6, col + "55"); gr.addColorStop(1, col + "00");
+    g.fillStyle = gr; g.beginPath(); g.arc(m, m, m, 0, TAU); g.fill();
+    g.strokeStyle = "rgba(90,0,55,.55)"; g.lineWidth = 1.3; g.beginPath(); g.arc(m, m, 7.5, 0, TAU); g.stroke();
+    return (SPR_BAGLO[col] = s);
+  }
 
   /* ----- Ataques: cada uno tiene un aviso (telegrafía) y luego se ejecuta ----- */
   function elegirAtaqueHocico(en) {
     const f = granHocicoFase(en);
     const pool = ["radial", "abanico", "embestida", "charcos", "onda"];
-    if (f >= 2) pool.push("espiral", "relampagos");
-    if (f >= 3) pool.push("lluvia", "relampagos", "onda");
-    if (en.mecha) pool.push("rafaga", "laser", "espiral", "lluvia", "dashes", "giro");
+    if (f >= 2) pool.push("espiral", "relampagos", "laser", "barrido");
+    if (f >= 3) pool.push("lluvia", "relampagos", "onda", "acoso");
+    if (en.mecha) pool.push("rafaga", "laser", "espiral", "lluvia", "dashes", "giro", "barrido", "cruz", "acoso", "giro");
     const libres = pool.filter(a => a !== en.ultimoAtaque);
     return libres[Math.floor(Math.random() * libres.length)];
   }
@@ -4803,12 +4881,42 @@ function montar(raiz, opciones = {}) {
       } });
     }
     else if (a === "laser") {
-      // Un rayo de proyectiles en línea recta hacia ti
-      const [dx, dy] = dirHaciaJugador(en), a0 = Math.atan2(dy, dx);
-      for (let i = 0; i < 16; i++) en.cola.push({ t: i * 0.05, fn: () => dispararHocico(en.x, en.y, a0, 9.5, 6, "#ff3fb4") });
+      // 💗 Rayo rosa (el láser divino de Áureo): se carga apuntándote y luego te sigue despacio. El mecánico tira tres en abanico
+      const [dx, dy] = dirHaciaJugador(en), carga = en.mecha ? 600 : 800, dura = 1300;
+      hazAglo({ jefe: en, ang: Math.atan2(dy, dx), n: en.mecha ? 3 : 1, sep: 0.5, carga, dura, sigue: en.mecha ? 0.85 : 0.65, dano: 12 });
+      en.tiempo = (carga + dura) / 1000 + 0.15;
+    }
+    else if (a === "barrido") {
+      // 💗 Barrido: un rayo gordo que barre media arena de un lado a otro (el mecánico tira dos, espalda con espalda)
+      const [dx, dy] = dirHaciaJugador(en), sg = Math.random() < 0.5 ? -1 : 1, arco = 2.5, dura = en.mecha ? 1200 : 1500;
+      hazAglo({ jefe: en, ang: Math.atan2(dy, dx) - sg * arco / 2, n: en.mecha ? 2 : 1, sep: Math.PI, centro: false, w: 52, hit: 1.2,
+        carga: en.mecha ? 650 : 850, dura, giro: sg * arco / (dura / 1000), apunta: false, dano: 16 });
+      en.tiempo = DURA_HOCICO.barrido - (en.mecha ? 0.4 : 0);
+    }
+    else if (a === "cruz") {
+      // 💗 Cruz: cuatro rayos en X que giran cada vez más rápido; a la mitad suelta un anillo de balas
+      const [dx, dy] = dirHaciaJugador(en), sg = Math.random() < 0.5 ? -1 : 1;
+      hazAglo({ jefe: en, ang: Math.atan2(dy, dx) + Math.PI / 4, n: 4, sep: Math.PI / 2, centro: false, carga: 700, dura: 2300, apunta: false,
+        giro: t => sg * (0.55 + t * 0.55), dano: 12 });
+      en.cola.push({ t: 1.7, fn: () => anilloHocico(en.x, en.y, 20, 4.4, 7, Math.random() * TAU, "#ff3fb4") });
+    }
+    else if (a === "acoso") {
+      // 💗 Acoso: pilares de luz rosa que caen justo donde estás, uno tras otro (no te quedes quieto)
+      const n = en.mecha ? 7 : 5;
+      for (let i = 0; i < n; i++) en.cola.push({ t: i * 0.3, fn: () => { const t = performance.now();
+        rayosPend.push({ x: acotar(jug.x, PF.x0 + 1.2, PF.x1 - 1.2), y: acotar(jug.y, PF.y0 + 1.2, PF.y1 - 1.2), r: 1.25, creado: t, golpeA: t + 850 }); } });
+      en.tiempo = n * 0.3 + 0.9;
     }
     else if (a === "dashes") { en.dashes = { n: 5, i: 0, fase: "aviso", t: 0.6, dx: 0, dy: 0, contacto: false }; }
-    else if (a === "giro") { en.giro = { ang: 0, vel: 0.6, t: 0, golpe: 0 }; }
+    else if (a === "giro") {
+      // 💗 Ocho rayos rosas desde el centro del coliseo: se cargan, giran y aceleran. Al mecánico enojado le cambia el sentido a la mitad
+      en.giro = { t: 0 };
+      const sg = Math.random() < 0.5 ? -1 : 1, inv = en.mecha && f >= 2;
+      hazAglo({ jefe: en, ang: Math.random() * TAU, n: 8, sep: Math.PI / 4, carga: 900, dura: 6000, apunta: false, hit: 0.9, dano: 12,
+        giro: t => { let v = LASER_GIRO.velInicial + (LASER_GIRO.velMaxima - LASER_GIRO.velInicial) * Math.min(1, t / LASER_GIRO.segundosParaMaxima);
+          if (inv) { const p = t - 3; if (Math.abs(p) < 0.45) v *= Math.abs(p) / 0.45; if (p > 0) v = -v; }
+          return v * sg; } });
+    }
     else if (a === "relampagos") {
       // Un círculo apuntado a donde estás tú (a partir de la fase 2) y el resto repartidos por el campo
       const n = [4, 5, 7][f - 1], pts = [];
@@ -4900,15 +5008,8 @@ function montar(raiz, opciones = {}) {
       }
       if (en.giro) {
         // Ocho láseres gigantes desde el centro del coliseo: giran y se aceleran; quema si te tocan
-        const G = en.giro; G.t += dt;
-        G.vel = LASER_GIRO.velInicial + (LASER_GIRO.velMaxima - LASER_GIRO.velInicial) * Math.min(1, G.t / LASER_GIRO.segundosParaMaxima); G.ang += G.vel * dt;
-        const k = Math.min(1, dt * 3); en.x += (COL_CX - en.x) * k; en.y += (COL_CY - en.y) * k;
-        const px = jug.x - en.x, py = jug.y - en.y;
-        for (let i = 0; i < 8 && ahora - G.golpe > 500; i++) {
-          const a = G.ang + i * Math.PI / 4, cs = Math.cos(a), sn = Math.sin(a);
-          const proj = px * cs + py * sn, perp = Math.abs(-px * sn + py * cs);
-          if (proj > 0 && proj < 40 && perp < 0.9) { G.golpe = ahora; golpear(12); }
-        }
+        // (los rayos y su daño van en hacesAglo; aquí solo se va al centro)
+        en.giro.t += dt; const k = Math.min(1, dt * 3); en.x += (COL_CX - en.x) * k; en.y += (COL_CY - en.y) * k;
       }
       if (en.estado === "ataque" && en.tiempo <= 0) { en.estado = "mover"; en.tiempo = cooldownHocico(en, f); en.carga = null; en.espiral = null; en.giro = null; en.dashes = null; }
     } else if (en.estado === "revivir") {
@@ -4932,6 +5033,7 @@ function montar(raiz, opciones = {}) {
       hp: HOCICO_HP, hpMax: HOCICO_HP, radio: HOCICO_RADIO, bob: 0, dir: "down", paso: 0, mov: false,
       estado: "mover", tiempo: 1.8, cola: [] };
     enemigos.push(bossCol);
+    try { laserGL(); } catch (e) {}                       // (compila el shader de los rayos rosas desde ya, no a media pelea)
     pistaJefe = elegirPistaJefe();
     avisar(coliseo.derrotado ? `¡${NOMBRE_HOCICO} vuelve a la arena! Revancha.` : `¡${NOMBRE_HOCICO} aparece! El público enloquece.`);
     anunciar(`Jefe final del coliseo: ${NOMBRE_HOCICO}. Lee los círculos del suelo y esquiva los rayos.`);
@@ -4939,7 +5041,7 @@ function montar(raiz, opciones = {}) {
   function revivirComoMecha(en, ahora) {
     en.mecha = true; en.hpMax = MECHA_HP; en.hp = MECHA_HP;
     en.estado = "revivir"; en.tiempo = 3.0; en.carga = null; en.espiral = null; en.aviso = null; en.cola = []; en.bob = 0;
-    balasJefe = []; charcos = []; rayosPend = []; ondas = [];
+    balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
     impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ff3fb4" });
     pistaJefe = new URL(cfg.musicaMecha, document.baseURI).href;   // la canción nueva para la segunda fase
     avisar(`¡${NOMBRE_HOCICO} cae... y se levanta como mecánico!`);
@@ -4947,7 +5049,7 @@ function montar(raiz, opciones = {}) {
   }
   function coliseoVencido() {
     coliseo.derrotado = true; escribir(cfg.claveColiseo, coliseo);
-    bossCol = null; balasJefe = []; charcos = []; rayosPend = []; ondas = [];
+    bossCol = null; balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
     verity.ok = true; verity.x = jug.x; verity.y = jug.y - 0.8;
     avisar(`¡${NOMBRE_HOCICO} cayó! Has terminado el coliseo. Verity se une a tu equipo (póntela en «Personaje» → Accesorios).`);
     anunciar("Jefe final derrotado. Verity, una mascota amarilla, ahora te sigue."); cargaM("hocico");
@@ -4958,7 +5060,7 @@ function montar(raiz, opciones = {}) {
   function reiniciarColiseoTrasDesmayo() {
     avisosCent = []; olasCent = [];
     if (bossCol) { enemigos = enemigos.filter(e => e !== bossCol); bossCol = null; }
-    balasJefe = []; charcos = []; rayosPend = []; ondas = [];
+    balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
   }
 
   /* ----- Dash: con ESPACIO, hacia donde te estés moviendo (o hacia donde miras si estás quieto) ----- */
@@ -5162,6 +5264,7 @@ function montar(raiz, opciones = {}) {
     mensajeria: { url: new URL(cfg.musicaMensajeria, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     rexi: { url: new URL(cfg.musicaRexi, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     mario: { url: new URL(cfg.musicaMario, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
+    luigi2: { url: new URL(cfg.musicaLuigiCine, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },   // fase 2 de Luigi: sigue la rola de la cutscene
     teocles: { url: new URL(cfg.musicaTeocles, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5,   // cada capítulo es una fase (FASES_TEO): corre de corrido y al llegar al 13:20 repite el de la fase en la que vas (Universal Collapse: vuelve al 11:00)
       tramo: () => { const en = enemigos.find(e => e.esTeocles); return en ? [faseT(en).ini, 800] : null; } },
     dios: { url: new URL(cfg.musicaDios, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 2.5, fadeIn: 0.15, tramo: () => RETO && RETO.rola ? [RETO.ini, 496.6] : null },   // la revancha (ver FASES_R)
@@ -5181,7 +5284,7 @@ function montar(raiz, opciones = {}) {
     actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = RETO && !(RETO.esc === "laptop" && RETO.t < 6.7) ? (RETO.rola ? RETO.disco || "dios" : "nada") : enemigos.some(e => e.esTeocles) ? "teocles" : DIM.activa ? dimZonaMusica() : enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? "mario" : enemigos.some(e => e.esTeocles) ? "teocles" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= CASA.y0 - 1 ? null : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = RETO && !(RETO.esc === "laptop" && RETO.t < 6.7) ? (RETO.rola ? RETO.disco || "dios" : "nada") : enemigos.some(e => e.esTeocles) ? "teocles" : DIM.activa ? dimZonaMusica() : enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? (enemigos.some(e => e.esMario && e.fase === 2) ? "luigi2" : "mario") : enemigos.some(e => e.esTeocles) ? "teocles" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= CASA.y0 - 1 ? null : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando && !cinePasado() ? 1 : 0;
@@ -5208,7 +5311,7 @@ function montar(raiz, opciones = {}) {
         a.audio.loop = false;
         if (a.audio.ended || ct >= f || ct < ini - 0.5) try { a.audio.currentTime = ini; } catch (e) {} }
       a.audio.volume = acotar((a.curva ? a.curva(a.nivel) : a.nivel) * volumen.musica * (zona === "primerPiso" ? duckArgh : 1), 0, 1);
-      if (a.nivel > 0 && a.audio.paused && !a.audio.ended) {
+      if (a.nivel > 0 && a.audio.paused && !a.audio.ended && !(window.CineLuigi && window.CineLuigi.activa)) {   // (en la cutscene de Luigi nada vuelve a sonar)
         if (a.inicio && a.audio.currentTime < a.inicio) try { a.audio.currentTime = a.inicio; } catch (e) {}   // (Áureo: la rola arranca en el segundo 5)
         try { const pr = a.audio.play(); if (pr && pr.catch) pr.catch(() => { a.fallo = true; }); } catch (e) { a.fallo = true; }
       } else if (a.nivel === 0 && !a.audio.paused) { a.audio.pause(); if (a.reinicia) { a.audio.currentTime = 0; if (a.desde != null) { a.desde = null; a.audio.loop = !a.lista; } } }   // la de Rexi empieza desde el inicio en cada pelea
@@ -5224,15 +5327,19 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     if (ahora - ultimoHud > 500) { ultimoHud = ahora; if (armaActual && armaActual.esRayo) actualizarEquipo(); }
     // Círculos de telegrafía: cuando llega el momento cae el rayo sobre el círculo
+    let sonoPilar = false;
     for (let i = rayosPend.length - 1; i >= 0; i--) {
       const r = rayosPend[i];
       if (ahora < r.golpeA) continue;
       rayosPend.splice(i, 1);
-      rayosCielo.push({ x: r.x, y: r.y, t: ahora });
+      rayosCielo.push({ x: r.x, y: r.y, r: r.r, t: ahora });
       marcasRayo.push({ x: r.x, y: r.y, r: r.r, t: ahora });
+      impactos.push({ x: r.x, y: r.y, t: ahora, col: "#ff7ad9" });
+      if (!sonoPilar) { sonoPilar = true; engrSonido("pilar"); temblorEvento = Math.max(temblorEvento, 6); }
       if (Math.hypot(jug.x - r.x, jug.y - r.y) < r.r) golpear(RAYO_CIELO_DANO);
     }
-    for (let i = rayosCielo.length - 1; i >= 0; i--) if (ahora - rayosCielo[i].t > 380) rayosCielo.splice(i, 1);
+    for (let i = rayosCielo.length - 1; i >= 0; i--) if (ahora - rayosCielo[i].t > 560) rayosCielo.splice(i, 1);
+    actualizarHacesAglo(dt, ahora);
     for (let i = marcasRayo.length - 1; i >= 0; i--) if (ahora - marcasRayo[i].t > 900) marcasRayo.splice(i, 1);
     // Ondas de choque: te golpean si la onda pasa por ti y no estás en su hueco
     for (let i = ondas.length - 1; i >= 0; i--) {
@@ -5288,8 +5395,8 @@ function montar(raiz, opciones = {}) {
     rayosPend.forEach(r => {
       const t = Math.min(1, (ahora - r.creado) / (r.golpeA - r.creado));
       const pr = 0.5 + 0.5 * Math.sin(ahora / (140 - 90 * t));
-      discoPiso(r.x, r.y, r.r, `rgba(255,70,50,${0.12 + 0.3 * t})`, `rgba(255,${110 + 90 * pr},60,${0.6 + 0.4 * t})`, 2 + 2 * t);
-      discoPiso(r.x, r.y, Math.max(0.05, r.r * (1 - t)), null, "rgba(255,240,140,.95)", 2.2);
+      discoPiso(r.x, r.y, r.r, `rgba(235,30,140,${0.12 + 0.3 * t})`, `rgba(255,${60 + 90 * pr},${170 + 40 * pr},${0.6 + 0.4 * t})`, 2 + 2 * t);
+      discoPiso(r.x, r.y, Math.max(0.05, r.r * (1 - t)), null, "rgba(255,220,240,.95)", 2.2);
     });
     charcos.forEach(ch => {
       if (ahora < ch.inicio + 900) {
@@ -5363,7 +5470,7 @@ function montar(raiz, opciones = {}) {
       const a = en.ataqueActual, k = Math.min(1, t / (AVISO_HOCICO[a] || 1));
       p.brillo = k;
       if (a === "embestida") { p.q = cicloJefe([F.aviso[0], F.aviso[1]], t, 7); p.temb = 1 + k * 2; }        // escarba el piso
-      else if (a === "relampagos") { p.q = F.ataque[4]; p.sy = 0.9 + 0.1 * k; p.temb = k * 1.5; }               // se para en dos patas
+      else if (a === "relampagos" || a === "acoso") { p.q = F.ataque[4]; p.sy = 0.9 + 0.1 * k; p.temb = k * 1.5; }               // se para en dos patas
       else { p.q = F.aviso[0]; p.sx = 1 + 0.07 * k; p.sy = 1 - 0.1 * k; p.temb = k * 2.2; }                     // se agacha y tiembla
       return p;
     }
@@ -5374,7 +5481,7 @@ function montar(raiz, opciones = {}) {
       if (a === "abanico") p.q = F.ataque[3];
       else if (a === "lluvia" || a === "charcos") p.q = F.ataque[1];
       else if (a === "espiral") { p.q = F.ataque[2]; p.rot = t * 10 * (en.mira > 0 ? 1 : -1); p.alza = 6; }
-      else if (a === "relampagos") { p.q = F.ataque[4]; p.alza = 3 + Math.abs(Math.sin(t * 8)) * 4; }
+      else if (a === "relampagos" || a === "acoso") { p.q = F.ataque[4]; p.alza = 3 + Math.abs(Math.sin(t * 8)) * 4; }
       else p.q = F.ataque[0];   // radial y onda: rugido
       return p;
     }
@@ -5385,13 +5492,13 @@ function montar(raiz, opciones = {}) {
   // Pose del Gran Hocico mecánico: vuela con propulsores para los ataques a distancia y carga el láser con la boca
   function poseMecha(en, ahora) {
     const M = MECHA_CUADROS, t = en.tEst || 0, bob = en.bob || 0, p = poseBase(MECHA_IMG, MECHA_ESCALA);
-    const VUELA = ["radial", "relampagos", "espiral", "lluvia", "abanico", "rafaga", "giro"];
+    const VUELA = ["radial", "relampagos", "espiral", "lluvia", "abanico", "rafaga", "giro", "cruz", "acoso"];
     if (en.estado === "aturdido") { p.q = cicloJefe([M.muerte[0], M.muerte[1]], t, 4); p.chispas = true; p.estrellas = true; p.temb = 1; return p; }
     if (en.estado === "aviso") {
       const a = en.ataqueActual, k = Math.min(1, t / ((AVISO_HOCICO[a] || 1) * 0.6));
       p.brillo = k;
       if (a === "embestida") { p.q = cicloJefe(M.aviso.slice(0, 3), t, 9); p.temb = 1 + k * 2; }
-      else if (a === "laser") { p.q = M.carga[0]; p.temb = k * 2; }
+      else if (a === "laser" || a === "barrido") { p.q = M.carga[0]; p.temb = k * 2; }
       else if (VUELA.includes(a)) { p.q = cicloJefe(M.vuelo.slice(0, 3), t, 10); p.alza = 14 * k; p.temb = k; }   // despega
       else { p.q = M.aviso[5]; p.sx = 1 + 0.06 * k; p.sy = 1 - 0.08 * k; p.temb = 2 * k; }
       return p;
@@ -5405,15 +5512,15 @@ function montar(raiz, opciones = {}) {
         return p;
       }
       if (a === "embestida") { p.q = M.aviso[3]; p.sx = 1.08; p.sy = 0.94; return p; }
-      if (a === "laser") { p.q = M.carga[0]; p.temb = 1.5; return p; }
+      if (a === "laser" || a === "barrido") { p.q = M.carga[0]; p.temb = 1.5; return p; }
       if (a === "onda") { p.q = M.aviso[4]; return p; }
       if (a === "charcos") { p.q = cicloJefe(M.andar, t, 10); return p; }
       p.q = a === "rafaga" || a === "abanico" || a === "lluvia" ? M.vuelo[3] : cicloJefe(M.vuelo.slice(0, 3), t, 10);
       p.alza = 14 + Math.sin(t * 7) * 4;
       if (a === "radial") p.fx.push({ q: M.fx[1], arriba: 0.5, esc: 0.5 + Math.min(1, t / 0.3), alfa: Math.max(0, 1 - t / Math.max(0.3, dura)) });
-      else if (a === "relampagos") p.fx.push({ q: M.fx[2], arriba: 1.35, esc: 0.7 + Math.sin(t * 20) * 0.12, alfa: 0.9 });
+      else if (a === "relampagos" || a === "acoso") p.fx.push({ q: M.fx[2], arriba: 1.35, esc: 0.7 + Math.sin(t * 20) * 0.12, alfa: 0.9 });
       else if (a === "espiral") p.fx.push({ q: M.fx[1], arriba: 0.5, esc: 0.9, alfa: 0.6, rot: t * 6 });
-      else if (a === "giro") p.fx.push({ q: M.fx[2], arriba: 0.5, esc: 0.9 + Math.sin(t * 14) * 0.15, alfa: 0.85 });
+      else if (a === "giro" || a === "cruz") p.fx.push({ q: M.fx[2], arriba: 0.5, esc: 0.9 + Math.sin(t * 14) * 0.15, alfa: 0.85 });
       return p;
     }
     if (ahora - (en.rugeT || -1e9) < 1000) { p.q = M.vuelo[1]; p.alza = 10; p.temb = 2; p.fx.push({ q: M.fx[1], arriba: 0.5, esc: 0.6 + (ahora - en.rugeT) / 600, alfa: 1 - (ahora - en.rugeT) / 1000 }); return p; }
@@ -5454,17 +5561,6 @@ function montar(raiz, opciones = {}) {
   function dibujarGranHocico(en) {
     const f = granHocicoFase(en), ahora = performance.now();
     const [sx, sy] = P(en.x, en.y, 0);
-    if (en.giro) {
-      const [gx, gy] = P(en.x, en.y, 0);
-      c.lineCap = "round";
-      for (let k = 0; k < 8; k++) {
-        const a = en.giro.ang + k * Math.PI / 4;
-        const [ex, ey] = P(en.x + Math.cos(a) * 40, en.y + Math.sin(a) * 40, 0);
-        c.beginPath(); c.moveTo(gx, gy); c.lineTo(ex, ey);
-        c.lineWidth = 36; c.strokeStyle = "rgba(255,63,180,.32)"; c.stroke();
-        c.lineWidth = 10; c.strokeStyle = "#ffd6ef"; c.stroke();
-      }
-    }
     const p = en.muriendo ? poseMuerteMecha(en, ahora) : en.estado === "revivir" ? poseTransformacion(en) : en.mecha ? poseMecha(en, ahora) : poseHocico(en, ahora);
     if (!p.q) return;
     const esMecha = p.img === MECHA_IMG, alto = esMecha ? ALTO_MECHA : ALTO_HOCICO, mira = en.mira || -1;
@@ -5544,7 +5640,16 @@ function montar(raiz, opciones = {}) {
     c.beginPath(); c.arc(px, py, 5.5, 0.2 * Math.PI, 0.8 * Math.PI); c.strokeStyle = "#3a2a00"; c.lineWidth = 1.6; c.stroke();
   }
   function dibujarRayoCielo(r, ahora) {
-    const alfa = 1 - (ahora - r.t) / 380;
+    // 💗 Pilar de luz rosa que cae del cielo (el láser divino de Áureo con ondas en el piso); sin WebGL, el relámpago 2D de antes
+    const e = (ahora - r.t) / 560, q = e < 0.12 ? e / 0.12 : Math.pow(Math.max(0, 1 - (e - 0.12) / 0.88), 1.6);
+    const [bx, by] = P(r.x, r.y, 0);
+    if (laser(bx, by - 1400, bx, by, { w: 30 * (r.r || 1.7) / 1.7 * (0.6 + 0.4 * q), k: q, carga: q * 0.6, pilar: true, rosa: true })) {
+      const w = 30 * (r.r || 1.7) / 1.7 * (0.6 + 0.4 * q);
+      c.save(); c.globalAlpha = q; c.fillStyle = "rgba(220,10,135,.32)"; c.fillRect(bx - w * 0.8, by - 1400, w * 1.6, 1400);   // base magenta (ver dibujarHazAglo)
+      c.beginPath(); c.ellipse(bx, by, (r.r || 1.7) * S2 * (0.7 + e * 0.6), (r.r || 1.7) * S2 * 0.38 * (0.7 + e * 0.6), 0, 0, TAU); c.fillStyle = "rgba(220,10,135,.35)"; c.fill();
+      c.restore(); return;
+    }
+    const alfa = 1 - (ahora - r.t) / 380; if (alfa <= 0) return;
     const [gx, gy] = P(r.x, r.y, 0), [tx, ty] = P(r.x, r.y, 14);
     const pasos = 9;
     const pts = [];
@@ -5567,9 +5672,22 @@ function montar(raiz, opciones = {}) {
   function pushColiseoDyn(dyn) {
     const ahora = performance.now();
     rayosCielo.forEach(r => dyn.push({ k: r.x + r.y + 0.6, h: 99, fn: () => dibujarRayoCielo(r, performance.now()) }));
+    hacesAglo.forEach(h => dyn.push({ k: h.x + h.y + 0.5, h: 99, fn: () => dibujarHazAglo(h, performance.now()) }));
+    rayosPend.forEach(r => {                              // el pilar rosa empieza a bajar justo antes de caer
+      const falta = r.golpeA - ahora; if (falta > 320) return;
+      dyn.push({ k: r.x + r.y + 0.6, h: 99, fn: () => { const [bx, by] = P(r.x, r.y, 0), q = 1 - Math.max(0, r.golpeA - performance.now()) / 320;
+        laser(bx, by - 1400, bx, by, { w: 10 + 8 * q, k: 0.12 + 0.2 * q, pilar: true, rosa: true }); } });
+    });
     balasJefe.forEach(b => dyn.push({ k: b.x + b.y + 0.4, h: 97, fn: () => {
       if (b.tipo) { dibujarBalaEngr(b); return; }
       const [px, py] = P(b.x, b.y, 0.5);
+      if (typeof b.col === "string" && /^#[0-9a-f]{6}$/i.test(b.col)) {
+        const s = sprBalaAglo(b.col), pul = 1 + 0.12 * Math.sin(performance.now() / 70 + b.nace);
+        c.save(); c.globalAlpha = 0.35; c.drawImage(s, px - b.dx * 11 - 14, py - b.dy * 11 - 14, 28, 28);
+        c.globalAlpha = 0.6; c.drawImage(s, px - b.dx * 5.5 - 17, py - b.dy * 5.5 - 17, 34, 34);
+        c.globalAlpha = 1; c.drawImage(s, px - 20 * pul, py - 20 * pul, 40 * pul, 40 * pul); c.restore();
+        return;
+      }
       c.beginPath(); c.arc(px, py, 4.5, 0, TAU); c.fillStyle = b.col; c.fill();
       c.lineWidth = 1.5; c.strokeStyle = "rgba(60,0,40,.6)"; c.stroke();
     } }));
@@ -5890,6 +6008,7 @@ function montar(raiz, opciones = {}) {
         }
         n.zona = [n.x - 2.0, n.y - 2.0, n.x + 2.0, n.y + 2.2]; n.ancla = [n.x, n.y + 0.9]; n.hit = [n.x - 1, n.y - 1, n.x + 1, n.y + 1];
         const bur = p.burbuja && ahora < p.burbuja.hasta ? p.burbuja.txt : null, dir = p.dir, mov = p.mov, x = n.x, y = n.y;
+        if (Math.abs(x - cam.px / S2) > ancho / 2 / zoom / S2 + 4 || Math.abs(y - cam.py / S2) > alto / 2 / zoom / S2 + 4) return;   // ⚡ lejos de la cámara: no se dibuja
         dyn.push({ k: x + y, h: 97, fn: () => { const [px, py0] = P(x, y), py = py0 - salto * S2; dibujarAvatar(c, n.apariencia, { x: px, y: py, dir, mov, paso: ahora / (p.modo === "prisa" ? 35 : 60) });
           if (p.modo === "celular" && !p.charla) { rr(c, px + 6, py - 36, 7, 11, 2, "#111827"); c.fillStyle = "#60a5fa"; c.fillRect(px + 7, py - 35, 5, 8); }
           c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -7963,9 +8082,9 @@ void main(){
     if (i >= uN) break;
     vec4 AB = uAB[i], Q = uP[i];
     vec2 A = AB.xy, B = AB.zw; float w = Q.x, k = Q.y, cg = Q.z, tint = mod(Q.w, 4.), pil = step(3.5, Q.w);
-    vec3 oro = tint < .5 ? vec3(1., .62, .18) : tint < 1.5 ? vec3(.2, .55, 1.) : vec3(.55, .22, 1.);
-    vec3 crema = tint < .5 ? vec3(1., .86, .55) : tint < 1.5 ? vec3(.55, .85, 1.) : vec3(.82, .66, 1.);
-    vec3 blanco = tint < .5 ? vec3(1., .97, .9) : tint < 1.5 ? vec3(.92, .97, 1.) : vec3(.97, .93, 1.);
+    vec3 oro = tint < .5 ? vec3(1., .62, .18) : tint < 1.5 ? vec3(.2, .55, 1.) : tint < 2.5 ? vec3(.55, .22, 1.) : vec3(1., .06, .5);
+    vec3 crema = tint < .5 ? vec3(1., .86, .55) : tint < 1.5 ? vec3(.55, .85, 1.) : tint < 2.5 ? vec3(.82, .66, 1.) : vec3(1., .32, .72);
+    vec3 blanco = tint < .5 ? vec3(1., .97, .9) : tint < 1.5 ? vec3(.92, .97, 1.) : tint < 2.5 ? vec3(.97, .93, 1.) : vec3(1., .8, .93);
     float s = uT + float(i) * 3.7;
     if (k > .001) {
       vec2 ab = B - A; float L = max(length(ab), 1.); vec2 dir = ab / L, nor = vec2(-dir.y, dir.x);
@@ -8021,7 +8140,7 @@ void main(){
     if (LASER.cola.length >= 48) return true;
     const m = c.getTransform(), es = Math.hypot(m.a, m.b);
     LASER.cola.push([m.a * ax + m.c * ay + m.e, m.b * ax + m.d * ay + m.f, m.a * bx + m.c * by + m.e, m.b * bx + m.d * by + m.f,
-      (o.w || 30) * es * ((o.k ?? 1) > 0 ? escLaser() : 1), o.k ?? 1, o.carga || 0, (o.mora || (SANT.jefe && SANT.jefe.esDios) ? 2 : o.azul ? 1 : 0) + (o.pilar ? 4 : 0)]);
+      (o.w || 30) * es * ((o.k ?? 1) > 0 ? escLaser() : 1), o.k ?? 1, o.carga || 0, (o.rosa ? 3 : o.mora || (SANT.jefe && SANT.jefe.esDios) ? 2 : o.azul ? 1 : 0) + (o.pilar ? 4 : 0)]);
     return true;
   }
   function laserPintar() {                                                 // una vez por cuadro, encima del mundo
@@ -13944,12 +14063,14 @@ void main(){
   /* ===================== JEFE SECRETO: LUIGI, EL DOCTOR DE LA PESTILENCIA =====================
      Luigi duerme en el Salón 202 (segundo piso). Si lo despiertas y le preguntas por la tarea, se enoja y
      te lleva a «El salón apestoso» (una arena aparte) a pelear. 5000 de vida; a la mitad se despierta de verdad.
-     Ataques: lluvia de automóviles, pedo radioactivo (te frena), bombardeo fecal (deja charcos) y el
-     TRACTOCAMIÓN DEL APOCALIPSIS (escóndete detrás de un pupitre). */
+     Ataques: Mario Kart mortal (carriles), Pérdida total (carro que revienta en chatarra), Pedo propulsado,
+     Onda pútrida (busca el hueco), Diarrea en espiral, Enjambre de moscas, Excusados del infierno y el
+     CAMIÓN DE LA BASURA DEL APOCALIPSIS (escóndete detrás de un pupitre). */
   const CLAVE_MARIO = "espacio.mario.v1";
+  const DBG_LUI = { abierto: false, pausa: false, solo: null, sinCine: false };   // 🛠 debug de Luigi (F2)
   let estMario = Object.assign({ vencido: false, despertadas: 0 }, leer(CLAVE_MARIO, {}) || {});
   const guardarMario = () => escribir(CLAVE_MARIO, estMario);
-  const MARIO_HP = 3000, MARIO_RADIO = 1.15;
+  const MARIO_HP = 3000, MARIO_HP2 = 4000, MARIO_RADIO = 1.15;   // MARIO_HP2: la vida nueva al entrar en la fase 2
   const AP_MARIO = { nombre: "Luigi", piel: PIEL[2], pelo: "#3b2a1a", peinado: "rizado", ropa: "#7c8a3a", pantalon: "#4b4a3a", accesorio: "ninguno", gordo: 1.25 };
   const JERO = ["𓀀𓂀𓃰𓆣𓅓𓇳...", "𓆑𓂋𓃭𓅱𓇋...", "𓃠𓂀𓆣...", "𓂀𓃭𓆑...", "𓇳𓃰...", "𓀀𓂀..."];
   const SALON_MARIO = { x0: 0.2, y0: PISO2.y0 + 12.2, x1: 12.8, y1: PISO2.y0 + 23.8 };
@@ -14014,48 +14135,131 @@ void main(){
   // --- La arena: «El salón apestoso» (un salón gigante y sucio, con pupitres para cubrirte)
   const COBERTURAS_MARIO = [[5, 7], [15.6, 7], [26.2, 7], [10.3, 14], [20.9, 14], [5, 19.6], [15.6, 19.6], [26.2, 19.6]]
     .map(([x, y]) => [MARIO_ARENA.x0 + x, MARIO_ARENA.y0 + y, MARIO_ARENA.x0 + x + 2.6, MARIO_ARENA.y0 + y + 1.3]);
+  const pupQuitM = COBERTURAS_MARIO.map(() => false);                 // 🌸 en el jardín (fase 2) los pupitres desaparecen
   function construirArenaMario() {
     const { x0, y0, x1, y1 } = MARIO_ARENA, rnd = azar(2024);
     const manchas = Array.from({ length: 22 }, () => [x0 + 1 + rnd() * (x1 - x0 - 2), y0 + 1 + rnd() * (y1 - y0 - 2), 0.4 + rnd() * 0.9, rnd()]);
     decals.push(() => {
+      if (jardinLlenoLT()) return;                                     // ⚡ el jardín lo tapa todo
       rectPiso(x0, y0, x1 - x0, y1 - y0, "#b7b39c", "#8f8a72", 1);
       manchas.forEach(([x, y, r, k]) => discoPiso(x, y, r, k < 0.5 ? "rgba(101,84,40,.45)" : "rgba(132,204,22,.22)", null, 0));
       rectPiso(x0 + 6, y0 + 0.15, x1 - x0 - 12, 0.5, "#2f4a3a", null, 0);             // pizarrón
     });
     muroLinea(x0, y0, x1, y0); muroLinea(x0, y1, x1, y1); muroLinea(x0, y0, x0, y1); muroLinea(x1, y0, x1, y1);
-    COBERTURAS_MARIO.forEach(([a, b, a2, b2]) => {
-      solidos.push([a, b, a2, b2]);
-      agregar((a + a2) / 2, (b + b2) / 2, 1.2, () => { caja(a, b, a2 - a, b2 - b, 0, 1.1, "#8a6a45"); caja(a + 0.2, b + 0.15, 0.5, 0.35, 1.1, 0.06, "#e5e7eb"); });
+    COBERTURAS_MARIO.forEach((s, i) => { const [a, b, a2, b2] = s;
+      solidos.push(s);                                                 // (el mismo arreglo: así el jardín lo puede quitar y volver a poner)
+      agregar((a + a2) / 2, (b + b2) / 2, 1.2, () => { if (pupQuitM[i]) return; caja(a, b, a2 - a, b2 - b, 0, 1.1, "#8a6a45"); caja(a + 0.2, b + 0.15, 0.5, 0.35, 1.1, 0.06, "#e5e7eb"); });
     });
     // ropa y envolturas tiradas
     const basura = Array.from({ length: 16 }, () => [x0 + 1 + rnd() * (x1 - x0 - 2), y0 + 2 + rnd() * (y1 - y0 - 3), rnd()]);
-    decals.push(() => basura.forEach(([x, y, k]) => {
+    decals.push(() => !jardinLlenoLT() && basura.forEach(([x, y, k]) => {
       const [px, py] = P(x, y, 0); c.save(); c.translate(px, py); c.rotate(k * 6);
       if (k < 0.4) { c.fillStyle = ["#7c2d12", "#1e3a8a", "#57534e"][Math.floor(k * 7) % 3]; c.fillRect(-10, -5, 20, 10); c.fillRect(-14, -5, 5, 8); c.fillRect(9, -5, 5, 8); }
       else { c.fillStyle = ["#ef4444", "#f59e0b", "#22c55e"][Math.floor(k * 9) % 3]; c.fillRect(-5, -3, 10, 6); }
       c.restore(); }));
   }
-  // --- Pelea
+  // --- Pelea (rebamp 💩🚗💨): Mario Kart mortal, Pérdida total, Pedo propulsado, Onda pútrida, Diarrea en espiral,
+  //     Enjambre de moscas, Excusados del infierno y el CAMIÓN DE LA BASURA DEL APOCALIPSIS (escóndete tras un pupitre).
   let cochesM = [], nubesM = [], bolasM = [], charcosM = [], camionM = null;
+  let kartsM = [], proyM = [], ondasM = [], moscasM = [], inodorosM = [], derrapesM = [], textosM = [];
+  let moscaGolpeT = 0;
+  const COL_KART = ["#dc2626", "#2563eb", "#ca8a04", "#16a34a", "#9333ea", "#ea580c"];
   function iniciarPeleaMario() {
     if (!tienePistola) { avisar("Necesitas un arma para pelear. Consíguela con el encargado de objetos perdidos."); return; }
     cerrarDlg(el.dlgPersonaje);
     empezarTransicion("marioArena");
   }
+  function limpiarMario() {
+    cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null;
+    kartsM = []; proyM = []; ondasM = []; moscasM = []; inodorosM = []; derrapesM = []; textosM = []; lentoHasta = 0; todoM = []; fxLT = []; gasM = []; chatM = []; metM = []; chispaM = []; grietasM = [];
+  }
   function arrancarMario() {                                         // ya estás en la arena
-    cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null; lentoHasta = 0;
+    limpiarMario(); jardinM = null;
     enemigos.push({ esMario: true, nombreJefe: "Luigi · El Doctor de la Pestilencia", hp: MARIO_HP, hpMax: MARIO_HP, radio: MARIO_RADIO,
-      x: MARIO_ARENA.x0 + 17, y: MARIO_ARENA.y0 + 4.8, fase: 1, estado: "mover", t: 2.5, dir: "down", paso: 0, mov: false, ultimo: null, ultimoTruck: 0 });
+      x: MARIO_ARENA.x0 + 17, y: MARIO_ARENA.y0 + 4.8, fase: 1, estado: "mover", t: 2.5, dir: "down", paso: 0, mov: false, ultimo: null, ultimoTruck: performance.now() - 6000 });
     temblorEvento = 20;
     avisar("¡JEFE: LUIGI, EL DOCTOR DE LA PESTILENCIA!");
-    anunciar("Comienza la pelea contra Luigi. Esquiva los carros, los gases y escóndete del tractocamión.");
+    anunciar("Comienza la pelea contra Luigi. Esquiva los karts, la chatarra, los pedos y la caca, y escóndete del camión de la basura.");
   }
-  function limpiarMario() { cochesM = []; nubesM = []; bolasM = []; charcosM = []; camionM = null; lentoHasta = 0; }
   const enArena = (x, y) => x > MARIO_ARENA.x0 + 0.8 && x < MARIO_ARENA.x1 - 0.8 && y > MARIO_ARENA.y0 + 1.2 && y < MARIO_ARENA.y1 - 0.8;
   const puntoArena = () => [MARIO_ARENA.x0 + 1.5 + Math.random() * (MARIO_ARENA.x1 - MARIO_ARENA.x0 - 3), MARIO_ARENA.y0 + 2 + Math.random() * (MARIO_ARENA.y1 - MARIO_ARENA.y0 - 3)];
-  function lanzarCoche(x, y, espera) { cochesM.push({ x, y, t0: performance.now(), golpe: performance.now() + espera * 1000, col: ["#dc2626", "#2563eb", "#a3a3a3", "#ca8a04", "#16a34a"][Math.floor(Math.random() * 5)] }); }
+  const fueraArena = (x, y, m = 0) => x < MARIO_ARENA.x0 - m || x > MARIO_ARENA.x1 + m || y < MARIO_ARENA.y0 - m || y > MARIO_ARENA.y1 + m;
+  const cercaJug = (r) => [acotar(jug.x + (Math.random() - 0.5) * r, MARIO_ARENA.x0 + 1.5, MARIO_ARENA.x1 - 1.5), acotar(jug.y + (Math.random() - 0.5) * r, MARIO_ARENA.y0 + 2, MARIO_ARENA.y1 - 1.5)];
+  function onoM(x, y, txt, col = "#365314") { textosM.push({ x, y, txt, col, t0: performance.now() }); }      // onomatopeyas
+  function sonidoPedoM(largo) { try { sonidoTono(60 + Math.random() * 18, largo ? 0.7 : 0.3); setTimeout(() => sonidoTono(46 + Math.random() * 10, largo ? 0.5 : 0.2), 120); } catch (e) {} }
+  function sonidoClaxon() { try { sonidoTono(440, 0.12); setTimeout(() => sonidoTono(350, 0.18), 140); } catch (e) {} }
+  function balaM(x, y, ang, vel, tipo, dano, r = 0.32) {
+    const t = performance.now();
+    const b = { x, y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, tipo, dano, r, fin: t + 6000, giro: Math.random() * TAU, nace: t };
+    proyM.push(b); return b;
+  }
+  // 🏎️ MARIO KART MORTAL: los carriles marcados en rojo se llenan de karts; los que no están marcados son seguros
+  function atqKarts(en, f2) {
+    const A = MARIO_ARENA, ahora = performance.now(), vertical = Math.random() < (f2 ? 0.5 : 0.3);
+    const lo = vertical ? A.x0 : A.y0, hi = vertical ? A.x1 : A.y1, paso = 3, n = Math.floor((hi - lo - 1) / paso);
+    const par = Math.random() < 0.5 ? 0 : 1, oleadas = f2 ? 2 : 1;
+    for (let o = 0; o < oleadas; o++) for (let i = 0; i < n; i++) {
+      if ((i + par + o) % 2) continue;                               // un carril sí, uno no (la 2ª oleada usa los otros)
+      const aviso = ahora + o * 1500;
+      kartsM.push({ vertical, c: lo + 1 + paso * (i + 0.5), dir: Math.random() < 0.5 ? 1 : -1, aviso, sale: aviso + (f2 ? 1050 : 1350),
+        vel: f2 ? 26 : 21, col: COL_KART[(i + o * 3) % COL_KART.length], golpeo: false, claxon: false });
+    }
+    avisar(f2 ? "🏎️ ¡MARIO KART MORTAL! ¡Dos oleadas, cambia de carril!" : "🏎️ ¡MARIO KART MORTAL! Quédate en un carril sin marcar.");
+    return f2 ? 4.2 : 3.2;
+  }
+  // 💥 PÉRDIDA TOTAL: te apunta con su carro chocado, lo avienta y al estrellarse revienta en tuercas y llantas
+  function atqPerdida(en, f2) {
+    const ahora = performance.now(), n = f2 ? 2 : 1, lado = Math.random() < 0.5 ? 1 : -1;
+    for (let i = 0; i < n; i++) cochesM.push({ x: en.x, y: en.y - 0.3, ang: 0, off: i ? lado * 0.45 : 0, aviso: ahora + i * 500, sale: ahora + i * 500 + (f2 ? 850 : 1100),
+      vel: f2 ? 19 : 16, col: COL_KART[Math.floor(Math.random() * COL_KART.length)], golpeo: false });
+    avisar("💥 ¡PÉRDIDA TOTAL! Luigi te avienta su carro chocado.");
+    return f2 ? 2.6 : 2.2;
+  }
+  function estallarCoche(a, f2) {
+    const n = f2 ? 16 : 11, ahora = performance.now();
+    for (let k = 0; k < n; k++) { const llanta = k % 3 === 0; balaM(a.x, a.y, k / n * TAU + Math.random() * 0.2, f2 ? 7.5 : 6.2, llanta ? "llanta" : "tuerca", llanta ? 14 : 9, llanta ? 0.42 : 0.28); }
+    charcosM.push({ x: a.x, y: a.y, r: 1.6, fin: ahora + 7000, ultimo: 0, tipo: "gasolina" });
+    impactos.push({ x: a.x, y: a.y, t: ahora, col: "#f97316" });
+    temblorEvento = Math.max(temblorEvento, 14); try { sonidoExplosion(true); } catch (e) {}
+    onoM(a.x, a.y - 1, "¡CRASH!", "#c2410c");
+  }
+  // 💨 PEDO PROPULSADO: se infla, sale disparado hacia ti dejando gas y al estamparse salpica caca
+  function atqCohete(en, f2) {
+    en.estado = "inflar"; en.t = en.tInf = f2 ? 0.8 : 1.1; en.cohetes = f2 ? 3 : 1; anticiparJefe(en, en.t * 1000);
+    avisar("💨 ¡PEDO PROPULSADO! Luigi se está inflando...");
+  }
+  // ☣️ ONDA PÚTRIDA: anillos de olor que crecen desde Luigi; métete en el hueco
+  function atqOnda(en, f2) {
+    const ahora = performance.now(), n = f2 ? 3 : 2, giro = (Math.random() < 0.5 ? 1 : -1) * 0.9;
+    const base = Math.atan2(jug.y - en.y, jug.x - en.x) + Math.PI * (0.5 + Math.random());   // el hueco nunca empieza donde estás
+    for (let i = 0; i < n; i++) ondasM.push({ x: en.x, y: en.y, t0: ahora + 650 + i * (f2 ? 750 : 1000), vel: f2 ? 8 : 6.5, hueco: base + i * giro, anchoHueco: f2 ? 0.75 : 0.95, grosor: 0.9, golpeo: false, r: 0 });
+    anticiparJefe(en, 650); avisar("☣️ ¡ONDA PÚTRIDA! Busca el hueco en el anillo.");
+    return f2 ? 2.8 : 2.6;
+  }
+  // 💩 DIARREA EN ESPIRAL: un remolino de caca que sale disparado en todas direcciones
+  function atqEspiral(en, f2) {
+    en.espiral = { hasta: performance.now() + (f2 ? 3000 : 2400), prox: 0, ang: Math.random() * TAU };
+    avisar("💩 ¡DIARREA EN ESPIRAL!"); sonidoPedoM(true);
+    return f2 ? 3.4 : 2.8;
+  }
+  // 🪰 ENJAMBRE DE MOSCAS: salen de su ropa y te persiguen
+  function atqMoscas(en, f2) {
+    const n = f2 ? 14 : 9, ahora = performance.now();
+    for (let i = 0; i < n; i++) { const an = Math.random() * TAU;
+      moscasM.push({ x: en.x + Math.cos(an) * 1.2, y: en.y + Math.sin(an) * 1.2, vx: Math.cos(an) * 3, vy: Math.sin(an) * 3, t0: ahora + i * 60, fin: ahora + 7500 + Math.random() * 1500, fase: Math.random() * TAU }); }
+    avisar("🪰 ¡ENJAMBRE DE MOSCAS! Corre, que te persiguen.");
+    return 1.6;
+  }
+  // 🚽 EXCUSADOS DEL INFIERNO: salen del piso, tiemblan y revientan en un géiser de caca
+  function atqInodoros(en, f2) {
+    const ahora = performance.now(), n = f2 ? 6 : 4;
+    for (let i = 0; i < n; i++) { const [x, y] = i === 0 ? [jug.x, jug.y] : i < 3 ? cercaJug(6) : puntoArena();
+      const t0 = ahora + i * 220; inodorosM.push({ x, y, t0, erupcion: t0 + 1200, fin: t0 + 2600, golpeo: false, solto: false }); }
+    avisar("🚽 ¡EXCUSADOS DEL INFIERNO! Aléjate de los que salen del piso.");
+    return 3.0;
+  }
   function actualizarMario(en, dt) {
-    const ahora = performance.now();
+    const ahora = performance.now(), A = MARIO_ARENA;
     if (nombreZona(jug.x, jug.y) !== "El salón apestoso") {          // te desmayaste o saliste: se cancela
       enemigos.splice(enemigos.indexOf(en), 1); limpiarMario();
       avisar("Luigi se volvió a dormir. Regresa al Salón 202 si quieres la revancha."); return;
@@ -14064,18 +14268,42 @@ void main(){
       if (ahora - en.derrotado > 2200 && !en.cerrado) { en.cerrado = true; marioVencido(en); }
       return;
     }
-    const f2 = en.fase === 2, k = f2 ? 0.62 : 1;
-    if (!f2 && en.hp <= en.hpMax * 0.5) {                            // segunda fase: se despierta
-      en.fase = 2; en.estado = "despierta"; en.t = 3.2; en.dice = ahora; limpiarMario(); temblorEvento = 30;
+    const f2 = en.fase === 2;
+    if (!f2 && en.hp <= en.hpMax * 0.5) {                            // segunda fase: se despierta (❤️ con su propia vida: 4000)
+      en.fase = 2; en.hpMax = MARIO_HP2; en.hp = MARIO_HP2; en.estado = "despierta"; en.t = 3.2; en.dice = ahora; en.brazosT0 = ahora; en.brazosSon = {}; en.espiral = null; limpiarMario(); temblorEvento = 30; jardinM = { x: en.x, y: en.y, t0: ahora }; try { sprMet(); } catch (e) {}
       avisar("¡LUIGI SE DESPERTÓ! La pestilencia llena el salón.");
+      if (!DBG_LUI.sinCine) cineLuigi(en);
     }
     const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
     if (d < en.radio + 0.45 && ahora - (en.ultimoContacto || 0) > 1000) { en.ultimoContacto = ahora; golpear(18); }
     if (f2 && d < 3.2 && ahora - (en.ultimoAura || 0) > 900) { en.ultimoAura = ahora; golpear(4); }   // la nube enorme pica de cerca
     en.t -= dt;
     if (en.estado === "despierta") { if (en.t <= 0) { en.estado = "mover"; en.t = 1; } }
+    else if (en.estado === "inflar") {
+      en.mov = false;
+      if (en.t <= 0) {
+        const ang = Math.atan2(jug.y - en.y, jug.x - en.x);
+        en.estado = "propulsa"; en.vx = Math.cos(ang); en.vy = Math.sin(ang); en.t = 1.4; en.pegoCohete = false; en.ultNube = 0;
+        en.dir = Math.abs(en.vx) > Math.abs(en.vy) ? (en.vx < 0 ? "left" : "right") : (en.vy < 0 ? "up" : "down");
+        sonidoPedoM(true); onoM(en.x, en.y - 1.8, "PRRRRRT", "#4d7c0f"); temblorEvento = Math.max(temblorEvento, 8); pedoLT(en.x - en.vx, en.y - en.vy - 0.5, 16, { dir: [-en.vx, -en.vy], empuje: 4, r1: 1.6, vida: 1300 });
+      }
+    } else if (en.estado === "propulsa") {
+      const v = (f2 ? 17 : 14) * dt, nx = en.x + en.vx * v, ny = en.y + en.vy * v;
+      pedoLT(en.x - en.vx * 0.8, en.y - en.vy * 0.8 - 0.6, 3, { dir: [-en.vx, -en.vy], empuje: 3, r0: 0.3, r1: 1.1, vida: 900 });   // 💨 el chorro
+      if (ahora - en.ultNube > 90) { en.ultNube = ahora; nubesM.push({ x: en.x - en.vx * 1.2, y: en.y - en.vy * 1.2, r: 1.3, t0: ahora + 150, fin: ahora + (f2 ? 5500 : 4500), ultimo: 0, chica: true }); }
+      if (!en.pegoCohete && d < en.radio + 0.7) { en.pegoCohete = true; golpear(f2 ? 32 : 26); onoM(jug.x, jug.y - 1, "¡PLOF!", "#4d7c0f"); }
+      if (colisiona(nx, ny, 0.9) || en.t <= 0) {
+        temblorEvento = Math.max(temblorEvento, 12); try { sonidoExplosion(false); } catch (e) {}
+        const n = f2 ? 10 : 7; for (let i = 0; i < n; i++) balaM(en.x, en.y, i / n * TAU + Math.random() * 0.3, 5.5, "caca", 9);
+        onoM(en.x, en.y - 1.8, "¡SPLAT!", "#78350f");
+        en.cohetes--;
+        if (en.cohetes > 0) { en.estado = "inflar"; en.t = en.tInf = 0.45; anticiparJefe(en, 450); }
+        else { en.estado = "aturdido"; en.t = f2 ? 1.0 : 1.6; avisar("¡Luigi se estampó! Aprovecha."); }
+      } else { en.x = nx; en.y = ny; en.mov = true; en.paso += v * 5; }
+    } else if (en.estado === "aturdido") { en.mov = false; if (en.t <= 0) { en.estado = "mover"; en.t = 1.2; } }
+    else if (en.estado === "mover" && DBG_LUI.pausa) { en.mov = false; en.t = Math.max(en.t, 0.5); }   // 🛠 IA en pausa
     else if (en.estado === "mover") {
-      const vel = (f2 ? 1.0 : 0.55) * dt;                             // muy lento
+      const vel = (f2 ? 4.6 : 3.2) * dt;                              // fase 1: rápido · fase 2: ¡más rápido!
       if (d > 2.6) {
         const vx = dx / d * vel, vy = dy / d * vel;
         if (!colisiona(en.x + vx, en.y, 0.9)) en.x += vx;
@@ -14083,51 +14311,146 @@ void main(){
         en.mov = true; en.paso += vel * 5; en.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? "left" : "right") : (vy < 0 ? "up" : "down");
       } else en.mov = false;
       if (en.t <= 0) {
-        let op = ["coches", "pedo", "fecal"].filter(a => a !== en.ultimo);
-        if (ahora - en.ultimoTruck > (f2 ? 16000 : 24000)) op = ["camion"];
-        const atq = op[Math.floor(Math.random() * op.length)]; en.ultimo = atq; en.estado = "ataca"; en.mov = false; anticiparJefe(en, 450);
-        if (atq === "coches") {
-          const n = f2 ? 6 : 4;
-          for (let i = 0; i < n; i++) setTimeout(() => {
-            if (!enemigos.includes(en)) return;
-            const [x, y] = i % 2 === 0 ? [jug.x, jug.y] : puntoArena();
-            lanzarCoche(x, y, f2 ? 0.85 : 1.15);
-            if (f2) { const [x2, y2] = [acotar(jug.x + (Math.random() - 0.5) * 5, MARIO_ARENA.x0 + 1.5, MARIO_ARENA.x1 - 1.5), acotar(jug.y + (Math.random() - 0.5) * 5, MARIO_ARENA.y0 + 2, MARIO_ARENA.y1 - 1.5)]; lanzarCoche(x2, y2, 0.85); }   // en parejas
-          }, i * (f2 ? 420 : 650));
-          en.t = (f2 ? 3.0 : 3.6); avisar("¡Lluvia de automóviles!");
-        }
-        if (atq === "pedo") {
-          const n = f2 ? 4 : 2;
-          for (let i = 0; i < n; i++) { const [x, y] = i === 0 ? [jug.x, jug.y] : i === 1 ? [en.x, en.y + 2] : puntoArena(); nubesM.push({ x, y, r: f2 ? 3.2 : 2.6, t0: ahora + 700, fin: ahora + 700 + 7000, ultimo: 0 }); }
-          en.t = 1.6; avisar("¡PEDO RADIOACTIVO!"); try { sonidoTono(70, 0.6); setTimeout(() => sonidoTono(55, 0.5), 200); } catch (e) {}
-        }
-        if (atq === "fecal") {
-          const n = f2 ? 9 : 6;
-          for (let i = 0; i < n; i++) { const [x, y] = i < 2 ? [jug.x + (Math.random() - 0.5) * 2, jug.y + (Math.random() - 0.5) * 2] : puntoArena();
-            bolasM.push({ x0: en.x, y0: en.y, x: acotar(x, MARIO_ARENA.x0 + 1, MARIO_ARENA.x1 - 1), y: acotar(y, MARIO_ARENA.y0 + 1.5, MARIO_ARENA.y1 - 1), t0: ahora + i * 140, dura: 900 }); }
-          en.t = 2.2; avisar("¡Bombardeo fecal!");
-        }
-        if (atq === "camion") {
-          en.ultimoTruck = ahora; const izq = Math.random() < 0.5;
-          camionM = { izq, aviso: ahora, sale: ahora + (f2 ? 2600 : 3200), golpeo: false };
-          en.t = f2 ? 4.4 : 5.0; avisar("☢️ ¡RAYO PEDO DEL APOCALIPSIS! ¡Escóndete detrás de un pupitre!"); temblorEvento = 12;
-        }
-        en.t *= k;
+        const pool = f2 ? ATQ_TODO.concat(ATQ_CHAT) : ["karts", "perdida", "cohete", "onda", "espiral"];   // fase 2: SOLO los ataques estilo Todo
+        let op = pool.filter(a => a !== en.ultimo && a !== en.penultimo);
+        if (!f2 && ahora - en.ultimoTruck > 26000) op = ["camion"];                    // (el camión es solo de la fase 1)
+        const atq = DBG_LUI.solo || op[Math.floor(Math.random() * op.length)];
+        lanzarAtaqueMario(en, atq);
+        if (f2 && !DBG_LUI.solo && Math.random() < 0.4) comboLT(en, atq);   // 🔥 fase 2 frenética: a veces suelta OTRO ataque ligero al mismo tiempo
       }
-    } else if (en.estado === "ataca" && en.t <= 0) { en.estado = "mover"; en.t = (f2 ? 1.0 : 1.8) + Math.random() * (f2 ? 0.6 : 1.2); }
-    // Carros que caen
+    } else if (en.estado === "ataca" && en.t <= 0) { en.estado = "mover"; en.t = (f2 ? 0.15 : 0.9) + Math.random() * (f2 ? 0.25 : 0.7); }
+    actualizarPeligrosMario(en, dt, ahora, f2);
+    dbgLuiInfo();
+  }
+  function lanzarAtaqueMario(en, atq) {
+        const ahora = performance.now(), f2 = en.fase === 2, k = f2 ? 0.6 : 1;
+        en.penultimo = en.ultimo; en.ultimo = atq; en.estado = "ataca"; en.mov = false;
+        let dur = 2;
+        if (atq !== "cohete" && atq !== "onda") anticiparJefe(en, f2 ? 200 : 450);
+        if (atq === "karts") dur = atqKarts(en, f2);
+        if (atq === "perdida") dur = atqPerdida(en, f2);
+        if (atq === "onda") dur = atqOnda(en, f2);
+        if (atq === "espiral") dur = atqEspiral(en, f2);
+        if (atq === "moscas") dur = atqMoscas(en, f2);
+        if (atq === "inodoros") dur = atqInodoros(en, f2);
+        if (atq === "puno") dur = atqPunoLT(en, f2);
+        if (atq === "aplauso") dur = atqAplausoLT(en, f2);
+        if (atq === "corazon") dur = atqCorazonLT(en, f2);
+        if (atq === "estrellas") dur = atqEstrellasLT(en, f2);
+        if (atq === "flexion") dur = atqFlexionLT(en, f2);
+        if (atq === "lluvia") dur = atqLluviaLT(en, f2);
+        if (atq === "abanico") dur = atqAbanicoLT(en, f2);
+        if (atq === "galaxia") dur = atqGalaxiaLT(en, f2);
+        if (atq === "besos") dur = atqBesosLT(en, f2);
+        if (atq === "fugaces") dur = atqFugacesLT(en, f2);
+        if (atq === "barrido") dur = atqBarridoLT(en, f2);
+        if (atq === "remolino") dur = atqRemolinoLT(en, f2);
+        if (atq === "huracan") dur = atqHuracanLT(en, f2);
+        if (atq === "martillazo") dur = atqMartilloLT(en, f2);
+        if (atq === "iman") dur = atqImanLT(en, f2);
+        if (atq === "canon") dur = atqCanonLT(en, f2);
+        if (atq === "esfera") dur = atqEsferaLT(en, f2);
+        if (atq === "camion") {
+          en.ultimoTruck = ahora;
+          camionM = { izq: Math.random() < 0.5, aviso: ahora, sale: ahora + (f2 ? 2600 : 3200), golpeo: false };
+          dur = f2 ? 4.4 : 5.0; temblorEvento = 12;
+          avisar("🚛 ¡EL CAMIÓN DE LA BASURA DEL APOCALIPSIS! ¡Escóndete detrás de un pupitre!");
+        }
+        if (atq === "cohete") atqCohete(en, f2); else en.t = dur * k;
+  }
+  function actualizarPeligrosMario(en, dt, ahora, f2) {
+    const A = MARIO_ARENA, d = Math.hypot(jug.x - en.x, jug.y - en.y);
+    actualizarTodoLT(en, ahora, f2); actualizarChatarraLT(en, dt, ahora, f2);
+    // Diarrea en espiral
+    if (en.espiral) {
+      const s = en.espiral;
+      if (ahora > s.hasta) en.espiral = null;
+      else if (ahora >= s.prox) {
+        s.prox = ahora + (f2 ? 85 : 110); s.ang += f2 ? 0.33 : 0.38;
+        const brazos = f2 ? 3 : 2; for (let b = 0; b < brazos; b++) balaM(en.x, en.y, s.ang + b * TAU / brazos, f2 ? 5.2 : 4.6, "caca", 8);
+        if (f2 && Math.random() < 0.5) balaM(en.x, en.y, -s.ang * 1.3, 3.6, "caca", 8);
+        if (Math.random() < 0.25) sonidoTono(90 + Math.random() * 40, 0.05);
+      }
+    }
+    // Karts
+    for (let i = kartsM.length - 1; i >= 0; i--) {
+      const kt = kartsM[i]; if (ahora < kt.sale) continue;
+      if (!kt.claxon) { kt.claxon = true; sonidoClaxon(); }
+      const lo = kt.vertical ? A.y0 : A.x0, hi = kt.vertical ? A.y1 : A.x1, rec = (ahora - kt.sale) / 1000 * kt.vel;
+      kt.pos = kt.dir > 0 ? lo - 3 + rec : hi + 3 - rec;
+      const ja = kt.vertical ? jug.y : jug.x, jp = kt.vertical ? jug.x : jug.y;
+      if (!kt.golpeo && Math.abs(ja - kt.pos) < 1.4 && Math.abs(jp - kt.c) < 1.15) { kt.golpeo = true; golpear(f2 ? 24 : 20); onoM(jug.x, jug.y - 1, "¡BEEP BEEP!", "#b91c1c"); temblorEvento = Math.max(temblorEvento, 10); }
+      if (rec > hi - lo + 8) { derrapesM.push({ vertical: kt.vertical, c: kt.c, fin: ahora + 5000 }); kartsM.splice(i, 1); }
+    }
+    // Carros de «Pérdida total»: apuntan, salen volando y revientan
     for (let i = cochesM.length - 1; i >= 0; i--) {
       const a = cochesM[i];
-      if (!a.hecho && ahora >= a.golpe) { a.hecho = true; if (Math.hypot(jug.x - a.x, jug.y - a.y) < 1.7) golpear(25); temblorEvento = Math.max(temblorEvento, 9); try { sonidoExplosion(false); } catch (e) {} }
-      if (ahora > a.golpe + 700) cochesM.splice(i, 1);
+      if (ahora < a.sale) { if (ahora < a.sale - 300) a.ang = Math.atan2(jug.y - a.y, jug.x - a.x) + a.off; continue; }
+      const nx = a.x + Math.cos(a.ang) * a.vel * dt, ny = a.y + Math.sin(a.ang) * a.vel * dt;
+      if (!a.golpeo && Math.hypot(jug.x - nx, jug.y - ny) < 1.25) { a.golpeo = true; golpear(28); }
+      if (fueraArena(nx, ny, -0.6) || colisiona(nx, ny, 0.6)) { estallarCoche(a, f2); cochesM.splice(i, 1); continue; }
+      a.x = nx; a.y = ny;
+    }
+    // Proyectiles: caca, tuercas y llantas (los pupitres los paran)
+    for (let i = proyM.length - 1; i >= 0; i--) {
+      const b = proyM[i];
+      if (b.busca) {                                                   // 😘 los besos te persiguen (giran poquito a poquito hacia ti)
+        const v = Math.hypot(b.vx, b.vy), a0 = Math.atan2(b.vy, b.vx), da = Math.atan2(Math.sin(Math.atan2(jug.y - b.y, jug.x - b.x) - a0), Math.cos(Math.atan2(jug.y - b.y, jug.x - b.x) - a0));
+        const na = a0 + acotar(da, -b.busca * dt, b.busca * dt); b.vx = Math.cos(na) * v; b.vy = Math.sin(na) * v;
+        if (Math.random() < 0.25) chispasLT(b.x, b.y, 1, { tipo: "corazon", vel: 0.6, sube: 0.4, tam: 3 });
+      }
+      b.x += b.vx * dt; b.y += b.vy * dt; b.giro += dt * 8;
+      if (ahora > b.fin || fueraArena(b.x, b.y, 0.5) || colisiona(b.x, b.y, 0.05)) {
+        if (b.tipo === "caca" && Math.random() < 0.12 && enArena(b.x, b.y)) charcosM.push({ x: b.x, y: b.y, r: 0.8, fin: ahora + 5000, ultimo: 0 });
+        proyM.splice(i, 1); continue;
+      }
+      if (Math.hypot(jug.x - b.x, jug.y - b.y) < b.r + 0.32) { golpear(b.dano); if (b.tipo === "caca") lentoHasta = Math.max(lentoHasta, ahora + 500);
+        if (b.tipo === "corazon" || b.tipo === "beso" || b.tipo === "estrella") { chispasLT(b.x, b.y, 6, { tipo: b.tipo === "estrella" ? "estrella" : "corazon", vel: 3 }); if (b.tipo === "beso") onoM(jug.x, jug.y - 1, "¡MUAK!", "#db2777"); }
+        proyM.splice(i, 1); }
+    }
+    // Ondas pútridas
+    for (let i = ondasM.length - 1; i >= 0; i--) {
+      const o = ondasM[i]; if (ahora < o.t0) continue;
+      if (!o.sono) { o.sono = true; sonidoPedoM(false); }
+      o.r = (ahora - o.t0) / 1000 * o.vel;
+      if (o.r > 40) { ondasM.splice(i, 1); continue; }
+      const dj = Math.hypot(jug.x - o.x, jug.y - o.y);
+      if (!o.golpeo && Math.abs(dj - o.r) < o.grosor / 2 + 0.35) {
+        let da = Math.atan2(jug.y - o.y, jug.x - o.x) - o.hueco; da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > o.anchoHueco / 2) { o.golpeo = true; golpear(f2 ? 18 : 15); lentoHasta = ahora + 1200; onoM(jug.x, jug.y - 1, "¡GUÁCALA!", "#4d7c0f"); }
+      }
+    }
+    // Moscas
+    for (let i = moscasM.length - 1; i >= 0; i--) {
+      const m = moscasM[i];
+      if (ahora > m.fin) { moscasM.splice(i, 1); continue; }
+      if (ahora < m.t0) continue;
+      const ddx = jug.x - m.x, ddy = jug.y - m.y, dd = Math.hypot(ddx, ddy) || 1;
+      m.vx += (ddx / dd * 9 + Math.sin(ahora / 90 + m.fase) * 6) * dt; m.vy += (ddy / dd * 9 + Math.cos(ahora / 110 + m.fase) * 6) * dt;
+      const sp = Math.hypot(m.vx, m.vy), max = f2 ? 5.4 : 4.6; if (sp > max) { m.vx *= max / sp; m.vy *= max / sp; }
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (dd < 0.55 && ahora - moscaGolpeT > 500) { moscaGolpeT = ahora; golpear(5); m.fin = ahora; }   // la mosca se muere al picarte
+    }
+    // Excusados
+    for (let i = inodorosM.length - 1; i >= 0; i--) {
+      const w = inodorosM[i];
+      if (ahora > w.fin) { inodorosM.splice(i, 1); continue; }
+      if (ahora < w.erupcion) continue;
+      if (!w.solto) {
+        w.solto = true; temblorEvento = Math.max(temblorEvento, 6); onoM(w.x, w.y - 1.6, "¡FLUSH!", "#78350f"); try { sonidoExplosion(false); } catch (e) {}
+        const nb = f2 ? 4 : 2;
+        for (let j = 0; j < nb; j++) { const an = Math.random() * TAU, dd = 2 + Math.random() * 3;
+          bolasM.push({ x0: w.x, y0: w.y, x: acotar(w.x + Math.cos(an) * dd, A.x0 + 1, A.x1 - 1), y: acotar(w.y + Math.sin(an) * dd, A.y0 + 1.5, A.y1 - 1), t0: ahora + j * 90, dura: 800 }); }
+      }
+      if (!w.golpeo && ahora < w.erupcion + 900 && Math.hypot(jug.x - w.x, jug.y - w.y) < 1.35) { w.golpeo = true; golpear(22); onoM(jug.x, jug.y - 1, "¡QUÉ ASCO!", "#78350f"); }
     }
     // Nubes de pedo: daño y te frenan
     for (let i = nubesM.length - 1; i >= 0; i--) {
       const n = nubesM[i];
       if (ahora > n.fin) { nubesM.splice(i, 1); continue; }
-      if (ahora >= n.t0 && Math.hypot(jug.x - n.x, jug.y - n.y) < n.r) { lentoHasta = ahora + 250; if (ahora - n.ultimo > 700) { n.ultimo = ahora; golpear(5); } }
+      if (ahora >= n.t0 && Math.hypot(jug.x - n.x, jug.y - n.y) < n.r) { lentoHasta = ahora + 250; if (ahora - n.ultimo > 700) { n.ultimo = ahora; golpear(n.chica ? 4 : 5); } }
     }
-    // Bolas de suciedad: caen y dejan charcos
+    // Caca que vuela en arco y deja charcos
     for (let i = bolasM.length - 1; i >= 0; i--) {
       const b = bolasM[i], p = (ahora - b.t0) / b.dura;
       if (p >= 1) { bolasM.splice(i, 1); if (Math.hypot(jug.x - b.x, jug.y - b.y) < 1.0) golpear(12); charcosM.push({ x: b.x, y: b.y, r: 1.15, fin: ahora + 9000, ultimo: 0 }); sonidoTono(160, 0.08); }
@@ -14135,21 +14458,107 @@ void main(){
     for (let i = charcosM.length - 1; i >= 0; i--) {
       const ch = charcosM[i];
       if (ahora > ch.fin) { charcosM.splice(i, 1); continue; }
-      if (Math.hypot(jug.x - ch.x, jug.y - ch.y) < ch.r && ahora - ch.ultimo > 800) { ch.ultimo = ahora; golpear(6); }
+      if (Math.hypot(jug.x - ch.x, jug.y - ch.y) < ch.r) { lentoHasta = Math.max(lentoHasta, ahora + 200); if (ahora - ch.ultimo > 800) { ch.ultimo = ahora; golpear(6); } }
     }
-    // Tractocamión: cruza todo el salón; solo te salvas detrás de un pupitre
+    // Camión de la basura: cruza todo el salón; solo te salvas detrás de un pupitre
     if (camionM) {
-      const tc = camionM, vel = 26, ancho = MARIO_ARENA.x1 - MARIO_ARENA.x0;
+      const tc = camionM, vel = 26, ancho = A.x1 - A.x0;
       if (ahora >= tc.sale) {
-        if (!tc.sono) { tc.sono = true; try { sonidoTono(55, 1.1); setTimeout(() => sonidoTono(48, 0.8), 250); sonidoExplosion(false); } catch (e) {} }   // PRRRRT
+        if (!tc.sono) { tc.sono = true; sonidoClaxon(); try { sonidoTono(55, 1.1); setTimeout(() => sonidoTono(48, 0.8), 250); sonidoExplosion(false); } catch (e) {} }
         const recorrido = (ahora - tc.sale) / 1000 * vel;
-        tc.frente = tc.izq ? MARIO_ARENA.x0 - 4 + recorrido : MARIO_ARENA.x1 + 4 - recorrido;
+        tc.frente = tc.izq ? A.x0 - 4 + recorrido : A.x1 + 4 - recorrido;
         const pasa = tc.izq ? tc.frente >= jug.x : tc.frente <= jug.x;
-        if (pasa && !tc.golpeo) { tc.golpeo = true; if (!cubiertoDelCamion(tc.izq)) { golpear(45); avisar("¡Te alcanzó el rayo pedo!"); } else avisar("¡Te salvó el pupitre!"); }
+        if (pasa && !tc.golpeo) { tc.golpeo = true; if (!cubiertoDelCamion(tc.izq)) { golpear(45); avisar("¡Te atropelló el camión de la basura!"); } else avisar("¡Te salvó el pupitre!"); }
         if (recorrido > ancho + 16) camionM = null;
         temblorEvento = Math.max(temblorEvento, 6);
       }
     }
+  }
+  /* --- 🛠 Debug de Luigi: F2 en «El salón apestoso» (o desde el modo admin → Jefes → Luigi, y luego F2) --- */
+  const ATQ_LUI1 = ["karts", "perdida", "cohete", "onda", "espiral", "moscas", "inodoros", "camion"];   // fase 2 = ATQ_TODO
+  let dbgLuiEl = null, dbgLuiT = 0;
+  const dbgLuiToca = () => DBG_LUI.abierto || enemigos.some(e => e.esMario) || nombreZona(jug.x, jug.y) === "El salón apestoso";
+  function dbgLuiAlternar() {
+    DBG_LUI.abierto = !DBG_LUI.abierto;
+    if (!dbgLuiEl) { dbgLuiEl = document.createElement("div");
+      dbgLuiEl.style.cssText = "position:fixed;top:110px;right:12px;z-index:99999;width:330px;max-height:calc(100vh - 190px);overflow:auto;background:rgba(10,24,8,.94);color:#f7fee7;border:1px solid rgba(163,230,53,.6);border-radius:12px;padding:10px 12px;font:12px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6)";
+      dbgLuiEl.addEventListener("click", ev => { const b = ev.target.closest("[data-d]"); if (!b) return; ev.preventDefault(); dbgLuiAccion(b.dataset.d, b.dataset.v); dbgLuiPintar(); try { lienzo.focus(); } catch (e) {} });
+      document.body.appendChild(dbgLuiEl); }
+    dbgLuiEl.style.display = DBG_LUI.abierto ? "block" : "none"; dbgLuiPintar();
+  }
+  function dbgLuiPintar() {
+    if (!dbgLuiEl || !DBG_LUI.abierto) return;
+    const bt = (d, v, txt, on) => `<button type="button" data-d="${d}" data-v="${v}" style="margin:2px;padding:4px 8px;border-radius:7px;border:1px solid ${on ? "#a3e635" : "rgba(190,242,100,.3)"};background:${on ? "rgba(163,230,53,.35)" : "rgba(255,255,255,.06)"};color:#fff;font:600 11px system-ui;cursor:pointer">${txt}</button>`;
+    const h = txt => `<div style="margin:8px 0 3px;font:700 11px system-ui;color:#a3e635;letter-spacing:.06em">${txt}</div>`, en = enemigos.find(e => e.esMario), y = dbgLuiEl.scrollTop;
+    dbgLuiEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">🛠 Debug de Luigi</b>${bt("cerrar", "", "✕ (F2)")}</div>
+      <div data-info style="margin-top:6px;padding:6px;border-radius:8px;background:rgba(0,0,0,.35);font:11px ui-monospace,monospace;white-space:pre-wrap"></div>
+      ${h("PELEA")}${bt("empezar", "", "▶ Empezar (te lleva a la arena)")}${bt("cancelar", "", "Cancelar")}${bt("matar", "", "☠ Matar")}
+      ${h("FASE")}${bt("fase", 1, "Fase 1", en && en.fase === 1)}${bt("fase", 2, "Fase 2 (con cinemática)", en && en.fase === 2)}${bt("fase", 3, "Fase 2 sin cinemática")}${bt("sincine", "", "Cinemática al cambiar: " + (DBG_LUI.sinCine ? "no" : "SÍ"), !DBG_LUI.sinCine)}
+      ${h("VIDA")}${[100, 75, 51, 50, 25, 10, 1].map(p => bt("vida", p, p + "%")).join("")}
+      ${h("LANZAR ATAQUE · FASE 1 (pedos y carros)")}${ATQ_LUI1.map(a => bt("atq", a, a)).join("")}
+      ${h("LANZAR ATAQUE · FASE 2 (estilo Todo 💖✨)")}${ATQ_TODO.map(a => bt("atq", a, a)).join("")}
+      ${h("LANZAR ATAQUE · FASE 2 (armadura de chatarra ⚙️)")}${ATQ_CHAT.map(a => bt("atq", a, a)).join("")}
+      ${h("REPETIR SOLO ESTE")}${bt("solo", "", "ninguno", !DBG_LUI.solo)}
+      <div style="font:600 10px system-ui;color:#bef264;margin:3px 0 0">Fase 1</div>${ATQ_LUI1.map(a => bt("solo", a, a, DBG_LUI.solo === a)).join("")}
+      <div style="font:600 10px system-ui;color:#f9a8d4;margin:3px 0 0">Fase 2 · estilo Todo</div>${ATQ_TODO.map(a => bt("solo", a, a, DBG_LUI.solo === a)).join("")}
+      <div style="font:600 10px system-ui;color:#fdba74;margin:3px 0 0">Fase 2 · armadura de chatarra</div>${ATQ_CHAT.map(a => bt("solo", a, a, DBG_LUI.solo === a)).join("")}
+      ${h("IA Y JUGADOR")}${bt("pausa", "", "IA en pausa: " + (DBG_LUI.pausa ? "SÍ" : "no"), DBG_LUI.pausa)}${bt("limpiar", "", "Borrar ataques")}${bt("traer", "", "📍 Traer a Luigi junto a mí")}${bt("inv", "", "Invencible: " + (adminDios ? "SÍ" : "no"), adminDios)}${bt("curar", "", "Vida llena")}
+      ${h("🎬 CINEMÁTICA")}${bt("cine", "", "Ver «Luigi despierta»")}${bt("admin", "", "Abrir el modo admin")}`;
+    dbgLuiEl.scrollTop = y; dbgLuiInfo(true);
+  }
+  function dbgLuiInfo(ya) {
+    if (!dbgLuiEl || !DBG_LUI.abierto) return; const ahora = performance.now(); if (!ya && ahora - dbgLuiT < 200) return; dbgLuiT = ahora;
+    const box = dbgLuiEl.querySelector("[data-info]"), en = enemigos.find(e => e.esMario); if (!box) return;
+    if (en && dbgLuiEl.dataset.fase !== String(en.fase)) { dbgLuiEl.dataset.fase = en.fase; dbgLuiPintar(); return; }
+    box.textContent = !en ? "Luigi no está peleando." + (estMario.vencido ? " (ya vencido)" : "") :
+      `fase ${en.fase}/2 · vida ${Math.ceil(en.hp)} / ${en.hpMax} (${(en.hp / en.hpMax * 100).toFixed(1)}%)\nestado ${en.derrotado ? "derrotado" : en.estado}${en.ultimo ? " · último: " + en.ultimo : ""} · t ${en.t.toFixed(2)}` +
+      (en.fase === 2 ? "\ncamión: no sale en la fase 2" : `\ncamión en ${Math.max(0, (26000 - (ahora - en.ultimoTruck)) / 1000).toFixed(1)} s`) + `\npeligros: karts ${kartsM.length} · carros ${cochesM.length} · balas ${proyM.length} · ondas ${ondasM.length} · moscas ${moscasM.length} · excusados ${inodorosM.length} · charcos ${charcosM.length}`;
+  }
+  function dbgLuiAccion(d, v) {
+    const en = enemigos.find(e => e.esMario);
+    if (d === "cerrar") { dbgLuiAlternar(); return; }
+    if (d === "inv") { adminDios = !adminDios; return; }
+    if (d === "curar") { vida = cfg.vidaMax; actualizarVida(); return; }
+    if (d === "pausa") { DBG_LUI.pausa = !DBG_LUI.pausa; return; }
+    if (d === "sincine") { DBG_LUI.sinCine = !DBG_LUI.sinCine; return; }
+    if (d === "solo") { DBG_LUI.solo = v || null; return; }
+    if (d === "limpiar") { const f = en && en.espiral; limpiarMario(); if (en) { en.espiral = null; if (en.estado !== "mover" && en.estado !== "despierta") { en.estado = "mover"; en.t = 1; } } void f; return; }
+    if (d === "admin") { dbgLuiAlternar(); abrirAdmin(); return; }
+    if (d === "cine") { cineLuigi(en || { }); return; }
+    if (d === "empezar") { if (en) return; empezarTransicion("marioArena"); return; }
+    if (!en || en.derrotado) { avisar("🛠 Primero empieza la pelea."); return; }
+    if (d === "cancelar") { enemigos.splice(enemigos.indexOf(en), 1); limpiarMario(); return; }
+    if (d === "matar") { en.hp = 0; derrotarEnemigo(en, performance.now()); return; }
+    if (d === "fase") {
+      if (+v === 1) { en.fase = 1; en.hpMax = MARIO_HP; en.hp = en.hpMax; en.estado = "mover"; en.t = 1; limpiarMario(); return; }
+      if (en.fase === 2) return;
+      const antes = DBG_LUI.sinCine; if (+v === 3) DBG_LUI.sinCine = true;
+      en.hp = en.hpMax * 0.5; actualizarMario(en, 0); DBG_LUI.sinCine = antes; return;
+    }
+    if (d === "vida") { en.hp = Math.max(1, en.hpMax * v / 100); return; }
+    if (d === "traer") { const l = lugarLibreLT(acotar(jug.x + 3.2, MARIO_ARENA.x0 + 1.5, MARIO_ARENA.x1 - 1.5), jug.y) || lugarLibreLT(jug.x - 3.2, jug.y); if (l) { en.x = l[0]; en.y = l[1]; } return; }
+    if (d === "atq") { if (en.estado === "inflar" || en.estado === "propulsa") return; en.espiral = null; lanzarAtaqueMario(en, v); }
+  }
+  function cineLuigi(en) {                                           // 🎬 «Luigi despierta» (cine-luigi.js): el juego se congela mientras dura
+    if (!window.CineLuigi || window.CineLuigi.activa) return;
+    teclas.clear(); ratonFuego = null;
+    let mia = false; if (!PAUSA.desde) { PAUSA.desde = global.performance.now(); mia = true; }
+    const calla = [...new Set([...Object.values(ambiente).map(a => a.audio), ...(window.__audiosM || [])])].filter(a => a && !a.paused && !a.ended);   // TODO lo que suene se calla
+    calla.forEach(a => a.pause());
+    const m0 = ambiente.mario; m0.nivel = 0; if (m0.audio) { m0.audio.pause(); m0.audio.currentTime = 0; }   // la rola del principio del jefe ya no vuelve
+    window.CineLuigi.iniciar({ donde: raiz, dibujarAvatar, luigi: AP_MARIO, jugador: avatar, volumen: volumen.musica,
+      audio: cfg.musicaLuigiCine ? new URL(cfg.musicaLuigiCine, document.baseURI).href : null, quedarseRola: !!en.esMario,
+      alTerminar(saltada, rola) {
+        if (mia && PAUSA.desde) { PAUSA.ms += global.performance.now() - PAUSA.desde; PAUSA.desde = 0; }
+        if (rola && en.esMario && enemigos.includes(en)) {                       // la rola de la cutscene se queda sonando en la fase 2 (sin cortarse)
+          const a = ambiente.luigi2; if (a.audio && a.audio !== rola) a.audio.pause();
+          rola.loop = true; rola.volume = acotar(volumen.musica, 0, 1); if (rola.paused) rola.play().catch(() => {});
+          a.audio = rola; a.nivel = 1;
+          const m = ambiente.mario; if (m.audio) { m.audio.pause(); m.audio.currentTime = 0; } m.nivel = 0;   // y la de antes (Meme Messiah) se calla
+        } else if (rola) rola.pause();
+        calla.filter(a => a !== ambiente.mario.audio).forEach(a => a.play().catch(() => {})); teclas.clear(); en.dice = performance.now(); en.t = 3.2; if (en.fase === 2) { en.brazosT0 = performance.now(); en.brazosSon = {}; jardinM = { x: en.x, y: en.y, t0: performance.now() }; }
+        lienzo.focus({ preventScroll: true });
+      } });
   }
   function cubiertoDelCamion(izq) {                                  // hay un pupitre entre el camión y tú, pegadito
     return COBERTURAS_MARIO.some(([a, b, a2, b2]) => jug.y > b - 0.15 && jug.y < b2 + 0.15 && (izq ? jug.x >= a2 - 0.1 && jug.x - a2 < 3.0 : jug.x <= a + 0.1 && a - jug.x < 3.0));
@@ -14168,9 +14577,980 @@ void main(){
       botones: [{ texto: "Regresar al Salón 202", accion: "marioSalir" }] });
     anunciar("Luigi derrotado.");
   }
+  /* 💨 GAS DE PEDO: nubes suaves (varias manchas con degradado que se deforman, crecen y se desvanecen).
+       Sale de atrás de los puños voladores (como propulsor), del pedo propulsado y forma las nubes tóxicas del piso. */
+  let gasM = [];
+  function pedoLT(x, y, n, op = {}) {                                 // suelta gas en (x, y) casillas; dir: [dx, dy] hacia dónde sale
+    const t0 = performance.now(), [dx, dy] = op.dir || [0, 0];
+    for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = (op.vel ?? 1.2) * Math.random();
+      gasM.push({ x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, vx: dx * (op.empuje ?? 2) + Math.cos(a) * v, vy: dy * (op.empuje ?? 2) + Math.sin(a) * v - 0.25,
+        t0, vida: (op.vida || 900) * (0.7 + Math.random() * 0.6), r0: (op.r0 || 0.25) * S2, r1: (op.r1 || 0.9) * S2 * (0.7 + Math.random() * 0.6), sem: Math.random() * 100, amarillo: Math.random() < 0.3 }); }
+    if (gasM.length > 220) gasM.splice(0, gasM.length - 220);
+  }
+  function gasLT(px, py, r, alfa, sem, t, amarillo) {                // una nube de gas (5 manchas que se mueven solas)
+    if (alfa <= 0.01 || r < 1) return;
+    for (let k = 0; k < 5; k++) {
+      const ox = Math.sin(sem + k * 1.7 + t * 1.3) * r * 0.38, oy = Math.cos(sem * 0.7 + k * 2.3 + t * 1.1) * r * 0.3, rr2 = r * (0.55 + 0.25 * Math.sin(sem + k + t * 2));
+      const g = c.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rr2);
+      g.addColorStop(0, amarillo && k === 0 ? `rgba(254,240,138,${alfa})` : `rgba(217,249,157,${alfa})`);
+      g.addColorStop(0.45, `rgba(163,230,53,${alfa * 0.7})`); g.addColorStop(1, "rgba(101,163,13,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(px + ox, py + oy, rr2, 0, TAU); c.fill();
+    }
+  }
+  function dibujarGasLT(dyn) {
+    const ahora = performance.now(), t = ahora / 1000;
+    gasM = gasM.filter(f => ahora - f.t0 < f.vida);
+    gasM.forEach(f => dyn.push({ k: f.x + f.y + 1.2, h: 94, fn: () => {
+      const q = (ahora - f.t0) / f.vida, tt = (ahora - f.t0) / 1000, fr = Math.exp(-tt * 2.2), [px, py] = P(f.x + f.vx * (1 - fr) / 2.2, f.y + f.vy * (1 - fr) / 2.2);
+      gasLT(px, py, f.r0 + (f.r1 - f.r0) * (1 - Math.pow(1 - q, 2)), 0.55 * Math.pow(1 - q, 1.4), f.sem, t, f.amarillo); } }));
+  }
+  /* 🌸 EL JARDÍN DE LA FASE 2: al despertar, el salón apestoso se convierte poco a poco en un jardín kawaii.
+     Crece en círculo desde donde está Luigi (JARDIN_MS), el piso se hace pasto con luz de sol, salen margaritas,
+     pétalos y tréboles, los pupitres desaparecen con un ¡puf! de pétalos y las orillas se llenan de rosas grandes. */
+  let jardinM = null;                                                // { x, y, t0 }
+  const JARDIN_MS = 4500;
+  const radioJardin = ahora => { if (!jardinM) return 0; const A = MARIO_ARENA, p = acotar((ahora - jardinM.t0) / JARDIN_MS, 0, 1), e = 1 - Math.pow(1 - p, 2.2);
+    const lejos = Math.max(...[[A.x0, A.y0], [A.x1, A.y0], [A.x0, A.y1], [A.x1, A.y1]].map(([x, y]) => Math.hypot(x - jardinM.x, y - jardinM.y))) + 2; return e * lejos; };
+  const FLORES_J = (() => { const A = MARIO_ARENA, out = [];
+    for (let i = 0; i < 190; i++) { const r = hashS(i, 3); out.push({ x: A.x0 + 0.8 + hashS(i, 1) * (A.x1 - A.x0 - 1.6), y: A.y0 + 1.2 + hashS(i, 2) * (A.y1 - A.y0 - 2), tipo: r < 0.45 ? "margarita" : r < 0.72 ? "petalo" : r < 0.86 ? "trebol" : "rosita", g: hashS(i, 4) * TAU, s: 0.7 + hashS(i, 5) * 0.6 }); }
+    return out; })();
+  const LUZ_J = Array.from({ length: 16 }, (_, i) => [hashS(i, 11), hashS(i, 12), 1.5 + hashS(i, 13) * 2.5, hashS(i, 14)]);
+  const ROSAS_J = (() => { const A = MARIO_ARENA, out = [], col = ["#f9a8d4", "#f472b6", "#fbcfe8", "#fef3c7", "#fda4af"];
+    const pon = (x, y, i) => out.push({ x, y, R: 0.75 + hashS(i, 21) * 0.55, col: col[Math.floor(hashS(i, 22) * col.length)], g: hashS(i, 23) * TAU });
+    let i = 0; for (let x = A.x0 + 0.6; x < A.x1; x += 1.7) { pon(x, A.y0 + 0.55 + hashS(i, 24) * 0.3, i++); pon(x + 0.8, A.y1 - 0.45 - hashS(i, 24) * 0.3, i++); }
+    for (let y = A.y0 + 1.6; y < A.y1 - 0.8; y += 1.7) { pon(A.x0 + 0.5 + hashS(i, 24) * 0.3, y, i++); pon(A.x1 - 0.5 - hashS(i, 24) * 0.3, y + 0.8, i++); }
+    return out; })();
+  function rosaLT(px, py, R, col, giro) {                            // rosa vista desde arriba: hojas, pétalos en capas y espiral al centro
+    c.fillStyle = "#4d9b3a"; for (let k = 0; k < 3; k++) { const a = giro + k * 2.1; c.beginPath(); c.ellipse(px + Math.cos(a) * R * 0.95, py + Math.sin(a) * R * 0.95, R * 0.55, R * 0.25, a, 0, TAU); c.fill(); }
+    const os = tono(col, 0.8);
+    for (let k = 0; k < 6; k++) { const a = giro + k * TAU / 6; c.fillStyle = k % 2 ? col : tono(col, 0.92); c.beginPath(); c.arc(px + Math.cos(a) * R * 0.45, py + Math.sin(a) * R * 0.45, R * 0.55, 0, TAU); c.fill(); }
+    c.fillStyle = tono(col, 1.08); c.beginPath(); c.arc(px, py, R * 0.55, 0, TAU); c.fill();
+    c.strokeStyle = os; c.lineWidth = Math.max(1, R * 0.09); c.beginPath();
+    for (let s = 0; s < 22; s++) { const a = giro + s * 0.55, r = R * 0.5 * (1 - s / 22); s ? c.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r) : c.moveTo(px + Math.cos(a) * r, py + Math.sin(a) * r); } c.stroke();
+    c.fillStyle = "rgba(255,255,255,.35)"; c.beginPath(); c.ellipse(px - R * 0.25, py - R * 0.3, R * 0.25, R * 0.12, -0.5, 0, TAU); c.fill();
+  }
+  function margaritaLT(px, py, s, giro) {
+    c.fillStyle = "#ffffff"; for (let k = 0; k < 8; k++) { const a = giro + k * TAU / 8; c.beginPath(); c.ellipse(px + Math.cos(a) * 4.2 * s, py + Math.sin(a) * 4.2 * s, 3.4 * s, 1.6 * s, a, 0, TAU); c.fill(); }
+    c.fillStyle = "#facc15"; c.beginPath(); c.arc(px, py, 2.4 * s, 0, TAU); c.fill();
+  }
+
+  const jardinLlenoLT = () => !!jardinM && radioJardin(performance.now()) >= radioJardin(jardinM.t0 + JARDIN_MS) - 0.01 && nombreZona(jug.x, jug.y) === "El salón apestoso";
+  let cacheJardin = null;                                            // { llave, esc, piso }
+  function pisoJardinLT(ax, ay, bx, by, r, t, conLuz) {               // el pasto con flores (en vivo mientras crece, o una vez para la caché)
+      const g = c.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, "#a7d36b"); g.addColorStop(0.5, "#8cc65a"); g.addColorStop(1, "#7dbb4f"); c.fillStyle = g; c.fillRect(ax, ay, bx - ax, by - ay);
+      c.fillStyle = "rgba(60,120,40,.12)"; for (let i = 0; i < 60; i++) { c.beginPath(); c.ellipse(ax + hashS(i, 31) * (bx - ax), ay + hashS(i, 32) * (by - ay), 30 + hashS(i, 33) * 60, 14 + hashS(i, 34) * 24, hashS(i, 35) * 3, 0, TAU); c.fill(); }
+      if (conLuz) LUZ_J.forEach(([u, v, s, f]) => { c.globalAlpha = 0.22 + 0.1 * Math.sin(t * 0.8 + f * 6); c.fillStyle = "#fff9c4"; c.beginPath(); c.ellipse(ax + u * (bx - ax), ay + v * (by - ay), s * S2, s * S2 * 0.45, -0.6, 0, TAU); c.fill(); });
+      c.globalAlpha = 1;
+      FLORES_J.forEach(f => { const d = Math.hypot(f.x - jardinM.x, f.y - jardinM.y), k = acotar((r - d) / 1.6, 0, 1); if (k <= 0) return;
+        const [px, py] = P(f.x, f.y), s = f.s * (k < 1 ? 1 - Math.pow(1 - k, 3) * 1 + Math.sin(k * Math.PI) * 0.25 : 1);
+        if (f.tipo === "margarita") margaritaLT(px, py, s, f.g + Math.sin(t + f.g) * 0.1);
+        else if (f.tipo === "petalo") { c.fillStyle = "#fbcfe8"; c.beginPath(); c.ellipse(px, py, 5 * s, 3 * s, f.g, 0, TAU); c.fill(); c.fillStyle = "#f9a8d4"; c.beginPath(); c.ellipse(px + 6 * s, py + 3 * s, 4 * s, 2.4 * s, f.g + 1, 0, TAU); c.fill(); }
+        else if (f.tipo === "trebol") { c.fillStyle = "#4d9b3a"; for (let k2 = 0; k2 < 4; k2++) { const a = f.g + k2 * TAU / 4; c.beginPath(); c.arc(px + Math.cos(a) * 4.5 * s, py + Math.sin(a) * 4.5 * s, 4 * s, 0, TAU); c.fill(); } }
+        else rosaLT(px, py, 7 * s, "#f9a8d4", f.g); });
+      ROSAS_J.forEach(o => { const d = Math.hypot(o.x - jardinM.x, o.y - jardinM.y), k = acotar((r - d) / 2, 0, 1); if (k <= 0) return;
+        const [px, py] = P(o.x, o.y); rosaLT(px, py, o.R * S2 * (1 - Math.pow(1 - k, 3)), o.col, o.g + Math.sin(t * 0.5 + o.g) * 0.05); });
+  }
+  function hornearJardinLT(llave, esc, ax, ay, bx, by) {             // 🍞 dibuja el piso del jardín terminado en una imagen
+    const ctxOrig = c, out = { llave, esc };
+    try {
+      const piso = document.createElement("canvas"); piso.width = Math.ceil((bx - ax) * esc); piso.height = Math.ceil((by - ay) * esc);
+      c = piso.getContext("2d"); c.setTransform(esc, 0, 0, esc, -ax * esc, -ay * esc);
+      pisoJardinLT(ax, ay, bx, by, 1e9, 0, false); out.piso = piso;
+    } finally { c = ctxOrig; }
+    return out;
+  }
+  function pupitresJardinLT() {                                     // 🌸 cuando el jardín alcanza un pupitre: ¡puf! (sin choque y sin bloquear el camino)
+    const r = jardinM ? radioJardin(performance.now()) : -1;
+    COBERTURAS_MARIO.forEach((s, i) => {
+      const cx = (s[0] + s[2]) / 2, cy = (s[1] + s[3]) / 2, q = !!jardinM && r >= Math.hypot(cx - jardinM.x, cy - jardinM.y);
+      if (q === pupQuitM[i]) return;
+      pupQuitM[i] = q; const k = solidos.indexOf(s);
+      if (q && k >= 0) solidos.splice(k, 1); else if (!q && k < 0) solidos.push(s);
+      const m = 0.31;                                                  // la rejilla para caminar con clic
+      for (let j = Math.floor((s[1] - m) / CELDA); j <= Math.floor((s[3] + m) / CELDA); j++) for (let ii = Math.floor((s[0] - m) / CELDA); ii <= Math.floor((s[2] + m) / CELDA); ii++)
+        if (ii >= 0 && j >= 0 && ii < cols && j < filas) bloq[j * cols + ii] = colisiona((ii + 0.5) * CELDA, (j + 0.5) * CELDA, 0.31) ? 1 : 0;
+      if (q && enemigos.some(e => e.esMario)) { chispasLT(cx, cy, 18, { tipo: "petalo", vel: 3.5, tam: 10 }); chispasLT(cx, cy, 6, { tipo: "estrella", vel: 3 }); try { sonidoTono(1400, 0.05); } catch (e) {} }
+    });
+  }
+  function dibujarJardinLT(dyn) {
+    if (!jardinM) return;
+    if (nombreZona(jug.x, jug.y) !== "El salón apestoso") { jardinM = null; return; }
+    const ahora = performance.now(), A = MARIO_ARENA, r = radioJardin(ahora), [cx, cy] = P(jardinM.x, jardinM.y), R = r * S2, t = ahora / 1000;
+    const [ax, ay] = P(A.x0, A.y0), [bx, by] = P(A.x1, A.y1);
+    const recorta = () => { c.beginPath(); c.rect(ax, ay, bx - ax, by - ay); c.clip(); c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.clip(); };
+    const lleno = r >= radioJardin(jardinM.t0 + JARDIN_MS) - 0.01, esc = Math.min(dpr * zoom, 2400 / (bx - ax));
+    if (lleno) {                                                       // ⚡ ya creció todo: se dibuja una vez en una imagen y luego solo se pega (mucho más fluido)
+      const llave = jardinM.t0 + "|" + jardinM.x + "|" + jardinM.y;
+      if (!cacheJardin || cacheJardin.llave !== llave || Math.abs(cacheJardin.esc / esc - 1) > 0.2) cacheJardin = hornearJardinLT(llave, esc, ax, ay, bx, by);
+      dyn.push({ k: -1e9, h: 0, fn: () => {
+        c.save(); c.beginPath(); c.rect(ax, ay, bx - ax, by - ay); c.clip(); c.drawImage(cacheJardin.piso, ax, ay, bx - ax, by - ay);
+        LUZ_J.forEach(([u, v, s, f]) => { c.globalAlpha = 0.22 + 0.1 * Math.sin(t * 0.8 + f * 6); c.fillStyle = "#fff9c4"; c.beginPath(); c.ellipse(ax + u * (bx - ax), ay + v * (by - ay), s * S2, s * S2 * 0.45, -0.6, 0, TAU); c.fill(); });
+        c.restore(); } });
+      return;
+    }
+    dyn.push({ k: -1e9, h: 0, fn: () => {                              // el piso: pasto, luz de sol, flores y rosas en las orillas
+      c.save(); recorta();
+      pisoJardinLT(ax, ay, bx, by, r, t, true);
+      c.restore();
+      if (r < radioJardin(jardinM.t0 + JARDIN_MS) - 0.5) {
+             // el frente del jardín: un aro de luz y pétalos
+        c.save(); c.beginPath(); c.rect(ax, ay, bx - ax, by - ay); c.clip();
+        c.strokeStyle = "rgba(255,240,250,.85)"; c.lineWidth = 10; c.shadowColor = "#f9a8d4"; c.shadowBlur = 24; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke(); c.shadowBlur = 0;
+        for (let k = 0; k < 40; k++) { const a = k / 40 * TAU + t * 0.6, rr2 = R + Math.sin(t * 6 + k) * 10; c.fillStyle = k % 3 ? "#f9a8d4" : "#fff";
+          c.beginPath(); c.ellipse(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2, 6, 3, a + t, 0, TAU); c.fill(); }
+        c.restore();
+      }
+    } });
+    // (los pupitres ya no se vuelven jardineras: desaparecen con un ¡puf! de pétalos, ver pupitresJardinLT)
+  }
+  /* 💖 ATAQUES ESTILO TODO (fase 2): como la pelea de Todo vs Mahito, pero con los brazos de chatarra de Luigi.
+       · puno      PUÑETAZO IDOL: los brazos salen volando hacia ti (uno y otro) y revientan en corazones y pétalos.
+       · aplauso   BOOGIE WOOGIE: aplaude con las manos de metal y CAMBIAN DE LUGAR; luego te suelta el DESTELLO NEGRO.
+       · corazon   CORAZÓN EXPLOSIVO: un corazón rosa gigante bajo tus pies; sal antes de que reviente.
+       · estrellas LLUVIA DE ESTRELLAS: una fila de destellos que revientan uno tras otro (en fase 2, dos filas en cruz).
+       · flexion   MÚSCULOS DE CHATARRA: flexiona los brazos y suelta una onda de luz que te avienta.
+       · lluvia    LLUVIA DE CORAZONES: caen corazones del cielo (mira las sombras que crecen).
+       · abanico   ABANICO DE AMOR: tres oleadas de corazones en abanico hacia ti.
+       · galaxia   GALAXIA KAWAII: gira y suelta espirales de estrellitas.
+       · besos     BESITOS TELEDIRIGIDOS: besos que te persiguen (en la fase 1 los pupitres los paran).
+       · fugaces   ESTRELLAS FUGACES: líneas de aviso y luego estrellas que cruzan el salón a toda velocidad.
+     En la fase 2 todo va más rápido (VEL_LT).
+     Cada ataque llena la pantalla de corazones y destellos (ver dibujarVerdeMario). */
+  let todoM = [], fxLT = [];
+  const ATQ_TODO = ["puno", "aplauso", "corazon", "estrellas", "flexion", "lluvia", "abanico", "galaxia", "besos", "fugaces"];
+  const VEL_LT = f2 => f2 ? 0.64 : 1;                                // en la fase 2 los tiempos de los ataques se acortan
+  const CORAZON_PTS = Array.from({ length: 48 }, (_, i) => { const a = i / 48 * TAU, s = Math.sin(a);
+    return [s * s * s, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 + 0.15]; });   // corazón de ancho 2 (centrado)
+  function dentroCorazonLT(x, y, cx, cy, R) {                        // ¿el punto está dentro del corazón?
+    const X = (x - cx) / R, Y = (y - cy) / R; let dentro = false;
+    for (let i = 0, j = CORAZON_PTS.length - 1; i < CORAZON_PTS.length; j = i++) { const [xi, yi] = CORAZON_PTS[i], [xj, yj] = CORAZON_PTS[j];
+      if ((yi > Y) !== (yj > Y) && X < (xj - xi) * (Y - yi) / (yj - yi) + xi) dentro = !dentro; }
+    return dentro;
+  }
+  const SPR_COR = new Map();
+  function dibCorazon(col, x, y, s, borde) {                          // ⚡ corazón pre-dibujado (el de 48 puntos solo se traza una vez por color)
+    const key = col + "|" + (borde || ""); let o = SPR_COR.get(key);
+    if (!o) { const S = 40, m = 6; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; CORAZON_PTS.forEach(([a, b]) => { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); });
+      const cv = document.createElement("canvas"); cv.width = Math.ceil((x1 - x0) * S + 2 * m); cv.height = Math.ceil((y1 - y0) * S + 2 * m); const g = cv.getContext("2d"), ox = m - x0 * S, oy = m - y0 * S;
+      g.beginPath(); CORAZON_PTS.forEach(([a, b], i) => i ? g.lineTo(ox + a * S, oy + b * S) : g.moveTo(ox + a * S, oy + b * S)); g.closePath(); g.fillStyle = col; g.fill();
+      if (borde) { g.strokeStyle = borde; g.lineWidth = S * 0.2; g.stroke(); }
+      o = { cv, ox, oy, S }; SPR_COR.set(key, o); }
+    const e = s / o.S; c.drawImage(o.cv, x - o.ox * e, y - o.oy * e, o.cv.width * e, o.cv.height * e);
+  }
+  function corazonLT(x, y, s) { c.beginPath(); CORAZON_PTS.forEach(([a, b], i) => i ? c.lineTo(x + a * s, y + b * s) : c.moveTo(x + a * s, y + b * s)); c.closePath(); }
+  function estrellaLT(x, y, s, giro = 0) {                            // destello de 4 puntas
+    c.beginPath(); for (let k = 0; k < 8; k++) { const a = giro + k * Math.PI / 4, r = k % 2 ? s * 0.22 : s; k ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath();
+  }
+  function chispasLT(x, y, n, op = {}) {                              // corazones, estrellas y pétalos que salen volando (en casillas)
+    const t0 = performance.now();
+    if (fxLT.length > 280) fxLT.splice(0, fxLT.length - 280);           // ⚡ tope de partículas
+    for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = (op.vel || 4) * (0.4 + Math.random() * 0.8), r = Math.random();
+      fxLT.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (op.sube || 1.5), t0, vida: 600 + Math.random() * 700, s: 6 + Math.random() * (op.tam || 9), giro: Math.random() * TAU,
+        tipo: op.tipo || (r < 0.4 ? "corazon" : r < 0.75 ? "estrella" : "petalo"), col: ["#ff4d8d", "#ff9ec7", "#ffd1e6", "#fff3a3", "#ffffff"][Math.floor(Math.random() * 5)] }); }
+  }
+  function sonidoBrilloLT() { try { [1318, 1760, 2349].forEach((f, i) => setTimeout(() => sonidoTono(f, 0.09), i * 55)); } catch (e) {} }
+  function sonidoAplausoLT() { try { sonidoExplosion(false); sonidoTono(1200, 0.04); setTimeout(() => sonidoTono(900, 0.04), 30); } catch (e) {} }
+  function brazoAccion(en, lado, acc) { en.brazoAcc = en.brazoAcc || {}; en.brazoAcc[lado] = Object.assign({ t0: performance.now() }, acc); }
+  function luzTodo(en) { en.todoFlash = performance.now(); sonidoBrilloLT(); chispasLT(en.x, en.y - 1.5, 18, { vel: 5, sube: 2 }); }
+  function lugarLibreLT(x, y, r = 0.9) {                             // el punto libre más cercano (para cambiar de lugar sin quedar dentro de un pupitre)
+    if (!colisiona(x, y, r)) return [x, y];
+    for (let d = 0.5; d < 4; d += 0.5) for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (enArena(nx, ny) && !colisiona(nx, ny, r)) return [nx, ny]; }
+    return null;
+  }
+  function atqPunoLT(en, f2) {
+    const ahora = performance.now(), n = f2 ? 4 : 3, cada = 650 * VEL_LT(f2);
+    for (let i = 0; i < n; i++) todoM.push({ tipo: "puno", lado: i % 2 ? 1 : -1, t0: ahora + i * cada, sale: false });
+    luzTodo(en); avisar("💖 ¡PUÑETAZO IDOL! Sus brazos de chatarra salen volando hacia ti.");
+    return (n * cada + 900) / 1000;
+  }
+  function atqAplausoLT(en, f2) {
+    const ahora = performance.now();
+    const V = VEL_LT(f2);
+    todoM.push({ tipo: "aplauso", t0: ahora, clap: ahora + 950 * V, hecho: false, otra: f2, V });
+    brazoAccion(en, -1, { tipo: "aplauso", dur: 1500 * V }); brazoAccion(en, 1, { tipo: "aplauso", dur: 1500 * V });
+    luzTodo(en); avisar("👏 ¡BOOGIE WOOGIE! Con la palmada cambian de lugar… ¡y viene el DESTELLO NEGRO!");
+    return f2 ? 3.4 : 2.6;
+  }
+  function atqCorazonLT(en, f2) {
+    const ahora = performance.now(), n = f2 ? 3 : 1, V = f2 ? 0.82 : 1;
+    for (let i = 0; i < n; i++) { const [x, y] = i === 0 ? [jug.x, jug.y] : cercaJug(9);
+      todoM.push({ tipo: "corazon", x, y, R: f2 ? 2.4 : 2.1, t0: ahora + i * 350 * V, boom: ahora + (i * 350 + 1100) * V, hecho: false }); }
+    luzTodo(en); avisar("💗 ¡CORAZÓN EXPLOSIVO! ¡Sal del corazón!");
+    return f2 ? 2.6 : 2.0;
+  }
+  function atqEstrellasLT(en, f2) {
+    const ahora = performance.now(), lineas = f2 ? 2 : 1, a0 = Math.random() * Math.PI, V = VEL_LT(f2);
+    for (let l = 0; l < lineas; l++) { const a = a0 + l * Math.PI / 2, ux = Math.cos(a), uy = Math.sin(a); let k = 0;
+      for (let s = -8; s <= 8; s += 1.3) { const x = jug.x + ux * s, y = jug.y + uy * s; if (!enArena(x, y)) continue;
+        todoM.push({ tipo: "estrella", x, y, t0: ahora + (k * 70 + l * 300) * V, boom: ahora + (k * 70 + l * 300 + 700) * V, hecho: false }); k++; } }
+    luzTodo(en); avisar("✨ ¡LLUVIA DE ESTRELLAS!");
+    return f2 ? 2.6 : 2.2;
+  }
+  function atqFlexionLT(en, f2) {
+    const ahora = performance.now(), V = VEL_LT(f2);
+    todoM.push({ tipo: "flexion", x: en.x, y: en.y, R: f2 ? 4.6 : 4.0, t0: ahora, boom: ahora + 1050 * V, hecho: false });
+    brazoAccion(en, -1, { tipo: "flexion", dur: 1500 * V }); brazoAccion(en, 1, { tipo: "flexion", dur: 1500 * V });
+    anticiparJefe(en, 1050 * V); luzTodo(en); avisar("💪 ¡MÚSCULOS DE CHATARRA! ¡Aléjate antes de que flexione!");
+    return 2.0;
+  }
+  function atqLluviaLT(en, f2) {                                      // 💕 corazones que caen del cielo
+    const ahora = performance.now(), n = f2 ? 16 : 10, V = VEL_LT(f2), A = MARIO_ARENA;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = i % 4 === 0 ? [jug.x, jug.y] : [acotar(jug.x + (Math.random() - 0.5) * 9, A.x0 + 1, A.x1 - 1), acotar(jug.y + (Math.random() - 0.5) * 7, A.y0 + 1.5, A.y1 - 1)];
+      const t0 = ahora + i * 120 * V; todoM.push({ tipo: "cae", x, y, t0, boom: t0 + 900 * V, hecho: false, col: ["#ff4d8d", "#ff9ec7", "#f472b6"][i % 3] });
+    }
+    luzTodo(en); avisar("💕 ¡LLUVIA DE CORAZONES! Fíjate en las sombras.");
+    return (n * 120 * V + 900 * V + 300) / 1000;
+  }
+  function atqAbanicoLT(en, f2) {                                     // 💘 tres oleadas de corazones en abanico
+    const ahora = performance.now(), V = VEL_LT(f2), olas = 3;
+    for (let o = 0; o < olas; o++) todoM.push({ tipo: "abanico", t0: ahora + 250 + o * 420 * V, n: f2 ? 9 : 7, abre: f2 ? 0.16 : 0.19, desf: o % 2 ? 0.08 : -0.08, vel: f2 ? 7 : 5.5 });
+    brazoAccion(en, -1, { tipo: "flexion", dur: 1300 * V }); brazoAccion(en, 1, { tipo: "flexion", dur: 1300 * V });
+    luzTodo(en); avisar("💘 ¡ABANICO DE AMOR!");
+    return (250 + olas * 420 * V + 500) / 1000;
+  }
+  function atqGalaxiaLT(en, f2) {                                     // 🌌 espiral giratoria de estrellitas
+    const ahora = performance.now(), dur = f2 ? 2600 : 2200;
+    todoM.push({ tipo: "galaxia", t0: ahora + 350, fin: ahora + 350 + dur, ult: 0, cada: f2 ? 95 : 120, ang0: Math.random() * TAU, ang: 0, paso: (Math.random() < 0.5 ? -1 : 1) * 0.21, brazos: f2 ? 5 : 4, vel: f2 ? 5 : 4.2 });
+    luzTodo(en); avisar("🌌 ¡GALAXIA KAWAII! Muévete entre las estrellitas.");
+    return (350 + dur + 300) / 1000;
+  }
+  function atqBesosLT(en, f2) {                                       // 😘 besos teledirigidos
+    const ahora = performance.now(), n = f2 ? 4 : 3, V = VEL_LT(f2);
+    for (let i = 0; i < n; i++) todoM.push({ tipo: "beso", t0: ahora + 250 + i * 260 * V, lado: i % 2 ? 1 : -1 });
+    luzTodo(en); avisar("😘 ¡BESITOS TELEDIRIGIDOS! ¡Esquívalos!");
+    return (250 + n * 260 * V + 900) / 1000;
+  }
+  function atqFugacesLT(en, f2) {                                     // 🌠 estrellas fugaces que cruzan el salón
+    const ahora = performance.now(), n = f2 ? 5 : 3, V = VEL_LT(f2), A = MARIO_ARENA;
+    for (let i = 0; i < n; i++) {
+      const tx = jug.x + (Math.random() - 0.5) * (i ? 5 : 0.5), ty = jug.y + (Math.random() - 0.5) * (i ? 4 : 0.5), an = Math.random() * TAU, ux = Math.cos(an), uy = Math.sin(an);
+      let t0 = -1e9, t1 = 1e9;                                          // dónde la recta entra y sale del salón
+      [[ux, tx, A.x0, A.x1], [uy, ty, A.y0, A.y1]].forEach(([u, p, lo, hi]) => { if (Math.abs(u) < 1e-6) return; const a = (lo - p) / u, b = (hi - p) / u; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); });
+      if (!(t1 > t0)) continue;
+      const ini = ahora + i * 260 * V;
+      todoM.push({ tipo: "fugaz", x0: tx + ux * t0, y0: ty + uy * t0, ux, uy, L: t1 - t0, t0: ini, lanza: ini + 750 * V, vel: 30, sale: false, pego: false });
+    }
+    luzTodo(en); avisar("🌠 ¡ESTRELLAS FUGACES! Sal de las líneas.");
+    return (n * 260 * V + 750 * V + 1200) / 1000;
+  }
+  /* ⚙️ ARMADURA DE CHATARRA (fase 2): los brazos de metal se hacen GIGANTES y Luigi pelea con ellos.
+       · barrido     BARRIDO DE CHATARRA: abre el brazo y barre medio salón (en fase 2: ida y vuelta).
+       · remolino    TORBELLINO DE CHATARRA: gira con los brazos estirados y te persigue.
+       · huracan     HURACÁN KAWAII: el torbellino rapidísimo que va por todo el salón soltando corazones y estrellitas.
+       · martillazo  MARTILLAZO MAGNÉTICO: alza los dos brazos, rompe el piso y suelta ondas con un hueco para pasar.
+       · iman        IMÁN: te jala hacia él mientras la chatarra se junta… y revienta en metralla.
+       · canon       LLUVIA DE CHATARRA: avienta piezas en arco a las miras del piso.
+       · esfera      ESFERA DE CHATARRA: junta una bola gigante de metal ardiente y te la lanza.
+     ⚡ Rendimiento: las piezas de metal se dibujan UNA vez en imágenes chiquitas (sprMet) y luego solo se pegan;
+        todas las partículas van en una sola capa del dibujo. */
+  let chatM = [], metM = [], chispaM = [], grietasM = [], SPR_MET = null;
+  const ATQ_CHAT = ["barrido", "remolino", "huracan", "martillazo", "iman", "canon", "esfera"];
+  const COMBO_LT = { fugaces: atqFugacesLT, abanico: atqAbanicoLT, lluvia: atqLluviaLT, canon: atqCanonLT, besos: atqBesosLT, estrellas: atqEstrellasLT, galaxia: atqGalaxiaLT };
+  function comboLT(en, atq) {                                         // 🔥 un segundo ataque ligero encima del primero (sin cambiar el estado de Luigi)
+    const op = Object.keys(COMBO_LT).filter(a => a !== atq); if (!op.length) return;
+    const extra = op[Math.floor(Math.random() * op.length)];
+    setTimeout(() => { if (enemigos.includes(en) && !en.derrotado && en.fase === 2 && !(window.CineLuigi && window.CineLuigi.activa)) COMBO_LT[extra](en, true); }, 250);
+  }
+  function sprMet() {                                                 // 🖼 las piezas de metal pre-dibujadas (a 2x para que se vean nítidas)
+    if (SPR_MET) return SPR_MET;
+    const mk = (w, h, fn) => { const cv = document.createElement("canvas"); cv.width = w * 2; cv.height = h * 2; const g = cv.getContext("2d"); g.scale(2, 2); g.translate(w / 2, h / 2); fn(g); return cv; };
+    const L = MET.linea;
+    SPR_MET = [
+      mk(34, 34, g => engraneM(g, 0, 0, 11, 0)),
+      mk(34, 34, g => discoM(g, 0, 0, 13, 0)),
+      mk(44, 22, g => placaM(g, -18, 0, 18, 0, 12, { remaches: 2, oxido: true })),
+      mk(44, 22, g => placaM(g, -16, 0, 16, 0, 9, { cobre: true, remaches: 2 })),
+      mk(28, 28, g => { g.fillStyle = MET.base; g.strokeStyle = L; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(Math.cos(k * TAU / 6) * 10, Math.sin(k * TAU / 6) * 10); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = MET.oscuro; g.beginPath(); g.arc(0, 0, 4, 0, TAU); g.fill(); g.fillStyle = "rgba(255,255,255,.4)"; g.fillRect(-6, -8, 7, 2); }),       // tuerca
+      mk(46, 22, g => { placaM(g, -17, 0, 17, 0, 11, { remaches: 0, r: 5 }); g.fillStyle = MET.oscuro; g.strokeStyle = L; g.lineWidth = 2;
+        for (const x of [-18, 18]) { g.beginPath(); g.ellipse(x, 0, 3, 7, 0, 0, TAU); g.fill(); g.stroke(); } }),                                   // tubo
+      mk(36, 36, g => { g.fillStyle = "#18181b"; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.fill(); g.fillStyle = "#9ca3af"; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill();
+        g.strokeStyle = "#3f3f46"; g.lineWidth = 2; for (let k = 0; k < 10; k++) { const a = k * TAU / 10; g.beginPath(); g.moveTo(Math.cos(a) * 10, Math.sin(a) * 10); g.lineTo(Math.cos(a) * 14, Math.sin(a) * 14); g.stroke(); } }),   // llanta
+      mk(36, 20, g => { g.strokeStyle = MET.cobre; g.lineWidth = 3; g.beginPath(); for (let k = 0; k <= 10; k++) g.lineTo(-15 + k * 3, k % 2 ? -6 : 6); g.stroke();
+        g.strokeStyle = MET.cobreO; g.lineWidth = 1; g.stroke(); }),                                                                                    // resorte
+    ];
+    return SPR_MET;
+  }
+  function dibSprMet(i, x, y, rot, s) { const sp = sprMet()[i % 8], w = sp.width / 2 * s, h = sp.height / 2 * s; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(sp, -w / 2, -h / 2, w, h); c.restore(); }
+  function chatarraLT(x, y, n, op = {}) {                             // piezas de metal que salen volando (casillas; z = altura en px)
+    const t0 = performance.now();
+    for (let k = 0; k < n; k++) {
+      if (metM.length > 220) metM.shift();
+      const a = op.ang != null ? op.ang + (Math.random() - 0.5) * (op.abre || 1) : Math.random() * TAU, v = (op.vel || 4) * (0.4 + Math.random() * 0.8);
+      metM.push({ x, y, z: op.z || 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (op.sube || 240) * (0.5 + Math.random() * 0.7), rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 16,
+        spr: Math.floor(Math.random() * 8), s: (op.tam || 0.85) * (0.6 + Math.random() * 0.6), t0, vida: 900 + Math.random() * 700, rebota: 0, sem: Math.random() * 10 });
+    }
+  }
+  function chispasMetLT(x, y, n, op = {}) {                           // chispas de metal (rayitas que brillan)
+    const t0 = performance.now();
+    for (let k = 0; k < n; k++) { if (chispaM.length > 260) chispaM.shift();
+      const a = op.ang != null ? op.ang + (Math.random() - 0.5) * (op.abre || 1) : Math.random() * TAU, v = (op.vel || 7) * (0.4 + Math.random() * 0.9), r = Math.random();
+      chispaM.push({ x, y, z: op.z || 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 80 + Math.random() * 200, t0, vida: 220 + Math.random() * 320, col: r < 0.45 ? "#fde047" : r < 0.75 ? "#fb923c" : r < 0.9 ? "#fff" : "#f0abfc" }); }
+  }
+  function empujarLT(ux, uy, dist) { const pasos = Math.ceil(dist / 0.2); for (let k = 0; k < pasos; k++) { const nx = jug.x + ux * 0.2, ny = jug.y + uy * 0.2; if (colisiona(nx, ny) || !enArena(nx, ny)) break; jug.x = nx; jug.y = ny; } ruta = []; }
+  function sonidoMetalLT(fuerte) { try { sonidoTono(700 + Math.random() * 500, 0.04); setTimeout(() => sonidoTono(1700 + Math.random() * 600, 0.03), 25); if (fuerte) sonidoExplosion(false); } catch (e) {} }
+  function rayoMagLT(x0, y0, x1, y1, col, ancho) {                    // ⚡ rayo magnético en zigzag (en px)
+    const n = 7, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    c.beginPath(); c.moveTo(x0, y0);
+    for (let k = 1; k < n; k++) { const u = k / n, j = (Math.random() - 0.5) * L * 0.18; c.lineTo(x0 + dx * u + nx * j, y0 + dy * u + ny * j); }
+    c.lineTo(x1, y1); c.strokeStyle = col; c.lineWidth = ancho; c.stroke(); c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = Math.max(1, ancho * 0.35); c.stroke();
+  }
+  function atqBarridoLT(en, f2) {
+    const ahora = performance.now(), V = VEL_LT(f2), n = f2 ? 2 : 1;
+    for (let i = 0; i < n; i++) { const t0 = ahora + i * 950 * V; chatM.push({ tipo: "barrido", lado: i % 2 ? 1 : -1, t0, golpe: t0 + 700 * V, R: 5.6, abre: 2.3, hecho: false, armo: false }); }
+    luzTodo(en); avisar("⚙️ ¡BARRIDO DE CHATARRA! Sal del abanico naranja.");
+    return (n * 950 * V + 600) / 1000;
+  }
+  function atqRemolinoLT(en, f2) {
+    const ahora = performance.now(), V = VEL_LT(f2), dur = f2 ? 2600 : 2200, ini = 450 * V;
+    chatM.push({ tipo: "remolino", t0: ahora, gira: ahora + ini, fin: ahora + ini + dur, ult: 0, son: 0, vel: f2 ? 4.8 : 3.4 });
+    brazoAccion(en, -1, { tipo: "remolino", dur: ini + dur + 350, ini }); brazoAccion(en, 1, { tipo: "remolino", dur: ini + dur + 350, ini });
+    luzTodo(en); avisar("🌪️ ¡TORBELLINO DE CHATARRA! ¡Corre!");
+    return (ini + dur + 400) / 1000;
+  }
+  function atqHuracanLT(en, f2) {                                     // 💖🌪 HURACÁN KAWAII: muy rápido, por todo el salón, soltando corazones y estrellitas
+    const ahora = performance.now(), V = VEL_LT(f2), ini = 350 * V, dur = f2 ? 6000 : 5000;
+    chatM.push({ tipo: "huracan", t0: ahora, gira: ahora + ini, fin: ahora + ini + dur, ult: 0, son: 0, suelta: 0, vel: f2 ? 15 : 12, meta: null, cambia: 0, estela: [] });
+    brazoAccion(en, -1, { tipo: "remolino", dur: ini + dur + 350, ini }); brazoAccion(en, 1, { tipo: "remolino", dur: ini + dur + 350, ini });
+    luzTodo(en); avisar("💖🌪️ ¡HURACÁN KAWAII! Va por todo el salón soltando corazones y estrellitas.");
+    return (ini + dur + 400) / 1000;
+  }
+  function atqMartilloLT(en, f2) {
+    const ahora = performance.now(), V = VEL_LT(f2), sube = 950 * V;
+    chatM.push({ tipo: "martillo", t0: ahora, golpe: ahora + sube, R: 3.0, hecho: false, x: en.x, y: en.y, V });
+    brazoAccion(en, -1, { tipo: "martillo", dur: sube / 0.62 }); brazoAccion(en, 1, { tipo: "martillo", dur: sube / 0.62 });
+    anticiparJefe(en, sube); luzTodo(en); avisar("🔨 ¡MARTILLAZO MAGNÉTICO! Pasa por el hueco de las ondas.");
+    return (sube + 1500) / 1000;
+  }
+  function atqImanLT(en, f2) {
+    const ahora = performance.now(), T = f2 ? 1500 : 1700;
+    chatM.push({ tipo: "iman", t0: ahora, boom: ahora + T, hecho: false, R: 2.8 });
+    brazoAccion(en, -1, { tipo: "iman", dur: T + 250 }); brazoAccion(en, 1, { tipo: "iman", dur: T + 250 });
+    luzTodo(en); avisar("🧲 ¡IMÁN! Te está jalando… ¡aléjate antes de que reviente!");
+    return (T + 700) / 1000;
+  }
+  function atqCanonLT(en, f2) {
+    const ahora = performance.now(), V = VEL_LT(f2), n = f2 ? 9 : 6;
+    for (let i = 0; i < n; i++) { const [x, y] = i === 0 ? [jug.x, jug.y] : cercaJug(i < 3 ? 3 : 7), t0 = ahora + 200 + i * 170 * V;
+      chatM.push({ tipo: "canon", x, y, ox: en.x, oy: en.y, t0, t1: t0 + 850 * V, spr: i, lado: i % 2 ? 1 : -1, lanzo: false, hecho: false }); }
+    luzTodo(en); avisar("💥 ¡LLUVIA DE CHATARRA! Fíjate en las miras del piso.");
+    return (200 + n * 170 * V + 850 * V + 300) / 1000;
+  }
+  function atqEsferaLT(en, f2) {
+    const ahora = performance.now(), V = VEL_LT(f2), junta = 1150 * V;
+    chatM.push({ tipo: "esfera", t0: ahora, lanza: ahora + junta, fin: ahora + junta + 2700, x: en.x, y: en.y, vx: 0, vy: 0, R: f2 ? 1.3 : 1.1, vel: f2 ? 8 : 6.5, salio: false, hecho: false });
+    brazoAccion(en, -1, { tipo: "sostiene", dur: junta + 200 }); brazoAccion(en, 1, { tipo: "sostiene", dur: junta + 200 });
+    luzTodo(en); avisar("🔴 ¡ESFERA DE CHATARRA! ¡Quítate de su camino!");
+    return (junta + 1600) / 1000;
+  }
+  function reventarEsferaLT(a, f2, ahora) {
+    a.hecho = true; a.boomT = ahora; temblorEvento = Math.max(temblorEvento, 18); try { sonidoExplosion(true); } catch (e) {}
+    const n = f2 ? 18 : 14; for (let k = 0; k < n; k++) { const b = balaM(a.x, a.y, k / n * TAU + Math.random() * 0.15, 5.5, "met", 9, 0.34); b.spr = k; }
+    chatarraLT(a.x, a.y, 22, { vel: 6, sube: 320, z: 30 }); chispasMetLT(a.x, a.y, 30, { vel: 9, z: 30 }); chispasLT(a.x, a.y, 14, { tipo: "estrella", vel: 6 });
+    onoM(a.x, a.y - 1.5, "¡KA-BOOM!", "#c2410c");
+  }
+  function actualizarChatarraLT(en, dt, ahora, f2) {
+    for (let i = chatM.length - 1; i >= 0; i--) {
+      const a = chatM[i], dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
+      if (a.tipo === "barrido") {
+        if (!a.armo && ahora >= a.t0) { a.armo = true; a.ang = Math.atan2(dy, dx); brazoAccion(en, a.lado, { tipo: "barrido", dur: (a.golpe - a.t0) / 0.47 }); sonidoMetalLT(false); }
+        if (a.armo && !a.hecho && ahora >= a.golpe) {
+          a.hecho = true; temblorEvento = Math.max(temblorEvento, 14); sonidoMetalLT(true);
+          const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - a.ang), Math.cos(Math.atan2(dy, dx) - a.ang)));
+          if (d < a.R && da < a.abre / 2) { golpear(22); onoM(jug.x, jug.y - 1, "¡CRASH!", "#b45309"); empujarLT(dx / d, dy / d, 2.2); }
+          for (let k = 0; k < 7; k++) { const an = a.ang - a.abre / 2 + a.abre * k / 6, x = en.x + Math.cos(an) * a.R * 0.8, y = en.y + Math.sin(an) * a.R * 0.8;
+            chatarraLT(x, y, 2, { ang: an, abre: 0.9, vel: 5 }); chispasMetLT(x, y, 4, { ang: an + a.lado * 1.5, abre: 1 }); }
+        }
+        if (a.hecho && ahora > a.golpe + 450) chatM.splice(i, 1);
+      } else if (a.tipo === "remolino") {
+        if (ahora > a.fin) { chatM.splice(i, 1); continue; }
+        if (ahora >= a.gira) {
+          const v = a.vel * dt;
+          if (d > 0.9) { const vx = dx / d * v, vy = dy / d * v; if (!colisiona(en.x + vx, en.y, 0.9)) en.x += vx; if (!colisiona(en.x, en.y + vy, 0.9)) en.y += vy; en.mov = true; en.paso += v * 5; }
+          if (d < 2.7 && ahora - a.ult > 380) { a.ult = ahora; golpear(10); onoM(jug.x, jug.y - 1, "¡CLANG!", "#57534e"); empujarLT(dx / d, dy / d, 1.0); chispasMetLT(jug.x, jug.y, 8); }
+          if (Math.random() < 0.35) { const an = Math.random() * TAU; chatarraLT(en.x + Math.cos(an) * 2.2, en.y + Math.sin(an) * 2.2, 1, { ang: an + Math.PI / 2, abre: 0.4, vel: 6, sube: 120 }); }
+          if (Math.random() < 0.3) chispasMetLT(en.x + (Math.random() - 0.5) * 3, en.y + (Math.random() - 0.5) * 2, 2);
+          if (ahora - a.son > 140) { a.son = ahora; try { sonidoTono(110 + Math.random() * 40, 0.06); } catch (e) {} }
+        }
+      } else if (a.tipo === "huracan") {
+        if (ahora > a.fin) { chatM.splice(i, 1); continue; }
+        if (ahora < a.gira) continue;
+        const A = MARIO_ARENA;
+        if (!a.meta || Math.hypot(a.meta[0] - en.x, a.meta[1] - en.y) < 0.8 || ahora > a.cambia) {   // otro punto al azar, LEJOS (cruza todo el salón)
+          let m = null; for (let k = 0; k < 10; k++) { const cand = [A.x0 + 1.6 + Math.random() * (A.x1 - A.x0 - 3.2), A.y0 + 2.2 + Math.random() * (A.y1 - A.y0 - 3.8)];   // el más lejano de 10 puntos al azar
+            if (!m || Math.hypot(cand[0] - en.x, cand[1] - en.y) > Math.hypot(m[0] - en.x, m[1] - en.y)) m = cand; }
+          a.meta = m; a.cambia = ahora + 2500;
+        }
+        const mx = a.meta[0] - en.x, my = a.meta[1] - en.y, md = Math.hypot(mx, my) || 1, v = a.vel * dt, vx = mx / md * v, vy = my / md * v;
+        const ox = en.x, oy = en.y;
+        if (!colisiona(en.x + vx, en.y, 0.9)) en.x += vx; if (!colisiona(en.x, en.y + vy, 0.9)) en.y += vy;
+        if (en.x === ox && en.y === oy) a.meta = null;                   // se atoró: busca otro punto
+        en.mov = true; en.paso += v * 5; en.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? "left" : "right") : (vy < 0 ? "up" : "down");
+        a.estela.push([en.x, en.y, ahora]); if (a.estela.length > 14) a.estela.shift();
+        if (d < 2.5 && ahora - a.ult > 350) { a.ult = ahora; golpear(12); onoM(jug.x, jug.y - 1, "¡KYAA!", "#db2777"); empujarLT(dx / d, dy / d, 1.4); chispasLT(jug.x, jug.y, 8, { vel: 4 }); }
+        if (ahora - a.suelta > (f2 ? 80 : 110)) { a.suelta = ahora;      // 💕✨ suelta corazones y estrellitas (lentitas, para que se puedan esquivar)
+          const b = balaM(en.x, en.y - 0.3, Math.random() * TAU, 2 + Math.random() * 1.8, Math.random() < 0.5 ? "corazon" : "estrella", 8, 0.3); b.fin = ahora + 2300; }
+        if (Math.random() < 0.5) chispasLT(en.x + (Math.random() - 0.5) * 3, en.y + (Math.random() - 0.5) * 2, 1, { vel: 3, sube: 1 });
+        if (ahora - a.son > 120) { a.son = ahora; try { sonidoTono(160 + Math.random() * 60, 0.05); if (Math.random() < 0.3) sonidoTono(1500 + Math.random() * 800, 0.04); } catch (e) {} }
+      } else if (a.tipo === "martillo") {
+        if (!a.hecho && ahora >= a.golpe) {
+          a.hecho = true; a.x = en.x; a.y = en.y; temblorEvento = Math.max(temblorEvento, 26); try { sonidoExplosion(true); } catch (e) {} sonidoMetalLT(false);
+          if (d < a.R) { golpear(26); onoM(jug.x, jug.y - 1, "¡BONK!", "#b45309"); empujarLT(dx / d, dy / d, 2.6); }
+          grietasM.push({ x: a.x, y: a.y, t0: ahora, lineas: Array.from({ length: 11 }, (_, k) => { let an = k / 11 * TAU + Math.random() * 0.4, r = 0.4; const pts = [];
+            for (let s = 0; s < 5; s++) { r += 0.45 + Math.random() * 0.5; an += (Math.random() - 0.5) * 0.5; pts.push([Math.cos(an) * r, Math.sin(an) * r]); } return pts; }) });
+          if (grietasM.length > 4) grietasM.shift();
+          chatarraLT(a.x, a.y, 18, { vel: 6, sube: 320 }); chispasMetLT(a.x, a.y, 26, { vel: 9 }); chispasLT(a.x, a.y - 1, 10, { tipo: "estrella", vel: 6 });
+          onoM(a.x, a.y - 3, "¡DOOOM!", "#78350f");
+          for (let k = 0; k < 3; k++) chatM.push({ tipo: "anillo", x: a.x, y: a.y, t0: ahora + k * 300 * a.V, vel: 8, max: 13, hueco: Math.atan2(dy, dx) + (Math.random() - 0.5) * 2.4, pego: false });
+        }
+        if (a.hecho && ahora > a.golpe + 500) chatM.splice(i, 1);
+      } else if (a.tipo === "anillo") {
+        if (ahora < a.t0) continue;
+        const r = (ahora - a.t0) / 1000 * a.vel, ex = jug.x - a.x, ey = jug.y - a.y, dj = Math.hypot(ex, ey);
+        const enHueco = Math.abs(Math.atan2(Math.sin(Math.atan2(ey, ex) - a.hueco), Math.cos(Math.atan2(ey, ex) - a.hueco))) < 0.42;
+        if (!a.pego && Math.abs(dj - r) < 0.42 && !enHueco) { a.pego = true; golpear(14); onoM(jug.x, jug.y - 1, "¡TUNK!", "#78350f"); }
+        if (r > a.max) chatM.splice(i, 1);
+      } else if (a.tipo === "iman") {
+        if (!a.hecho && ahora < a.boom) {
+          if (d > 1.7) { const f = (f2 ? 2.6 : 2.1) * dt, nx = jug.x - dx / d * f, ny = jug.y - dy / d * f; if (!colisiona(nx, jug.y)) jug.x = nx; if (!colisiona(jug.x, ny)) jug.y = ny; }
+          if (Math.random() < 0.2) chispasMetLT(en.x + (Math.random() - 0.5) * 2, en.y + (Math.random() - 0.5) * 1.4, 1, { z: 90 });
+        }
+        if (!a.hecho && ahora >= a.boom) {
+          a.hecho = true; temblorEvento = Math.max(temblorEvento, 20); try { sonidoExplosion(true); } catch (e) {} sonidoBrilloLT();
+          if (d < a.R) { golpear(22); onoM(jug.x, jug.y - 1, "¡ZZZAP!", "#a21caf"); empujarLT(dx / d, dy / d, 2.8); }
+          const n = f2 ? 22 : 16; for (let k = 0; k < n; k++) { const b = balaM(en.x, en.y - 0.2, k / n * TAU + Math.random() * 0.1, 6, "met", 9, 0.32); b.spr = k; }
+          chatarraLT(en.x, en.y, 20, { vel: 7, sube: 260, z: 60 }); chispasMetLT(en.x, en.y, 30, { vel: 10, z: 60 }); chispasLT(en.x, en.y - 1.5, 16, { tipo: "estrella", vel: 7 });
+        }
+        if (a.hecho && ahora > a.boom + 500) chatM.splice(i, 1);
+      } else if (a.tipo === "canon") {
+        if (!a.lanzo && ahora >= a.t0) { a.lanzo = true; a.ox = en.x; a.oy = en.y; brazoAccion(en, a.lado, { tipo: "lanza", dur: 420, tx: a.x, ty: a.y }); sonidoMetalLT(false); }
+        if (!a.hecho && ahora >= a.t1) {
+          a.hecho = true; temblorEvento = Math.max(temblorEvento, 6);
+          if (Math.hypot(jug.x - a.x, jug.y - a.y) < 1.15) { golpear(15); onoM(jug.x, jug.y - 1, "¡PUM!", "#c2410c"); }
+          chatarraLT(a.x, a.y, 4, { vel: 3, sube: 200 }); chispasMetLT(a.x, a.y, 10); if (a.spr % 2 === 0) { try { sonidoExplosion(false); } catch (e) {} } else sonidoMetalLT(false);
+        }
+        if (a.hecho && ahora > a.t1 + 420) chatM.splice(i, 1);
+      } else if (a.tipo === "esfera") {
+        if (a.hecho) { if (ahora > a.boomT + 520) chatM.splice(i, 1); continue; }
+        if (ahora < a.lanza) { a.x = en.x; a.y = en.y; if (Math.random() < 0.25) chispasMetLT(en.x + (Math.random() - 0.5) * 3, en.y + (Math.random() - 0.5) * 2, 1, { z: 200, vel: 3 }); continue; }
+        if (!a.salio) { a.salio = true; const an = Math.atan2(dy, dx); a.vx = Math.cos(an) * a.vel; a.vy = Math.sin(an) * a.vel; a.x = en.x + Math.cos(an) * 1.4; a.y = en.y + Math.sin(an) * 1.4;
+          brazoAccion(en, -1, { tipo: "lanza", dur: 420, tx: jug.x, ty: jug.y }); brazoAccion(en, 1, { tipo: "lanza", dur: 420, tx: jug.x, ty: jug.y }); sonidoMetalLT(true); onoM(en.x, en.y - 3.5, "¡TOMA!", "#c2410c"); }
+        const ve = Math.hypot(a.vx, a.vy), a0 = Math.atan2(a.vy, a.vx), at = Math.atan2(jug.y - a.y, jug.x - a.x), da = Math.atan2(Math.sin(at - a0), Math.cos(at - a0)), na = a0 + acotar(da, -0.7 * dt, 0.7 * dt);
+        a.vx = Math.cos(na) * ve; a.vy = Math.sin(na) * ve; a.x += a.vx * dt; a.y += a.vy * dt;
+        if (Math.random() < 0.6) chispasMetLT(a.x, a.y, 1, { z: 30, vel: 2 });
+        if (Math.hypot(jug.x - a.x, jug.y - a.y) < a.R + 0.3) { golpear(26); onoM(jug.x, jug.y - 1, "¡APLASTADO!", "#c2410c"); reventarEsferaLT(a, f2, ahora); }
+        else if (colisiona(a.x, a.y, a.R * 0.6) || fueraArena(a.x, a.y, 0) || ahora > a.fin) reventarEsferaLT(a, f2, ahora);
+      }
+    }
+    for (let i = metM.length - 1; i >= 0; i--) {                     // las piezas que vuelan: gravedad y un rebotito en el piso
+      const m = metM[i]; if (ahora - m.t0 > m.vida || fueraArena(m.x, m.y, 0.6)) { metM.splice(i, 1); continue; }
+      m.x += m.vx * dt; m.y += m.vy * dt; m.vz -= 1100 * dt; m.z += m.vz * dt; m.rot += m.vr * dt;
+      if (m.z <= 0) { m.z = 0; if (m.rebota < 2) { m.vz = -m.vz * 0.35; m.vx *= 0.55; m.vy *= 0.55; m.vr *= 0.5; m.rebota++; } else { m.vz = 0; m.vx *= 0.8; m.vy *= 0.8; m.vr *= 0.8; } }
+    }
+    chispaM = chispaM.filter(s => ahora - s.t0 < s.vida);
+    grietasM = grietasM.filter(g => ahora - g.t0 < 3600);
+  }
+  function dibujarChatarraLT(dyn) {
+    const ahora = performance.now(), en = enemigos.find(e => e.esMario), A = MARIO_ARENA, [ax, ay] = P(A.x0, A.y0), [bx, by] = P(A.x1, A.y1);
+    const recA = () => { c.beginPath(); c.rect(ax, ay - 300, bx - ax, by - ay + 300); c.clip(); };   // que nada se salga del salón (arriba deja espacio para lo que vuela)
+    if (grietasM.length) dyn.push({ k: -1e9 + 1, h: 0, fn: () => {      // 🕳 las grietas del piso
+      grietasM.forEach(g => { const [cx, cy] = P(g.x, g.y), q = (ahora - g.t0) / 3600, al = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3;
+        c.save(); c.beginPath(); c.rect(ax, ay, bx - ax, by - ay); c.clip(); c.globalAlpha = al; c.fillStyle = "rgba(41,37,36,.35)"; c.beginPath(); c.ellipse(cx, cy, 1.6 * S2, 1.1 * S2, 0, 0, TAU); c.fill();
+        c.lineCap = "round"; c.lineJoin = "round";
+        for (const [col, w, o] of [["rgba(255,255,255,.35)", 5, 1.5], ["#292524", 3.2, 0]]) { c.strokeStyle = col; c.lineWidth = w;
+          g.lineas.forEach(pts => { c.beginPath(); c.moveTo(cx, cy); pts.forEach(([x, y]) => c.lineTo(cx + x * S2 + o, cy + y * S2 + o)); c.stroke(); }); }
+        c.restore(); }); } });
+    chatM.forEach(a => {
+      if (a.tipo === "barrido" && a.armo && en) dyn.push({ k: 1e7, h: 2, fn: () => {
+        const [px, py] = P(en.x, en.y), R = a.R * S2, a0 = a.ang - a.abre / 2, a1 = a.ang + a.abre / 2;
+        c.save(); c.beginPath(); c.rect(ax, ay, bx - ax, by - ay); c.clip();
+        if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.golpe - a.t0), 0, 1);
+          c.globalAlpha = 0.25 + 0.35 * p; c.fillStyle = "rgba(251,146,60,.35)"; c.beginPath(); c.moveTo(px, py); c.arc(px, py, R * p, a0, a1); c.closePath(); c.fill();
+          c.globalAlpha = 0.8; c.strokeStyle = "#fb923c"; c.lineWidth = 3; c.setLineDash([12, 8]); c.lineDashOffset = -ahora / 20; c.beginPath(); c.moveTo(px, py); c.arc(px, py, R, a0, a1); c.closePath(); c.stroke(); c.setLineDash([]);
+        } else { const q = acotar((ahora - a.golpe) / 450, 0, 1), u = Math.min(1, q * 2.2), ini = a.lado < 0 ? a1 : a0, fin = a.lado < 0 ? a0 : a1, cur = ini + (fin - ini) * u;
+          c.globalAlpha = 1 - q; c.lineCap = "round"; c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = R * 0.45;
+          c.beginPath(); c.arc(px, py, R * 0.72, Math.min(ini, cur), Math.max(ini, cur)); c.stroke();
+          c.strokeStyle = "rgba(253,224,71,.9)"; c.lineWidth = 6; c.beginPath(); c.arc(px, py, R, Math.min(ini, cur), Math.max(ini, cur)); c.stroke();
+          c.fillStyle = "#fff"; estrellaLT(px + Math.cos(cur) * R, py + Math.sin(cur) * R, 22 * (1 - q) + 6, ahora / 80); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "huracan" && en && ahora >= a.t0) dyn.push({ k: 1e7, h: 2, fn: () => {       // 💖🌪 el huracán kawaii: estela rosa, aros y corazones girando
+        const [px, py] = P(en.x, en.y), p = acotar((ahora - a.t0) / (a.gira - a.t0), 0, 1), fin = acotar((a.fin - ahora) / 300, 0, 1), al = p * fin, gi = ahora / 1000 * 16;
+        c.save();
+        a.estela.forEach(([x, y, t], k) => { const [ex, ey] = P(x, y), q = k / a.estela.length; c.globalAlpha = 0.28 * q * al; c.fillStyle = k % 2 ? "#ff9ec7" : "#fde68a";
+          c.beginPath(); c.ellipse(ex, ey - 40, (1.2 + q) * S2, (0.5 + q * 0.4) * S2, 0, 0, TAU); c.fill(); });
+        c.lineCap = "round";
+        for (let k = 0; k < 3; k++) { const r = (1.6 + k * 0.55) * S2; c.globalAlpha = 0.7 * al; c.strokeStyle = k === 1 ? "#fff" : "#ff9ec7"; c.lineWidth = 6 - k * 1.5;
+          c.beginPath(); c.ellipse(px, py - 40, r, r * 0.42, 0, gi * (1 + k * 0.2) + k, gi * (1 + k * 0.2) + k + 4.2); c.stroke(); }
+        c.globalAlpha = al;
+        for (let k = 0; k < 10; k++) { const an = gi * 1.2 + k * TAU / 10, r = (1.8 + hashS(k, 91) * 0.8) * S2, x = px + Math.cos(an) * r, y = py - 40 + Math.sin(an) * r * 0.42;
+          if (k % 3 === 0) dibSprMet(k, x, y, an * 2, 0.9); else if (k % 3 === 1) dibCorazon("#ff4d8d", x, y, 9); else { c.fillStyle = "#fde68a"; estrellaLT(x, y, 11, an); c.fill(); } }
+        c.restore(); } });
+      if (a.tipo === "remolino" && en && ahora >= a.t0) dyn.push({ k: 1e7, h: 2, fn: () => {      // 🌪 los aros de viento y la chatarra girando
+        const [px, py] = P(en.x, en.y), p = acotar((ahora - a.t0) / (a.gira - a.t0), 0, 1), fin = acotar((a.fin - ahora) / 300, 0, 1), al = p * fin, gi = ahora / 1000 * 12;
+        c.save(); c.globalAlpha = 0.55 * al; c.strokeStyle = "#e7e5e4"; c.lineCap = "round";
+        for (let k = 0; k < 3; k++) { const r = (1.6 + k * 0.55) * S2; c.lineWidth = 6 - k * 1.5; c.beginPath(); c.ellipse(px, py - 40, r, r * 0.42, 0, gi * (1 + k * 0.2) + k, gi * (1 + k * 0.2) + k + 4.2); c.stroke(); }
+        c.globalAlpha = al;
+        for (let k = 0; k < 12; k++) { const an = gi * 1.1 + k * TAU / 12, r = (1.7 + hashS(k, 61) * 0.9) * S2; dibSprMet(k, px + Math.cos(an) * r, py - 40 + Math.sin(an) * r * 0.42, an * 2, 1); }
+        c.restore(); } });
+      if (a.tipo === "martillo" && en) dyn.push({ k: 1e7, h: 2, fn: () => {
+        const [px, py] = P(en.x, en.y), R = a.R * S2;
+        c.save();
+        if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.golpe - a.t0), 0, 1); c.globalAlpha = 0.3 + 0.4 * p; c.fillStyle = "rgba(234,88,12,.3)"; c.beginPath(); c.arc(px, py, R * p, 0, TAU); c.fill();
+          c.strokeStyle = "#ea580c"; c.lineWidth = 3; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke(); }
+        else { const q = acotar((ahora - a.golpe) / 500, 0, 1); c.globalAlpha = 1 - q; c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(px, py, R * (0.5 + q), 0, TAU); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "anillo" && ahora >= a.t0) dyn.push({ k: 1e7, h: 2, fn: () => {        // 🌊 onda de choque con su hueco
+        const [px, py] = P(a.x, a.y), r = (ahora - a.t0) / 1000 * a.vel * S2, q = r / (a.max * S2);
+        c.save(); c.beginPath(); c.rect(ax, ay, bx - ax, by - ay); c.clip(); c.globalAlpha = 1 - q * q; c.lineCap = "butt";
+        c.strokeStyle = "rgba(120,113,108,.55)"; c.lineWidth = 0.7 * S2; c.beginPath(); c.arc(px, py, r, a.hueco + 0.42, a.hueco - 0.42 + TAU); c.stroke();
+        c.strokeStyle = "rgba(255,247,237,.9)"; c.lineWidth = 3; c.beginPath(); c.arc(px, py, r + 0.3 * S2, a.hueco + 0.42, a.hueco - 0.42 + TAU); c.stroke();
+        for (let k = 0; k < 8; k++) { const an = a.hueco + 0.6 + k * (TAU - 1.2) / 7; dibSprMet(k, px + Math.cos(an) * r, py + Math.sin(an) * r, ahora / 90 + k, 0.8); }
+        c.fillStyle = "#fef08a"; estrellaLT(px + Math.cos(a.hueco) * r, py + Math.sin(a.hueco) * r, 9 + 3 * Math.sin(ahora / 60), ahora / 200); c.fill();   // ✨ marca el hueco
+        c.restore(); } });
+      if (a.tipo === "iman" && en) dyn.push({ k: 1e7, h: 2, fn: () => {          // 🧲 el campo magnético: anillos que se encogen y chatarra que llega en espiral
+        const [px, py] = P(en.x, en.y), cy = py - 50;
+        c.save(); recA();
+        if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.boom - a.t0), 0, 1), tt = (ahora - a.t0) / 1000;
+          for (let k = 0; k < 3; k++) { const f = ((tt * 0.9 + k / 3) % 1), r = (1 - f) * 8 * S2; c.globalAlpha = 0.45 * f; c.strokeStyle = k % 2 ? "#e879f9" : "#f0abfc"; c.lineWidth = 3; c.beginPath(); c.ellipse(px, py, r, r * 0.8, 0, 0, TAU); c.stroke(); }
+          c.globalAlpha = 1;
+          for (let k = 0; k < 30; k++) { const h = hashS(k, 71), f = (tt * 0.7 + h) % 1, r = (1 - f * f) * (7 + h * 2) * S2 + 20, an = h * TAU + f * 4;
+            dibSprMet(k, px + Math.cos(an) * r, cy + Math.sin(an) * r * 0.75, an * 3, 0.7 + 0.3 * f); }
+          c.globalCompositeOperation = "lighter";
+          const g = c.createRadialGradient(px, cy, 4, px, cy, 70 + 50 * p); g.addColorStop(0, "rgba(255,255,255,.8)"); g.addColorStop(0.4, "rgba(232,121,249,.45)"); g.addColorStop(1, "rgba(192,38,211,0)");
+          c.fillStyle = g; c.beginPath(); c.arc(px, cy, 70 + 50 * p, 0, TAU); c.fill();
+          for (let k = 0; k < 3; k++) { const an = Math.random() * TAU, r = (2 + Math.random() * 4) * S2; rayoMagLT(px + (k - 1) * 40, cy, px + Math.cos(an) * r, cy + Math.sin(an) * r * 0.75, "rgba(217,70,239,.85)", 3); }
+        } else { const q = acotar((ahora - a.boom) / 500, 0, 1); c.globalAlpha = 1 - q; c.globalCompositeOperation = "lighter";
+          c.strokeStyle = "#f0abfc"; c.lineWidth = 14 * (1 - q); c.beginPath(); c.arc(px, py, a.R * S2 * (0.4 + q * 1.2), 0, TAU); c.stroke();
+          c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.arc(px, cy, 60 * (1 - q) + 10, 0, TAU); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "canon" && ahora >= a.t0 - 200) {
+        dyn.push({ k: a.x + a.y - 0.3, h: 1, fn: () => {                      // 🎯 la mira del piso
+          const [px, py] = P(a.x, a.y), r = 1.15 * S2;
+          c.save();
+          if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.t1 - a.t0), 0, 1); c.globalAlpha = 0.35 + 0.5 * p; c.strokeStyle = "#f97316"; c.lineWidth = 2.5;
+            c.beginPath(); c.arc(px, py, r * (1.6 - 0.6 * p), 0, TAU); c.stroke(); c.fillStyle = "rgba(249,115,22,.22)"; c.beginPath(); c.arc(px, py, r * p, 0, TAU); c.fill();
+            c.beginPath(); c.moveTo(px - r, py); c.lineTo(px + r, py); c.moveTo(px, py - r); c.lineTo(px, py + r); c.stroke(); }
+          else { const q = acotar((ahora - a.t1) / 420, 0, 1); c.globalAlpha = 1 - q; c.strokeStyle = "rgba(255,237,213,.9)"; c.lineWidth = 6 * (1 - q); c.beginPath(); c.ellipse(px, py, r * (0.5 + q), r * (0.35 + q * 0.7), 0, 0, TAU); c.stroke(); }
+          c.restore(); } });
+        if (a.lanzo && !a.hecho) dyn.push({ k: 1e8, h: 150, fn: () => {          // la pieza volando en arco
+          const u = acotar((ahora - a.t0) / (a.t1 - a.t0), 0, 1), x = a.ox + (a.x - a.ox) * u, y = a.oy + (a.y - a.oy) * u, [px, py] = P(x, y), z = 110 * (1 - u) + 230 * 4 * u * (1 - u);
+          c.save(); c.globalAlpha = 0.25; c.fillStyle = "#000"; c.beginPath(); c.ellipse(px, py, 12, 5, 0, 0, TAU); c.fill(); c.restore();
+          dibSprMet(a.spr, px, py - z, ahora / 70 + a.spr, 1.5); } });
+      }
+      if (a.tipo === "esfera") dyn.push({ k: 1e8, h: 150, fn: () => {          // 🔴 la esfera de chatarra
+        const en2 = en || a; let px, py, z, esc;
+        if (!a.salio) { const p = acotar((ahora - a.t0) / (a.lanza - a.t0), 0, 1); [px, py] = P(en2.x, en2.y); z = 200; esc = 0.35 + 0.65 * (1 - Math.pow(1 - p, 2)); }
+        else { [px, py] = P(a.x, a.y); z = 30 + 170 * Math.max(0, 1 - (ahora - a.lanza) / 320); esc = 1; }
+        const R = a.R * S2 * esc, cy = py - z, gi = ahora / 1000 * (a.salio ? 9 : 3);
+        c.save();
+        if (a.hecho) { const q = acotar((ahora - a.boomT) / 520, 0, 1); c.globalAlpha = 1 - q; c.globalCompositeOperation = "lighter";
+          const g = c.createRadialGradient(px, cy, 4, px, cy, R * (1 + 2 * q)); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(251,146,60,.8)"); g.addColorStop(1, "rgba(236,72,153,0)");
+          c.fillStyle = g; c.beginPath(); c.arc(px, cy, R * (1 + 2 * q), 0, TAU); c.fill(); c.restore(); return; }
+        c.globalAlpha = 0.3; c.fillStyle = "#000"; c.beginPath(); c.ellipse(px, py, R * 0.9, R * 0.35, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+        const pz = []; for (let k = 0; k < 18; k++) { const th = k * 2.4 + gi, ph = 0.35 + hashS(k, 81) * 2.4, dz = Math.sin(th) * Math.sin(ph); pz.push([k, Math.cos(th) * Math.sin(ph), Math.cos(ph), dz]); }
+        const junta = !a.salio ? 1 + 2.5 * (1 - acotar((ahora - a.t0) / (a.lanza - a.t0), 0, 1)) : 1;
+        pz.filter(o => o[3] < 0).forEach(([k, x, y]) => dibSprMet(k, px + x * R * junta, cy + y * R * junta, gi + k, 1.1 * esc));
+        c.globalCompositeOperation = "lighter";
+        const g = c.createRadialGradient(px, cy, 2, px, cy, R * 1.15); g.addColorStop(0, "rgba(255,247,237,.95)"); g.addColorStop(0.4, "rgba(251,146,60,.65)"); g.addColorStop(0.8, "rgba(236,72,153,.25)"); g.addColorStop(1, "rgba(236,72,153,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(px, cy, R * 1.15, 0, TAU); c.fill();
+        c.globalCompositeOperation = "source-over";
+        pz.filter(o => o[3] >= 0).forEach(([k, x, y]) => dibSprMet(k, px + x * R * junta, cy + y * R * junta, gi + k, 1.25 * esc));
+        c.strokeStyle = "rgba(255,255,255,.5)"; c.lineWidth = 2; c.beginPath(); c.arc(px, cy, R * 1.05, -2.4 + gi * 0.2, -1.2 + gi * 0.2); c.stroke();
+        c.fillStyle = "#fff"; estrellaLT(px - R * 0.4, cy - R * 0.45, 7 + 4 * Math.sin(ahora / 70), ahora / 300); c.fill();
+        c.restore(); } });
+    });
+    if (metM.length || chispaM.length) dyn.push({ k: 1e8 - 1, h: 140, fn: () => {   // ⚙️ TODAS las piezas y chispas en una sola capa (rápido)
+      c.save(); recA();
+      c.fillStyle = "rgba(0,0,0,.22)";
+      metM.forEach(m => { if (m.z > 4) return; const [px, py] = P(m.x, m.y); c.fillRect(px - 6 * m.s, py - 1.5, 12 * m.s, 3); });
+      metM.forEach(m => { const [px, py] = P(m.x, m.y), q = (ahora - m.t0) / m.vida; c.globalAlpha = q > 0.75 ? (1 - q) / 0.25 : 1; dibSprMet(m.spr, px, py - m.z, m.rot, m.s);
+        if (Math.sin(ahora / 140 + m.sem * 7) > 0.93) { c.fillStyle = "#fff"; estrellaLT(px + 4, py - m.z - 4, 6, ahora / 200); c.fill(); c.fillStyle = "rgba(0,0,0,.22)"; } });   // ✨ brillito del metal
+      c.globalAlpha = 1; c.globalCompositeOperation = "lighter"; c.lineCap = "round"; c.lineWidth = 2.2;
+      chispaM.forEach(s => { const tt = (ahora - s.t0) / 1000, q = tt * 1000 / s.vida, [px, py] = P(s.x + s.vx * tt, s.y + s.vy * tt), z = s.z + s.vz * tt - 500 * tt * tt;
+        c.globalAlpha = 1 - q; c.strokeStyle = s.col; c.beginPath(); c.moveTo(px, py - z); c.lineTo(px - s.vx * 3.2, py - z - (s.vy * 3.2 - (s.vz - 1000 * tt) * 0.03)); c.stroke(); });
+      c.restore(); } });
+  }
+  function actualizarTodoLT(en, ahora, f2) {
+    for (let i = todoM.length - 1; i >= 0; i--) {
+      const a = todoM[i];
+      if (a.tipo === "puno") {
+        if (!a.sale && ahora >= a.t0) {                                  // apunta donde estás (y un poquito adelante)
+          a.sale = true; a.tx = acotar(jug.x, MARIO_ARENA.x0 + 1, MARIO_ARENA.x1 - 1); a.ty = acotar(jug.y, MARIO_ARENA.y0 + 1.5, MARIO_ARENA.y1 - 1);
+          a.golpe = ahora + (a.negro ? 520 : 470); brazoAccion(en, a.lado, { tipo: "cohete", dur: a.negro ? 1100 : 950, tx: a.tx, ty: a.ty, negro: a.negro });
+          try { sonidoTono(a.negro ? 90 : 160, 0.12); } catch (e) {}
+        }
+        if (a.sale && !a.hecho && ahora >= a.golpe) {
+          a.hecho = true; const r = a.negro ? 1.8 : 1.4;
+          if (Math.hypot(jug.x - a.tx, jug.y - a.ty) < r) { golpear(a.negro ? 32 : 20); onoM(jug.x, jug.y - 1, a.negro ? "¡DESTELLO NEGRO!" : "¡DOKI!", a.negro ? "#b91c1c" : "#db2777"); }
+          if (a.negro) { en.negroT = ahora; temblorEvento = Math.max(temblorEvento, 22); try { sonidoExplosion(true); } catch (e) {} chispasLT(a.tx, a.ty, 26, { tipo: "estrella", vel: 7 }); }
+          else { temblorEvento = Math.max(temblorEvento, 9); try { sonidoExplosion(false); } catch (e) {} sonidoBrilloLT(); chispasLT(a.tx, a.ty, 22, { vel: 5 }); }
+          impactos.push({ x: a.tx, y: a.ty, t: ahora, col: a.negro ? "#ef4444" : "#ff9ec7" });
+        }
+        if (a.hecho && ahora > a.golpe + 700) todoM.splice(i, 1);
+      } else if (a.tipo === "aplauso") {
+        if (!a.hecho && ahora >= a.clap) {
+          a.hecho = true; sonidoAplausoLT(); temblorEvento = Math.max(temblorEvento, 14); en.clapT = ahora;
+          onoM(en.x, en.y - 3.4, "¡CLAP!", "#7c3aed"); chispasLT(en.x, en.y - 3.2, 20, { tipo: "estrella", vel: 6 });
+          const libre = lugarLibreLT(jug.x, jug.y);                       // ¡cambian de lugar!
+          if (libre && Math.hypot(jug.x - en.x, jug.y - en.y) > 1.5) {
+            const ox = en.x, oy = en.y; en.x = libre[0]; en.y = libre[1]; jug.x = ox; jug.y = oy; ruta = [];
+            impactos.push({ x: ox, y: oy, t: ahora, col: "#c4b5fd" }); impactos.push({ x: en.x, y: en.y, t: ahora, col: "#c4b5fd" });
+            avisar("🔄 ¡Cambiaron de lugar!");
+          }
+          todoM.push({ tipo: "puno", lado: Math.random() < 0.5 ? -1 : 1, t0: ahora + 380, sale: false, negro: true });            // ⚫🔴 DESTELLO NEGRO
+          const V = a.V || 1;
+          if (a.otra) todoM.push({ tipo: "aplauso", t0: ahora + 1200 * V, clap: ahora + 1900 * V, hecho: false, otra: false, segunda: true, V });
+        }
+        if (a.segunda && !a.armo && ahora >= a.t0) { a.armo = true; const V = a.V || 1; brazoAccion(en, -1, { tipo: "aplauso", dur: 1100 * V, rapido: true }); brazoAccion(en, 1, { tipo: "aplauso", dur: 1100 * V, rapido: true }); }
+        if (a.hecho && ahora > a.clap + 600) todoM.splice(i, 1);
+      } else if (a.tipo === "corazon" || a.tipo === "estrella") {
+        if (!a.hecho && ahora >= a.boom) {
+          a.hecho = true;
+          const pega = a.tipo === "corazon" ? dentroCorazonLT(jug.x, jug.y, a.x, a.y, a.R) : Math.hypot(jug.x - a.x, jug.y - a.y) < 0.95;
+          if (pega) { golpear(a.tipo === "corazon" ? 26 : 12); onoM(jug.x, jug.y - 1, a.tipo === "corazon" ? "¡KYAAA!" : "¡BRILLA!", "#db2777"); }
+          if (a.tipo === "corazon") { temblorEvento = Math.max(temblorEvento, 12); try { sonidoExplosion(false); } catch (e) {} sonidoBrilloLT(); chispasLT(a.x, a.y, 30, { vel: 6, tam: 12 }); }
+          else { try { sonidoTono(1500 + Math.random() * 800, 0.06); } catch (e) {} chispasLT(a.x, a.y, 5, { tipo: "estrella", vel: 3 }); }
+        }
+        if (a.hecho && ahora > a.boom + 600) todoM.splice(i, 1);
+      } else if (a.tipo === "flexion") {
+        if (!a.hecho && ahora >= a.boom) {
+          a.hecho = true; temblorEvento = Math.max(temblorEvento, 20); try { sonidoExplosion(true); } catch (e) {} sonidoBrilloLT();
+          chispasLT(en.x, en.y - 1, 40, { vel: 8, tam: 12 }); onoM(en.x, en.y - 3.6, "¡MÚSCULO!", "#a16207");
+          const d = Math.hypot(jug.x - en.x, jug.y - en.y) || 1;
+          if (d < a.R) { golpear(24); const ux = (jug.x - en.x) / d, uy = (jug.y - en.y) / d;   // te avienta
+            for (let k = 0; k < 12; k++) { const nx = jug.x + ux * 0.25, ny = jug.y + uy * 0.25; if (colisiona(nx, ny)) break; jug.x = nx; jug.y = ny; } ruta = []; }
+        }
+        if (a.hecho && ahora > a.boom + 800) todoM.splice(i, 1);
+      } else if (a.tipo === "cae") {
+        if (!a.hecho && ahora >= a.boom) {
+          a.hecho = true;
+          if (Math.hypot(jug.x - a.x, jug.y - a.y) < 0.95) { golpear(14); onoM(jug.x, jug.y - 1, "¡KYUN!", "#db2777"); }
+          try { sonidoTono(800 + Math.random() * 500, 0.07); } catch (e) {} chispasLT(a.x, a.y, 7, { tipo: "corazon", vel: 3 });
+        }
+        if (a.hecho && ahora > a.boom + 450) todoM.splice(i, 1);
+      } else if (a.tipo === "abanico") {
+        if (ahora >= a.t0) {
+          const base = Math.atan2(jug.y - en.y, jug.x - en.x);
+          for (let k = 0; k < a.n; k++) balaM(en.x + Math.cos(base) * 1.2, en.y + Math.sin(base) * 1.2 - 0.4, base + (k - (a.n - 1) / 2) * a.abre + a.desf, a.vel, "corazon", 10, 0.34);
+          chispasLT(en.x, en.y - 1.4, 6, { tipo: "corazon", vel: 3 }); try { sonidoTono(1050, 0.06); } catch (e) {}
+          todoM.splice(i, 1);
+        }
+      } else if (a.tipo === "galaxia") {
+        if (ahora > a.fin) { todoM.splice(i, 1); continue; }
+        if (ahora >= a.t0 && ahora - a.ult >= a.cada) {
+          a.ult = ahora; a.ang = a.ang0 + (ahora - a.t0) / a.cada * a.paso;
+          for (let k = 0; k < a.brazos; k++) balaM(en.x, en.y - 0.5, a.ang + k * TAU / a.brazos, a.vel, "estrella", 8, 0.3);
+          if (Math.random() < 0.35) try { sonidoTono(1500 + Math.random() * 900, 0.035); } catch (e) {}
+        }
+      } else if (a.tipo === "beso") {
+        if (ahora >= a.t0) {
+          const ox = en.x + a.lado * 1.3, oy = en.y - 0.8, ang = Math.atan2(jug.y - oy, jug.x - ox) + a.lado * 1.0;
+          const b = balaM(ox, oy, ang, f2 ? 10 : 8.5, "beso", 14, 0.42); b.busca = f2 ? 3.2 : 2.8; b.fin = ahora + 2800;   // 💨 rapidísimos (giran poco: se pueden esquivar al último momento)
+          onoM(ox, oy - 1.6, "CHU~ 💋", "#db2777"); sonidoBrilloLT(); chispasLT(ox, oy, 5, { tipo: "corazon", vel: 2 });
+          todoM.splice(i, 1);
+        }
+      } else if (a.tipo === "fugaz") {
+        if (!a.sale && ahora >= a.lanza) { a.sale = true; try { sonidoTono(2200, 0.12); setTimeout(() => sonidoTono(1400, 0.1), 60); } catch (e) {} }
+        if (a.sale) {
+          const s = (ahora - a.lanza) / 1000 * a.vel; a.hx = a.x0 + a.ux * s; a.hy = a.y0 + a.uy * s;
+          if (!a.pego && s <= a.L && Math.hypot(jug.x - a.hx, jug.y - a.hy) < 0.9) { a.pego = true; golpear(18); onoM(jug.x, jug.y - 1, "¡FUGAZ!", "#ca8a04"); chispasLT(jug.x, jug.y, 14, { tipo: "estrella", vel: 5 }); }
+          if (s <= a.L && Math.random() < 0.6) chispasLT(a.hx, a.hy, 1, { tipo: "estrella", vel: 0.8, sube: 0.2, tam: 4 });
+          if (s > a.L + 6) todoM.splice(i, 1);
+        }
+      }
+    }
+    fxLT = fxLT.filter(f => ahora - f.t0 < f.vida);
+  }
+  function dibujarTodoLT(dyn) {
+    const ahora = performance.now(), en = enemigos.find(e => e.esMario);
+    todoM.forEach(a => {
+      if (a.tipo === "puno" && a.sale && !a.hecho) dyn.push({ k: a.tx + a.ty - 0.2, h: 1, fn: () => {      // mira: corazón (o rayo rojo) donde va a caer el puño
+        const [px, py] = P(a.tx, a.ty), p = acotar(1 - (a.golpe - ahora) / 500, 0, 1), r = (a.negro ? 1.8 : 1.4) * S2;
+        c.save(); c.globalAlpha = 0.35 + 0.4 * p; c.fillStyle = a.negro ? "rgba(127,29,29,.45)" : "rgba(255,77,141,.28)"; corazonLT(px, py, r); c.fill();
+        c.strokeStyle = a.negro ? "#ef4444" : "#ff4d8d"; c.lineWidth = 3; c.setLineDash([8, 6]); c.lineDashOffset = -ahora / 25; corazonLT(px, py, r * (1.3 - 0.3 * p)); c.stroke(); c.setLineDash([]); c.restore(); } });
+      if (a.tipo === "puno" && a.hecho && ahora - a.golpe < 600) dyn.push({ k: 1e8, h: 150, fn: () => {      // el impacto
+        const [px, py] = P(a.tx, a.ty), q = (ahora - a.golpe) / 600;
+        c.save(); c.globalAlpha = 1 - q;
+        if (a.negro) {                                                   // ⚫🔴 rayos negros y rojos
+          for (let k = 0; k < 9; k++) { const an = k / 9 * TAU + a.golpe; c.strokeStyle = k % 2 ? "#0a0a0a" : "#ef4444"; c.lineWidth = k % 2 ? 7 : 4; c.beginPath(); c.moveTo(px, py);
+            let x = px, y = py; for (let s = 0; s < 5; s++) { x += Math.cos(an + (hashS(k, s) - 0.5) * 1.2) * (20 + 40 * q); y += Math.sin(an + (hashS(k, s + 9) - 0.5) * 1.2) * (20 + 40 * q); c.lineTo(x, y); } c.stroke(); }
+          c.fillStyle = "#000"; c.beginPath(); c.arc(px, py, 30 * (1 - q), 0, TAU); c.fill();
+        } else { c.fillStyle = "#ff4d8d"; corazonLT(px, py, (30 + 70 * q)); c.fill(); c.fillStyle = "#fff"; corazonLT(px, py, (18 + 40 * q)); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "aplauso" && a.hecho && ahora - a.clap < 500 && en) dyn.push({ k: 1e8, h: 150, fn: () => {   // onda de la palmada
+        const [px, py] = P(en.x, en.y), q = (ahora - a.clap) / 500; c.save(); c.globalAlpha = 1 - q; c.strokeStyle = "#e9d5ff"; c.lineWidth = 10 * (1 - q);
+        c.beginPath(); c.arc(px, py - 130, 20 + 260 * q, 0, TAU); c.stroke(); c.restore(); } });
+      if (a.tipo === "corazon" && ahora >= a.t0) dyn.push({ k: a.x + a.y - 0.3, h: a.hecho ? 150 : 1, fn: () => {
+        const [px, py] = P(a.x, a.y), R = a.R * S2;
+        c.save();
+        if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.boom - a.t0), 0, 1), lat = 1 + Math.sin(ahora / (90 - 50 * p)) * 0.04;
+          c.globalAlpha = 0.25 + 0.35 * p; c.fillStyle = "#ff4d8d"; corazonLT(px, py, R * p * lat); c.fill();
+          c.globalAlpha = 0.9; c.strokeStyle = "#ff4d8d"; c.lineWidth = 3; corazonLT(px, py, R * lat); c.stroke();
+          c.fillStyle = "#fff"; for (let k = 0; k < 5; k++) { const an = ahora / 400 + k * TAU / 5; estrellaLT(px + Math.cos(an) * R * 0.8, py + Math.sin(an) * R * 0.6, 6 + 3 * Math.sin(ahora / 80 + k), ahora / 300); c.fill(); }
+        } else { const q = acotar((ahora - a.boom) / 600, 0, 1); c.globalAlpha = 1 - q; c.fillStyle = "#ff4d8d"; corazonLT(px, py, R * (1 + q * 0.6)); c.fill();
+          c.fillStyle = "#ffd1e6"; corazonLT(px, py, R * (0.6 + q * 0.6)); c.fill(); c.fillStyle = "#fff"; corazonLT(px, py, R * 0.3 * (1 + q)); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "estrella" && ahora >= a.t0) dyn.push({ k: a.x + a.y, h: a.hecho ? 150 : 1, fn: () => {
+        const [px, py] = P(a.x, a.y);
+        c.save();
+        if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.boom - a.t0), 0, 1); c.globalAlpha = 0.4 + 0.5 * p; c.fillStyle = "rgba(250,204,21,.35)"; c.beginPath(); c.arc(px, py, 0.95 * S2, 0, TAU); c.fill();
+          c.fillStyle = "#fff7c2"; estrellaLT(px, py, 10 + 18 * p, ahora / 200); c.fill(); }
+        else { const q = acotar((ahora - a.boom) / 600, 0, 1); c.globalAlpha = 1 - q; c.shadowColor = "#fde68a"; c.shadowBlur = 25; c.fillStyle = "#fff";
+          estrellaLT(px, py, 50 + 40 * q, q * 2); c.fill(); c.fillStyle = "#fde68a"; estrellaLT(px, py, 28 + 20 * q, q * 2 + 0.4); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "flexion" && en) dyn.push({ k: 1e7, h: 2, fn: () => {
+        const [px, py] = P(en.x, en.y), R = a.R * S2;
+        c.save();
+        if (!a.hecho) { const p = acotar((ahora - a.t0) / (a.boom - a.t0), 0, 1);
+          c.globalAlpha = 0.3 + 0.3 * p; c.strokeStyle = "#facc15"; c.lineWidth = 4; c.setLineDash([12, 8]); c.lineDashOffset = ahora / 20; c.beginPath(); c.arc(px, py, R, 0, TAU); c.stroke(); c.setLineDash([]);
+          const g = c.createRadialGradient(px, py - 50, 10, px, py - 50, R * p + 20); g.addColorStop(0, "rgba(255,247,194,.7)"); g.addColorStop(1, "rgba(255,158,199,0)"); c.fillStyle = g; c.beginPath(); c.arc(px, py - 50, R * p + 20, 0, TAU); c.fill();
+        } else { const q = acotar((ahora - a.boom) / 800, 0, 1); c.globalAlpha = 1 - q; c.strokeStyle = "#fff"; c.lineWidth = 18 * (1 - q); c.shadowColor = "#ff9ec7"; c.shadowBlur = 30;
+          c.beginPath(); c.arc(px, py, R * (0.3 + q), 0, TAU); c.stroke(); }
+        c.restore(); } });
+      if (a.tipo === "cae" && ahora >= a.t0 && !a.hecho) {                // 💕 sombra que crece y el corazón que cae
+        const p = acotar((ahora - a.t0) / (a.boom - a.t0), 0, 1);
+        dyn.push({ k: a.x + a.y - 0.3, h: 1, fn: () => { const [px, py] = P(a.x, a.y);
+          c.save(); c.globalAlpha = 0.2 + 0.45 * p; c.fillStyle = "rgba(190,24,93,.55)"; c.beginPath(); c.ellipse(px, py, 0.95 * S2 * (0.35 + 0.65 * p), 0.5 * S2 * (0.35 + 0.65 * p), 0, 0, TAU); c.fill();
+          c.strokeStyle = "#ff4d8d"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, 0.95 * S2, 0.5 * S2, 0, 0, TAU); c.stroke(); c.restore(); } });
+        dyn.push({ k: 1e8, h: 150, fn: () => { const [px, py] = P(a.x, a.y), alto = 340 * (1 - p * p);
+          c.save(); c.translate(px, py - 14 - alto); c.rotate(Math.sin(ahora / 120 + a.x) * 0.2);
+          dibCorazon(a.col, 0, 0, 16, "#fff");
+          c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(-6, -6, 4, 2.4, -0.6, 0, TAU); c.fill(); c.restore(); } });
+      }
+      if (a.tipo === "cae" && a.hecho) dyn.push({ k: 1e8, h: 150, fn: () => { const [px, py] = P(a.x, a.y), q = acotar((ahora - a.boom) / 450, 0, 1);
+        c.save(); c.globalAlpha = 1 - q; c.strokeStyle = "#ff9ec7"; c.lineWidth = 6 * (1 - q); c.beginPath(); c.ellipse(px, py, 10 + 34 * q, 5 + 17 * q, 0, 0, TAU); c.stroke();
+        c.fillStyle = "#fff"; corazonLT(px, py - 8 - 20 * q, 10 * (1 - q) + 4); c.fill(); c.restore(); } });
+      if (a.tipo === "galaxia" && en && ahora >= a.t0 - 350) dyn.push({ k: 1e7, h: 2, fn: () => {   // 🌌 el remolino de la galaxia
+        const [px, py] = P(en.x, en.y), p = acotar((ahora - a.t0 + 350) / 350, 0, 1), fin = acotar((a.fin - ahora) / 300, 0, 1), angV = a.ang0 + Math.max(0, ahora - a.t0) / a.cada * a.paso;
+        c.save(); c.globalAlpha = 0.75 * p * fin; c.translate(px, py - 30);
+        const g = c.createRadialGradient(0, 0, 4, 0, 0, 120); g.addColorStop(0, "rgba(255,247,194,.55)"); g.addColorStop(0.5, "rgba(196,181,253,.25)"); g.addColorStop(1, "rgba(255,158,199,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, 120, 0, TAU); c.fill();
+        for (let k = 0; k < a.brazos; k++) for (let s = 0; s < 7; s++) { const an = angV + k * TAU / a.brazos - s * 0.35 * Math.sign(a.paso), r = 20 + s * 14;
+          c.fillStyle = s % 2 ? "#fde68a" : "#fff"; estrellaLT(Math.cos(an) * r, Math.sin(an) * r * 0.6, 7 - s * 0.6, ahora / 200 + s); c.fill(); }
+        c.restore(); } });
+      if (a.tipo === "fugaz") dyn.push({ k: 1e8, h: 150, fn: () => {          // 🌠 aviso y estrella fugaz
+        const [x0, y0] = P(a.x0, a.y0), [x1, y1] = P(a.x0 + a.ux * a.L, a.y0 + a.uy * a.L);
+        c.save();
+        if (!a.sale) { if (ahora < a.t0) { c.restore(); return; }
+          const p = acotar((ahora - a.t0) / (a.lanza - a.t0), 0, 1);
+          c.globalAlpha = 0.3 + 0.5 * p * (0.6 + 0.4 * Math.sin(ahora / 40)); c.strokeStyle = "rgba(250,204,21,.35)"; c.lineWidth = 0.9 * S2 * 2 * p; c.lineCap = "round";
+          c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+          c.strokeStyle = "#fde68a"; c.lineWidth = 2; c.setLineDash([10, 8]); c.lineDashOffset = -ahora / 15; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]);
+          c.fillStyle = "#fff"; estrellaLT(x0 + (x1 - x0) * 0.02, y0 + (y1 - y0) * 0.02, 10 + 6 * p, ahora / 150); c.fill();
+        } else {
+          const s = Math.min((ahora - a.lanza) / 1000 * a.vel, a.L), [hx, hy] = P(a.x0 + a.ux * s, a.y0 + a.uy * s), cola = Math.min(s, 5) * S2;
+          const tx = hx - a.ux * cola, ty = hy - a.uy * cola, desv = acotar(1 - ((ahora - a.lanza) / 1000 * a.vel - a.L) / 6, 0, 1);
+          c.globalAlpha = desv; c.lineCap = "round";
+          const g = c.createLinearGradient(tx, ty, hx, hy); g.addColorStop(0, "rgba(255,158,199,0)"); g.addColorStop(0.6, "rgba(253,230,138,.6)"); g.addColorStop(1, "rgba(255,255,255,.95)");
+          c.strokeStyle = g; c.lineWidth = 16; c.beginPath(); c.moveTo(tx, ty); c.lineTo(hx, hy); c.stroke();
+          c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.moveTo(hx - a.ux * cola * 0.5, hy - a.uy * cola * 0.5); c.lineTo(hx, hy); c.stroke();
+          if (s < a.L) { c.fillStyle = "rgba(253,230,138,.45)"; c.beginPath(); c.arc(hx, hy, 26, 0, TAU); c.fill();
+            c.fillStyle = "#fff"; estrellaLT(hx, hy, 24, ahora / 60); c.fill(); c.fillStyle = "#facc15"; estrellaLT(hx, hy, 12, ahora / 60 + 0.4); c.fill(); }
+        }
+        c.restore(); } });
+    });
+    if (fxLT.length) dyn.push({ k: 1e8 + 1, h: 160, fn: () => {        // ⚡ todos los corazones/estrellas/pétalos en una sola capa
+      c.save();
+      fxLT.forEach(f => { const q = (ahora - f.t0) / f.vida, tt = (ahora - f.t0) / 1000, [px, py] = P(f.x + f.vx * tt, f.y + f.vy * tt + 2.5 * tt * tt);
+        c.globalAlpha = Math.max(0, 1 - q * q);
+        if (f.tipo === "corazon") dibCorazon(f.col, px, py, f.s);
+        else { c.fillStyle = f.col; if (f.tipo === "estrella") estrellaLT(px, py, f.s * 1.2, f.giro + tt * 3); else { c.beginPath(); c.ellipse(px, py, f.s * 0.7, f.s * 0.35, f.giro + tt * 5, 0, TAU); } c.fill(); } });
+      c.restore(); } });
+  }
+  function poseBrazoTodo(en, lado, sx, sy, px, yy, ahora, rot) {       // cómo se mueve cada brazo de metal durante los ataques estilo Todo → [ox, oy, rot]
+    const acc = en.brazoAcc && en.brazoAcc[lado]; if (!acc) return [0, 0, rot];
+    const q = (ahora - acc.t0) / acc.dur; if (q >= 1 || q < 0) { if (q >= 1) delete en.brazoAcc[lado]; return [0, 0, rot]; }
+    const sale = u => 1 - (1 - u) * (1 - u) * (1 - u), LARGO = 124;
+    const hacia = (tx, ty) => { const dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy) || 1;
+      return { rot: lado < 0 ? Math.atan2(-dx, dy) : Math.atan2(dx, dy), ox: tx - dx / d * LARGO - sx, oy: ty - dy / d * LARGO - sy }; };
+    if (acc.tipo === "cohete") {                                       // 🚀 puño volador: se echa para atrás, sale disparado, pega y regresa
+      const [tx, ty] = P(acc.tx, acc.ty), h = hacia(tx, ty);
+      const b = q < 0.3 ? q / 0.3 : q > 0.7 ? 1 - (q - 0.7) / 0.3 : 1, k = q < 0.3 ? -0.08 * (q / 0.3) : q < 0.5 ? sale((q - 0.3) / 0.2) : q < 0.7 ? 1 : 1 - sale((q - 0.7) / 0.3);
+      const dx0 = tx - sx, dy0 = ty - sy, d0 = Math.hypot(dx0, dy0) || 1, bx = (sx + h.ox * k) / S2, by = (sy + h.oy * k) / S2;   // (la parte de atrás del brazo, en casillas)
+      if (q > 0.3 && !acc.despego) { acc.despego = true; pedoLT(bx, by, 10, { dir: [-dx0 / d0, -dy0 / d0], empuje: 3, r1: 1.2, vida: 1100 }); sonidoPedoM(false); onoM(bx, by - 0.6, "PRRT!", "#4d7c0f"); }
+      if (q > 0.3 && q < 0.55) { pedoLT(bx, by, 2, { dir: [-dx0 / d0, -dy0 / d0], empuje: 2.5, r0: 0.2, r1: 0.7, vida: 700 });   // el propulsor de gas
+        if (Math.random() < 0.3) chispasLT(bx, by, 1, { vel: 1, sube: 0.3, tipo: acc.negro ? "estrella" : undefined }); }
+      const bs = b * b * (3 - 2 * b); return [h.ox * k, h.oy * k, rot + (h.rot - rot) * bs];
+    }
+    if (acc.tipo === "aplauso") {                                      // 👏 las dos manos se juntan arriba de su cabeza
+      const h = hacia(px + lado * 6, yy - 175), cl = acc.rapido ? 0.63 : 0.63;
+      const k = q < cl ? sale(q / cl) : q < 0.8 ? 1 : 1 - sale((q - 0.8) / 0.2), sacude = q > cl && q < cl + 0.08 ? Math.sin(ahora / 15) * 4 : 0;
+      return [h.ox * k + sacude, h.oy * k, rot + (h.rot - rot) * (k * k * (3 - 2 * k))];
+    }
+    if (acc.tipo === "flexion") {                                      // 💪 brazos arriba, temblando de fuerza
+      const k = q < 0.6 ? sale(q / 0.6) : q < 0.8 ? 1 : 1 - sale((q - 0.8) / 0.2), rt = 2.35 + Math.sin(ahora / 25) * 0.05 * k;
+      return [lado * 6 * k, -18 * k + Math.sin(ahora / 30) * 2 * k, rot + (rt - rot) * k];
+    }
+    const gira = (r0, r1, k) => r0 + Math.atan2(Math.sin(r1 - r0), Math.cos(r1 - r0)) * k;   // mezcla de ángulos por el lado corto
+    const plano = (k0, k1, u) => u < k0 ? sale(u / k0) : u > k1 ? 1 - sale((u - k1) / (1 - k1)) : 1;   // sube · se queda · baja
+    if (acc.tipo === "barrido") {                                      // ⚙️ abre el brazo gigante y barre medio salón
+      const su = 0.35, ba = 0.6; let r;
+      if (q < su) r = rot + (2.3 - rot) * sale(q / su);
+      else if (q < ba) { const u = (q - su) / (ba - su); r = 2.3 - 3.6 * (u * u * (3 - 2 * u)); }
+      else r = -1.3 + (rot + 1.3) * sale((q - ba) / (1 - ba));
+      return [0, 0, r, 1 + 0.75 * plano(0.2, 0.8, q)];
+    }
+    if (acc.tipo === "remolino") {                                     // 🌪 los dos brazos estirados dan vueltas alrededor de Luigi
+      const ini = acc.ini || 400, tt = ahora - acc.t0, k = tt < ini ? sale(tt / ini) : q > 0.9 ? 1 - sale((q - 0.9) / 0.1) : 1;
+      const g = Math.max(0, tt - ini * 0.5) / 1000 * 12 + (lado < 0 ? Math.PI : 0), cx = px + Math.cos(g) * 56, cy = yy - 96 + Math.sin(g) * 20;
+      const dx = Math.cos(g), dy = Math.sin(g) * 0.45, rt = lado < 0 ? Math.atan2(-dx, dy) : Math.atan2(dx, dy);
+      return [(cx - sx) * k, (cy - sy) * k, gira(rot, rt, k), 1 + 0.35 * k];
+    }
+    if (acc.tipo === "martillo") {                                     // 🔨 alza los dos brazos… y ¡PUM! contra el piso
+      const ar = 0.62; let r, oy2;
+      if (q < 0.5) { const u = sale(q / 0.5); r = rot + (2.9 - rot) * u; oy2 = -26 * u; }
+      else if (q < ar) { const u = (q - 0.5) / (ar - 0.5); r = 2.9 - 2.55 * u * u; oy2 = -26 + 60 * u * u; }
+      else { const u = sale((q - ar) / (1 - ar)); r = 0.35 + (rot - 0.35) * u; oy2 = 34 * (1 - u); }
+      return [0, oy2, r, 1 + 0.6 * plano(0.3, 0.85, q)];
+    }
+    if (acc.tipo === "iman") {                                         // 🧲 las manos apuntan hacia ti, temblando
+      const [tx, ty] = P(jug.x, jug.y), h = hacia(tx, ty), k = plano(0.2, 0.88, q);
+      return [0, -10 * k, gira(rot, h.rot, k) + Math.sin(ahora / 16 + lado) * 0.06 * k, 1 + 0.25 * k];
+    }
+    if (acc.tipo === "lanza") {                                        // 💥 echa el brazo para atrás y avienta
+      const [tx, ty] = P(acc.tx, acc.ty), h = hacia(tx, ty); let r;
+      if (q < 0.35) r = rot + (2.7 - rot) * sale(q / 0.35);
+      else if (q < 0.55) { const u = (q - 0.35) / 0.2; r = gira(2.7, h.rot, u * u); }
+      else r = gira(h.rot, rot, sale((q - 0.55) / 0.45));
+      return [0, 0, r, 1 + 0.3 * Math.sin(q * Math.PI)];
+    }
+    if (acc.tipo === "sostiene") {                                     // 🔴 sostiene la esfera arriba de su cabeza
+      const h = hacia(px + lado * 10, yy - 210), k = plano(0.3, 0.85, q);
+      return [h.ox * k * 0.4, h.oy * k * 0.4, gira(rot, h.rot, k) + Math.sin(ahora / 40) * 0.03 * k, 1 + 0.2 * k];
+    }
+    return [0, 0, rot];
+  }
+  /* 🦾 Brazos mecánicos de Luigi (fase 2): chatarra de su carro que se arma pieza por pieza a sus lados.
+     Cada brazo es una lista de piezas (PIEZAS_BRAZO) en coordenadas del brazo izquierdo; el derecho es su espejo (con disco en el codo). */
+  const MET = { claro: "#d4d7dc", base: "#8d9199", oscuro: "#4b4f57", linea: "#1b1c1f", oxido: "rgba(160,82,45,.75)", cobre: "#b87333", cobreO: "#7c4a21", remache: "#e5e7eb" };
+  function placaM(g, x1, y1, x2, y2, w, op = {}) {                   // placa de metal entre dos puntos, con remaches y óxido
+    const ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
+    g.save(); g.translate(x1, y1); g.rotate(ang);
+    const gr = g.createLinearGradient(0, -w / 2, 0, w / 2);
+    if (op.cobre) { gr.addColorStop(0, "#e0a070"); gr.addColorStop(0.5, MET.cobre); gr.addColorStop(1, MET.cobreO); }
+    else { gr.addColorStop(0, MET.claro); gr.addColorStop(0.45, MET.base); gr.addColorStop(1, MET.oscuro); }
+    g.fillStyle = gr; g.beginPath(); g.roundRect(0, -w / 2, len, w, op.r ?? 4); g.fill();
+    g.strokeStyle = MET.linea; g.lineWidth = 2; g.stroke();
+    if (!op.cobre) { g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(3, -w / 2 + 2, len - 6, 2); }
+    if (op.ventilas) { g.strokeStyle = MET.linea; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(len * 0.35 + k * 4, -w * 0.25); g.lineTo(len * 0.35 + k * 4, w * 0.2); g.stroke(); } }
+    if (op.oxido) { g.fillStyle = MET.oxido; [[0.2, 0.15, 3], [0.7, -0.2, 2.2], [0.55, 0.3, 1.6]].forEach(([u, v, r]) => { g.beginPath(); g.ellipse(len * u, w * v, r * 1.6, r, 0.4, 0, TAU); g.fill(); }); }
+    const rem = op.remaches ?? 2; g.fillStyle = MET.remache; g.strokeStyle = MET.linea; g.lineWidth = 1;
+    for (let k = 0; k < rem; k++) { const u = (k + 0.5) / rem; for (const v of [-0.3, 0.3]) { g.beginPath(); g.arc(len * u, w * v, 1.7, 0, TAU); g.fill(); g.stroke(); } }
+    g.restore();
+  }
+  function engraneM(g, x, y, r, giro) {
+    g.save(); g.translate(x, y); g.rotate(giro);
+    g.fillStyle = MET.cobre; g.strokeStyle = MET.linea; g.lineWidth = 2; g.beginPath();
+    for (let k = 0; k < 20; k++) { const a = k / 20 * TAU, rr2 = k % 2 ? r : r * 1.3; g.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); }
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = MET.oscuro; g.beginPath(); g.arc(0, 0, r * 0.5, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = MET.claro; g.beginPath(); g.arc(0, 0, r * 0.22, 0, TAU); g.fill();
+    g.restore();
+  }
+  function discoM(g, x, y, r, giro) {
+    g.save(); g.translate(x, y); g.rotate(giro);
+    const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r); gr.addColorStop(0, MET.claro); gr.addColorStop(1, MET.oscuro);
+    g.fillStyle = gr; g.strokeStyle = MET.linea; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = MET.linea; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; g.beginPath(); g.arc(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, r * 0.13, 0, TAU); g.fill(); }
+    g.beginPath(); g.arc(0, 0, r * 0.22, 0, TAU); g.fill();
+    g.fillStyle = MET.oxido; g.beginPath(); g.ellipse(r * 0.4, r * 0.5, 3, 2, 0, 0, TAU); g.fill();
+    g.restore();
+  }
+  function domoM(g, x, y, r, ang, hoyos) {                         // la hombrera
+    g.save(); g.translate(x, y); g.rotate(ang);
+    const gr = g.createLinearGradient(-r, -r, r, r * 0.3); gr.addColorStop(0, MET.claro); gr.addColorStop(1, MET.oscuro);
+    g.fillStyle = gr; g.strokeStyle = MET.linea; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, r, Math.PI, TAU); g.closePath(); g.fill(); g.stroke();
+    if (hoyos) { g.fillStyle = MET.linea; [[-6, -9], [1, -12], [7, -7], [-1, -5]].forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 2, 0, TAU); g.fill(); }); }
+    else { g.fillStyle = "rgba(255,255,255,.4)"; g.beginPath(); g.moveTo(-r * 0.6, -r * 0.5); g.lineTo(-r * 0.1, -r * 0.85); g.lineTo(0, -r * 0.45); g.closePath(); g.fill(); }
+    g.fillStyle = MET.oxido; g.beginPath(); g.ellipse(r * 0.55, -r * 0.3, 3, 2, 0, 0, TAU); g.fill();
+    placaM(g, -r - 2, 2, r + 2, 2, 8, { remaches: 3 });               // el aro de abajo
+    g.restore();
+  }
+  function dedoM(g, x, y, ang, largo) {                             // dedo de tres falanges que se curva hacia Luigi
+    let a = ang, cx = x, cy = y;
+    for (let k = 0; k < 3; k++) { const l = largo * (1 - k * 0.18), nx = cx + Math.cos(a) * l, ny = cy + Math.sin(a) * l;
+      placaM(g, cx, cy, nx, ny, 7.5 - k, { remaches: 0, r: 3 }); cx = nx; cy = ny; a += 0.75; }
+  }
+  // [nombre, función(g, giro, var), ancla x, ancla y]  (var: "engrane" = brazo izquierdo, "disco" = derecho)
+  const PIEZAS_BRAZO = [
+    ["hombro", (g, t, v) => domoM(g, 0, 0, 17, -0.25, v === "disco"), 0, -6],
+    ["brazo", (g) => placaM(g, -2, 6, -20, 48, 20, { remaches: 2, oxido: true }), -11, 27],
+    ["piston", (g) => { placaM(g, 6, 8, -10, 42, 5, { remaches: 0, r: 2 }); placaM(g, 4, 10, -2, 24, 7, { cobre: true, remaches: 0, r: 2 }); }, -2, 25],
+    ["correa", (g, t, v) => v === "disco" ? placaM(g, -20, 22, -2, 30, 7, { cobre: true, remaches: 2 }) : placaM(g, -21, 20, -3, 26, 7, { cobre: true, remaches: 2 }), -11, 25],
+    ["codo", (g, t, v) => v === "disco" ? discoM(g, -21, 52, 13, t * 0.6) : engraneM(g, -24, 52, 12, t * 1.6), -22, 52],
+    ["antebrazo", (g) => placaM(g, -22, 58, -14, 88, 25, { remaches: 2, ventilas: true }), -18, 73],
+    ["muñeca", (g, t, v) => { placaM(g, -15, 86, -5, 106, 23, { remaches: 2, oxido: true }); if (v === "disco") placaM(g, -18, 98, -2, 104, 7, { cobre: true, remaches: 2 }); }, -10, 96],
+    ["palma", (g) => placaM(g, -10, 110, 10, 114, 19, { remaches: 1, r: 6 }), 0, 112],
+    ["pulgar", (g) => dedoM(g, 4, 102, -0.9, 8), 6, 98],
+    ["indice", (g) => dedoM(g, 8, 106, -0.35, 8.5), 14, 104],
+    ["medio", (g) => dedoM(g, 9, 112, 0.0, 8.5), 16, 112],
+    ["anular", (g) => dedoM(g, 7, 118, 0.35, 7.5), 13, 120],
+  ];
+  const BRAZO_ARMA_MS = 380, BRAZO_PASO_MS = 170, BRAZO_INI_MS = 300;
+  const CACHE_BRAZO = {};                                             // ⚡ el brazo armado en 2 imágenes (antes y después del codo), por variante
+  function brazoCacheLT(v, parte, esc) {
+    const key = v + parte, o = CACHE_BRAZO[key]; if (o && Math.abs(o.esc / esc - 1) < 0.25) return o;
+    const cv = document.createElement("canvas"); cv.width = Math.ceil(84 * esc); cv.height = Math.ceil(170 * esc);
+    const g = cv.getContext("2d"); g.setTransform(esc, 0, 0, esc, 42 * esc, 28 * esc);
+    PIEZAS_BRAZO.forEach(([nombre, fn], i) => { if (parte === 0 ? i < 4 : i > 4) fn(g, 0, v); });
+    return (CACHE_BRAZO[key] = { cv, esc });
+  }
+  function dibujarBrazosMario(en, px, yy, ahora) {
+    if (!en.brazosT0 || (en.fase !== 2 && !en.derrotado)) return;
+    if (en.derrotado && !en.brazosCaen) { if (en.fase !== 2) return; en.brazosCaen = en.derrotado; }
+    const tb = ahora - en.brazosT0, t = ahora / 1000, cae = en.brazosCaen ? (ahora - en.brazosCaen) / 1000 : -1;
+    if (cae > 1.6) return;
+    const ataca = en.antHasta && ahora < en.antHasta, alza = ataca ? -0.22 : en.estado === "propulsa" ? 0.35 : 0;
+    en.brazoAlza = (en.brazoAlza || 0) + (alza - (en.brazoAlza || 0)) * 0.15;
+    // la chatarra que vuela hacia sus hombros antes de armarse
+    if (tb < BRAZO_INI_MS + PIEZAS_BRAZO.length * BRAZO_PASO_MS) for (const lado of [-1, 1]) for (let k = 0; k < 10; k++) {
+      const f = ((tb / 900) + k / 10) % 1, a = k * 2.4 + lado + t * 3, r = 140 * (1 - f), x = px + lado * 52 + Math.cos(a) * r, y = yy - 60 + Math.sin(a) * r * 0.7;
+      c.save(); c.globalAlpha = f * 0.9; c.translate(x, y); c.rotate(a * 3); c.fillStyle = k % 3 ? MET.base : MET.cobre; c.strokeStyle = MET.linea; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(-5, -3); c.lineTo(6, -2); c.lineTo(3, 4); c.lineTo(-4, 3); c.closePath(); c.fill(); c.stroke(); c.restore();
+    }
+    for (const lado of [-1, 1]) {
+      const sx = px + lado * 50, sy = yy - 96 + Math.sin(t * 3 + lado) * 3;
+      const [ox, oy, rot, es] = cae >= 0 ? [0, 0, Math.sin(t * 2.2 + lado) * 0.05] : poseBrazoTodo(en, lado, sx, sy, px, yy, ahora, Math.sin(t * 2.2 + lado) * 0.05 + en.brazoAlza);   // 💖 ataques estilo Todo
+      c.save(); c.translate(sx + ox, sy + oy); if (lado > 0) c.scale(-1, 1);
+      c.rotate(rot); c.scale(1.05 * (es || 1), 1.05 * (es || 1));        // (es: los brazos se hacen gigantes en los ataques de chatarra)
+      if (cae < 0 && tb > BRAZO_INI_MS + PIEZAS_BRAZO.length * BRAZO_PASO_MS + BRAZO_ARMA_MS + 200) {   // ⚡ ya armado: imágenes + el codo en vivo
+        const v = lado > 0 ? "disco" : "engrane", esc = Math.min(5, Math.max(2, dpr * zoom * 1.9)), A = brazoCacheLT(v, 0, esc), B = brazoCacheLT(v, 1, esc);
+        c.drawImage(A.cv, -42, -28, A.cv.width / A.esc, A.cv.height / A.esc); PIEZAS_BRAZO[4][1](c, t, v); c.drawImage(B.cv, -42, -28, B.cv.width / B.esc, B.cv.height / B.esc);
+        c.restore(); continue;
+      }
+      PIEZAS_BRAZO.forEach(([nombre, fn, ax, ay], i) => {
+        const ini = BRAZO_INI_MS + i * BRAZO_PASO_MS + (lado > 0 ? 85 : 0), p = acotar((tb - ini) / BRAZO_ARMA_MS, 0, 1);
+        if (p <= 0) return;
+        const sem = hashS(i * 7 + (lado > 0 ? 3 : 0), 77), da = sem * TAU, dist = 170 + sem * 90, q = 1 - (1 - p) * (1 - p) * (1 - p);
+        c.save();
+        if (cae >= 0) {                                                // al perder se le desarman: cada pieza cae por su lado
+          const vx = (sem - 0.5) * 120, gy = cae * cae * 520; c.globalAlpha = Math.max(0, 1 - cae / 1.6);
+          c.translate(ax + vx * cae, ay + gy - 90 * cae); c.rotate((sem - 0.5) * 8 * cae); c.translate(-ax, -ay);
+        } else if (q < 1) { c.globalAlpha = Math.min(1, p * 3); c.translate(ax + Math.cos(da) * dist * (1 - q), ay + Math.sin(da) * dist * (1 - q)); c.rotate((sem - 0.5) * 9 * (1 - q)); c.translate(-ax, -ay); }
+        fn(c, t, lado > 0 ? "disco" : "engrane");
+        c.restore();
+        if (cae < 0) {                                                 // al encajar: clank y chispas
+          const dt2 = tb - ini - BRAZO_ARMA_MS;
+          const clave = (lado > 0 ? 100 : 0) + i; en.brazosSon = en.brazosSon || {};
+          if (dt2 >= 0 && !en.brazosSon[clave]) { en.brazosSon[clave] = 1; try { sonidoTono(280 + sem * 260, 0.05); if (i === PIEZAS_BRAZO.length - 1) sonidoExplosion(false); } catch (e) {} }
+          if (dt2 >= 0 && dt2 < 160) { const k2 = dt2 / 160; c.save(); c.strokeStyle = "#fde047"; c.lineWidth = 2; c.globalAlpha = 1 - k2;
+            for (let s = 0; s < 6; s++) { const a = s / 6 * TAU + sem; c.beginPath(); c.moveTo(ax + Math.cos(a) * 4, ay + Math.sin(a) * 4); c.lineTo(ax + Math.cos(a) * (8 + 16 * k2), ay + Math.sin(a) * (8 + 16 * k2)); c.stroke(); } c.restore(); }
+        }
+      });
+      c.restore();
+    }
+    const listo = BRAZO_INI_MS + PIEZAS_BRAZO.length * BRAZO_PASO_MS + BRAZO_ARMA_MS + 85;
+    if (cae < 0 && tb > listo && tb < listo + 500) {                     // destello final: ¡ya está armado!
+      const k2 = (tb - listo) / 500; c.save(); c.globalAlpha = 0.6 * (1 - k2); c.fillStyle = "#fff";
+      for (const lado of [-1, 1]) { c.beginPath(); c.ellipse(px + lado * 62, yy - 40, 40 + 40 * k2, 80 + 40 * k2, 0, 0, TAU); c.fill(); } c.restore();
+    }
+  }
   // --- Dibujo de la pelea
   function dibujarMarioJefe(en) {
-    const [px, py] = P(en.x, en.y, 0), e = 2.4, ahora = performance.now(), f2 = en.fase === 2;
+    const [px, py] = P(en.x, en.y, 0), ahora = performance.now(), f2 = en.fase === 2;
+    let e = 2.4;
     if (f2) { const g = c.createRadialGradient(px, py - 40, 10, px, py - 40, 150); g.addColorStop(0, "rgba(132,204,22,.45)"); g.addColorStop(1, "rgba(132,204,22,0)"); c.fillStyle = g; c.beginPath(); c.ellipse(px, py - 40, 150, 110, 0, 0, TAU); c.fill(); }
     let yy = py;
     if (en.derrotado) {                                                // cae de rodillas con rebote y se tambalea
@@ -14179,13 +15559,30 @@ void main(){
       if (t < 0.4 && Math.floor(t * 14) % 2 === 0) c.filter = "brightness(2.4) saturate(.3)";
       if (t > 0.7) { c.translate(px, yy); c.rotate(Math.sin(t * 3) * 0.05 * Math.min(1, t - 0.7)); c.translate(-px, -yy); }
     }
+    if (en.estado === "inflar") {                                      // se infla como globo verde
+      const p = acotar(1 - en.t / (en.tInf || 1), 0, 1);
+      e *= 1 + 0.3 * p + Math.sin(ahora / 35) * 0.04 * p;
+      const g = c.createRadialGradient(px, yy - 50, 5, px, yy - 50, 60 + 60 * p); g.addColorStop(0, `rgba(190,242,100,${0.5 * p})`); g.addColorStop(1, "rgba(190,242,100,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(px, yy - 50, 60 + 60 * p, 0, TAU); c.fill();
+    }
+    if (en.estado === "propulsa") gasLT(px - en.vx * 40, yy - 30 - en.vy * 40, 40, 0.6, 3, ahora / 1000, true);   // chorro de pedo detrás (el resto lo suelta pedoLT)
+    if (en.espiral) {                                                  // remolino café a sus pies
+      c.save(); c.translate(px, yy); c.rotate(ahora / 150); c.strokeStyle = "rgba(120,53,15,.7)"; c.lineWidth = 5; c.beginPath();
+      for (let s = 0; s < 40; s++) { const an = s * 0.35, r = 6 + s * 2.4; c.lineTo(Math.cos(an) * r, Math.sin(an) * r * 0.5); } c.stroke(); c.restore();
+    }
     dibujarAvatar(c, AP_MARIO, { x: px, y: yy, dir: en.derrotado ? "down" : en.dir, mov: en.mov, paso: en.paso, esc: e, sentado: !!en.derrotado });
+    dibujarBrazosMario(en, px, yy, ahora);                             // 🦾 fase 2
     c.strokeStyle = "rgba(132,204,22,.8)"; c.lineWidth = 3;
     for (let k = 0; k < 4; k++) { const f = (ahora / 1500 + k * 0.25) % 1; c.globalAlpha = 1 - f; c.beginPath();
       for (let s2 = 0; s2 <= 12; s2++) { const y2 = yy - 70 - s2 * 4 - f * 30, x2 = px + (k - 1.5) * 18 + Math.sin(s2 + ahora / 300 + k) * 5; s2 ? c.lineTo(x2, y2) : c.moveTo(x2, y2); } c.stroke(); }
     c.globalAlpha = 1;
+    if (en.estado === "aturdido") {                                    // estrellitas y moscas dando vueltas
+      for (let k = 0; k < 4; k++) { const an = ahora / 250 + k * TAU / 4; c.font = "16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillText(k % 2 ? "⭐" : "🪰", px + Math.cos(an) * 34, yy - 128 + Math.sin(an) * 10); }
+    }
     c.font = "26px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText(en.derrotado ? "😵" : f2 ? "💢" : "💤", px + 46, yy - 120);
+    const cara = en.derrotado ? "😵" : en.estado === "inflar" ? "😤" : en.estado === "propulsa" ? "💨" : en.estado === "aturdido" ? "😵‍💫" : en.espiral ? "💩" : f2 ? "💢" : "💤";
+    c.fillText(cara, px + 46, yy - 120);
     if (en.estado === "despierta") {
       const t = (ahora - en.dice) / 1000, frase = t < 1 ? "𓀀𓂀𓆣..." : t < 2 ? "SE ACABÓ." : "¡AHORA SÍ ME VOY A PONER A TRABAJAR!";
       c.font = "900 18px system-ui"; const w = c.measureText(frase).width + 20; rr(c, px - w / 2, yy - 175, w, 30, 12, "#fff");
@@ -14194,65 +15591,249 @@ void main(){
   }
   function dibujarPeligrosMario(dyn) {
     const ahora = performance.now(), hay = enemigos.some(e => e.esMario);
+    dibujarJardinLT(dyn); pupitresJardinLT();                          // 🌸 (sigue aunque ya le hayas ganado, mientras estés en el salón)
     if (!hay && !camionM) return;
+    const A = MARIO_ARENA;
+    dibujarTodoLT(dyn); dibujarChatarraLT(dyn); dibujarGasLT(dyn);
+    derrapesM = derrapesM.filter(dr => dr.fin > ahora);
+    textosM = textosM.filter(tx => ahora - tx.t0 < 1000);
+    // En el piso: marcas de llanta y el aviso de los carriles
+    dyn.push({ k: -1e8, h: 0, fn: () => {
+      derrapesM.forEach(dr => {
+        c.save(); c.globalAlpha = 0.35 * Math.min(1, (dr.fin - ahora) / 1500); c.strokeStyle = "#1c1917"; c.lineWidth = 4; c.setLineDash([18, 10]);
+        for (const off of [-0.45, 0.45]) { c.beginPath();
+          if (dr.vertical) { const [x, y0] = P(dr.c + off, A.y0), [, y1] = P(dr.c + off, A.y1); c.moveTo(x, y0); c.lineTo(x, y1); }
+          else { const [x0, y] = P(A.x0, dr.c + off), [x1] = P(A.x1, dr.c + off); c.moveTo(x0, y); c.lineTo(x1, y); }
+          c.stroke(); }
+        c.restore();
+      });
+      kartsM.forEach(kt => {
+        if (ahora < kt.aviso || ahora > kt.sale + 400) return;
+        const p = acotar((ahora - kt.aviso) / (kt.sale - kt.aviso), 0, 1);
+        const [ax, ay] = kt.vertical ? P(kt.c - 1.15, A.y0) : P(A.x0, kt.c - 1.15), [bx, by] = kt.vertical ? P(kt.c + 1.15, A.y1) : P(A.x1, kt.c + 1.15);
+        c.save(); c.fillStyle = `rgba(220,38,38,${0.12 + 0.18 * p + 0.08 * Math.sin(ahora / 70)})`; c.fillRect(ax, ay, bx - ax, by - ay);
+        c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 2; c.setLineDash([14, 10]); c.strokeRect(ax, ay, bx - ax, by - ay); c.setLineDash([]);
+        c.fillStyle = "rgba(255,255,255,.8)"; c.font = "900 22px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+        const fl = kt.vertical ? (kt.dir > 0 ? "▼" : "▲") : (kt.dir > 0 ? "▶" : "◀");
+        for (let s = 0; s < 6; s++) { const u = (((s / 6) + ahora / 1500 * kt.dir) % 1 + 1) % 1;
+          c.fillText(fl, kt.vertical ? (ax + bx) / 2 : ax + (bx - ax) * u, kt.vertical ? ay + (by - ay) * u : (ay + by) / 2); }
+        c.restore();
+      });
+    } });
     charcosM.forEach(ch => dyn.push({ k: ch.x + ch.y - 0.3, h: 0, fn: () => {
-      const [px, py] = P(ch.x, ch.y, 0), [ex] = P(ch.x + ch.r, ch.y, 0), rx = ex - px, a = Math.min(1, (ch.fin - ahora) / 1500);
-      c.save(); c.globalAlpha = a; c.fillStyle = "#5b3a1a"; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
-      c.fillStyle = "#7c5a2c"; c.beginPath(); c.ellipse(px - rx * 0.2, py - 2, rx * 0.4, rx * 0.18, 0, 0, TAU); c.fill(); c.restore(); } }));
+      const [px, py] = P(ch.x, ch.y, 0), rx = ch.r * S2, a = Math.min(1, (ch.fin - ahora) / 1500);
+      c.save(); c.globalAlpha = a;
+      if (ch.tipo === "gasolina") {                                    // gasolina con brillo de arcoíris y llamitas
+        c.fillStyle = "#1f2937"; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
+        const g = c.createLinearGradient(px - rx, py, px + rx, py); ["#f472b6", "#60a5fa", "#4ade80", "#facc15"].forEach((cl, i) => g.addColorStop(i / 3, cl));
+        c.globalAlpha = a * 0.35; c.fillStyle = g; c.beginPath(); c.ellipse(px, py - 2, rx * 0.7, rx * 0.3, Math.sin(ahora / 900) * 0.3, 0, TAU); c.fill(); c.globalAlpha = a;
+        for (let k = 0; k < 3; k++) { const fl = 7 + Math.sin(ahora / 60 + k * 2) * 3; c.fillStyle = k % 2 ? "#f97316" : "#facc15";
+          c.beginPath(); c.ellipse(px + (k - 1) * rx * 0.5, py - fl, fl * 0.5, fl, 0, 0, TAU); c.fill(); }
+      } else {
+        c.fillStyle = "#5b3a1a"; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
+        c.fillStyle = "#7c5a2c"; c.beginPath(); c.ellipse(px - rx * 0.2, py - 2, rx * 0.4, rx * 0.18, 0, 0, TAU); c.fill();
+        const bb = (ahora / 700 + ch.x) % 1; c.strokeStyle = "rgba(124,90,44,.9)"; c.lineWidth = 1.5; c.globalAlpha = a * (1 - bb);   // burbujitas
+        c.beginPath(); c.arc(px + rx * 0.3, py - 1, 2 + bb * 4, 0, TAU); c.stroke();
+      }
+      c.restore(); } }));
     nubesM.forEach(n => dyn.push({ k: n.x + n.y + 1.5, h: 90, fn: () => {
-      const [px, py] = P(n.x, n.y, 0), [ex] = P(n.x + n.r, n.y, 0), rx = ex - px, activa = ahora >= n.t0;
-      const a = activa ? Math.min(1, (n.fin - ahora) / 1000) * 0.55 : 0.25 * ((ahora - n.t0 + 700) / 700);
-      c.save(); c.globalAlpha = Math.max(0, a);
-      for (let k = 0; k < 6; k++) { const an = k / 6 * TAU + ahora / 1800; c.fillStyle = k % 2 ? "#84cc16" : "#a3e635";
-        c.beginPath(); c.ellipse(px + Math.cos(an) * rx * 0.45, py - 14 + Math.sin(an) * rx * 0.22, rx * 0.55, rx * 0.32, 0, 0, TAU); c.fill(); }
-      c.restore();
-      if (activa && Math.sin(ahora / 120 + n.x) > 0.7) { c.font = "16px system-ui"; c.textAlign = "center"; c.fillText("☢️", px, py - 30); }
+      const [px, py] = P(n.x, n.y, 0), rx = n.r * S2, activa = ahora >= n.t0;
+      const a = activa ? Math.min(1, (n.fin - ahora) / 1000) * 0.55 : 0.25;
+      c.save(); gasLT(px, py - 14, rx * 1.05, Math.max(0, a) * 1.1, n.x * 7 + n.y, ahora / 1000, false); c.restore();   // 💨 nube de gas
+      if (activa && !n.chica && Math.sin(ahora / 120 + n.x) > 0.7) { c.font = "16px system-ui"; c.textAlign = "center"; c.fillText("☢️", px, py - 30); }
     } }));
     bolasM.forEach(b => { const p = (ahora - b.t0) / b.dura; if (p < 0) return;
-      const x = b.x0 + (b.x - b.x0) * p, y = b.y0 + (b.y - b.y0) * p, z = Math.sin(p * Math.PI) * 4;
+      const x = b.x0 + (b.x - b.x0) * p, y = b.y0 + (b.y - b.y0) * p, z = Math.sin(p * Math.PI) * 110;
       dyn.push({ k: b.x + b.y - 0.2, h: 0, fn: () => { const [px, py] = P(b.x, b.y, 0); c.strokeStyle = "rgba(120,53,15,.8)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, 22 * p, 11 * p, 0, 0, TAU); c.stroke(); } });
-      dyn.push({ k: x + y + 2, h: 95, fn: () => { const [px, py] = P(x, y, z); c.fillStyle = "#6b4423"; c.beginPath(); c.arc(px, py, 7, 0, TAU); c.fill(); c.fillStyle = "#8b5a2b"; c.beginPath(); c.arc(px - 2, py - 2, 3, 0, TAU); c.fill(); } });
+      dyn.push({ k: x + y + 2, h: 95, fn: () => { const [px, py] = P(x, y, 0); dibujarProyM({ tipo: "caca", giro: p * 6 }, px, py - z); } });
     });
-    cochesM.forEach(a => dyn.push({ k: a.x + a.y + 1, h: 96, fn: () => {
-      const [px, py] = P(a.x, a.y, 0), [ex] = P(a.x + 1.7, a.y, 0), rx = ex - px;
-      if (!a.hecho) {
-        const p = Math.min(1, (ahora - a.t0) / (a.golpe - a.t0));
-        c.fillStyle = `rgba(220,38,38,${0.15 + 0.25 * p})`; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
-        c.strokeStyle = "rgba(220,38,38,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, rx * p, rx * 0.5 * p, 0, 0, TAU); c.stroke();
-        dibujarCarro(px, py - 260 * (1 - p) * (1 - p) - 10, a.col, 1, (1 - p) * 2);
-      } else { const q = (ahora - a.golpe) / 700; c.save(); c.globalAlpha = 1 - q; dibujarCarro(px, py - 6, "#57534e", 1, 0.25); c.font = "34px system-ui"; c.textAlign = "center"; c.fillText("💥", px, py - 18); c.restore(); }
+    ondasM.forEach(o => dyn.push({ k: 1e8, h: 80, fn: () => {
+      const [px, py] = P(o.x, o.y), a0 = o.hueco + o.anchoHueco / 2, a1 = o.hueco - o.anchoHueco / 2 + TAU;
+      if (ahora < o.t0) {                                              // aviso: una cuña verde marca dónde va el hueco
+        c.save(); c.globalAlpha = 0.18 + 0.12 * Math.sin(ahora / 80); c.fillStyle = "#22c55e";
+        c.beginPath(); c.moveTo(px, py); c.arc(px, py, 420, o.hueco - o.anchoHueco / 2, o.hueco + o.anchoHueco / 2); c.closePath(); c.fill(); c.restore(); return;
+      }
+      const r = o.r * S2, gr = o.grosor * S2; if (r < 4) return;
+      c.save(); c.lineCap = "round"; c.shadowColor = "#a3e635"; c.shadowBlur = 18;
+      c.strokeStyle = "rgba(101,163,13,.75)"; c.lineWidth = gr; c.beginPath(); c.arc(px, py, r, a0, a1); c.stroke();
+      c.shadowBlur = 0; c.strokeStyle = "rgba(217,249,157,.9)"; c.lineWidth = 3; c.beginPath(); c.arc(px, py, r + gr * 0.35, a0, a1); c.stroke();
+      for (let k = 0; k < 28; k++) { const an = a0 + (k + 0.5) / 28 * (a1 - a0); c.fillStyle = k % 2 ? "#bef264" : "#65a30d";
+        c.beginPath(); c.arc(px + Math.cos(an) * r, py + Math.sin(an) * r + Math.sin(ahora / 90 + k) * 4, 4 + (k % 3) * 2, 0, TAU); c.fill(); }
+      c.restore();
     } }));
+    inodorosM.forEach(w => { if (ahora < w.t0) return; dyn.push({ k: w.x + w.y + 0.8, h: 70, fn: () => dibujarExcusadoM(w, ahora) }); });
+    kartsM.forEach(kt => { if (kt.pos === undefined) return; const x = kt.vertical ? kt.c : kt.pos, y = kt.vertical ? kt.pos : kt.c;
+      dyn.push({ k: x + y + 0.5, h: 60, fn: () => { const [px, py] = P(x, y);
+        dibujarKart(px, py, kt.vertical ? (kt.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (kt.dir > 0 ? 0 : Math.PI), kt.col, ahora); } }); });
+    cochesM.forEach(a => dyn.push({ k: a.x + a.y + 1, h: 96, fn: () => {
+      const [px, py] = P(a.x, a.y);
+      if (ahora < a.aviso) return;
+      if (ahora < a.sale) {                                            // mira láser roja hacia ti y el carro temblando encima de Luigi
+        const p = acotar((ahora - a.aviso) / (a.sale - a.aviso), 0, 1);
+        c.save(); c.strokeStyle = `rgba(239,68,68,${0.35 + 0.5 * p})`; c.lineWidth = 3 + 8 * p; c.setLineDash([16, 10]); c.lineDashOffset = -ahora / 20;
+        c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a.ang) * 1400, py + Math.sin(a.ang) * 1400); c.stroke(); c.restore();
+        dibujarChatarra(px + (Math.random() - 0.5) * 5 * p, py - 150 - 20 * p, a.ang, a.col, ahora, 0.9);
+      } else dibujarChatarra(px, py, a.ang, a.col, ahora, 1.1);
+    } }));
+    proyM.forEach(b => dyn.push({ k: b.x + b.y + 1, h: 90, fn: () => { const [px, py] = P(b.x, b.y); dibujarProyM(b, px, py); } }));
+    moscasM.forEach(m => { if (ahora < m.t0) return; dyn.push({ k: m.x + m.y + 2, h: 100, fn: () => dibujarMosca(m, ahora) }); });
     if (camionM) dyn.push({ k: 1e9, h: 200, fn: () => {
-      const tc = camionM, { x0, y0, x1, y1 } = MARIO_ARENA;
+      const tc = camionM, { x0, y0, x1, y1 } = A;
       if (ahora < tc.sale) {                                           // aviso: franja roja y las zonas seguras en verde
-        const p = (ahora - tc.aviso) / (tc.sale - tc.aviso);
         const [a, b] = P(x0, y0, 0), [a2, b2] = P(x1, y1, 0);
         c.fillStyle = `rgba(220,38,38,${0.08 + 0.12 * Math.abs(Math.sin(ahora / 150))})`; c.fillRect(a, b, a2 - a, b2 - b);
         COBERTURAS_MARIO.forEach(([cx0, cy0, cx1, cy1]) => { const [s0, t0] = P(tc.izq ? cx1 : cx0 - 3, cy0, 0), [s1, t1] = P(tc.izq ? cx1 + 3 : cx0, cy1, 0);
           c.fillStyle = "rgba(34,197,94,.35)"; c.fillRect(s0, t0, s1 - s0, t1 - t0); c.strokeStyle = "rgba(21,128,61,.9)"; c.setLineDash([5, 4]); c.strokeRect(s0, t0, s1 - s0, t1 - t0); c.setLineDash([]); });
         c.font = "900 30px system-ui"; c.textAlign = "center"; c.fillStyle = "#fff"; c.strokeStyle = "#7f1d1d"; c.lineWidth = 6;
-        const [mx] = P((x0 + x1) / 2, y0, 0), txt = `${tc.izq ? "💨 →" : "← 💨"}  ¡ESCÓNDETE!  ${Math.ceil((tc.sale - ahora) / 1000)}`;
-        c.strokeText(txt, mx, b + 40); c.fillText(txt, mx, b + 40); void p;
-      } else if (tc.frente !== undefined) {                            // el rayo pedo barriendo el salón (verde, con burbujas de gas)
-        const [fx, fy0] = P(tc.frente, y0 - 0.5, 0), [, fy1] = P(tc.frente, y1 + 0.5, 0), largo = 520, s = tc.izq ? -1 : 1, t = ahora / 1000;
+        const [mx] = P((x0 + x1) / 2, y0, 0), txt = `${tc.izq ? "🚛 →" : "← 🚛"}  ¡ESCÓNDETE!  ${Math.ceil((tc.sale - ahora) / 1000)}`;
+        c.strokeText(txt, mx, b + 40); c.fillText(txt, mx, b + 40);
+      } else if (tc.frente !== undefined) {                            // convoy de camiones de basura con su ola de olor
+        const [fx, fy0] = P(tc.frente, y0 - 0.5, 0), [, fy1] = P(tc.frente, y1 + 0.5, 0), largo = 560, s = tc.izq ? -1 : 1, t = ahora / 1000;
         const xa = tc.izq ? fx - largo : fx, xb = tc.izq ? fx : fx + largo;
         c.save();
         const g = c.createLinearGradient(tc.izq ? xb : xa, 0, tc.izq ? xa : xb, 0);
-        g.addColorStop(0, "rgba(217,249,157,.95)"); g.addColorStop(0.08, "rgba(163,230,53,.85)"); g.addColorStop(0.5, "rgba(101,163,13,.55)"); g.addColorStop(1, "rgba(101,163,13,0)");
+        g.addColorStop(0, "rgba(190,242,100,.9)"); g.addColorStop(0.1, "rgba(132,204,22,.8)"); g.addColorStop(0.45, "rgba(120,83,15,.5)"); g.addColorStop(1, "rgba(101,163,13,0)");
         c.fillStyle = g; c.fillRect(xa, fy0, xb - xa, fy1 - fy0);
-        c.shadowColor = "#bef264"; c.shadowBlur = 30; c.fillStyle = "rgba(236,252,203,.95)";          // el frente del rayo, brillante y ondulado
-        c.beginPath(); c.moveTo(fx, fy0);
-        for (let yy = fy0; yy <= fy1; yy += 12) c.lineTo(fx + s * (8 + Math.sin(yy / 22 + t * 18) * 10), yy);
-        c.lineTo(fx, fy1); c.closePath(); c.fill(); c.shadowBlur = 0;
-        for (let k = 0; k < 40; k++) {                                       // burbujas de gas
-          const bx = fx + s * (((k * 53) % largo) * 0.9 + 10), by = fy0 + ((k * 97 + t * 160 * (k % 3 + 1)) % (fy1 - fy0)), br = 6 + (k % 5) * 4;
-          c.globalAlpha = 0.35 + (k % 4) * 0.1; c.fillStyle = k % 2 ? "#a3e635" : "#d9f99d"; c.beginPath(); c.arc(bx, by, br, 0, TAU); c.fill();
+        for (let k = 0; k < 36; k++) {                                   // basura volando: bolsas, latas y cáscaras
+          const bx = fx + s * (((k * 61) % largo) * 0.95 + 30), by = fy0 + ((k * 97 + t * 140 * (k % 3 + 1)) % (fy1 - fy0));
+          c.save(); c.translate(bx, by); c.rotate(t * (2 + k % 4) + k);
+          if (k % 3 === 0) { c.fillStyle = "#111827"; c.beginPath(); c.ellipse(0, 0, 13, 10, 0, 0, TAU); c.fill(); c.fillStyle = "#374151"; c.fillRect(-3, -14, 6, 6); }
+          else if (k % 3 === 1) { c.fillStyle = "#ef4444"; c.fillRect(-5, -8, 10, 16); c.fillStyle = "#e5e7eb"; c.fillRect(-5, -8, 10, 3); }
+          else { c.fillStyle = "#facc15"; c.beginPath(); c.ellipse(0, 0, 10, 4, 0.6, 0, TAU); c.fill(); }
+          c.restore();
         }
-        c.globalAlpha = 1; c.font = "900 44px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#365314";
-        c.fillText("☢️ PRRRRRRT ☢️", fx + s * 200, (fy0 + fy1) / 2);
+        [0.2, 0.5, 0.8].forEach(fr => dibujarCamionBasura(fx + s * 40, fy0 + (fy1 - fy0) * fr + Math.sin(t * 20 + fr * 9) * 2, -s, ahora));
+        c.font = "900 40px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#365314"; c.strokeStyle = "#ecfccb"; c.lineWidth = 6;
+        c.strokeText("🤢 PESTILENCIA 🤢", fx + s * 330, (fy0 + fy1) / 2 + 120); c.fillText("🤢 PESTILENCIA 🤢", fx + s * 330, (fy0 + fy1) / 2 + 120);
         c.restore();
       }
     } });
+    textosM.forEach(tx => dyn.push({ k: 2e9, h: 300, fn: () => {
+      const q = (ahora - tx.t0) / 1000, [px, py] = P(tx.x, tx.y), sc = q < 0.15 ? 0.6 + q / 0.15 * 0.6 : 1.2 - (q - 0.15) * 0.25;
+      c.save(); c.globalAlpha = 1 - q * q; c.translate(px, py - q * 40); c.scale(sc, sc); c.rotate(-0.08);
+      c.font = "900 26px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 6; c.strokeStyle = "#fff";
+      c.strokeText(tx.txt, 0, 0); c.fillStyle = tx.col; c.fillText(tx.txt, 0, 0); c.restore();
+    } }));
+  }
+  function dibujarProyM(b, px, py) {
+    const ahora = performance.now(), u = acotar((ahora - (b.nace || 0)) / 160, 0, 1), crece = u < 1 ? 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2) : 1;   // easeOutBack
+    c.save(); c.translate(px, py); if (crece !== 1) c.scale(Math.max(0.05, crece), Math.max(0.05, crece));
+    if (b.fin - ahora < 300) c.globalAlpha = acotar((b.fin - ahora) / 300, 0, 1);
+    c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(0, 10, 9, 4, 0, 0, TAU); c.fill();
+    if (b.tipo === "caca") {                                           // 💩 de tres pisos con su olorcito
+      c.translate(0, -4); c.rotate(Math.sin(b.giro) * 0.25);
+      c.fillStyle = "#6b4423"; c.beginPath(); c.ellipse(0, 4, 10, 6, 0, 0, TAU); c.fill();
+      c.fillStyle = "#7c4f2a"; c.beginPath(); c.ellipse(0, -1, 7.5, 5, 0, 0, TAU); c.fill();
+      c.fillStyle = "#8b5a2b"; c.beginPath(); c.ellipse(1, -5.5, 4.5, 3.6, 0, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(-1, -8); c.quadraticCurveTo(4, -12, 2, -13); c.lineTo(3, -8); c.fill();
+      c.fillStyle = "rgba(255,255,255,.35)"; c.beginPath(); c.arc(-3, -2, 1.8, 0, TAU); c.fill();
+      const t = performance.now() / 200 + b.giro; c.strokeStyle = "rgba(132,204,22,.75)"; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(-3, -12); c.quadraticCurveTo(-6 + Math.sin(t) * 3, -18, -3, -24); c.stroke();
+    } else if (b.tipo === "corazon") {                                 // 💗 bala de corazón
+      c.translate(0, -6); const lat = 1 + Math.sin(b.giro * 1.5) * 0.08;
+      dibCorazon("rgba(255,77,141,.25)", 0, 0, 14 * lat); dibCorazon("#ff4d8d", 0, 0, 10 * lat, "#fff");
+      c.fillStyle = "rgba(255,255,255,.75)"; c.beginPath(); c.ellipse(-3.5, -3.5, 2.6, 1.5, -0.6, 0, TAU); c.fill();
+    } else if (b.tipo === "estrella") {                                // ⭐ estrellita
+      c.translate(0, -6); c.fillStyle = "rgba(253,230,138,.3)"; c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.fill();
+      c.fillStyle = "#fff7c2"; estrellaLT(0, 0, 12, b.giro * 0.5); c.fill(); c.fillStyle = "#facc15"; estrellaLT(0, 0, 6, b.giro * 0.5 + 0.4); c.fill();
+    } else if (b.tipo === "beso") {                                    // 💋 beso teledirigido
+      c.translate(0, -8); const lat = 1 + Math.sin(performance.now() / 90) * 0.1;
+      c.fillStyle = "rgba(244,114,182,.3)"; c.beginPath(); c.arc(0, 0, 18 * lat, 0, TAU); c.fill();
+      dibCorazon("#ff9ec7", 0, 0, 13 * lat, "#fff");
+      c.fillStyle = "#be123c"; c.beginPath(); c.ellipse(-3, 0, 4.5, 2.6, 0.25, 0, TAU); c.ellipse(3, 0, 4.5, 2.6, -0.25, 0, TAU); c.fill();
+      c.strokeStyle = "#7f1d1d"; c.lineWidth = 1; c.beginPath(); c.moveTo(-7, 0); c.quadraticCurveTo(0, 1.5, 7, 0); c.stroke();
+    } else if (b.tipo === "met") {                                     // ⚙️ metralla de chatarra (sprite pre-dibujado)
+      c.translate(0, -6); dibSprMet(b.spr || 0, 0, 0, b.giro, 1.15);
+    } else if (b.tipo === "llanta") {
+      c.rotate(b.giro); c.fillStyle = "#111"; c.beginPath(); c.arc(0, 0, 12, 0, TAU); c.fill();
+      c.fillStyle = "#9ca3af"; c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.fill();
+      c.strokeStyle = "#374151"; c.lineWidth = 2; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(k * TAU / 4) * 10, Math.sin(k * TAU / 4) * 10); c.stroke(); }
+    } else {                                                           // tuerca
+      c.rotate(b.giro); c.fillStyle = "#9ca3af"; c.beginPath(); for (let k = 0; k < 6; k++) c.lineTo(Math.cos(k * TAU / 6) * 8, Math.sin(k * TAU / 6) * 8); c.closePath(); c.fill();
+      c.fillStyle = "#4b5563"; c.beginPath(); c.arc(0, 0, 3, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  function dibujarKart(px, py, ang, col, ahora) {                    // kart visto desde arriba
+    c.save(); c.translate(px, py); c.rotate(ang);
+    const g = c.createLinearGradient(-120, 0, -30, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.45)");
+    c.fillStyle = g; c.fillRect(-120, -16, 90, 32);                     // estela de velocidad
+    for (let k = 0; k < 4; k++) { const f = (ahora / 250 + k / 4) % 1; c.globalAlpha = 0.5 * (1 - f); c.fillStyle = "#a3e635";
+      c.beginPath(); c.arc(-34 - f * 40, k % 2 ? 7 : -7, 5 + f * 9, 0, TAU); c.fill(); }   // el escape echa gas verde
+    c.globalAlpha = 1; c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(-28, -14, 60, 34);
+    c.fillStyle = "#111"; [[-22, -20], [12, -20], [-22, 14], [12, 14]].forEach(([x, y]) => c.fillRect(x, y, 13, 6));
+    rr(c, -30, -15, 60, 30, 9, col); rr(c, 20, -13, 13, 26, 5, tono(col, 0.7));
+    c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(-24, -12, 40, 4);
+    c.fillStyle = "#e0ac69"; c.beginPath(); c.arc(-4, 0, 9, 0, TAU); c.fill();      // conductor
+    c.fillStyle = "#15803d"; c.beginPath(); c.arc(-6, 0, 9.5, Math.PI * 0.5, Math.PI * 1.5); c.fill(); c.fillRect(-6, -9.5, 9, 19);
+    c.fillStyle = "#fff"; c.font = "900 9px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("L", -3, 0);
+    c.restore();
+  }
+  function dibujarChatarra(px, py, ang, col, ahora, esc) {           // el carro de Luigi en pérdida total, echando humo y fuego
+    c.save(); c.translate(px, py); c.rotate(ang + Math.sin(ahora / 60) * 0.08); c.scale(esc, esc);
+    for (let k = 0; k < 5; k++) { const f = (ahora / 400 + k / 5) % 1; c.globalAlpha = 0.55 * (1 - f); c.fillStyle = "#44403c";
+      c.beginPath(); c.arc(-30 - f * 50, Math.sin(k * 2) * 8, 6 + f * 14, 0, TAU); c.fill(); }
+    c.globalAlpha = 1; c.fillStyle = "#111"; [[-24, -21], [14, -21], [-24, 15]].forEach(([x, y]) => c.fillRect(x, y, 14, 6));   // le falta una llanta
+    c.fillStyle = col; c.beginPath(); c.moveTo(-34, -16); c.lineTo(20, -18); c.lineTo(36, -6); c.lineTo(30, 4); c.lineTo(38, 15); c.lineTo(-30, 17); c.lineTo(-36, 2); c.closePath(); c.fill();
+    c.fillStyle = tono(col, 0.65); c.fillRect(-14, -12, 26, 24);
+    c.fillStyle = "#bae6fd"; c.fillRect(14, -10, 6, 20); c.strokeStyle = "#fff"; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(15, -8); c.lineTo(19, 0); c.lineTo(15, 6); c.stroke();      // parabrisas estrellado
+    for (let k = 0; k < 4; k++) { const fl = 8 + Math.sin(ahora / 50 + k * 2) * 4; c.fillStyle = k % 2 ? "#f97316" : "#facc15";
+      c.beginPath(); c.ellipse(22 + k * 2, -8 + k * 5, fl * 0.6, fl, 0, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  function dibujarMosca(m, ahora) {
+    const [px, py] = P(m.x, m.y), al = Math.sin(ahora / 18 + m.fase) * 4;
+    c.fillStyle = "rgba(0,0,0,.2)"; c.beginPath(); c.ellipse(px, py, 4, 2, 0, 0, TAU); c.fill();
+    c.fillStyle = "rgba(226,232,240,.75)";
+    c.beginPath(); c.ellipse(px - 4, py - 19, 5, 2.5 + Math.abs(al) * 0.5, -0.5, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(px + 4, py - 19, 5, 2.5 + Math.abs(al) * 0.5, 0.5, 0, TAU); c.fill();
+    c.fillStyle = "#111"; c.beginPath(); c.ellipse(px, py - 16, 4, 5.5, 0, 0, TAU); c.fill();
+    c.fillStyle = "#dc2626"; c.beginPath(); c.arc(px - 2, py - 19.5, 1.4, 0, TAU); c.fill(); c.beginPath(); c.arc(px + 2, py - 19.5, 1.4, 0, TAU); c.fill();
+  }
+  function dibujarExcusadoM(w, ahora) {
+    const [px, py] = P(w.x, w.y), sube = acotar((ahora - w.t0) / 400, 0, 1), baja = acotar((w.fin - ahora) / 400, 0, 1), s = Math.min(sube, baja), antes = ahora < w.erupcion;
+    if (antes) {                                                       // piso agrietado y círculo de aviso
+      const p = (ahora - w.t0) / (w.erupcion - w.t0);
+      c.fillStyle = `rgba(120,53,15,${0.25 + 0.25 * p})`; c.beginPath(); c.ellipse(px, py, 1.35 * S2, 0.8 * S2, 0, 0, TAU); c.fill();
+      c.strokeStyle = "rgba(220,38,38,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, 1.35 * S2 * p, 0.8 * S2 * p, 0, 0, TAU); c.stroke();
+    }
+    c.save(); c.translate(px + (antes ? (Math.random() - 0.5) * 3 : 0), py); c.scale(s, s);
+    rr(c, -14, -36, 28, 16, 4, "#e5e7eb");                            // tanque
+    c.fillStyle = "#f8fafc"; c.beginPath(); c.ellipse(0, -8, 16, 12, 0, 0, TAU); c.fill();
+    c.fillStyle = "#cbd5e1"; c.beginPath(); c.ellipse(0, -8, 11, 7.5, 0, 0, TAU); c.fill();
+    c.fillStyle = "#7c4f2a"; c.beginPath(); c.ellipse(0, -7, 8, 5, 0, 0, TAU); c.fill();
+    const tapa = antes ? Math.abs(Math.sin(ahora / 70)) : 1;            // la tapa aletea antes de reventar
+    c.fillStyle = "#f1f5f9"; c.strokeStyle = "#94a3b8"; c.lineWidth = 1.5;
+    c.beginPath(); c.ellipse(0, -20 - tapa * 6, 15, 3 + tapa * 5, 0, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+    if (!antes && ahora < w.erupcion + 900) {                          // géiser de caca
+      const q = (ahora - w.erupcion) / 900, h = 170 * Math.sin(Math.min(1, q * 2) * Math.PI / 2) * (1 - Math.max(0, q - 0.6) / 0.4);
+      const g = c.createLinearGradient(0, py - h, 0, py); g.addColorStop(0, "rgba(161,98,7,.25)"); g.addColorStop(1, "rgba(120,53,15,.95)");
+      c.fillStyle = g; c.beginPath(); c.moveTo(px - 10, py - 10);
+      c.quadraticCurveTo(px - 18 + Math.sin(ahora / 40) * 4, py - h * 0.6, px - 7, py - h); c.lineTo(px + 7, py - h);
+      c.quadraticCurveTo(px + 18, py - h * 0.6, px + 10, py - 10); c.fill();
+      for (let k = 0; k < 10; k++) { const a2 = k / 10 * TAU + q * 3, r2 = 10 + q * 50; c.fillStyle = k % 2 ? "#78350f" : "#a16207";
+        c.beginPath(); c.arc(px + Math.cos(a2) * r2, py - h * 0.9 + Math.sin(a2) * r2 * 0.5 + q * q * 80, 4, 0, TAU); c.fill(); }
+    }
+  }
+  function dibujarCamionBasura(px, py, s, ahora) {                   // visto desde arriba; s = 1 mira a la derecha
+    c.save(); c.translate(px, py); c.scale(s, 1);
+    c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(-205, -48, 260, 108);
+    c.fillStyle = "#111"; for (const x of [-175, -125, -45, 5]) { c.fillRect(x, -58, 26, 10); c.fillRect(x, 48, 26, 10); }
+    rr(c, -215, -50, 185, 100, 10, "#4d7c0f");                          // caja compactadora
+    c.fillStyle = "#3f6212"; for (let k = 0; k < 6; k++) c.fillRect(-205 + k * 29, -50, 6, 100);
+    c.fillStyle = "#78350f"; c.beginPath(); c.ellipse(-215, 0, 12, 40, 0, 0, TAU); c.fill();   // se le sale la basura por atrás
+    rr(c, -26, -46, 76, 92, 12, "#e5e7eb");                             // cabina
+    c.fillStyle = "#1e293b"; c.fillRect(24, -38, 18, 76);
+    c.fillStyle = Math.floor(ahora / 120) % 2 ? "#facc15" : "#f97316";
+    c.beginPath(); c.arc(0, -46, 6, 0, TAU); c.fill(); c.beginPath(); c.arc(0, 46, 6, 0, TAU); c.fill();   // torretas
+    c.globalAlpha = 0.35; c.fillStyle = "#fef08a";
+    c.beginPath(); c.moveTo(50, -40); c.lineTo(140, -72); c.lineTo(140, -12); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(50, 40); c.lineTo(140, 72); c.lineTo(140, 12); c.closePath(); c.fill();
+    c.globalAlpha = 1; c.scale(s, 1);                                    // el texto siempre derecho
+    c.font = "900 20px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#ecfccb"; c.fillText("🗑️ BASURA", -122 * s, 0);
+    c.restore();
   }
   function dibujarCarro(px, py, col, esc, giro) {
     c.save(); c.translate(px, py); c.rotate(giro); c.scale(esc, esc);
@@ -14273,7 +15854,22 @@ void main(){
   }
   function dibujarVerdeMario() {
     const m = enemigos.find(e => e.esMario);
-    if (m && m.fase === 2) { c.save(); c.fillStyle = "rgba(101,163,13,.20)"; c.fillRect(0, 0, ancho, alto); c.restore(); }
+    if (m && m.fase === 2 && !jardinM) { c.save(); c.fillStyle = "rgba(101,163,13,.20)"; c.fillRect(0, 0, ancho, alto); c.restore(); }
+    if (m) {                                                           // 💖 al lanzar un ataque estilo Todo: la pantalla se llena de corazones y destellos (como su «imaginación»)
+      const ahora = performance.now(), q = (ahora - (m.todoFlash || -1e9)) / 900;
+      if (q >= 0 && q < 1) { c.save(); const a = Math.sin(q * Math.PI);
+        const g = c.createRadialGradient(ancho / 2, alto / 2, Math.min(ancho, alto) * 0.3, ancho / 2, alto / 2, Math.max(ancho, alto) * 0.7);
+        g.addColorStop(0, "rgba(255,158,199,0)"); g.addColorStop(1, `rgba(255,120,180,${0.45 * a})`); c.fillStyle = g; c.fillRect(0, 0, ancho, alto);
+        for (let k = 0; k < 26; k++) { const borde = k % 4, u = hashS(k, 51), x = borde === 0 ? u * ancho : borde === 1 ? ancho - 30 - hashS(k, 52) * 60 : borde === 2 ? u * ancho : 30 + hashS(k, 52) * 60,
+            y = borde === 0 ? 30 + hashS(k, 53) * 60 : borde === 2 ? alto - 30 - hashS(k, 53) * 60 : u * alto, s = (14 + hashS(k, 54) * 22) * (0.6 + 0.4 * a);
+          c.globalAlpha = a; c.fillStyle = k % 3 ? (k % 2 ? "#ff4d8d" : "#ff9ec7") : "#fff7c2";
+          if (k % 3) dibCorazon(k % 2 ? "#ff4d8d" : "#ff9ec7", x, y - q * 30, s); else { estrellaLT(x, y - q * 30, s, q * 3); c.fill(); } }
+        c.restore(); }
+      const qc = (ahora - (m.clapT || -1e9)) / 220; if (qc >= 0 && qc < 1) { c.save(); c.fillStyle = `rgba(255,255,255,${0.55 * (1 - qc)})`; c.fillRect(0, 0, ancho, alto); c.restore(); }
+      const qn = (ahora - (m.negroT || -1e9)) / 450;                    // ⚫🔴 el destello negro: la pantalla parpadea rojo y negro
+      if (qn >= 0 && qn < 1) { c.save(); c.fillStyle = Math.floor(qn * 9) % 2 ? `rgba(0,0,0,${0.55 * (1 - qn)})` : `rgba(220,38,38,${0.45 * (1 - qn)})`; c.fillRect(0, 0, ancho, alto);
+        c.font = "900 54px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.globalAlpha = 1 - qn; c.lineWidth = 8; c.strokeStyle = "#000"; c.strokeText("BLACK FLASH!", ancho / 2, alto * 0.3); c.fillStyle = "#ef4444"; c.fillText("BLACK FLASH!", ancho / 2, alto * 0.3); c.restore(); }
+    }
     const quedan = humoSalonHasta - Date.now();
     if (quedan > 0 && jug.x > SALON_MARIO.x0 && jug.x < SALON_MARIO.x1 && jug.y > SALON_MARIO.y0 && jug.y < SALON_MARIO.y1) {
       const a = Math.min(1, quedan / 15000), t = performance.now() / 1000;
@@ -14309,7 +15905,7 @@ void main(){
     };
   }
   /* ----- 🎬 El pasado de David Pro: la cutscene y todo lo que sabe ----- */
-  const cinePasado = () => !!(window.CineDavid && window.CineDavid.activa);
+  const cinePasado = () => !!(window.CineDavid && window.CineDavid.activa) || !!(window.CineLuigi && window.CineLuigi.activa);
   function abrirCinePasado(desde = 0, alFinal) {
     if (cinePasado()) return;
     const ya = () => { teclas.clear(); ruta = [];
@@ -18558,6 +20154,7 @@ void main(){
           manchas.push({ pts, gotas, col: rnd() < 0.5 ? "rgba(127,29,29,.82)" : "rgba(153,27,27,.7)" }); });
       const rastro = Array.from({ length: 9 }, (_, i) => [23 + i * 1.6, FYS2 + 9.6 + Math.sin(i) * 0.5, 0.14 + rnd() * 0.12]);   // rastro de gotas hacia el fondo
       decals.push(() => {
+        if (!enVista(25, FYS2 + 10, 22)) return;                       // ⚡ solo si ese cuarto se ve
         manchas.forEach(m => { poli(m.pts.map(([x, y]) => P(x, y)), m.col, null, 0);
           m.gotas.forEach(([x, y, r]) => discoPiso(x, y, r, m.col, null, 0)); });
         rastro.forEach(([x, y, r]) => discoPiso(x, y, r, "rgba(127,29,29,.75)", null, 0));
@@ -20544,13 +22141,38 @@ void main(){
     ["Salón de baile 🪩", (DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3],
     ["Tu casa 🏠", CASA.x0 + 9, CASA.y0 + 20],
   ];
+  // 🛠 Ayudantes del modo admin para los jefes: te dan arma si no traes, te llevan a su lugar y entran/salen de la Dimensión del Estanque
+  function adminArma() { if (tienePistola) return; if (!armasCompradas.includes("pistola")) { armasCompradas.push("pistola"); guardarArmasCompradas(); } equiparArma("pistola"); }
+  function adminIr(x, y) {                                           // te pone en (x, y) o en el lugar libre más cercano
+    for (let d = 0; d < 5; d += 0.5) for (let k = 0; k < (d ? 12 : 1); k++) { const nx = x + Math.cos(k / 12 * TAU) * d, ny = y + Math.sin(k / 12 * TAU) * d;
+      if (!colisiona(nx, ny)) { jug.x = nx; jug.y = ny; ruta = []; cam.px = undefined; return; } }
+    jug.x = x; jug.y = y; ruta = []; cam.px = undefined;
+  }
+  function adminFuera(fn) { if (DIM.activa) { dimSalir(); setTimeout(fn, 1300); } else fn(); }   // los jefes del mundo de los vivos
+  function adminDim(fn) {                                            // los jefes de la Dimensión del Estanque
+    cerrarDlg(el.dlgAdmin);
+    if (SANT.activo) { avisar("Primero termina la pelea del santuario."); return; }
+    if (DIM.activa) { fn(); return; }
+    if (enemigos.some(e => e.nombreJefe)) { avisar("Primero termina la pelea que traes."); return; }
+    dimEntrar(); setTimeout(() => { if (DIM.activa) fn(); }, 1600);
+  }
   const ADMIN_JEFES = [
-    ["Centinela del patio", () => { if (!enemigos.some(e => e.esJefe)) generarJefe(); }],
-    ["Rexi, el Hombre Lobo", () => { if (!enemigos.some(e => e.esRexi)) iniciarPeleaRexi(); }],
-    ["Luigi, el Doctor de la Pestilencia", () => { if (!enemigos.some(e => e.esMario)) arrancarMario(); }],
-    ["JP, el Barbero Enfurecido (otra página)", () => entrarBarberiaJP()],
-    ["Líderes de Hora Simen", () => arrancarHV()],
-    ["La revancha: David Pro y el Primogénito", () => { cerrarDlg(el.dlgAdmin); if (DIM.activa || enemigos.length && enemigos.some(e => e.esJefe)) { avisar("Primero termina lo que traes."); return; } jug.x = NPC_DAVID.x; jug.y = NPC_DAVID.y + 2; cam.px = undefined; empezarReto(); }],
+    ["Centinela del patio", () => adminFuera(() => { if (!enemigos.some(e => e.esJefe)) generarJefe(); })],
+    ["Rexi, el Hombre Lobo", () => adminFuera(() => { if (!enemigos.some(e => e.esRexi)) iniciarPeleaRexi(); })],
+    ["Luigi, el Doctor de la Pestilencia", () => { cerrarDlg(el.dlgAdmin); adminFuera(() => { if (!enemigos.some(e => e.esMario)) empezarTransicion("marioArena"); }); }],   // (te lleva a su arena: fuera de ella la pelea se cancela sola)
+    [`${NOMBRE_HOCICO} (coliseo)`, () => { cerrarDlg(el.dlgAdmin); adminFuera(() => { adminArma(); adminIr(COL_CX, COL_CY + 4); invocarColiseo(); }); }],
+    ["El Guardián del Banquete (coliseo)", () => { cerrarDlg(el.dlgAdmin); adminFuera(() => { if (enemigos.some(e => e.esGuardian)) return; adminArma(); adminIr(COL_CX + 3, ESTATUA.y); iniciarGuardian(); }); }],
+    ["JP, el Barbero Enfurecido (otra página)", () => adminFuera(() => entrarBarberiaJP())],
+    ["Angel y el alma de Beethoven (otra página)", () => adminFuera(() => { adminArma(); iniciarPeleaArgh(); })],
+    ["Líderes de Hora Simen", () => adminFuera(() => arrancarHV())],
+    ["La revancha: David Pro y el Primogénito", () => { cerrarDlg(el.dlgAdmin); adminFuera(() => { if (DIM.activa || enemigos.length && enemigos.some(e => e.esJefe)) { avisar("Primero termina lo que traes."); return; } jug.x = NPC_DAVID.x; jug.y = NPC_DAVID.y + 2; cam.px = undefined; empezarReto(); }); }],
+    ["Áureo, Centinela del Primogénito (dimensión)", () => adminDim(() => { adminArma(); engrEmpezar(); })],
+    ["El Sello de David (dimensión)", () => adminDim(() => { adminArma(); engrEmpezar();   // (igual que el debug del santuario: salta directo al dios)
+      setTimeout(() => { if (!SANT.activo) return; const en = SANT.jefe; if (en && en.esDios) return;
+        if (en) { const k = enemigos.indexOf(en); if (k >= 0) enemigos.splice(k, 1); SANT.jefe = null; }
+        engrLimpiar(); balasJefe = []; if (!SANT.rota) romperReloj(); if (!SANT.rota.total) romperTodo(); SANT.escena = null; manifestarDios(); }, 1000); })],
+    ["Teocles, el Fundador (dimensión)", () => adminDim(() => { if (teoActivo()) return; adminArma(); DIM.dios = true; TEO_EST.vencido = false;   // (lo desbloquea aunque no hayas vencido al Sello)
+      adminIr(OBJ_TEOCLES.x, OBJ_TEOCLES.y + 2.5); empezarTeocles(); })],
   ];
   const adminEstado = id => Misiones.estado.completadas.includes(id) ? ["✅ completada", "#22c55e"]
     : Misiones.estado.activas[id] ? ["▶ activa", "#38bdf8"]
@@ -20708,6 +22330,7 @@ void main(){
       if (RETO || dbgREl) { dbgRetoAlternar(); return; }                           // 🛠 en la revancha F2 abre su debug
       if (dbgTeoToca()) { dbgTeoAlternar(); return; }                            // 🛠 en la explanada del plano espiritual F2 abre el debug de Teocles
       if (SANT.activo || DBG_JEFE.abierto) { dbgJefeAlternar(); return; }        // 🛠 en la pelea del santuario F2 abre el debug del jefe
+      if (dbgLuiToca()) { dbgLuiAlternar(); return; }                            // 🛠 en el salón apestoso F2 abre el debug de Luigi
       if (cfg.laGorda) { GORDA.alternarDebugGorda?.(); return; }              // La Gorda: F2 abre el debug del Gordo (no el menú admin)
       if (el.dlgAdmin.open) cerrarDlg(el.dlgAdmin); else abrirAdmin();
       return;
@@ -22029,7 +23652,34 @@ void main(){
     ["AYUDA", "Controles y cómo se juega", () => abrirAyuda(), -11, 0.2, 0.96],
     ["SISTEMA", "Volumen, zoom y pantalla", () => abrirSistema(), 8, 0.9, 0.94],
   ].filter(o => !(cfg.laGorda && o[6] === "gorda"));
-  const PROTA_M = `<svg class="p3-prota" viewBox="0 0 900 1200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="p3h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12e07f"/><stop offset=".42" stop-color="#067a4a"/><stop offset="1" stop-color="#01170f"/></linearGradient><linearGradient id="p3s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5df2a6"/><stop offset="1" stop-color="#c8ffe3"/></linearGradient><clipPath id="p3cara"><path d="M286 440C284 520 300 586 336 640C372 692 430 738 486 752C520 742 572 694 598 634C618 586 624 520 618 440Z"/></clipPath><linearGradient id="p3f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0fc775"/><stop offset=".5" stop-color="#056b43"/><stop offset="1" stop-color="#012016"/></linearGradient></defs><g class="p3-cuerpo" stroke-linejoin="round" stroke-linecap="round"><path d="M396 660L390 800L474 884L568 800L558 650Z" fill="#fff" stroke="#00120b" stroke-width="5"/><path d="M398 690C434 744 500 764 560 728L566 786C516 806 440 792 394 752Z" fill="#7cf0b4"/><path d="M96 1240C112 1120 136 1000 172 920C196 872 250 846 330 822L392 792L474 890L566 792L634 822C716 846 764 876 788 924C822 1004 844 1120 858 1240Z" fill="#071c14" stroke="#00120b" stroke-width="6"/><path d="M392 792L474 890L566 792L612 1240L340 1240Z" fill="#fff"/><path d="M474 890L566 792L590 1010C560 1090 548 1160 552 1240L470 1240Z" fill="#b6f9d7"/><path d="M392 792L330 822L300 920L352 944L322 972L372 1240L452 1240C452 1110 430 980 392 792Z" fill="#0d3a28" stroke="#00120b" stroke-width="5"/><path d="M566 792L634 822L664 920L610 944L640 972L590 1240L520 1240C524 1110 540 980 566 792Z" fill="#0d3a28" stroke="#00120b" stroke-width="5"/><path d="M322 972L372 1240M300 920L352 944M640 972L590 1240M664 920L610 944" fill="none" stroke="#2bf594" stroke-width="5"/><path d="M232 862L300 832C286 960 288 1100 300 1240L206 1240C200 1100 206 970 232 862Z" fill="#12c973" stroke="#00120b" stroke-width="5"/><path d="M728 866L662 834C680 960 682 1100 672 1240L764 1240C766 1100 754 976 728 866Z" fill="#12c973" stroke="#00120b" stroke-width="5"/><path d="M208 1030L296 1022L296 1064L204 1072Z" fill="#00120b"/><path d="M676 1024L758 1032L764 1074L678 1066Z" fill="#00120b"/><path d="M242 872L262 862C250 950 248 1000 248 1020L226 1022C226 970 230 920 242 872Z" fill="#8ff5c1"/><path d="M150 1010C136 1080 128 1160 122 1240M812 1012C828 1080 836 1160 840 1240" fill="none" stroke="#2bf594" stroke-width="5"/></g><g class="p3-cordon" fill="none" stroke-linecap="round"><path stroke="#00120b" stroke-width="14" d="M400 842C372 930 420 1000 372 1096M560 842C592 930 544 1010 600 1090"/><path stroke="#eafff4" stroke-width="6" d="M400 842C372 930 420 1000 372 1096M560 842C592 930 544 1010 600 1090"/></g><g class="p3-pelo-atras"><g fill="url(#p3h)" stroke="#00120b" stroke-width="5" stroke-linejoin="round"><path class="p3-m p3-m0" d="M337 516C266 546 201 533 154 565C200 474 254 396 312 398Z"/><path class="p3-m p3-m1" d="M316 481C215 486 138 457 64 485C159 398 257 328 330 352Z"/><path class="p3-m p3-m2" d="M307 434C222 412 174 352 114 339C213 300 310 275 362 316Z"/><path class="p3-m p3-m3" d="M310 390C212 319 162 232 80 196C221 197 354 215 407 289Z"/><path class="p3-m p3-m0" d="M335 344C278 265 279 178 248 118C344 161 432 213 451 285Z"/><path class="p3-m p3-m1" d="M365 311C330 187 353 80 330 -7C425 89 507 194 503 292Z"/><path class="p3-m p3-m2" d="M413 290C417 189 496 123 554 63C565 151 570 244 541 315Z"/><path class="p3-m p3-m3" d="M454 282C499 166 620 119 727 79C683 176 636 277 576 350Z"/><path class="p3-m p3-m0" d="M505 295C565 220 671 226 763 230C712 292 655 356 592 391Z"/><path class="p3-m p3-m1" d="M544 318C644 256 764 299 874 346C781 379 683 415 597 437Z"/><path class="p3-m p3-m2" d="M575 357C661 333 739 406 809 478C734 480 655 484 588 476Z"/><path class="p3-m p3-m3" d="M591 403C660 404 698 485 731 561C675 548 615 534 568 511Z"/></g><g fill="#2bf594"><path class="p3-m p3-m0" d="M287 407C221 394 165 390 108 421C178 380 250 350 298 368Z"/><path class="p3-m p3-m1" d="M335 311C279 246 229 198 155 178C249 199 336 230 370 285Z"/><path class="p3-m p3-m2" d="M438 264C436 172 449 99 446 35C468 114 485 197 478 266Z"/><path class="p3-m p3-m3" d="M539 288C591 215 673 188 760 177C689 218 620 266 573 316Z"/><path class="p3-m p3-m0" d="M606 368C675 345 742 375 807 423C740 407 670 397 617 407Z"/></g><g fill="#04573a"><path class="p3-m p3-m0" d="M314 480C266 492 227 473 194 489C233 430 274 380 311 390Z"/><path class="p3-m p3-m1" d="M309 392C246 363 210 319 156 315C244 288 327 274 363 312Z"/><path class="p3-m p3-m2" d="M361 312C328 248 333 185 306 141C383 180 451 226 456 281Z"/><path class="p3-m p3-m3" d="M455 281C471 208 549 175 620 146C601 206 580 270 549 317Z"/><path class="p3-m p3-m0" d="M543 313C591 269 667 293 736 317C690 346 642 378 596 394Z"/><path class="p3-m p3-m1" d="M593 392C642 383 678 442 710 499C669 494 626 489 590 478Z"/></g><path fill="#04573a" d="M250 560C214 440 250 300 370 252C470 214 600 246 654 350C684 430 676 540 640 600Z"/></g><g class="p3-cabeza" stroke-linejoin="round" stroke-linecap="round"><path d="M290 520C262 496 236 520 244 566C250 606 278 636 310 630Z" fill="#fff" stroke="#00120b" stroke-width="5"/><path d="M262 548C276 548 288 566 292 590" fill="none" stroke="#00120b" stroke-width="4"/><path d="M286 440C284 520 300 586 336 640C372 692 430 738 486 752C520 742 572 694 598 634C618 586 624 520 618 440Z" fill="#fff" stroke="#00120b" stroke-width="6"/><g clip-path="url(#p3cara)"><path d="M270 400L640 400L632 470L560 492L600 440L500 500L486 452L430 530L404 462L356 560L330 490L316 640L270 560Z" fill="#8ff5c1"/><path d="M300 560C318 640 396 716 486 756L440 760L290 660Z" fill="#8ff5c1"/></g><g class="p3-ojos"><path d="M352 548C378 520 424 516 452 540L446 590C420 606 382 602 362 584Z" fill="#fff"/><path d="M382 534C376 560 380 590 400 598C424 600 436 572 432 532C416 522 396 524 382 534Z" fill="#05c46b"/><path d="M394 540C390 560 394 580 404 584C418 582 422 560 418 538Z" fill="#00120b"/><circle cx="392" cy="548" r="7" fill="#fff"/><path d="M344 556C366 520 426 508 460 544L454 532C424 494 366 502 340 540L326 536Z" fill="#00120b" stroke="#00120b" stroke-width="4"/><path d="M372 602C394 612 422 610 440 600" fill="none" stroke="#00120b" stroke-width="4"/><path d="M528 540C548 518 580 518 598 536L590 586C570 600 544 596 534 582Z" fill="#fff"/><path d="M542 532C538 560 544 588 558 594C578 592 586 562 580 528C566 520 552 522 542 532Z" fill="#05c46b"/><path d="M552 538C550 560 554 578 562 580C572 576 574 556 570 536Z" fill="#00120b"/><circle cx="551" cy="546" r="6" fill="#fff"/><path d="M522 544C542 508 590 508 606 536L612 524C590 490 542 498 520 530Z" fill="#00120b" stroke="#00120b" stroke-width="4"/><path d="M544 598C560 606 578 602 588 594" fill="none" stroke="#00120b" stroke-width="4"/><path d="M352 486C384 462 424 462 456 478" fill="none" stroke="#00120b" stroke-width="7"/><path d="M526 476C552 460 584 462 602 476" fill="none" stroke="#00120b" stroke-width="7"/></g><path d="M506 600L514 634L498 640" fill="none" stroke="#00120b" stroke-width="4"/><path d="M458 684C480 676 512 676 534 684" fill="none" stroke="#00120b" stroke-width="5"/><path d="M482 700C494 704 506 704 516 700" fill="none" stroke="#00120b" stroke-width="3"/></g><g class="p3-fleco" stroke-linejoin="round"><path fill="url(#p3f)" d="M256 620C220 520 224 400 290 320C350 254 420 236 480 238C570 242 640 300 662 390C676 460 668 540 632 622C634 560 630 520 618 474C612 520 600 548 582 578C584 530 580 480 566 438C556 486 542 516 514 552C516 500 510 460 494 424C486 500 470 556 436 612C438 550 432 500 416 446C410 500 394 544 360 586C364 540 362 500 352 462C346 520 336 566 308 612C312 560 310 520 302 486C288 530 272 572 256 620Z"/><path fill="none" stroke="#00120b" stroke-width="5" stroke-linecap="round" d="M256 620C272 572 288 530 302 486C310 520 312 560 308 612C336 566 346 520 352 462C362 500 364 540 360 586C394 544 410 500 416 446C432 500 438 550 436 612C470 556 486 500 494 424C510 460 516 500 514 552C542 516 556 486 566 438C580 480 584 530 582 578C600 548 612 520 618 474C630 520 634 560 632 622M416 446C410 390 420 330 452 280M494 424C496 370 510 320 530 286M352 462C346 410 356 360 384 320M566 438C566 390 572 350 586 326"/><path fill="#39ff9c" d="M286 400C306 342 350 300 398 284C360 324 344 366 338 420L322 380L304 452Z"/><path fill="#39ff9c" d="M520 268C580 280 624 324 640 388L614 360L616 420C600 370 570 320 520 268Z"/><path fill="#e4fff2" d="M352 312C374 294 400 284 422 280C396 302 376 330 364 362Z"/></g></svg>`;
+  const PROTA_M = `<canvas class="p3-prota" width="600" height="800"></canvas>`;   // 🧍 tu personaje (el que traes puesto), cayendo de cabeza
+  let protaM = null, capaM = null, sigParpM = 0, parpM = 0;
+  function pintarProtaM() {                                          // se redibuja cada cuadro: si cambias de look, el menú lo muestra al instante
+    if (!protaM) { protaM = dlgMenu.querySelector(".p3-prota"); if (!protaM) return; }
+    const g = protaM.getContext("2d"), W = protaM.width, H = protaM.height, t = realM() / 1000, ahora = realM();
+    if (ahora > sigParpM) { parpM = ahora; sigParpM = ahora + 2200 + Math.random() * 2600; if (Math.random() < 0.3) sigParpM = ahora + 260; }   // a veces parpadea dos veces
+    const cierra = ahora - parpM < 130, esc = 13.5, resp = 1 + Math.sin(t * 2.4) * 0.025;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    g.translate(W / 2 + Math.sin(t * 1.3) * 10, H * 0.52 + Math.sin(t * 1.9) * 14);
+    g.rotate(Math.sin(t * 1.1) * 0.09);                              // meciéndose (el CSS de .p3-mece ya lo voltea de cabeza)
+    g.scale(resp, 2 - resp);                                         // respira (se estira y se aplasta tantito)
+    g.strokeStyle = "rgba(205,255,230,.55)"; g.lineWidth = 6; g.lineCap = "round";   // rayitas de velocidad (cae)
+    for (let k = 0; k < 5; k++) { const f = (t * 1.6 + k / 5) % 1, x = (k - 2) * 70 + Math.sin(k * 3) * 20; g.globalAlpha = 1 - f;
+      g.beginPath(); g.moveTo(x * 1.3, 250 + f * 130); g.lineTo(x * 1.3, 320 + f * 130); g.stroke(); }   // (salen de los pies: al voltearse quedan arriba)
+    g.globalAlpha = 1;
+    // el avatar se pinta aparte y luego se le pone el filtro verde del menú (como el prota de antes)
+    if (!capaM) { capaM = [document.createElement("canvas"), document.createElement("canvas")]; capaM.forEach(k => { k.width = W; k.height = H; }); }
+    const [ka, kb] = capaM, ga = ka.getContext("2d"), gb = kb.getContext("2d"), mt = g.getTransform();
+    ga.setTransform(1, 0, 0, 1, 0, 0); ga.clearRect(0, 0, W, H); ga.setTransform(mt);
+    try { dibujarAvatar(ga, avatar, { x: 0, y: 25 * esc, dir: "down", mov: true, paso: t * 2.2, esc, cierra, brillo: true, boca: Math.sin(t * 0.7) > 0.85 ? "o" : null }); } catch (e) {}
+    ga.setTransform(1, 0, 0, 1, 0, 0);
+    gb.globalCompositeOperation = "source-over"; gb.clearRect(0, 0, W, H); gb.drawImage(ka, 0, 0);
+    const gr = gb.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#12e07f"); gr.addColorStop(0.45, "#067a4a"); gr.addColorStop(1, "#01170f");
+    gb.globalCompositeOperation = "color"; gb.fillStyle = gr; gb.fillRect(0, 0, W, H);          // tiñe de verde sin perder luces y sombras
+    gb.globalCompositeOperation = "destination-in"; gb.drawImage(ka, 0, 0);                  // y recorta a la silueta del personaje
+    gb.globalCompositeOperation = "source-over";
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(kb, 0, 0);
+  }
   let selM = 2, rafM = 0, fondoM = null, causM = null, cerrandoM = false, t0M = 0, golpeM = -1e9;
   dlgMenu.innerHTML = `<canvas class="p3-agua" aria-hidden="true"></canvas>
     <div class="p3-papel" aria-hidden="true"><b class="p3-num">01</b><b class="p3-vert">MENÚ</b></div>
@@ -22107,7 +23757,7 @@ void main(){
   }
   const trozosM = Array.from({ length: 30 }, (_, i) => ({ x: hashS(i, 911), y: hashS(i, 912), v: 0.025 + 0.07 * hashS(i, 913), r: 0.006 + 0.02 * hashS(i, 914) ** 2, g: hashS(i, 915) * TAU, vg: (hashS(i, 916) - 0.5) * 1.6, burb: i % 3 === 0, col: ["#e2ff3b", "#eafff4", "#2bf594", "#00150d", "#b7ffd8"][i % 5], n: i }));
   function pintarAguaM() {
-    if (!dlgMenu.open) { rafM = 0; return; } rafM = global.requestAnimationFrame(pintarAguaM); profundoM(); if (!fondoM) return;
+    if (!dlgMenu.open) { rafM = 0; return; } rafM = global.requestAnimationFrame(pintarAguaM); pintarProtaM(); profundoM(); if (!fondoM) return;
     const T = (realM() - t0M) / 1000, g = gM, W = aguaM.width, H = aguaM.height, ca = causticasM(), q = Math.max(0, 1 - (realM() - golpeM) / 420);
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; const n = 18, al = H / n;       // el fondo ondula por tiras
     for (let i = 0; i < n; i++) { const d = Math.sin(T * 1.1 + i * 0.55) * W * 0.004 + Math.sin(T * 0.6 + i * 1.3) * W * 0.002; g.drawImage(fondoM, 0, i * al, W, al + 1, d - W * 0.008, i * al, W * 1.016, al + 1); }
