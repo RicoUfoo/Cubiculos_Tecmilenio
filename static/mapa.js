@@ -50,6 +50,8 @@ const BASE = {
   musicaSalaEstudio: "Musica/coffee-shop.mp3",
   musicaPrimerPiso: ["Musica/No More What Ifs.mp3", "Musica/beneath-the-mask.mp3"],   // se turnan: al acabar una sigue la otra
   musicaPisosAltos: "Musica/color-your-night.mp3",                                          // segundo y tercer piso
+  musicaPark: "Musica/Spring colors.mp3",   // 🏬 ►► la rola de Patas Zone
+  musicaCasa: "Musica/LEASE.mp3",   // 🏠 cuando andas en tu casa
   musicaMenu: "Musica/Jamiroquai - Falling (Audio).mp3",   // ►► la rola del menú de pausa
   musicaPlantaBaja: ["Musica/Heaven.mp3", "Musica/joy.mp3"],   // se turnan: al acabar una sigue la otra          // lobby y patio (cubículos y JP)
   musicaMecha: "Musica/exo-mechs.mp3",          // Gran Hocico mecánico (segunda fase del coliseo)
@@ -352,7 +354,7 @@ const ARMAS = {
   subfusil: { nombre: "Subfusil", descripcion: "Dispara muy rápido pero cada bala pega menos.", dano: 6, cadencia: 110, velBala: 13, proyectiles: 1, dispersion: 0.09, sonido: "subfusil" },
   escopeta: { nombre: "Escopeta", descripcion: "Abanico de varios perdigones; de cerca pega fuerte.", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5, sonido: "escopeta" },
   rifle: { nombre: "Rifle", descripcion: "Cadencia lenta, bala veloz y el mayor daño por disparo.", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012, sonido: "rifle" },
-  katana: { nombre: "Filo Carmesí", descripcion: "La katana roja de JP. Te la dio Brandon. Cortes en arco (combo de 3: el tercero lanza una media luna que atraviesa) y parte las balas de los jefes.", dano: 30, cadencia: 300, esEspada: true, especial: true, sonido: "espada" },
+  katana: { nombre: "Filo Carmesí", descripcion: "La katana roja de JP. Te la dio Brandon. Cortes en arco (combo de 3: el tercero lanza una media luna que atraviesa).", dano: 18, cadencia: 300, esEspada: true, especial: true, sonido: "espada" },
   visor: { nombre: "Visor de energía", descripcion: "Un visor original (no es ningún personaje con licencia): al dispararlo suelta un rayo rojo instantáneo de gran alcance.", dano: 18, cadencia: 500, alcance: 9, esRayo: true, sonido: "rayo" },
 };
 
@@ -366,7 +368,7 @@ function sanearAvatar(a) {
     peinado: ok(a.peinado, PEINADOS.map(p => p[0])) ? a.peinado : AVATAR_BASE.peinado,
     ropa: color(a.ropa, AVATAR_BASE.ropa), pantalon: color(a.pantalon, AVATAR_BASE.pantalon),
     accesorio: ok(a.accesorio, ACCESORIOS.map(p => p[0])) ? a.accesorio : AVATAR_BASE.accesorio,
-    mochila: a.mochila !== false,
+    mochila: a.mochila !== false, ...(window.Ropa ? window.Ropa.sanea(a) : {}),               // 👕 ropa.js
   };
 }
 function avatarAleatorio(sem) {
@@ -410,6 +412,7 @@ function dibujarAvatar0(g, ap, o) {
     g.drawImage(IMG_JP, o.x - ancho / 2, o.y + 2 * e - alto, ancho, alto); g.restore();
     return;
   }
+  const RP = (ap.prenda || ap.gorro || ap.burro) && window.Ropa; if (RP) ap = RP.base(ap);      // 👕 lo que compraste en SUBURRIA (ropa.js)
   let dir = o.dir || "down"; const sent = !!o.sentado;
   let tq = (!!ap.tresCuartos || !!o.tq) && dir === "down";
   const sw = o.mov ? Math.sin(o.paso) * 3.4 : 0;
@@ -429,6 +432,7 @@ function dibujarAvatar0(g, ap, o) {
   }
   if (o._soloPeloAtras) { if (dir === "up") rr(g, -10, cyPelo - 1, 20, 17, 7, ap.pelo); g.restore(); return; }
   if (!o.soloCabeza) {
+  if (RP) RP.atras(g, ap, top, dir, sw);
   // Mochila detrás del torso (de frente o de lado)
   if (ap.mochila && dir === "down") rr(g, -9.5, top + 2, 19, 14, 4, mochCol);
   if (ap.mochila && lado) rr(g, sgn > 0 ? -10 : 4, top + 2, 6, 13, 3, mochCol);
@@ -453,6 +457,7 @@ function dibujarAvatar0(g, ap, o) {
   rr(g, -8, top, 16, torsoH + 1, 5, ap.ropa);
   g.fillStyle = "rgba(0,0,0,.10)"; g.fillRect(1, top + 3, 7, torsoH - 4);
   if (tq) { g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(-8, top + 3, 3.5, torsoH - 4); }
+  if (RP) RP.torso(g, ap, top, dir, sw);
   if (lado && o.sinBrazo) { /* el brazo va agarrando el arma */
   } else if (lado) {
     rr(g, -2.2 + sw * 0.5, top + 2, 4.4, 12, 2.2, tono(ap.ropa, 0.88));
@@ -566,7 +571,8 @@ function dibujarAvatar0(g, ap, o) {
     else if (dir === "down") { g.beginPath(); g.arc(-3.4, cy + 1.6, 2.9, 0, TAU); g.moveTo(6.3, cy + 1.6); g.arc(3.4, cy + 1.6, 2.9, 0, TAU); g.moveTo(-0.5, cy + 1.4); g.lineTo(0.5, cy + 1.4); g.stroke(); }
     else { g.beginPath(); g.arc(sgn * 4.4, cy + 1.6, 3, 0, TAU); g.moveTo(sgn * 1.4, cy + 1.2); g.lineTo(-sgn * 8, cy + 0.4); g.stroke(); }
   }
-  if (ap.accesorio === "gorra") {
+  if (RP) RP.gorro(g, ap, cy, dir);
+  if (ap.accesorio === "gorra" && !(RP && (ap.gorro || ap.burro))) {
     const gc = tono(ap.ropa, 0.62);
     g.fillStyle = gc; g.beginPath(); g.arc(0, cy - 0.8, R + 1.2, Math.PI, TAU); g.closePath(); g.fill();
     if (dir === "down") rr(g, -R - 1, cy - 3, 2 * R + 2, 3.4, 1.6, tono(ap.ropa, 0.48));
@@ -696,7 +702,7 @@ function montar(raiz, opciones = {}) {
   const enFotoE = () => !!(RETO && RETO.x && RETO.x.solo);   // en la foto de todos, los que andan por ahí no salen dos veces
   const dibujarAvatar = (g, ap, o = {}) => {
     if (g === c && (cfg.laGorda ? !(ap === avatar || ap === MARRANO.ap || o.enemigo) : enFotoE())) { if (enListaDibujo) throw NPC_OCULTO; return; }
-    return dibujarAvatarBase(g, ap, o);
+    dibujarAvatarBase(g, ap, o); if (CLI && g === c && !o.yo && !dentroATR) CLI.deOtro(g, ap, o);          // ☔ clima.js
   };
   const W = mundo.ancho, H = mundo.alto;
   const ac = new AbortController();           // para quitar todos los listeners al destruir
@@ -888,6 +894,11 @@ function montar(raiz, opciones = {}) {
   let zoom = zoomBase();
   let avatar = sanearAvatar(leer(cfg.claveAvatar, null));
   /* ----- Sistema de vida: empieza siempre con el máximo (100) al abrir el mapa ----- */
+  let PQ = null, otroLadoP = false;                       // 🏬 Patas Zone y la avenida (parkpoint.js)
+  let ATR = null, dentroATR = false, PASEAN = [];          // 🏛️ lo que se ve para abajo desde el segundo y el tercer piso (atrio.js)
+  let TDS = null, MIN = null, COM = null, CEL = null, CHA = null, REV = null, EXA = null, CLI = null, FOT = null, PEL = null;   // 🛍️ tiendas.js · 🕹️ mini.js · 🤝 compas.js · 📱 celular.js · 💼 chamba.js · 🥇 revancha.js · 📝 examenes.js · 🌧️ clima.js · 📸 fotos.js
+  let CSA = null, NOC = null, AMI = null;                  // 🛋️ tu casa (casa.js) · 🔦 la noche (nocturna.js) · ⭐ las amistades (amigos.js)
+  let KDX = null, NCH = null, CMD = null /* 🍟 lo que hace la comida (comida.js) */, realK = 0; const VIDA_BASE = cfg.vidaMax, ANONIMOS = [];   // 🌳 el kardex (arbol.js) · 🌙 la salida de las 9 (noche.js) · los alumnos sin nombre
   let vida = cfg.vidaMax;
   let ultimoGolpe = -Infinity;
   /* ----- NPC con menú de armas: elige una del catálogo ARMAS; dispara proyectiles reales con colisión ----- */
@@ -1016,7 +1027,7 @@ function montar(raiz, opciones = {}) {
   const barraJefe2 = document.createElement("div");
   barraJefe2.className = "ee-jefe ee-jefe--2"; barraJefe2.hidden = true;
   barraJefe2.innerHTML = `<span class="ee-jefe-nombre"></span><div class="ee-jefe-barra"><div class="ee-jefe-relleno"></div></div>`;
-  if (cfg.laGorda) raiz.appendChild(barraJefe2);
+  raiz.appendChild(barraJefe2);                         // la usan El Gordo + Gordi Mason y Mayrrano + Don Carlos cuando se separan
   const jefeRelleno = barraJefe.querySelector(".ee-jefe-relleno");
   const el = { hora: $("hora"), fecha: $("fecha"), abierto: $("abierto"), pista: $("pista"), aviso: $("aviso"), sr: $("sr"), joy: $("joy"),
     panel: $("panel"), pEyebrow: $("pEyebrow"), pTitulo: $("pTitulo"), pInfo: $("pInfo"), pAccion: $("pAccion"),
@@ -1056,10 +1067,10 @@ function montar(raiz, opciones = {}) {
      baja a 0 % y sube poco a poco hasta 100 %. El Cuerno de guerra (tecla C) suma +100 % por 20 s (máx. 200 %). ----- */
   const MORAL_SUBE = 12.5, CUERNO_DURA = 20000, CUERNO_RECARGA = 40000;   // %/s · ms · ms
   let moral = 100, cuernoHasta = 0, cuernoListoEn = 0, moralMostrada = -1;
-  const moralTope = () => (performance.now() < cuernoHasta ? 200 : 100);
+  const moralTope = () => (performance.now() < cuernoHasta ? 200 : KDX ? KDX.moralBase() : 100);
   function actualizarMoral(dt) {
     const tope = moralTope();
-    moral = moral < tope ? Math.min(tope, moral + MORAL_SUBE * dt) : tope;
+    moral = moral < tope ? Math.min(tope, moral + MORAL_SUBE * (KDX ? 1 + KDX.suma("moral") : 1) * dt) : tope;
     const r = Math.round(moral);
     if (r !== moralMostrada && el.moralTexto) {
       moralMostrada = r;
@@ -1099,25 +1110,28 @@ function montar(raiz, opciones = {}) {
   function golpear(cant) {
     const t = performance.now();
     if (adminDios) return;                         // modo admin: invencible
-    if (t < jug.dashHasta) return;                 // durante el dash no recibes daño
+    if (t < jug.dashHasta) { if (KDX) KDX.esquive(); return; }                 // durante el dash no recibes daño
     if (t - ultimoGolpe < 450 || t < ninjaInvulHasta) return;   // breve invulnerabilidad tras cada golpe (y 1 s después del Ninja)
-    if (accEquipado("raqueta") && t < raquetaHasta) { ultimoGolpe = t; parryAccT = t; avisar("🏓 ¡PARRY!"); sonidoParryAcc(); window.mandoVibrar?.(140, 0.5, 0.8); return; }   // Raqueta: parry a cualquier ataque
+    if (accEquipado("raqueta") && t < raquetaHasta) { ultimoGolpe = t; parryAccT = t; avisar("🏓 ¡PARRY!"); sonidoParryAcc(); window.mandoVibrar?.(140, 0.5, 0.8); if (KDX) KDX.alParry(); return; }   // Raqueta: parry a cualquier ataque
     if (accEquipado("ninja") && t >= ninjaListoEn) { ultimoGolpe = t; ninjaInvulHasta = t + 1000; ninjaListoEn = t + ACC_EFECTO.NINJA_CD; ninjaT = t; avisar("🥷 ¡El accesorio ninja te protegió!"); return; }   // Ninja: un golpe gratis cada 30 s
     cant *= 1 - defensaAcc();                      // Tinte / Suéter: menos daño
+    if (KDX) cant = KDX.recibe(cant);
     ultimoGolpe = t;
     window.mandoVibrar?.(200, 0.9, 0.5);           // mando: sacudida al recibir un golpe
-    moral = 0; moralMostrada = -1;                 // te pegaron: se te baja la moral
-    vida = acotar(vida - cant, 0, cfg.vidaMax);
+    moral = KDX ? KDX.golpeMoral(moral) : 0; moralMostrada = -1;                 // te pegaron: se te baja la moral
+    vida = acotar(vida - cant, 0, cfg.vidaMax); if (REV) REV.golpe();
+    if (vida <= 0 && KDX) { const q = KDX.salva(); if (q) { vida = q; ninjaInvulHasta = t + 1500; } }   // Extraordinario / Soborno
     actualizarVida();
     if (vida <= 0) desmayoPendiente = true;          // se procesa al inicio del siguiente cuadro (ver bucle): si se hiciera aquí, a media
   }                                                  // actualización, se vacían las listas de ataques que se están recorriendo y el juego se traba
   let desmayoPendiente = false;
   let ninjaInvulHasta = 0, ninjaListoEn = 0, ninjaT = -1e9, raquetaHasta = 0, raquetaListoEn = 0, parryAccT = -1e9;
-  const defensaAcc = () => Math.min(0.7, Object.entries(ACC_EFECTO.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), 0));
-  const multVelAcc = () => Object.entries(ACC_EFECTO.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
-  const multDanoJug = () => Object.entries(ACC_EFECTO.danoJug).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1) * (GORDA.DBG_GORDO ? GORDA.DBG_GORDO.dano : 1);   // (debug del Gordo: daño de tus balas)
-  const multDanoVerity = () => Object.entries(ACC_EFECTO.danoVerity).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
-  const multRegenAcc = () => Object.entries(ACC_EFECTO.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), 1);
+  const defensaAcc = () => Math.min(0.7, Object.entries(ACC_EFECTO.defensa).reduce((d, [id, v]) => d + (accEquipado(id) ? v : 0), KDX ? KDX.defensa() : 0));
+  const multVelAcc = () => Object.entries(ACC_EFECTO.velocidad).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), KDX ? KDX.vel() : 1);
+  const multDanoJug = () => Object.entries(ACC_EFECTO.danoJug).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), KDX ? 1 + KDX.suma("dano") : 1) * (GORDA.DBG_GORDO ? GORDA.DBG_GORDO.dano : 1);   // (debug del Gordo: daño de tus balas)
+  const multDanoVerity = () => Object.entries(ACC_EFECTO.danoVerity).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), KDX ? 1 + KDX.suma("verity") : 1);
+  const multRegenAcc = () => Object.entries(ACC_EFECTO.regen).reduce((m, [id, v]) => m * (accEquipado(id) ? v : 1), KDX ? KDX.regen() : 1);
+  const kGolpe = (en, d, tipo, dt) => (KDX ? KDX.dano(en, d, tipo, dt) : d);   // 🌳 todo lo que le quitas a un enemigo pasa por aquí
   function usarRaqueta() {                         // V: parry con la raqueta de pádel
     if (!accEquipado("raqueta")) { if (accesorios.obtenidos.includes("raqueta")) avisar("Ponte la Raqueta de pádel en «Personaje» para hacer parry."); return; }
     if (hayDialogo() || panelId) return;
@@ -1155,7 +1169,7 @@ function montar(raiz, opciones = {}) {
     try { sonidoMuerte.pause(); sonidoMuerte.currentTime = 0; sonidoMuerte.volume = vol; sonidoMuerte.play().catch(() => {}); } catch (e) {}
   }
   function desmayar() {
-    sonarMuerte();
+    sonarMuerte(); if (KDX) KDX.alCaer(); if (REV && REV.cae()) { vida = cfg.vidaMax; actualizarVida(); return; }          // 🏆 revancha.js
     if (RETO) { caidoReto(); return; }                                  // la revancha: te levantas en la misma fase
     if (DIM.activa) { vida = cfg.vidaMax; actualizarVida(); dimSalir(true); return; }
     if (enemigos.some(e => e.esJPJefe && !e.derrotado)) {            // en la barbería no te manda a la entrada: puedes reintentar
@@ -1305,6 +1319,7 @@ function montar(raiz, opciones = {}) {
     const m = /^\s*([A-ZÁÉÍÓÚÑ][^:«»*\n]{0,28}?)\s*(?:\([^)]*\))?:\s*(?=[«*"“¿¡A-ZÁÉÍÓÚÑa-z])/.exec(t);
     return m ? m[1].trim() : null;
   }
+  function platicaMas(o) { if (AMI && !(o.botones || []).length) o = AMI.platica(o) || o; if (CHA) o = CHA.platica(o) || o; if (COM) o = COM.platica(o) || o; return o; }
   function dialogoPersonaje(dlg, opciones) {
     if (opciones.npcId && !opciones.sinMision) {
       Misiones._opts = { dlg, ...opciones };
@@ -1314,7 +1329,8 @@ function montar(raiz, opciones = {}) {
       const lm = lineasConMayte(opciones.npcId);                         // con Mayrrano al lado, todos reaccionan
       if (m) opciones = { ...opciones, ...m, paginas: lm && LINEAS_CON_MAYTE[opciones.npcId] && !Misiones.completa("mayte2x1") ? [...lm, ...m.paginas] : m.paginas };
       else if (lm) opciones = { ...opciones, paginas: lm };
-    }
+      if (!m && !lm) opciones = platicaMas(opciones);      // ⭐ amigos.js, compas.js y chamba.js
+    } else if (opciones.npcId && !opciones.sinAmigo) opciones = platicaMas(opciones);
     const { nombre, apariencia, paginas = [], botones = [], idTitulo } = opciones;
     /* 💬 Se ve como en Persona 5: globo negro con pico hacia el retrato, el texto se va escribiendo y, si hay que decidir,
        entra tu personaje por la derecha con las opciones chuecas. Los estilos están en «.p5» (hasta abajo).
@@ -1491,7 +1507,7 @@ function montar(raiz, opciones = {}) {
     const filas = npc.productos.map(p => {
       const yaAcc = p.accesorio && accesorios.obtenidos.includes(p.id), alcanza = saldo >= p.precio && !yaAcc, tengo = inventario.comida[p.id] || 0;
       return `<li class="ee-tienda-item">
-        <div class="ee-tienda-info"><b>${esc(p.nombre)}</b><span>${p.accesorio ? `Accesorio · ${esc(ACCESORIOS_TIENDA[p.id].desc)}${yaAcc ? " · ya lo tienes" : ""}` : `+${p.energia} de vida${tengo ? ` · tienes ${tengo}` : ""}`}</span></div>
+        <div class="ee-tienda-info"><b>${esc(p.nombre)}</b><span>${p.accesorio ? `Accesorio · ${esc(ACCESORIOS_TIENDA[p.id].desc)}${yaAcc ? " · ya lo tienes" : ""}` : `${esc(CMD.desc(p.id))}${tengo ? ` · Tienes ${tengo}.` : ""}`}</span></div>
         <button type="button" class="ee-btn ee-btn--comprar" data-a="comprar" data-tienda="${esc(npc.id)}" data-id="${esc(p.id)}"${alcanza ? "" : " disabled"} aria-label="Comprar ${esc(p.nombre)} por $${p.precio}">${yaAcc ? "✓" : `$${p.precio}`}</button>
       </li>`;
     }).join("");
@@ -1502,9 +1518,9 @@ function montar(raiz, opciones = {}) {
         <div class="ee-personaje-texto">
           ${npc.saludo.map(t => `<p class="ee-dialogo">${esc(t)}</p>`).join("")}
           <p class="ee-tienda-saldo">Tu saldo: <b>$${saldo}</b></p>
-          <ul class="ee-tienda-lista">${filas}</ul>
-          <p class="ee-tienda-nota">Lo que compres se guarda en tu inventario. Úsalo desde ahí para recuperar vida.</p>
-          <div class="ee-fila-botones"><button type="button" class="ee-btn" data-a="cerrarDlg">Cerrar</button></div>
+          <ul class="ee-tienda-lista">${filas}${CLI && npc.id === "npc-oxxo" ? `<li class="ee-tienda-item"><div class="ee-tienda-info"><b>Paraguas amarillo</b><span>Se abre solo cuando llueve.${CLI.tienes() ? " · ya lo tienes" : ""}</span></div><button type="button" class="ee-btn ee-btn--comprar" data-a="paraguas"${CLI.tienes() || saldo < CLI.precio ? " disabled" : ""}>${CLI.tienes() ? "✓" : "$" + CLI.precio}</button></li>` : ""}</ul>
+          <p class="ee-tienda-nota">Lo que compres se guarda en tu inventario. Úsalo desde ahí. La comida no cura: unas sirven para pescar y otras son de chiste.</p>
+          <div class="ee-fila-botones">${CHA ? CHA.boton(npc.id) : ""}<button type="button" class="ee-btn" data-a="cerrarDlg">Cerrar</button></div>
         </div>
       </div>
     </div>`;
@@ -1614,7 +1630,7 @@ function montar(raiz, opciones = {}) {
       ev.preventDefault(); ev.stopPropagation();
       if (!ev.repeat) intento(PAUSA.ya(ev.timeStamp));
     }, { signal: corte.signal, capture: true });
-    dlg.addEventListener("close", () => { terminado = true; cancelAnimationFrame(anim); corte.abort(); }, { once: true });
+    dlg.addEventListener("close", () => { if (dlg.open) return; terminado = true; cancelAnimationFrame(anim); corte.abort(); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     abrirDlg(dlg);
     boton.focus();
     anim = requestAnimationFrame(cuadro);
@@ -1690,7 +1706,7 @@ function montar(raiz, opciones = {}) {
       if (paso < PASOS.length) { opcionesPaso = barajar(PASOS[paso].opciones.slice()); mensaje("¡Listo! Siguiente.", "ee-juego-msj--ok"); render(); }
       else { render(); terminar(true); }
     }, { signal: corte.signal });
-    dlg.addEventListener("close", () => { fin = true; clearInterval(tic); corte.abort(); }, { once: true, signal: corte.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; clearInterval(tic); corte.abort(); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     abrirDlg(dlg);
     render(); reloj();
   }
@@ -1853,7 +1869,7 @@ function montar(raiz, opciones = {}) {
     }, sig);
     lienzo.addEventListener("pointermove", ev => { const [x, y] = punto(ev); cursor = [x, y]; mover(x, y); }, sig);
     q("[data-empezar]").addEventListener("click", () => { q("[data-intro]").hidden = true; cargar(); }, sig);
-    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; corte.abort(); cancelAnimationFrame(anim); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
 
     const dibujar = ahora => {
       if (fin || !dlg.open) return;
@@ -1909,99 +1925,6 @@ function montar(raiz, opciones = {}) {
     } else premio();
   }
 
-  /* ---------- Minijuego: ¡Cruza la calle! (camino a LIONS BARBER SHOP) ----------
-     Avanzas casilla por casilla (flechas / WASD o los botones). Los coches van por carriles a distintas
-     velocidades; el camellón de en medio es seguro. Si te atropellan, regresas al inicio. Sin límite de tiempo.
-     alTerminar(true) al llegar a la banqueta de enfrente. */
-  function abrirCruzarCalle(alTerminar) {
-    const dlg = el.dlgPersonaje, COLS = 9, FILAS = 9, T = 50, W = COLS * T, H = FILAS * T;
-    // fila: [dirección, velocidad (casillas/s), emoji, largo (casillas), separación]
-    const CARRILES = {
-      7: [1, 1.3, "🚗", 1, 3], 6: [-1, 2.1, "🚙", 1, 4], 5: [1, 1.0, "🚚", 2, 4],
-      3: [-1, 2.6, "🚕", 1, 3], 2: [1, 1.7, "🚗", 1, 3], 1: [-1, 1.2, "🚚", 2, 5],
-    };
-    dlg.classList.add("ee-dlg--personaje");
-    dlg.innerHTML = `<div class="ee-personaje">
-      <div class="ee-personaje-cab"><h2 id="eePersTit">¡Cruza la calle!</h2><span class="ee-ed-reloj" data-golpes>💥 0</span><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
-      <div class="ee-dg-cuerpo">
-        <p class="ee-ed-paso">Llega a LIONS BARBER SHOP sin que te atropellen. Usa las flechas (o WASD).</p>
-        <div class="ee-cc-marco"><canvas class="ee-cc-lienzo" width="${W}" height="${H}" aria-label="Calle con coches"></canvas></div>
-        <div class="ee-cc-flechas">
-          <button type="button" class="ee-ed-op" data-mov="0,-1" aria-label="Arriba">▲</button>
-          <button type="button" class="ee-ed-op" data-mov="-1,0" aria-label="Izquierda">◀</button>
-          <button type="button" class="ee-ed-op" data-mov="0,1" aria-label="Abajo">▼</button>
-          <button type="button" class="ee-ed-op" data-mov="1,0" aria-label="Derecha">▶</button>
-        </div>
-        <p class="ee-juego-msj" data-msj role="status" aria-live="polite"></p>
-      </div>
-    </div>`;
-    const q = s => dlg.querySelector(s), lienzo = q("canvas"), g = lienzo.getContext("2d"), msj = q("[data-msj]");
-    const mensaje = (t, cl) => { msj.textContent = t; msj.className = "ee-juego-msj " + (cl || ""); };
-    let px = 4, py = FILAS - 1, golpes = 0, fin = false, choque = 0, anim = 0, inicio = performance.now();
-    const corte = new AbortController(), sig = { signal: corte.signal };
-    const coches = (fila, t) => {                          // posiciones (en casillas) de los coches de un carril
-      const [d, v, , largo, sep] = CARRILES[fila], ciclo = COLS + largo + sep, res = [];
-      for (let k = 0; k * (largo + sep) < ciclo; k++) {
-        let x = (k * (largo + sep) + d * v * t + fila * 1.7) % ciclo; if (x < 0) x += ciclo;
-        res.push(x - largo);
-      }
-      return res;
-    };
-    const atropellado = t => {
-      const car = CARRILES[py]; if (!car) return false;
-      return coches(py, t).some(x => x < px + 0.8 && x + car[3] > px + 0.2);
-    };
-    const mover = (dx, dy) => {
-      if (fin || performance.now() < choque) return;
-      px = Math.max(0, Math.min(COLS - 1, px + dx)); py = Math.max(0, Math.min(FILAS - 1, py + dy));
-      if (py === 0) {
-        fin = true; mensaje("¡Llegaste a LIONS BARBER SHOP!", "ee-juego-msj--ok");
-        setTimeout(() => { if (!dlg.open) return; corte.abort(); cancelAnimationFrame(anim); alTerminar(true); }, 1000);
-      }
-    };
-    dlg.addEventListener("keydown", ev => {
-      const m = { ArrowUp: [0, -1], w: [0, -1], W: [0, -1], ArrowDown: [0, 1], s: [0, 1], S: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0] }[ev.key];
-      if (!m) return; ev.preventDefault(); ev.stopPropagation(); mover(...m);
-    }, sig);
-    q(".ee-cc-flechas").addEventListener("pointerdown", ev => { const b = ev.target.closest("[data-mov]"); if (!b) return; ev.preventDefault(); mover(...b.dataset.mov.split(",").map(Number)); }, sig);
-    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
-
-    const dibujar = ahora => {
-      if (!dlg.open) return;
-      const t = (ahora - inicio) / 1000;
-      if (!fin && ahora >= choque && atropellado(t)) {
-        golpes++; q("[data-golpes]").textContent = "💥 " + golpes;
-        mensaje(["¡Te atropellaron! Regresas al inicio.", "¡PUM! Otra vez desde la banqueta.", "¡Cuidado, compare! De nuevo."][golpes % 3], "ee-juego-msj--fallo");
-        px = 4; py = FILAS - 1; choque = ahora + 500;
-      }
-      for (let f = 0; f < FILAS; f++) {                                     // banquetas, camellón y carriles
-        g.fillStyle = f === 0 || f === FILAS - 1 ? "#c9c5bd" : f === 4 ? "#5f9e55" : "#3b3f45"; g.fillRect(0, f * T, W, T);
-        if (CARRILES[f]) { g.fillStyle = "#e8e4d8"; for (let x = 8; x < W; x += 40) g.fillRect(x, f * T + T - 2, 20, 2); }
-      }
-      g.fillStyle = "#111"; g.fillRect(W / 2 - 115, 6, 230, 38);                 // letrero de la barbería
-      g.font = "800 18px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#facc15";
-      g.fillText("LIONS BARBER SHOP", W / 2, 26);
-      [W / 2 - 135, W / 2 + 128].forEach(bx => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? "#e11d48" : "#fff"; g.fillRect(bx, 6 + i * 8, 8, 8); } });
-      g.fillStyle = "#4b5563"; g.font = "600 13px system-ui, sans-serif"; g.fillText("Estacionamiento de la escuela", W / 2, H - T / 2);
-      g.font = "34px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
-      Object.keys(CARRILES).forEach(f => {
-        const [d, , emoji, largo] = CARRILES[f];
-        coches(+f, t).forEach(x => {
-          g.save(); const cx = (x + largo / 2) * T, cy = f * T + T / 2 + 2;
-          g.translate(cx, cy); if (d > 0) g.scale(-1, 1);                      // los emojis miran a la izquierda: se voltean si van a la derecha
-          if (largo > 1) g.scale(1.6, 1);
-          g.fillText(emoji, 0, 0); g.restore();
-        });
-      });
-      const parpadeo = ahora < choque && Math.floor(ahora / 80) % 2;
-      if (!parpadeo) dibujarAvatar(g, avatar, { x: px * T + T / 2, y: py * T + T - 6, dir: "up", esc: 0.62 });
-      anim = requestAnimationFrame(dibujar);
-    };
-    abrirDlg(dlg);
-    q("[data-mov]").focus();
-    anim = requestAnimationFrame(dibujar);
-  }
-
   /* ---------- Minijuego: PING PONG (contra un alumno). Tú abajo, él arriba. Gana el primero en llegar a 5 ----------
      Mueve la raqueta con el mouse / el dedo o con ← → (A D). El efecto depende de dónde le pegues a la pelota. */
   function abrirPingPong({ rival = "Rival", dificultad = 1, meta = 5, titulo = "🏓 Ping pong", intro = "", alTerminar = () => {} } = {}) {
@@ -2036,7 +1959,7 @@ function montar(raiz, opciones = {}) {
       if (k === "ArrowRight" || k === "d" || k === "D") { teclas.r = true; ev.preventDefault(); ev.stopPropagation(); }
       if (k === " " || k === "Enter") { ev.preventDefault(); ev.stopPropagation(); if (quienSaca === 0) sacar(); } }, sig);
     dlg.addEventListener("keyup", ev => { const k = ev.key; if (k === "ArrowLeft" || k === "a" || k === "A") teclas.l = false; if (k === "ArrowRight" || k === "d" || k === "D") teclas.r = false; }, sig);
-    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; corte.abort(); cancelAnimationFrame(anim); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     const golpe = (yPala, xPala, haciaArriba) => {                                  // rebote en una raqueta: el ángulo depende de dónde pegó
       const off = (b.x - xPala) / (PW / 2); rally++;
       const v = Math.min(620, Math.hypot(b.vx, b.vy) * 1.06 + 8);
@@ -2146,7 +2069,7 @@ function montar(raiz, opciones = {}) {
     }, sig);
     ["pointerup", "pointercancel", "pointerleave"].forEach(t => lienzo.addEventListener(t, () => { cortando = false; }, sig));
     q("[data-empezar]").addEventListener("click", () => { q("[data-intro]").hidden = true; estado = "jugando"; ultimoT = performance.now(); }, sig);
-    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; corte.abort(); cancelAnimationFrame(anim); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
 
     const cabeza = (ctx, esc, ox, oy, terminada) => {                     // se usa para el dibujo grande y la referencia
       ctx.save(); ctx.translate(ox, oy); ctx.scale(esc, esc);
@@ -2326,7 +2249,7 @@ function montar(raiz, opciones = {}) {
     lienzo.addEventListener("pointermove", ev => { cursor = punto(ev); }, sig);
     ["pointerup", "pointercancel", "pointerleave"].forEach(t => lienzo.addEventListener(t, () => { soldando = false; }, sig));
     q("[data-empezar]").addEventListener("click", () => { q("[data-intro]").hidden = true; estado = "jugando"; ultimoT = performance.now(); proxSalto = performance.now() + 1500; }, sig);
-    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; corte.abort(); cancelAnimationFrame(anim); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
 
     const dibujar = ahora => {
       if (!dlg.open) return;
@@ -2833,6 +2756,7 @@ function montar(raiz, opciones = {}) {
     st.pendiente = false; st.resultado = resultado === "salir" ? null : resultado; escribir(CLAVE_BARBERIA, st);
     if (Number.isFinite(px) && Number.isFinite(py)) { jug.x = px; jug.y = py; cam.px = undefined; }   // vuelves justo donde estabas
     else if (Array.isArray(st.regreso)) { jug.x = st.regreso[0]; jug.y = st.regreso[1]; cam.px = undefined; }
+    if (REV && REV.vuelve("jp", resultado)) return;                     // 🏆 era una revancha
     if (resultado === "ganado") jpVencido(); else if (resultado === "perdido") jpTeGano();
   }
   function jpVencido() {                                             // ya lo tumbaste: se calma y confiesa
@@ -2939,103 +2863,17 @@ function montar(raiz, opciones = {}) {
   }
   function cancelarPeleaRexi(motivo) {
     const i = enemigos.findIndex(e => e.esRexi); if (i >= 0) enemigos.splice(i, 1);
-    anillosAullido = []; aturdidoHasta = 0;
+    aturdidoHasta = 0;
     avisar(motivo);
   }
-  function actualizarRexi(en, dt) {
-    const ahora = performance.now();
+  function actualizarRexi(en, dt) {                                   // ►► la pelea vive en peleas.js
     if (nombreZona(jug.x, jug.y) !== "Sala de estudio") { cancelarPeleaRexi("Rexi se calmó… por ahora. Vuelve a la sala de estudio para retarlo."); return; }
-    // Pelaje protector: devuelve la mitad del daño recibido mientras tenga mucho pelo
-    if (en.hp < en.hpPrev) { if (en.hp > en.hpMax * 0.5) en.hp += (en.hpPrev - en.hp) * 0.5; en.golpeT = ahora; }
-    en.hpPrev = en.hp;
-    const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1, furia = en.hp < en.hpMax * 0.35;
-    en.anim += dt; en.t -= dt;
-    let enMesa = false;
-    const mover = (vx, vy, vel) => {
-      const nx = en.x + vx * vel * dt, ny = en.y + vy * vel * dt;
-      const choca = colisiona(nx, ny, 0.45);
-      if (!choca) { en.x = nx; en.y = ny; }
-      else if (mesaSalaEn(nx, ny, 0.45)) enMesa = true;
-      return choca;
-    };
-    const atorada = () => {                                           // otra vez se atoró en una mesa
-      en.mesaChoques = (en.mesaChoques || 0) + 1;
-      if (en.mesaChoques >= 2 && MESAS_SALA.some(m => !m.fuera)) { lanzarMesasSala(en); en.mesaChoques = 0; en.estado = "grito"; en.t = 1.0; en.anim = 0; }
-    };
-    if (en.estado !== "carga") en.flip = dx < 0;
-    if (d < 0.9) golpear(4);                                           // contacto
-    switch (en.estado) {
-      case "grito": if (en.t <= 0) { en.estado = "persigue"; en.t = 0; } break;
-      case "persigue": {
-        mover(dx / d, dy / d, furia ? 3.0 : 2.2);
-        if (enMesa) { en.atoradoT = (en.atoradoT || 0) + dt; if (en.atoradoT >= 1.0) { en.atoradoT = 0; atorada(); if (en.estado === "grito") break; } }
-        else en.atoradoT = 0;
-        if (ahora >= en.proxAtaque) {
-          if (d < 1.8) { en.estado = "zarpazoPrep"; en.t = 0.35; }
-          else {
-            const r = Math.random();
-            if (r < 0.45 && d < 8) { en.estado = "aullido"; en.t = 1.0; en.golpeo = false; }
-            else { en.estado = "cargaPrep"; en.t = furia ? 0.45 : 0.65; en.dirX = dx / d; en.dirY = dy / d; }
-          }
-        } else if (d < 1.4 && ahora >= en.proxAtaque - 600) { en.estado = "zarpazoPrep"; en.t = 0.35; }
-        break;
-      }
-      case "zarpazoPrep": if (en.t <= 0) { en.estado = "zarpazo"; en.t = 0.3; if (d < 2.1) { golpear(12); temblorEvento = Math.max(temblorEvento, 5); } } break;
-      case "zarpazo": if (en.t <= 0) { en.estado = "persigue"; en.proxAtaque = ahora + (furia ? 900 : 1500); } break;
-      case "aullido":
-        if (!en.golpeo && en.t <= 0.55) {
-          en.golpeo = true; anillosAullido.push({ x: en.x, y: en.y, t0: ahora });
-          if (d < 7.5) { aturdidoHasta = ahora + 1300; avisar("¡AUUUUU! Rexi te aturdió."); }
-        }
-        if (en.t <= 0) { en.estado = "persigue"; en.proxAtaque = ahora + (furia ? 1200 : 2000); }
-        break;
-      case "cargaPrep":
-        en.dirX = dx / d; en.dirY = dy / d;                            // apunta hasta el último momento
-        if (en.t <= 0) { en.estado = "carga"; en.t = 0.85; en.golpeo = false; en.flip = en.dirX < 0; }
-        break;
-      case "carga": {
-        const choca = mover(en.dirX, en.dirY, furia ? 12 : 10);
-        if (!en.golpeo && d < 1.2) { en.golpeo = true; golpear(18); }
-        if (choca) {
-          const contraMesa = enMesa;
-          en.estado = "estampado"; en.t = 1.3; temblorEvento = Math.max(temblorEvento, 12); impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" }); avisar(contraMesa ? "¡Rexi se estampó contra una mesa! Aprovecha." : "¡Rexi se estampó contra la pared! Aprovecha.");
-          if (contraMesa) { const t0 = en.t; atorada(); if (en.estado === "grito") en.t = Math.max(en.t, t0 * 0.8); }
-        }
-        else if (en.t <= 0) { en.estado = "persigue"; en.proxAtaque = ahora + 1400; }
-        break;
-      }
-      case "estampado": if (en.t <= 0) { en.estado = "persigue"; en.proxAtaque = ahora + 900; } break;
-    }
+    if (PEL) PEL.rexi(en, dt);
   }
-  function dibujarRexi(en) {
-    const [px, py] = P(en.x, en.y, 0), ahora = performance.now();
-    if (en.estado === "cargaPrep") {                                    // línea de aviso de la carga
-      const [tx, ty] = P(en.x + en.dirX * 9, en.y + en.dirY * 9, 0);
-      c.save(); c.setLineDash([10, 8]); c.strokeStyle = "rgba(220,38,38,.75)"; c.lineWidth = 5;
-      c.beginPath(); c.moveTo(px, py - 20); c.lineTo(tx, ty - 20); c.stroke(); c.restore();
-    }
-    if (en.hp > en.hpMax * 0.5) {                                      // pelaje protector: aura peluda
-      c.save(); c.globalAlpha = 0.35 + Math.sin(ahora / 200) * 0.08; c.fillStyle = "#6b4226";
-      c.beginPath(); c.ellipse(px, py - 48, 46, 58, 0, 0, TAU); c.fill(); c.restore();
-    }
-    let anim = "andar", i = Math.floor(en.anim * 9);
-    if (en.estado === "grito" || en.estado === "aullido") { anim = "aullido"; i = Math.min(2, Math.floor(en.anim * 4) % 3); }
-    else if (en.estado === "zarpazoPrep") { anim = "zarpazo"; i = 0; }
-    else if (en.estado === "zarpazo") { anim = "zarpazo"; i = 1; }
-    else if (en.estado === "cargaPrep") { anim = "carga"; i = 0; }
-    else if (en.estado === "carga") { anim = "carga"; i = 1 + Math.floor(en.anim * 12) % 3; }
-    else if (en.estado === "estampado") { anim = "herido"; i = Math.floor(en.anim * 5) % 2; }
-    const flash = en.golpeT && ahora - en.golpeT < 90;
-    if (flash) c.filter = "brightness(1.8)";
-    spriteRexi(c, anim, i, px, py + 6, 1.25, en.flip);
-    c.filter = "none";
-    if (en.estado === "estampado") {                                    // estrellitas
-      c.font = "16px system-ui"; c.textAlign = "center";
-      for (let k = 0; k < 3; k++) { const a = ahora / 250 + k * 2.1; c.fillText("⭐", px + Math.cos(a) * 26, py - 128 + Math.sin(a) * 8); }
-    }
-  }
+  function dibujarRexi(en) { if (PEL) PEL.dibRexi(en); }
   function rexiVencido(en) {
-    anillosAullido = []; aturdidoHasta = 0;
+    if (REV && REV.gano("rexi")) { aturdidoHasta = 0; return; }
+    aturdidoHasta = 0;
     reubicarNpc(NPC_REXI, en.x, en.y);
     Misiones.hablo("rexi-derrotado"); Misiones._pendiente = null;
     avisar("¡Derrotaste a Rexi, el Hombre Lobo!"); cargaM("rexi");
@@ -3070,7 +2908,7 @@ function montar(raiz, opciones = {}) {
     const teclaCorte = k => k === " " || k === "Enter" || k === "e" || k === "E";
     dlg.addEventListener("keydown", ev => { if (teclaCorte(ev.key)) { ev.preventDefault(); ev.stopPropagation(); presionado = true; } }, sig);
     dlg.addEventListener("keyup", ev => { if (teclaCorte(ev.key)) { ev.preventDefault(); presionado = false; } }, sig);
-    dlg.addEventListener("close", () => { fin = true; corte.abort(); cancelAnimationFrame(anim); }, { once: true, signal: corte.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; corte.abort(); cancelAnimationFrame(anim); }, { signal: corte.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     const terminar = () => {
       fin = true; corte.abort(); cancelAnimationFrame(anim);
       Misiones.hablo("rexi-corte"); Misiones._pendiente = null;
@@ -3228,8 +3066,8 @@ function montar(raiz, opciones = {}) {
   const puntoGolpe = (en, x, y) => en.esTeocles || en.cuerpo ? [en.x, acotar(y, en.y - (en.cuerpo || CUERPO_TEO).alto, en.y)] : [en.x, en.y];
   const radioGolpe = (en, def) => en.esTeocles || en.cuerpo ? (en.cuerpo || CUERPO_TEO).r : en.radio || def;
   const leDa = (en, x, y, def, extra = 0) => { const [gx, gy] = puntoGolpe(en, x, y); return Math.hypot(x - gx, y - gy) < radioGolpe(en, def) + extra; };
-  function golpeKatana(en, dano, ahora) {
-    en.hp -= dano;
+  function golpeKatana(en, dano, ahora, tipo = "kata") {
+    en.hp -= kGolpe(en, dano, tipo);
     { const [gx, gy] = puntoGolpe(en, jug.x, jug.y); impactos.push({ x: gx, y: gy, t: ahora, col: "#ff2a55" }); }
     if (en.hp <= 0) derrotarEnemigo(en, ahora);
   }
@@ -3246,9 +3084,10 @@ function montar(raiz, opciones = {}) {
     const fuerte = comboK.n === 3, lado = comboK.n === 2 ? -1 : 1;
     sonidoDisparo(fuerte ? "espadaFuerte" : "espada");
     window.mandoVibrar?.(fuerte ? 90 : 45, 0.2, fuerte ? 0.7 : 0.4);
-    const dano = armaActual.dano * (fuerte ? 1.6 : 1) * multDanoJug(), alcance = KATANA.alcance * (fuerte ? 1.15 : 1);
+    const dano = armaActual.dano * (fuerte ? 1.6 : 1) * multDanoJug() * (KDX ? KDX.kata(fuerte, ahora) : 1), alcance = KATANA.alcance * (fuerte ? 1.15 : 1);
     cortesK.push({ x: jug.x, y: jug.y, ang, lado, t0: ahora, dur: fuerte ? 250 : 190, grande: fuerte, rot0: rotKatana });
-    if (fuerte) ondasK.push({ x: jug.x + cs * 0.6, y: jug.y + sn * 0.6, dx: cs, dy: sn, ang, t0: ahora, vida: 900, vel: 14, dano: dano * 0.8, golpeados: new Set() });
+    if (fuerte) ondasK.push({ x: jug.x + cs * 0.6, y: jug.y + sn * 0.6, dx: cs, dy: sn, ang, t0: ahora, vida: 900, vel: 14, dano: dano * 0.5, golpeados: new Set() });
+    if (KDX) KDX.lunas(fuerte, ang, dano);
     const enArco = (x, y, r) => { const dx = x - jug.x, dy = y - jug.y, d = Math.hypot(dx, dy);
       return d - r <= alcance && (d < r + 0.4 || Math.abs(angDiff(Math.atan2(dy, dx), ang)) <= KATANA.arco); };
     let pego = false;
@@ -3266,7 +3105,7 @@ function montar(raiz, opciones = {}) {
       o.x = nx; o.y = ny;
       for (const en of enemigos.slice()) {
         if (o.golpeados.has(en) || !leDa(en, o.x, o.y, 0.55, 0.9)) continue;
-        o.golpeados.add(en); golpeKatana(en, o.dano, ahora); temblorEvento = Math.max(temblorEvento, 4); sonidoGolpeKatana();
+        o.golpeados.add(en); golpeKatana(en, o.dano, ahora, "onda"); temblorEvento = Math.max(temblorEvento, 4); sonidoGolpeKatana();
       }
     }
     for (let i = cortesK.length - 2; i >= 0; i--) if (ahora - cortesK[i].t0 > cortesK[i].dur + 140 + PRE_K) cortesK.splice(i, 1);   // el último se queda: la hoja lo usa para regresar a la guardia
@@ -3309,9 +3148,13 @@ function montar(raiz, opciones = {}) {
     }
     c.restore();
   }
+  /* ►► QUÉ TANTO TAPAN los tajos: alfa del corte y de la media luna (1 = opaco) y de las lunas extra del kardex. Entre más grande el corte y más lunas haya, más transparentes.
+     Van DEBAJO de enemigos, ataques y jugador (capa 60.8): lo que te puede pegar siempre se ve encima. */
+  const VER_K = { corte: 0.78, onda: 0.62, extra: 0.4, capa: 60.8 };
+  const aireK = () => { const t = performance.now(); let n = ondasK.length; for (const k of cortesK) if (t - k.t0 < k.dur + 175) n++; return 1 / (1 + 0.13 * Math.max(0, n - 1)); };
   function dibujarKatanaEfectos(dyn) {
     const ahora = performance.now();
-    cortesK.forEach(k => dyn.push({ k: k.x + k.y + 0.03, h: 100, fn: () => {
+    cortesK.forEach(k => dyn.push({ k: k.x + k.y + 0.03, h: VER_K.capa, fn: () => {
       const [px, py] = P(k.x, k.y, 0), t = ahora - k.t0 - PRE_K, p = t / k.dur, cy = py - 16;
       if (t < 0 || corteF(px, cy, k, t)) return;
       const R = KATANA.alcance * S2 * (k.grande ? 1.15 : 1), ini = k.ang - k.lado * KATANA.arco, fin = k.ang + k.lado * KATANA.arco;
@@ -3319,7 +3162,7 @@ function montar(raiz, opciones = {}) {
       const alfa = p <= 1 ? 1 : Math.max(0, 1 - (t - k.dur) / 140);
       medialunaK(px, cy, R, R * (k.grande ? 0.5 : 0.38), cola, cabeza, alfa, k.t0 * 7 + 13, Math.min(1, t / (k.dur + 140)));
     } }));
-    ondasK.forEach(o => dyn.push({ k: o.x + o.y + 0.03, h: 100, fn: () => {
+    ondasK.forEach(o => dyn.push({ k: o.x + o.y + 0.03, h: VER_K.capa, fn: () => {
       const [px, py] = P(o.x, o.y, 0), vida = (ahora - o.t0) / o.vida, R = 90, cy = py - 16; if (ondaF(px, cy, o, vida)) return;
       const cx = px - Math.cos(o.ang) * R * 0.65, ccy = cy - Math.sin(o.ang) * R * 0.65;
       medialunaK(cx - Math.cos(o.ang) * 14, ccy - Math.sin(o.ang) * 14, R, R * 0.4, o.ang - 1.05, o.ang + 1.05, 0.25 * (1 - vida));   // estela
@@ -3482,11 +3325,11 @@ function montar(raiz, opciones = {}) {
   function cuadroF(i, x, y, ang, largo, ancho, volteo, a) { if (a <= 0.01) return; c.save(); c.globalAlpha *= a; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.translate(x, y); c.rotate(ang); c.scale(largo / 140, ancho / 140 * volteo); c.rotate(0.47); c.drawImage(IMG_CORTES, i % 6 * CUAD_F, (i / 6 | 0) * CUAD_F, CUAD_F, CUAD_F, -CENTRO_F[0], -CENTRO_F[1], CUAD_F, CUAD_F); c.restore(); }
   function corteF(px, cy, k, t) {                                                            // el tajo: los 12 cuadros en lo que dura el golpe
     if (!listaF(IMG_CORTES)) return false; const p = t / (k.dur + 130); if (p >= 1) return true; const i = PASO_F.findIndex(v => p < v), R = KATANA.alcance * S2 * (k.grande ? 1.15 : 1), co = Math.cos(k.ang), si = Math.sin(k.ang);
-    brilloT(px + co * R * 0.6, cy + si * R * 0.6, R * 0.85, "255,30,70", 0.4 * Math.sin(Math.PI * Math.min(1, p * 1.3))); cuadroF(i, px, cy, k.ang, R, R * (k.grande ? 0.92 : 0.82), k.lado, 1); return true;
+    const ve = VER_K.corte * Math.min(1, 190 / R) * aireK(); brilloT(px + co * R * 0.6, cy + si * R * 0.6, R * 0.85, "255,30,70", 0.18 * ve * Math.sin(Math.PI * Math.min(1, p * 1.3))); cuadroF(i, px, cy, k.ang, R, R * (k.grande ? 0.92 : 0.82), k.lado, ve); return true;
   }
   function ondaF(px, cy, o, vida) {                                                          // la media luna que sale volando en el tercer golpe
     if (!listaF(IMG_CORTES)) return false; const co = Math.cos(o.ang), si = Math.sin(o.ang), i = vida > 0.92 ? 10 : vida > 0.82 ? 9 : vida > 0.7 ? 8 : Math.floor(vida * 22) % 2 ? 6 : 7, a = vida > 0.92 ? (1 - vida) / 0.08 : 1;
-    for (let j = 2; j >= 0; j--) { const d = 78 + j * 20; cuadroF(j ? 8 : i, px - co * d, cy - si * d, o.ang, 112, 88, -1, j ? a * 0.28 / j : a); } brilloT(px, cy, 70, "255,40,80", 0.45 * a); return true;
+    const m = o.extra ? 0.72 : 0.9, ve = a * (o.extra ? VER_K.extra : VER_K.onda) * aireK(); for (let j = o.extra ? 0 : 1; j >= 0; j--) { const d = (78 + j * 20) * m; cuadroF(j ? 8 : i, px - co * d, cy - si * d, o.ang, 112 * m, 88 * m, -1, j ? ve * 0.25 : ve); } if (!o.extra) brilloT(px, cy, 60, "255,40,80", 0.16 * a); return true;
   }
 
   /* ----- las balas (apuntan hacia donde vuelan): cobre con punta, y en la escopeta perdigones de plomo ----- */
@@ -3525,7 +3368,7 @@ function montar(raiz, opciones = {}) {
     if (hayDialogo() || panelId || cineReto() || (RETO && RETO.tea)) return;
     const ahora = performance.now();
     if (ahora < aturdidoHasta) return;                               // aturdido: no puedes disparar
-    if (ahora - ultimoDisparo < armaActual.cadencia) return;        // cadencia de tiro: propia de cada arma
+    if (ahora - ultimoDisparo < armaActual.cadencia / (KDX ? KDX.cad() : 1)) return;        // cadencia de tiro: propia de cada arma
     ultimoDisparo = ahora;
     if (armaActual.esEspada) { cortarKatana(ahora); return; }
     sonidoDisparo(armaActual.sonido); tiroArma(ahora);
@@ -3536,7 +3379,8 @@ function montar(raiz, opciones = {}) {
     for (let i = 0; i < n; i++) {
       const jitter = n > 1 ? (i / (n - 1) - 0.5) * armaActual.dispersion : (Math.random() - 0.5) * armaActual.dispersion;
       const ang = baseAng + jitter;
-      balas.push({ x: jug.x, y: jug.y, dx: Math.cos(ang), dy: Math.sin(ang), nace: ahora, dano: armaActual.dano * multDanoJug(), velBala: armaActual.velBala, tipo: armaId });
+      const b = { x: jug.x, y: jug.y, dx: Math.cos(ang), dy: Math.sin(ang), nace: ahora, dano: armaActual.dano * multDanoJug(), velBala: armaActual.velBala, tipo: armaId };
+      balas.push(KDX ? KDX.bala(b) : b);
     }
   }
   // Rayo instantáneo del visor: viaja al momento (no como las balas) hasta chocar con un muro,
@@ -3551,7 +3395,7 @@ function montar(raiz, opciones = {}) {
       let tocado = false;
       for (const en of enemigos) {
         if (leDa(en, x, y, 0.5)) {
-          en.hp -= armaActual.dano * multDanoJug();
+          en.hp -= kGolpe(en, armaActual.dano * multDanoJug() * (KDX ? KDX.fuerzaDe(ahora) : 1), "visor");
           impactos.push(en.esTeocles || en.cuerpo ? { x, y, t: ahora, col: "#ff5a4d" } : { x: en.x, y: en.y, t: ahora, col: "#ff5a4d" });
           if (en.hp <= 0) derrotarEnemigo(en, ahora);
           golpeo = { x, y }; tocado = true; break;
@@ -3725,7 +3569,7 @@ function montar(raiz, opciones = {}) {
       let tocado = false;
       for (const en of enemigos) {
         if (leDa(en, x, y, 0.55)) {
-          en.hp -= dps * dt;
+          en.hp -= kGolpe(en, dps * dt, "rayo", dt);
           if (ahora - (en.ultimaChispa || 0) > 90) { impactos.push(en.esTeocles || en.cuerpo ? { x, y, t: ahora, col: "#ff5a4d" } : { x: en.x, y: en.y, t: ahora, col: "#ff5a4d" }); en.ultimaChispa = ahora; }
           if (en.hp <= 0) derrotarEnemigo(en, ahora);
           golpeo = { x, y }; tocado = true; break;
@@ -3894,7 +3738,7 @@ function montar(raiz, opciones = {}) {
       for (const en of enemigos) {
         if (!golpeadosEnemigos.has(en) && leDa(en, x, y, 0.6)) {
           golpeadosEnemigos.add(en);
-          en.hp -= dps * dt;
+          en.hp -= kGolpe(en, dps * dt, "rayo", dt);
           impactos.push(en.esTeocles || en.cuerpo ? { x, y, t: ahora, col: "#ff5a4d" } : { x: en.x, y: en.y, t: ahora, col: "#ff5a4d" });
           if (en.hp <= 0) derrotarEnemigo(en, ahora);
         }
@@ -3926,14 +3770,14 @@ function montar(raiz, opciones = {}) {
       const b = balas[i];
       const pasos = Math.max(1, Math.ceil(b.velBala * dt / 0.3)); let muro = false;   // (en pasitos: las balas rápidas del rifle no atraviesan paredes)
       for (let p2 = 0; p2 < pasos && !muro; p2++) { b.x += b.dx * b.velBala * dt / pasos; b.y += b.dy * b.velBala * dt / pasos; muro = colisiona(b.x, b.y, 0.06); }
-      let quitar = ahora - b.nace > 900 || fueraDeZona(b.x, b.y, 0.1);
-      if (!quitar && muro) { quitar = true; impactos.push({ x: b.x, y: b.y, t: ahora, col: "#cfd3d6" }); }
+      let quitar = ahora - b.nace > (b.vida || 900) || fueraDeZona(b.x, b.y, 0.1);
+      if (!quitar && muro && !(KDX && KDX.rebota(b))) { quitar = true; impactos.push({ x: b.x, y: b.y, t: ahora, col: "#cfd3d6" }); }
       if (!quitar) {
         for (const en of enemigos) {
-          if (leDa(en, b.x, b.y, 0.55)) {
-            en.hp -= b.dano;
+          if (leDa(en, b.x, b.y, 0.55) && !(KDX && KDX.yaDio(b, en))) {
+            en.hp -= kGolpe(en, b.dano, b.verity ? "verity" : "bala");
             impactos.push(en.esTeocles || en.cuerpo ? { x: b.x, y: b.y, t: ahora, col: "#ffb199" } : { x: en.x, y: en.y, t: ahora, col: "#ffb199" });
-            quitar = true;
+            quitar = !(KDX && KDX.perfora(b, en));
             if (en.hp <= 0) derrotarEnemigo(en, ahora);
             break;
           }
@@ -3993,7 +3837,7 @@ function montar(raiz, opciones = {}) {
     en.bob = (en.bob || 0) + dt;
     const yMin = (mundo.limiteLobby || 0) + 0.9, yMax = YP - 0.9;
     const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
-    if (d < (en.radio || 1) + 0.45) golpear(10);
+    if (d < (en.radio || 1) + 0.45 && ahora > (en.roceHasta || 0)) { en.roceHasta = ahora + 1100; golpear(10); }
     if (en.cEstado === undefined) { en.cEstado = "perseguir"; en.cT = 3.2; }
     en.cT -= dt;
     if (en.cEstado === "perseguir") {
@@ -4041,11 +3885,13 @@ function montar(raiz, opciones = {}) {
     } });
     avisosCent.forEach(a => dyn.push({ k: a.x + a.y - 0.3, h: 60, fn: () => {
       const [px, py] = P(a.x, a.y, 0), [ex] = P(a.x + a.r, a.y, 0), rx = ex - px, p = (ahora - a.t0) / (a.fin - a.t0);
-      c.strokeStyle = `rgba(250,204,21,${0.9 * (1 - p)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(px, py, rx * (0.4 + p * 0.6), rx * 0.5 * (0.4 + p * 0.6), 0, 0, TAU); c.stroke();
+      c.strokeStyle = `rgba(250,204,21,${0.9 * (1 - p)})`; c.lineWidth = 3; c.beginPath(); c.arc(px, py, rx * (0.4 + p * 0.6), 0, TAU); c.stroke();
     } }));
-    olasCent.forEach(o => dyn.push({ k: o.x + o.y - 0.25, h: 61, fn: () => {
+    olasCent.forEach(o => dyn.push({ k: o.x + o.y - 0.25, h: 6, fn: () => {
       const p = (ahora - o.t0) / o.dur, r = 0.6 + (o.r1 - 0.6) * p, [px, py] = P(o.x, o.y, 0), [ex] = P(o.x + r, o.y, 0), rx = ex - px;
-      c.strokeStyle = "rgba(250,204,21,.85)"; c.lineWidth = 9; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, o.hueco + 0.6, o.hueco - 0.6 + TAU); c.stroke();
+      const ar = () => { c.beginPath(); c.arc(px, py, rx, o.hueco + 0.6, o.hueco - 0.6 + TAU); c.stroke(); };   // (redonda, como pega de verdad)
+      c.strokeStyle = "rgba(250,204,21,.28)"; c.lineWidth = S2; ar(); c.strokeStyle = "rgba(250,204,21,.9)"; c.lineWidth = 9; ar(); c.strokeStyle = "#fff"; c.lineWidth = 3; ar();
+      c.fillStyle = "#E2FF3B"; c.save(); c.translate(px + Math.cos(o.hueco) * rx, py + Math.sin(o.hueco) * rx); c.rotate(o.hueco); c.beginPath(); c.moveTo(-14, 0); c.lineTo(6, -13); c.lineTo(6, 13); c.fill(); c.restore();   // por aquí se pasa
     } }));
   }
   function generarJefe() {
@@ -4092,8 +3938,9 @@ function montar(raiz, opciones = {}) {
     }
     explotar(en.x, en.y, 2.6, true); temblorEvento = 32;
     impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" });
+    if (BQ) BQ.muerto(en.x, en.y);                                  // suelta la torta
     enemigos.splice(enemigos.indexOf(en), 1);
-    setTimeout(() => { coliseoVencido(); actualizarEquipo(); }, 900);   // el mensaje de victoria sale cuando se disipa la explosión
+    setTimeout(() => { coliseoVencido(); actualizarEquipo(); }, BQ ? 2600 : 900);   // el mensaje de victoria sale cuando se disipa la explosión
   }
   function dibujarExplosiones(dyn) {
     const ahora = performance.now();
@@ -4216,8 +4063,8 @@ function montar(raiz, opciones = {}) {
     impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" });
     try { sonidoExplosion(false); } catch (e) {}
     if (en.esJefe) { avisosCent = []; olasCent = []; avisar(`¡El ${en.nombreJefe} se está desmoronando!`); }
-    if (en.esGuardian) { avisosGuardian = []; empuje = null; avisar("¡El Guardián se tambalea!"); }
-    if (en.esRexi) { anillosAullido = []; aturdidoHasta = 0; en.estado = "estampado"; en.anim = 0; avisar("¡Rexi se desploma!"); }
+    if (en.esGuardian) { avisar("¡El Guardián se tambalea!"); }
+    if (en.esRexi) { aturdidoHasta = 0; en.estado = "estampado"; en.anim = 0; avisar("¡Rexi se desploma!"); }
     if (en.esEngr) { engrLimpiar(); balasJefe = []; en.cola = []; en.espiral = null; avisar("¡Áureo se está deteniendo!"); }
     if (en.esTeocles) { teoAtq = []; balasJefe = []; avisar(VOZ_TEO + "«No… mi escuela… MI ESCUELA…»"); }
   }
@@ -4234,8 +4081,10 @@ function montar(raiz, opciones = {}) {
     if (en.esReto) { en.hp = Math.max(0.5, en.hp); return; }                   // (la revancha decide sola cuándo se acaba cada fase)
     if (en.esTeocles && !en.caeJefe && teoAguanta(en)) return;
     if ((en.esJefe || en.esGuardian || en.esRexi || en.esEngr || en.esTeocles) && !en.caeLista) { if (!en.caeJefe) empezarCaidaJefe(en, ahora); return; }
+    if (en.esAgloParte) { BQ.parteCae(en); return; }                            // una úlcera de la panza, o Mayrrano / Don Carlos por separado
     if (en.esColiseo && en.estado === "revivir") { en.hp = en.hpMax; return; }
     if (en.esColiseo && !en.mecha) { revivirComoMecha(en, ahora); return; }
+    if (en.esColiseo && !en.muriendo && BQ && BQ.aguanta(en)) return;            // todavía falta que se separen
     if (en.esColiseo && !en.muriendo) {                             // no muere de golpe: explota
       en.muriendo = ahora; en.hp = 0; balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
       avisar(`¡${NOMBRE_HOCICO} está explotando!`);
@@ -4249,6 +4098,7 @@ function montar(raiz, opciones = {}) {
     impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ffffff" });
     enemigos.splice(enemigos.indexOf(en), 1);
     if (en.esJefe) {
+      if (REV && REV.gano("centinela")) { avisosCent = []; olasCent = []; return; }
       jefeDerrotado = true; escribir("espacio.centinela.v1", true);
       avisosCent = []; olasCent = [];
       avisar(`¡Derrotaste al ${en.nombreJefe}!`); cargaM("centinela");
@@ -4332,7 +4182,7 @@ function montar(raiz, opciones = {}) {
     enemigos.forEach(en => {
       if (en.caeJefe) { actualizarCaidaJefe(en, ahora); return; }
       if (en.esEngr) { actualizarEngr(en, dt); return; }
-      if (en.esReto) return;                                                    // (la revancha se mueve en actualizarReto)
+      if (en.esReto || en.esAgloParte) return;                                  // (la revancha se mueve en actualizarReto; las partes de La Aglomeración, en banquete.js)
       if (en.esTeocles) { actualizarTeocles(en, dt); return; }
       if (en.esColiseo && en.muriendo) { actualizarAgloMuriendo(en, performance.now()); return; }
       if (en.esColiseo) { actualizarGranHocico(en, dt); return; }
@@ -4494,7 +4344,7 @@ function montar(raiz, opciones = {}) {
   const COL = mundo.coliseo || { x0: 0.8, y0: 34.2, x1: 31.2, y1: 66 };   // coliseo completo, con gradas
   const PF = mundo.campo || { x0: 3.6, y0: 35.6, x1: 28.4, y1: 62.2 };    // campo de pelea (dentro de las gradas)
   const COL_CX = (PF.x0 + PF.x1) / 2, COL_CY = (PF.y0 + PF.y1) / 2;
-  const HOCICO_HP = 1200, HOCICO_RADIO = 1.0;
+  const HOCICO_HP = 2000, HOCICO_RADIO = 1.3;
   // Velocidad de los 8 láseres giratorios (radianes por segundo). Cambia estos números para ajustarla:
   // arranca en LASER_GIRO.velInicial y sube hasta LASER_GIRO.velMaxima en LASER_GIRO.segundosParaMaxima.
   const LASER_GIRO = { velInicial: 0.35, velMaxima: 1.2, segundosParaMaxima: 7 };
@@ -4503,7 +4353,7 @@ function montar(raiz, opciones = {}) {
   const DURA_HOCICO = { radial: 0.3, abanico: 0.3, embestida: 0.7, charcos: 0.3, espiral: 2.2, lluvia: 0.3, onda: 0.3, relampagos: 0.8, rafaga: 0.8, laser: 2.0, dashes: 3.5, giro: 7.1, barrido: 2.3, cruz: 3.1, acoso: 3.0 };
   const COOLDOWN_HOCICO = [1.1, 0.8, 0.55];
   const COOLDOWN_MECHA = [0.5, 0.4, 0.3];                  // la versión mecánica ataca casi el doble de seguido
-  const MECHA_HP = HOCICO_HP * 3, MECHA_MULT = 3;          // triple de vida y triple de proyectiles
+  const MECHA_HP = 3600, MECHA_MULT = 3;                   // más vida y triple de proyectiles
   const cooldownHocico = (en, f) => (en.mecha ? COOLDOWN_MECHA[f - 1] : COOLDOWN_HOCICO[f - 1]);
   const DASH_MECHA_VEL = 22;                               // los dashes del mecánico van más rápido que la embestida (11)
   const RAYO_CIELO_DANO = 25, RAYO_CIELO_AVISO = 2.0;     // segundos de aviso antes de que caiga el rayo
@@ -4626,11 +4476,11 @@ function montar(raiz, opciones = {}) {
   const guardarSaldo = () => { escribir(CLAVE_SALDO, saldo); actualizarDinero(); };
   actualizarDinero();
   const guardarInventario = () => escribir(CLAVE_INVENTARIO, inventario);
-  const TP_COOLDOWN_MS = 20000, TP_RANGO = 9;     // enfriamiento de la máscara y distancia máxima (casillas)
+  let TP_COOLDOWN_MS = 20000; const TP_RANGO = 9;     // enfriamiento de la máscara y distancia máxima (casillas)
   let tpListoEn = 0, tpCargas = null;
   /* Teletransporte con cargas: la Máscara normal tiene 1; la manchada de popó, 2 (cada una se recarga en TP_COOLDOWN_MS) */
   const tieneTP = () => accEquipado("mascara") || accEquipado("mascaraPopo");
-  const tpMax = () => (accEquipado("mascaraPopo") ? 2 : 1);
+  const tpMax = () => (accEquipado("mascaraPopo") ? 2 : 1) + (KDX && KDX.tiene("co8") ? 1 : 0);
   function tpRecargar(ahora) { if (tpCargas === null) tpCargas = tpMax(); while (tpCargas < tpMax() && ahora >= tpListoEn) { tpCargas++; if (tpCargas < tpMax()) tpListoEn += TP_COOLDOWN_MS; } tpCargas = Math.min(tpCargas, tpMax()); }
   function tpPuede(ahora) { tpRecargar(ahora); return tpCargas > 0; }
   function tpGastar(ahora) { if (tpCargas >= tpMax()) tpListoEn = ahora + TP_COOLDOWN_MS; tpCargas--; }
@@ -4643,7 +4493,7 @@ function montar(raiz, opciones = {}) {
     const ahora = performance.now();
     if (ahora < tortaListaEn) { avisar(`La torta se está recalentando: ${Math.ceil((tortaListaEn - ahora) / 1000)} s.`); return; }
     if (vida >= cfg.vidaMax) { avisar("Ya tienes la vida al máximo."); return; }
-    vida = cfg.vidaMax; actualizarVida(); tortaListaEn = ahora + TORTA.recarga; tortaT = ahora;
+    vida = cfg.vidaMax; actualizarVida(); tortaListaEn = ahora + TORTA.recarga; tortaT = ahora; if (KDX) KDX.alTorta();
     escribir("espacio.tortaListaEn.v1", Date.now() + TORTA.recarga);
     avisar("🥪 Te comiste la Torta de La Aglomeración: ¡vida al máximo!");
     try { const ctx = getAudioCtx(); if (ctx) { if (ctx.state === "suspended") ctx.resume(); const t0 = ctx.currentTime; [523, 659, 784, 1047].forEach((f, k) => { const o = ctx.createOscillator(), gg = ctx.createGain(); o.type = "sine"; o.frequency.value = f; gg.gain.setValueAtTime(0.0001, t0 + 0.12 + k * 0.09); gg.gain.exponentialRampToValueAtTime(0.18 * volumen.sfx + 0.0002, t0 + 0.14 + k * 0.09); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4 + k * 0.09); o.connect(gg).connect(ctx.destination); o.start(t0 + 0.12 + k * 0.09); o.stop(t0 + 0.45 + k * 0.09); }); } } catch (e) {}
@@ -4665,9 +4515,9 @@ function montar(raiz, opciones = {}) {
     if (!silencio) setTimeout(() => avisar(`🎁 Nuevo accesorio: ${ACCESORIOS_TIENDA[id].nombre}. Póntelo en «Personaje» → Accesorios.`), 1200);
     return true;
   }
-  const multCorrer = () => (accEquipado("pantalones") ? 1.6 : 1);
+  const multCorrer = () => (accEquipado("pantalones") ? 1.6 : 1) * (KDX ? 1 + KDX.suma("sprint") : 1);
   const STICKER = { distancia: 1.35, recarga: 550 };   // ►► Sticker con caca de JP: cuánto más lejos te lleva el dash (×) · recarga del dash (ms)
-  const multDash = () => (accEquipado("sticker") ? STICKER.distancia : 1);
+  const multDash = () => (accEquipado("sticker") ? STICKER.distancia : 1) * (KDX ? 1 + KDX.suma("dashLejos") : 1);
   // Canciones para jefes: todo lo que haya en la carpeta de música (Musica/ por defecto) o en cfg.musicasJefe.
   // Cada pelea elige una al azar. Si el navegador no puede leer la carpeta (por ejemplo abriendo el archivo sin servidor),
   // se usa Musica/CoryBoss.mp3.
@@ -4693,8 +4543,8 @@ function montar(raiz, opciones = {}) {
   function elegirPistaJefe() {
     cargarPistasJefe();
     const mecha = new URL(cfg.musicaMecha, document.baseURI).href;
-    const fuera = [mecha, cfg.musicaMenu, cfg.musicaBaile, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaTeocles, cfg.musicaDios, cfg.musicaEllos, cfg.musicaNieve, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane, cfg.musicaPianoSoul, cfg.musicaPianoZelda, cfg.musicaPianoNhelv, cfg.musicaPianoDam]
-      .concat(cfg.musicaPrimerPiso, cfg.musicaPlantaBaja, cfg.musicaPesca, cfg.musicaGordo, "Musica/sans.mp3", "Musica/heartbeat-heartbreak.mp3").filter(Boolean).map(u => new URL(u, document.baseURI).href);   // estas no salen como música de jefe
+    const fuera = [mecha, cfg.musicaMenu, cfg.musicaCasa, cfg.musicaPark, cfg.musicaBaile, cfg.musicaMensajeria, cfg.musicaRexi, cfg.musicaMario, cfg.musicaTeocles, cfg.musicaDios, cfg.musicaEllos, cfg.musicaNieve, cfg.musicaPiano, cfg.musicaPianoMedium, cfg.musicaPianoInsane, cfg.musicaPianoSoul, cfg.musicaPianoZelda, cfg.musicaPianoNhelv, cfg.musicaPianoDam]
+      .concat(cfg.musicaPrimerPiso, cfg.musicaPlantaBaja, cfg.musicaPesca, cfg.musicaGordo, "Musica/sans.mp3", "Musica/heartbeat-heartbreak.mp3", "Musica/chase ～Acoustic Ver.～.mp3").filter(Boolean).map(u => new URL(u, document.baseURI).href);   // estas no salen como música de jefe
     const lista = (pistasJefe || [new URL("Musica/CoryBoss.mp3", document.baseURI).href]).filter(u => !fuera.includes(u));
     return lista[Math.floor(Math.random() * lista.length)];
   }
@@ -4743,6 +4593,21 @@ function montar(raiz, opciones = {}) {
       for (let x = gr.x0 + 0.55; x < gr.x1 - 0.3; x += 0.9) { agregarPublico(x, gr.y0 + 0.3); agregarPublico(x, gr.y0 + 0.62); }
     }
   });
+
+  /* 🍽️ El Banquete (banquete.js): sus ataques de buffet, la arena que cambia, la panza, el público y el final en el que se separan.
+     Si el archivo no está cargado (La Gorda), el jefe pelea con los ataques de antes. */
+  let BQ = null;
+  const bq = () => BQ || (window.Banquete && !cfg.laGorda ? (BQ = window.Banquete.crear({ ahora: () => performance.now(),
+    PF, COL, CX: COL_CX, CY: COL_CY, ALTAR: ESTATUA, jug, gente: espectadores, AP_M: AP_MAYTE, AP_C: AP_CARLOS, CARNE: HOCICO_CUADROS, METAL: MECHA_CUADROS,
+    c: () => c, dpr: () => dpr, jefe: () => (bossCol && enemigos.includes(bossCol) ? bossCol : null), fase: granHocicoFase, vida: () => vida, calma: () => calmaM.matches,
+    colisiona: (x, y) => colisiona(x, y), golpear, curar: n => { vida = Math.min(cfg.vidaMax, vida + n); actualizarVida(); }, temblor: n => { temblorEvento = Math.max(temblorEvento, n); },
+    poner: e => enemigos.push(e), quitar: e => { enemigos = enemigos.filter(x => x !== e); }, balas: () => balas, quieto: ms => { quietoHasta = Math.max(quietoHasta, performance.now() + ms); ruta = []; }, camara: () => { cam.px = undefined; ruta = []; }, mira: p => { camObjetivo = p; },
+    haz: hazAglo, limpiarHaces: () => { hacesAglo = []; rayosPend = []; }, pilar: (x, y, r, ms) => { const t = performance.now(); rayosPend.push({ x, y, r, creado: t, golpeA: t + ms }); }, preparar: prepararAtaqueHocico,
+    avatar: dibujarAvatar, explotar, avisar, anunciar, son: engrSonido, toon: toonR, fuu: fuuR, rugido: rugidoSonR, pelea2: () => engrSonido("campana"),
+    voz: q => { const f = q === "altar" ? 70 : q === "carlos" ? 190 : 300; for (let i = 0; i < (q === "altar" ? 3 : 4); i++) setTimeout(() => toonR(f * (1 + Math.random() * 0.25), f * 0.8, q === "altar" ? 0.4 : 0.07, 0.1, q === "altar" ? "sawtooth" : "triangle"), i * (q === "altar" ? 260 : 95)); },
+    gritar: bueno => { try { const x = getAudioCtx(); if (!x || !(volumen.sfx > 0)) return; const t = x.currentTime, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = ruidoR(x, "publico", y => y * 2.2, 0.3); s.loop = true; f.type = "bandpass"; f.Q.value = 1.1;
+      f.frequency.setValueAtTime(bueno ? 700 : 420, t); f.frequency.linearRampToValueAtTime(bueno ? 1250 : 260, t + 0.5); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.22); g.gain.exponentialRampToValueAtTime(0.001, t + 1.5); s.connect(f).connect(g).connect(salidaSfx(x)); s.start(t, Math.random()); s.stop(t + 1.55); } catch (e) {} },
+  })) : null);
 
   /* ----- Utilidades del jefe ----- */
   function granHocicoFase(en) { const p = en.hp / en.hpMax; return p > 0.66 ? 1 : (p > 0.33 ? 2 : 3); }
@@ -4946,7 +4811,7 @@ function montar(raiz, opciones = {}) {
     else if (en.estado !== "aturdido" && Math.abs(jug.x - en.x) > 0.5) en.mira = Math.sign(jug.x - en.x);
     if (en.cola && en.cola.length) en.cola = en.cola.filter(e => { e.t -= dt; if (e.t > 0) return true; e.fn(); return false; });
     if (en.fasePrev !== f) {
-      if (en.fasePrev !== undefined) {
+      if (en.fasePrev !== undefined && !en.final) {
         en.rugeT = ahora; temblorEvento = Math.max(temblorEvento, 14);
         avisar(f === 2 ? `¡${NOMBRE_HOCICO} se enfurece!` : `¡${NOMBRE_HOCICO} entra en su última fase!`);
         anunciar(`${NOMBRE_HOCICO} cambia de fase.`);
@@ -4970,7 +4835,9 @@ function montar(raiz, opciones = {}) {
       }
       if (d < HOCICO_RADIO + 0.45 && ahora - (en.ultimoContacto || 0) > 900) { en.ultimoContacto = ahora; golpear(6); }
       en.tiempo -= dt;
-      if (en.tiempo <= 0) prepararAtaqueHocico(en, elegirAtaqueHocico(en));
+      if (en.tiempo <= 0 && !(bq() && BQ.empieza(en))) prepararAtaqueHocico(en, elegirAtaqueHocico(en));
+    } else if (en.estado === "banquete") {
+      BQ.paso(en, dt);
     } else if (en.estado === "aviso") {
       en.tiempo -= dt;
       if (en.tiempo <= 0) ejecutarAtaqueHocico(en);
@@ -5035,6 +4902,7 @@ function montar(raiz, opciones = {}) {
       hp: HOCICO_HP, hpMax: HOCICO_HP, radio: HOCICO_RADIO, bob: 0, dir: "down", paso: 0, mov: false,
       estado: "mover", tiempo: 1.8, cola: [] };
     enemigos.push(bossCol);
+    if (bq()) BQ.nace(bossCol);
     try { laserGL(); } catch (e) {}                       // (compila el shader de los rayos rosas desde ya, no a media pelea)
     pistaJefe = elegirPistaJefe();
     avisar(coliseo.derrotado ? `¡${NOMBRE_HOCICO} vuelve a la arena! Revancha.` : `¡${NOMBRE_HOCICO} aparece! El público enloquece.`);
@@ -5044,12 +4912,14 @@ function montar(raiz, opciones = {}) {
     en.mecha = true; en.hpMax = MECHA_HP; en.hp = MECHA_HP;
     en.estado = "revivir"; en.tiempo = 3.0; en.carga = null; en.espiral = null; en.aviso = null; en.cola = []; en.bob = 0;
     balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
+    if (bq()) BQ.revive(en);
     impactos.push({ x: en.x, y: en.y, t: ahora, col: "#ff3fb4" });
     pistaJefe = new URL(cfg.musicaMecha, document.baseURI).href;   // la canción nueva para la segunda fase
     avisar(`¡${NOMBRE_HOCICO} cae... y se levanta como mecánico!`);
     anunciar(`${NOMBRE_HOCICO} se transforma en mecánico. Su vida vuelve al máximo y ataca con todo.`);
   }
   function coliseoVencido() {
+    if (REV && REV.gano("aglomeracion")) { bossCol = null; reiniciarColiseoTrasDesmayo(); return; }
     coliseo.derrotado = true; escribir(cfg.claveColiseo, coliseo);
     bossCol = null; balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
     verity.ok = true; verity.x = jug.x; verity.y = jug.y - 0.8;
@@ -5061,6 +4931,7 @@ function montar(raiz, opciones = {}) {
   }
   function reiniciarColiseoTrasDesmayo() {
     avisosCent = []; olasCent = [];
+    if (BQ) BQ.limpia();
     if (bossCol) { enemigos = enemigos.filter(e => e !== bossCol); bossCol = null; }
     balasJefe = []; charcos = []; rayosPend = []; ondas = []; hacesAglo = [];
   }
@@ -5104,13 +4975,14 @@ function montar(raiz, opciones = {}) {
       ux = px; uy = py;
     }
     if (Math.hypot(ux - jug.x, uy - jug.y) < 0.5) { avisar("No hay espacio libre hacia ahí."); return; }
+    if (KDX) KDX.alTP(jug.x, jug.y);
     jug.x = ux; jug.y = uy; jug.dashHasta = 0;
     tpGastar(ahora);
     avisar(tpCargas > 0 ? `¡Teletransporte! (te queda ${tpCargas})` : "¡Teletransporte!");
   }
   function hacerDash(sen) {
     const ahora = performance.now();
-    if (hayDialogo() || panelId || cineReto() || soloCaminaR(true) || ahora < jug.dashCdHasta) return;
+    if (hayDialogo() || panelId || cineReto() || soloCaminaR(true) || (KDX ? !KDX.dash(ahora, accEquipado("sticker") ? STICKER.recarga : DASH_ENFRIAMIENTO) : ahora < jug.dashCdHasta)) return;
     const [dx, dy] = pantallaAMundoDir(sen[0], sen[1]), l = Math.hypot(dx, dy) || 1;
     jug.dashDx = dx / l; jug.dashDy = dy / l;
     jug.dashHasta = ahora + DASH_DURACION;
@@ -5150,10 +5022,11 @@ function montar(raiz, opciones = {}) {
       else if (transicion.destino === "hvArena") { jug.x = HV_ARENA.x0 + 20; jug.y = HV_ARENA.y1 - 2.6; jug.dir = "up"; if (!estMB.vencidos) setTimeout(escenaEntradaHV, 450); else avisar("Regresaste al Cuarto de admisiones. Tira el suministro."); }
       else if (transicion.destino === "hvSalir") { jug.x = PUERTA_ADM[0]; jug.y = PUERTA_ADM[1] - 1.4; jug.dir = "up"; avisar(estMB.destruido ? "Saliste del Cuarto de admisiones. Atrás de ti, todo arde." : "Saliste al lobby."); }
       else if (transicion.destino === "marioSalon") { jug.x = MARIO_SILLA[0] + 2.2; jug.y = MARIO_SILLA[1] + 1.4; jug.dir = "left"; avisar("Regresaste al Salón 202. Todavía huele…"); }
-      else if (transicion.destino === "casaIr") { jug.x = CASA.x0 + 9; jug.y = CASA.y0 + 20; jug.dir = "right"; avisar(horaDec() >= 19 || horaDec() < 5 ? "🏠 Llegaste a tu casa. Ve a tu cuarto a dormir." : "🏠 Llegaste a tu casa."); }
+      else if (transicion.destino === "casaIr") { jug.x = CASA.x0 + 9; jug.y = CASA.y0 + 20; jug.dir = "right"; const n = KDX ? KDX.libres() : 0, q = n ? ` Traes ${n} ${n === 1 ? "crédito" : "créditos"}: el cuarto del árbol está al fondo del pasillo.` : ""; avisar((horaDec() >= 19 || horaDec() < 5 ? "🏠 Llegaste a tu casa. Ya puedes dormir." : "🏠 Llegaste a tu casa.") + q); }
       else if (transicion.destino === "casaEscuela") { const [ex, ey] = PL(14.5, -4.0); jug.x = ex; jug.y = ey; jug.dir = "down"; avisar("🚗 Llegaste a la escuela."); }
-      else if (transicion.destino === "casaDormir") { irAHoraJuego(7, 0); jug.x = CASA.x0 + 26; jug.y = CASA.y0 + 3.5; jug.dir = "down";
-        avisar(diasSinBano() >= 2 ? "☀️ Buenos días. Son las 7:00 a. m. …y ya hueles. Báñate." : "☀️ Buenos días. Dormiste hasta las 7:00 a. m."); }
+      else if (transicion.destino === "casaDormir") { const deNoche = horaDec() >= 20 || horaDec() < 6; irAHoraJuego(7, 0); if (EXA && deNoche) EXA.durmio(); jug.x = CASA.x0 + 26; jug.y = CASA.y0 + 3.5; jug.dir = "down";
+        const d = KDX && deNoche && KDX.dormir(hoyISO()), q = d ? ` Repasaste dormido: +1 crédito${d.beca ? ` y +$${d.beca} de tu beca` : ""}.` : "";
+        avisar((diasSinBano() >= 2 ? "☀️ Son las 7:00 a. m. …y ya hueles. Báñate." : "☀️ Buenos días. Son las 7:00 a. m.") + q); }
       else if (transicion.destino === "salonBaile") { jug.x = (DISCO.x0 + DISCO.x1) / 2; jug.y = DISCO.y1 - 4.6; jug.dir = "up"; avisar("🪩 Bajaste al salón de baile. Se siente el flow."); }
       else if (transicion.destino === "gymDesdeBaile") { jug.x = BAILE_GYM.x0 - 1.0; jug.y = BAILE_GYM.y0 + 1.6; jug.dir = "left"; avisar("Regresaste al gimnasio."); }
       else if (transicion.destino === "lideres") { jug.x = LIDERES.x0 + 15; jug.y = LIDERES.y0 + 2.8; jug.dir = "down"; avisar("Entraste a la sala de los líderes."); }
@@ -5163,6 +5036,9 @@ function montar(raiz, opciones = {}) {
       else if (transicion.destino === "piso2") { jug.x = LLEGADA_PISO2_ABAJO.x; jug.y = LLEGADA_PISO2_ABAJO.y; avisar("Subiste al segundo piso."); }
       else if (transicion.destino === "piso2Arriba") { jug.x = LLEGADA_PISO2_ARRIBA.x; jug.y = LLEGADA_PISO2_ARRIBA.y; avisar("Bajaste al segundo piso."); }
       else if (transicion.destino === "barberia") { jug.x = LLEGADA_BARBERIA.x; jug.y = LLEGADA_BARBERIA.y; avisar("Llegaste a LIONS BARBER SHOP."); }
+      else if (transicion.destino === "parkpoint") { [jug.x, jug.y] = PQ.puntoBarberia; jug.dir = "down"; avisar("Saliste a Patas Zone."); }
+      else if (/^pk/.test(transicion.destino)) { const q = { pkN1: ["parkE", "Bajaste a la plaza."], pkN2: ["n2B", "Nivel 2. Todo cerrado, pero qué vista."], pkN3: ["n3E", "Subiste a la terraza."], pkEpark: ["park", "Planta baja."], pkEn2: ["n2", "Nivel 2."], pkEn3: ["n3", "Nivel 3: la terraza."] }[transicion.destino]; [jug.x, jug.y] = PQ.llegada[q[0] === "n2B" && PQ.zonaDe(jug.y) === "n3" ? "n2A" : q[0]]; jug.dir = "down"; avisar(q[1]); }
+      else if (transicion.destino === "prefecto") { const [ex, ey] = PL(14.5, -4.0); jug.x = ex; jug.y = ey; jug.dir = "down"; NOC.enLaCalle(); }   // 🔦 te sacaron
       else if (transicion.destino === "estacionamiento") { const [ex, ey] = PL(16, -5.0); jug.x = ex; jug.y = ey; avisar("Regresaste al estacionamiento de la escuela."); }
       else if (transicion.destino === "piso3") { jug.x = LLEGADA_PISO3.x; jug.y = LLEGADA_PISO3.y; avisar("Subiste al tercer piso."); }
       else if (transicion.destino === "explanada") { const [ex, ey] = PL(18.6, 27.3); jug.x = ex; jug.y = ey; avisar("Bajaste al primer piso."); }
@@ -5202,6 +5078,9 @@ function montar(raiz, opciones = {}) {
     "color-your-night": ["Color Your Night", "Azumi Takahashi & Lotus Juice · Persona 3 Reload"],
     "energizer": ["Energizer", "TonyFLStudio"],
     "Jamiroquai - Falling (Audio)": ["Falling", "Jamiroquai"],
+    "Spring colors": ["Spring colors", "Takeshi Abo"],
+    "LEASE": ["LEASE", "Takeshi Abo"],
+    "chase ～Acoustic Ver.～": ["chase ~Acoustic Ver.~", "batta · JoJo: Diamond Is Unbreakable"],
     "SNOWFLAKES": ["SNOWFLAKES", "Shihoko Hirata · Persona 4 Golden"],
     "Heaven": ["Heaven", "Shihoko Hirata · Persona 4"],
     "stains-of-time": ["The Stains of Time", "Jamie Christopherson · Metal Gear Rising"],
@@ -5224,7 +5103,7 @@ function montar(raiz, opciones = {}) {
   function mostrarRola(f) {
     if (tituloListoT && dlgT.open && !revelaT && !cfg.musicaMenu.includes(f)) { rolaPendT = f; return; }   // en la pantalla de inicio solo se anuncia su rola; la del mapa, al entrar
     const [tit, art] = rolaInfo(f);
-    if (!rolaEl) { rolaEl = document.createElement("div"); rolaEl.setAttribute("role", "status"); rolaEl.setAttribute("aria-live", "polite");
+    if (!rolaEl) { rolaEl = document.createElement("div"); rolaEl.className = "ee-rola"; rolaEl.setAttribute("role", "status"); rolaEl.setAttribute("aria-live", "polite");
       Object.assign(rolaEl.style, { position: "fixed", left: "16px", bottom: "96px", zIndex: "9999", display: "flex", alignItems: "center", gap: "14px", padding: "9px 40px 10px 16px", borderRadius: "0", clipPath: "polygon(0 0,100% 0,calc(100% - 20px) 100%,0 100%)", borderLeft: "6px solid #19E584",
         background: "#00120B",
         color: "#F1FFF8", font: "600 14px BarlowP3, 'Arial Narrow', system-ui, sans-serif", transform: "translateX(calc(-100% - 40px))", opacity: "0", transition: "transform .6s cubic-bezier(.2,.9,.25,1.12), opacity .6s", pointerEvents: "none", maxWidth: "60vw" });
@@ -5264,6 +5143,8 @@ function montar(raiz, opciones = {}) {
     primerPiso: { lista: [].concat(cfg.musicaPrimerPiso).map(u => new URL(u, document.baseURI).href), idx: 0, audio: null, nivel: 0, fallo: false },
     pisosAltos: { url: new URL(cfg.musicaPisosAltos, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     plantaBaja: { lista: [].concat(cfg.musicaPlantaBaja).map(u => new URL(u, document.baseURI).href), idx: 0, audio: null, nivel: 0, fallo: false },
+    parkPoint: { url: new URL(cfg.musicaPark, document.baseURI).href, audio: null, nivel: 0, fallo: false },
+    casa: { url: new URL(cfg.musicaCasa, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     mensajeria: { url: new URL(cfg.musicaMensajeria, document.baseURI).href, audio: null, nivel: 0, fallo: false },
     rexi: { url: new URL(cfg.musicaRexi, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
     mario: { url: new URL(cfg.musicaMario, document.baseURI).href, audio: null, nivel: 0, fallo: false, reinicia: true, fade: 0.5 },
@@ -5287,7 +5168,7 @@ function montar(raiz, opciones = {}) {
     actualizarVideoBaile();
     const peleaJefe = enPeleaJefe();
     const peleaRexi = enemigos.some(e => e.esRexi);
-    const zonaActual = RETO && !(RETO.esc === "laptop" && RETO.t < 6.7) ? (RETO.rola ? RETO.disco || "dios" : "nada") : enemigos.some(e => e.esTeocles) ? "teocles" : DIM.activa ? dimZonaMusica() : enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? (enemigos.some(e => e.esMario && e.fase === 2) ? "luigi2" : "mario") : enemigos.some(e => e.esTeocles) ? "teocles" : enemigos.some(e => e.esLiderHV) ? "hv" : jug.y >= CASA.y0 - 1 ? null : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
+    const zonaActual = RETO && !(RETO.esc === "laptop" && RETO.t < 6.7) ? (RETO.rola ? RETO.disco || "dios" : "nada") : enemigos.some(e => e.esTeocles) ? "teocles" : DIM.activa ? dimZonaMusica() : enemigos.some(e => e.esGordoJefe || e.esGordiMason) ? "gordo" : peleaRexi ? "rexi" : enemigos.some(e => e.esMario) ? (enemigos.some(e => e.esMario && e.fase === 2) ? "luigi2" : "mario") : enemigos.some(e => e.esTeocles) ? "teocles" : enemigos.some(e => e.esLiderHV) ? "hv" : PQ && PQ.zonaDe(jug.y) && (jug.y < 95 || jug.y > CASA.y1) ? "parkPoint" : jug.y >= CASA.y0 - 1 ? "casa" : jug.y >= DISCO.y0 - 1 ? "baile" : jug.y >= MARIO_ARENA.y0 - 1 ? null : jug.y >= LIDERES.y0 - 1 ? "mensajeria" : jug.y >= PISO2.y0 - 1 ? "pisosAltos" : jug.y >= SOTANO2.y0 - 1 ? "mensajeria" : jug.y >= SOTANO.y0 - 1 ? "salaEstudio" : jug.y >= FY - 17 ? "primerPiso" : jug.y < SEP.y ? "plantaBaja" : null;
     for (const zona of Object.keys(ambiente)) {
       const a = ambiente[zona];
       const objetivo = zona === zonaActual && !peleaJefe && !pianoActivo && !musicaPesca.sonando && !cinePasado() ? 1 : 0;
@@ -5343,6 +5224,7 @@ function montar(raiz, opciones = {}) {
     }
     for (let i = rayosCielo.length - 1; i >= 0; i--) if (ahora - rayosCielo[i].t > 560) rayosCielo.splice(i, 1);
     actualizarHacesAglo(dt, ahora);
+    if (BQ) BQ.actualiza(dt);
     for (let i = marcasRayo.length - 1; i >= 0; i--) if (ahora - marcasRayo[i].t > 900) marcasRayo.splice(i, 1);
     // Ondas de choque: te golpean si la onda pasa por ti y no estás en su hueco
     for (let i = ondas.length - 1; i >= 0; i--) {
@@ -5383,7 +5265,7 @@ function montar(raiz, opciones = {}) {
       }
       const ahoraV = performance.now();                              // ►► Accesorio Verity: a veces dispara balitas a los enemigos
       if (accEquipado("verity") && ahoraV >= (verity.sigTiro || 0)) {
-        verity.sigTiro = ahoraV + 1300 + Math.random() * 900;
+        verity.sigTiro = ahoraV + (1300 + Math.random() * 900) / (KDX ? KDX.verCad() : 1);
         let obj = null, md = 9; for (const en of enemigos) { if (en.derrotado || en.hp <= 0) continue; const dd = Math.hypot(en.x - verity.x, en.y - verity.y); if (dd < md) { md = dd; obj = en; } }
         if (obj) { const a = Math.atan2(obj.y - verity.y, obj.x - verity.x); balas.push({ x: verity.x, y: verity.y, dx: Math.cos(a), dy: Math.sin(a), nace: ahoraV, dano: 30 * multDanoVerity(), velBala: 13, verity: true }); }
       }
@@ -5454,11 +5336,11 @@ function montar(raiz, opciones = {}) {
   const HOCICO_IMG = new Image();
   HOCICO_IMG.src = new URL("Sprites/gran-hocico.png", document.baseURI).href;
   const HOCICO_CUADROS = {"idle":[[41,16,252,179,128,179,"L"],[330,16,251,179,128,179,"L"],[616,16,252,179,128,179,"L"],[902,16,249,178,128,178,"L"],[1190,18,251,176,128,176,"L"]],"andar":[[26,220,238,166,128,166,"L"],[299,220,223,163,128,163,"L"],[550,222,220,161,128,161,"L"],[794,238,213,148,128,148,"L"],[1034,237,230,151,128,151,"L"],[1288,239,212,149,128,149,"L"]],"aviso":[[21,427,248,149,128,149,"L"],[291,423,254,152,128,152,"L"],[562,433,258,148,128,148,"L"],[853,419,277,158,128,158,"L"],[1157,424,350,159,128,159,"L"]],"ataque":[[26,614,232,198,104,198,"R"],[297,624,468,187,128,187,"L"],[797,631,188,177,94,177,"F"],[996,624,298,193,128,193,"R"],[1306,617,221,219,110,219,"F"]],"derrite":[[11,862,292,140,146,140,"L"],[318,881,286,124,143,124,"L"],[600,880,269,124,134,124,"L"],[886,866,255,141,127,141,"L"],[1162,906,181,97,90,97,"F"],[1374,956,148,46,74,46,"F"]]};
-  const HOCICO_ESCALA = 0.5;
+  const HOCICO_ESCALA = 0.74;
   const MECHA_IMG = new Image();
   MECHA_IMG.src = new URL("Sprites/gran-hocico-mecha.png?v=2", document.baseURI).href;
   const MECHA_CUADROS = {"idle":[[56,35,198,114,100,114,"L"],[290,35,196,116,100,116,"L"],[517,36,193,115,100,115,"L"],[751,36,197,114,100,114,"L"],[991,36,206,115,100,115,"L"],[1237,35,201,116,100,116,"L"]],"andar":[[36,190,240,123,100,123,"L"],[295,195,225,120,100,120,"L"],[543,196,245,121,100,121,"L"],[799,195,219,124,100,124,"L"],[1038,199,242,117,100,117,"L"],[1271,199,249,122,100,122,"L"]],"aviso":[[28,365,224,108,100,108,"L"],[281,366,236,113,100,113,"L"],[546,360,250,120,100,120,"L"],[797,359,251,124,100,124,"L"],[1048,353,253,130,153,130,"L"],[1322,356,198,127,100,127,"L"]],"vuelo":[[19,514,167,153,83,153,"L"],[222,521,156,150,78,150,"L"],[413,515,153,156,76,156,"L"],[589,513,199,159,99,159,"L"]],"fx":[[798,519,342,141,171,141,"F"],[1161,528,129,133,64,133,"F"],[1308,540,108,113,54,113,"F"],[1434,524,88,144,44,144,"F"],[1211,742,81,61,40,61,"F"]],"carga":[[1211,699,243,109,143,109,"L"]],"muerte":[[22,852,187,136,100,136,"L"],[220,852,202,136,100,136,"L"],[432,856,204,131,100,131,"L"],[663,877,190,110,95,110,"L"],[864,871,189,115,94,115,"L"],[1078,868,203,119,101,119,"F"],[1321,896,190,90,95,90,"F"]]};
-  const MECHA_ESCALA = 0.62;
+  const MECHA_ESCALA = 0.96;
   const ALTO_HOCICO = 180 * HOCICO_ESCALA, ALTO_MECHA = 125 * MECHA_ESCALA;   // alto fijo del cuerpo (para la barra y los efectos)
   const cicloJefe = (lista, t, fps) => lista[Math.floor(Math.max(0, t) * fps) % lista.length];
   function poseBase(img, esc) { return { img, esc, q: null, sx: 1, sy: 1, rot: 0, alza: 0, temb: 0, brillo: 0, fx: [] }; }
@@ -5562,16 +5444,18 @@ function montar(raiz, opciones = {}) {
     c.closePath(); c.fillStyle = col; c.fill();
   }
   function dibujarGranHocico(en) {
+    if (en.ocultoB) return;                                         // (te tragó o se separaron)
     const f = granHocicoFase(en), ahora = performance.now();
     const [sx, sy] = P(en.x, en.y, 0);
     const p = en.muriendo ? poseMuerteMecha(en, ahora) : en.estado === "revivir" ? poseTransformacion(en) : en.mecha ? poseMecha(en, ahora) : poseHocico(en, ahora);
+    if (BQ && en.estado !== "revivir" && !en.muriendo) BQ.pose(en, p, { img: HOCICO_IMG, esc: HOCICO_ESCALA }, { img: MECHA_IMG, esc: MECHA_ESCALA });
     if (!p.q) return;
     const esMecha = p.img === MECHA_IMG, alto = esMecha ? ALTO_MECHA : ALTO_HOCICO, mira = en.mira || -1;
     const x = sx + (p.temb ? (Math.random() - 0.5) * 2 * p.temb : 0);
     const y = sy - p.alza + (p.temb ? (Math.random() - 0.5) * p.temb : 0);
     const cy = y - alto / 2;
     // Sombra de tamaño fijo (no cambia con cada cuadro); se encoge si va en el aire
-    const anchoS = (esMecha ? 92 : 112) * (1 - Math.min(0.4, p.alza / 40));
+    const anchoS = (esMecha ? 140 : 160) * (1 - Math.min(0.4, p.alza / 40));
     c.beginPath(); c.ellipse(sx, sy - 4, anchoS * 0.5, 8 * (1 - Math.min(0.4, p.alza / 40)), 0, 0, TAU); c.fillStyle = "rgba(0,0,0,.32)"; c.fill();
     if (f === 3 || p.brillo > 0) {
       const fuerza = Math.max(f === 3 ? 0.28 : 0, p.brillo * (0.3 + 0.15 * Math.sin(ahora / 50)));
@@ -5619,6 +5503,7 @@ function montar(raiz, opciones = {}) {
         estrellaJefe(x + Math.cos(a) * alto * 0.45, y - alto - 4 + Math.sin(a) * 6, 6, Math.sin(a) > 0 ? "#ffe066" : "#d9b23a");
       }
     }
+    if (BQ) return;                                                 // (su vida va en la barra grande de abajo)
     // Barra de vida y nombre a una altura fija (antes brincaba con cada cuadro)
     const wB = 130, pct = acotar(en.hp / en.hpMax, 0, 1), yB = sy - alto - 26;
     rr(c, sx - wB / 2, yB, wB, 9, 3, "rgba(0,0,0,.5)");
@@ -5667,13 +5552,16 @@ function montar(raiz, opciones = {}) {
     c.globalAlpha = 1;
   }
   function dibujarEspectador(e, ahora) {
+    if (bq()) { BQ.pintaPersona(c, e, ahora); return; }
     const [px, py0] = P(e.x, e.y, e.z);
     const py = py0 - Math.abs(Math.sin(ahora / 260 + e.ph)) * 3;
     rr(c, px - 5, py - 12, 10, 11, 3, e.ropa);
     c.beginPath(); c.arc(px, py - 15, 4, 0, TAU); c.fillStyle = e.piel; c.fill();
   }
+  const cercaColiseo = () => !DIM.activa && !RETO && Math.abs((cam.py || 0) / S2 - COL_CY) < 38;
   function pushColiseoDyn(dyn) {
     const ahora = performance.now();
+    if (BQ && cercaColiseo()) BQ.dyn(dyn);
     rayosCielo.forEach(r => dyn.push({ k: r.x + r.y + 0.6, h: 99, fn: () => dibujarRayoCielo(r, performance.now()) }));
     hacesAglo.forEach(h => dyn.push({ k: h.x + h.y + 0.5, h: 99, fn: () => dibujarHazAglo(h, performance.now()) }));
     rayosPend.forEach(r => {                              // el pilar rosa empieza a bajar justo antes de caer
@@ -5737,6 +5625,7 @@ function montar(raiz, opciones = {}) {
     });
     // Piso de arena del coliseo y del campo
     decals.push(() => {
+      if (bq()) { if (cercaColiseo()) BQ.suelo(); return; }
       rectPiso(COL.x0, COL.y0, COL.x1 - COL.x0, COL.y1 - COL.y0, "#c9a86f", "#8a6a3b", 2);
       rectPiso(PF.x0, PF.y0, PF.x1 - PF.x0, PF.y1 - PF.y0, "#d9bb84", "#9a7642", 2);
       discoPiso(COL_CX, COL_CY, 9, null, "rgba(120,82,40,.45)", 2);
@@ -5782,7 +5671,7 @@ function montar(raiz, opciones = {}) {
   const MARIO_ARENA = { x0: 0, y0: LIDERES.y1 + 45, x1: 34, y1: LIDERES.y1 + 69 };
   const HV_ARENA = { x0: 0, y0: MARIO_ARENA.y1 + 45, x1: 40, y1: MARIO_ARENA.y1 + 70 };
   const DISCO = { x0: 0, y0: HV_ARENA.y1 + 45, x1: 34, y1: HV_ARENA.y1 + 75 };
-  const CASA = { x0: 0, y0: DISCO.y1 + 45, x1: 44, y1: DISCO.y1 + 75 };   // 🏠 tu casa (vas en tu carro desde el estacionamiento)   // 🪩 el salón de baile (abajo del gimnasio; post-game)   // el Cuarto de admisiones por dentro (la base de Hora Simen)   // «El salón apestoso»: la arena del jefe Luigi   // Sala de los líderes de Hora Simen: lejos de todo para que no se vea desde ningún piso
+  const CASA = { x0: 0, y0: DISCO.y1 + 45, x1: 60, y1: DISCO.y1 + 75 }, CUARTO_ARBOL = CASA.x0 + 44, enCasaY = y => y >= CASA.y0 - 1 && y <= CASA.y1 + 1;   // 🏠 tu casa (vas en tu carro desde el estacionamiento)   // 🪩 el salón de baile (abajo del gimnasio; post-game)   // el Cuarto de admisiones por dentro (la base de Hora Simen)   // «El salón apestoso»: la arena del jefe Luigi   // Sala de los líderes de Hora Simen: lejos de todo para que no se vea desde ningún piso
   // Tele de la barbería: el video va metido en el archivo y se repite; el sonido solo se oye cerca de la tele
   const VOL_TELE = 0.3;                                    // ►► qué tan fuerte se oyen las teles (1 = como antes)
   const TELE_BARBERIA = { x: 21.6, y: BARBERIA.y0 + 5.6 };
@@ -5868,18 +5757,18 @@ function montar(raiz, opciones = {}) {
   if (cfg.laGorda) INTERACTIVOS_ESCALERA.forEach(it => { it.visible = () => false; });   // La Gorda: no se baja ni se sube a ningún piso
   const ESCALERAS_BASE = new Set(INTERACTIVOS_ESCALERA);              // (en la Dimensión del Estanque solo sirven las escaleras)
   INTERACTIVOS_ESCALERA.forEach(it => { const z = it.zona; it.zonaCerca = [z[0] - CERCA_ESCALERA, z[1] - CERCA_ESCALERA, z[2] + CERCA_ESCALERA, z[3] + CERCA_ESCALERA]; });
-  // Vendedores del Loxo y de El Cremas. Cada uno vende 5 productos; cada producto recupera energía al usarlo desde el inventario.
-  // Para cambiar lo que venden, edita la lista `productos` (id único, nombre, precio y energía que recupera).
+  // Vendedores del Loxo y de El Cremas. Cada uno vende 5 productos; lo que hace cada uno al comértelo está en comida.js (nada cura: es carnada o de chiste).
+  // Para cambiar lo que venden, edita la lista `productos` (id único, nombre y precio).
   const NPC_OXXO = {
     id: "npc-oxxo", nombre: "Cajera del Loxo", tienda: "Loxo",
     saludo: ["¡Bienvenido al Loxo! ¿Qué vas a llevar?"],
     apariencia: { nombre: "Cajera", piel: PIEL[1], pelo: PELO[0], peinado: "largo", ropa: "#c0392b", pantalon: "#1f2937", accesorio: "ninguno", mochila: false },
     productos: [
-      { id: "agua", nombre: "Botella de agua", precio: 12, energia: 10 },
-      { id: "papitas", nombre: "Bolsa de papitas", precio: 18, energia: 15 },
-      { id: "galletas", nombre: "Paquete de galletas", precio: 20, energia: 20 },
-      { id: "cafe", nombre: "Café americano", precio: 25, energia: 25 },
-      { id: "torta", nombre: "Torta de jamón", precio: 35, energia: 40 },
+      { id: "agua", nombre: "Botella de agua", precio: 12 },
+      { id: "papitas", nombre: "Bolsa de papitas", precio: 18 },
+      { id: "galletas", nombre: "Paquete de galletas", precio: 20 },
+      { id: "cafe", nombre: "Café americano", precio: 25 },
+      { id: "torta", nombre: "Torta de jamón", precio: 35 },
       { id: "sueter", nombre: "Suéter de TETAS DEL MILENIO", precio: 350, accesorio: true },   // ►► accesorio: +15 % de defensa
     ],
   };
@@ -5888,14 +5777,14 @@ function montar(raiz, opciones = {}) {
     saludo: ["¡Hola! Aquí tenemos las mejores malteadas del campus."],
     apariencia: { nombre: "El Cremas", piel: PIEL[2], pelo: PELO[1], peinado: "corto", ropa: "#e7a6c0", pantalon: "#3b2f4a", accesorio: "gorra", mochila: false },
     productos: [
-      { id: "cono", nombre: "Cono de helado", precio: 25, energia: 20 },
-      { id: "malteada-vainilla", nombre: "Malteada de vainilla", precio: 45, energia: 40 },
-      { id: "malteada-chocolate", nombre: "Malteada de chocolate", precio: 45, energia: 40 },
-      { id: "malteada-fresa", nombre: "Malteada de fresa", precio: 45, energia: 40 },
-      { id: "malteada-galleta", nombre: "Malteada de galleta", precio: 55, energia: 55 },
-      { id: "capuchino", nombre: "Capuchino", precio: 40, energia: 30 },
-      { id: "frappe", nombre: "Frappé", precio: 50, energia: 45 },
-      { id: "cafe-helado", nombre: "Café helado", precio: 40, energia: 35 },
+      { id: "cono", nombre: "Cono de helado", precio: 25 },
+      { id: "malteada-vainilla", nombre: "Malteada de vainilla", precio: 45 },
+      { id: "malteada-chocolate", nombre: "Malteada de chocolate", precio: 45 },
+      { id: "malteada-fresa", nombre: "Malteada de fresa", precio: 45 },
+      { id: "malteada-galleta", nombre: "Malteada de galleta", precio: 55 },
+      { id: "capuchino", nombre: "Capuchino", precio: 40 },
+      { id: "frappe", nombre: "Frappé", precio: 50 },
+      { id: "cafe-helado", nombre: "Café helado", precio: 40 },
     ],
   };
   [[NPC_OXXO, 16.45, 19.3, [14.5, 20.1, 18.4, 22.3]], [NPC_CREAMIO, 21.3, 19.3, [18.8, 20.1, 22.9, 22.3]]].forEach(([n, x, y, z]) => {
@@ -5964,7 +5853,7 @@ function montar(raiz, opciones = {}) {
       return r.pts[0]; };
     const dirDe = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
     const azarDe = l => l[Math.floor(Math.random() * l.length)];
-    const PASEANTES = []; let num = 0;
+    const PASEANTES = PASEAN; let num = 0;
     const tiposL = Object.keys(TIPOS);
     RUTAS.forEach(r => { for (let i = 0; i < r.n; i++) {
       const nom = NOMBRES[num % NOMBRES.length], ap = avatarAleatorio(9100 + num * 13), tipo = tiposL[num % tiposL.length]; ap.nombre = nom; num++;
@@ -5972,7 +5861,7 @@ function montar(raiz, opciones = {}) {
         charla: null, cd: 0, burbuja: null, platica: 0, sigue: null, baila: false };
       const n = npcHablante({ id: "paseante-" + num, nombre: nom, x: 0, y: 0, apariencia: ap,
         paginas: () => { const L = TIPOS[tipo], t = L[p.platica % L.length]; p.platica++; return [t]; } });
-      n.visible = () => (!r.visible || r.visible()) && !esNoche(); n.dibujar = () => true;   // se dibuja aparte (caminando)
+      n.visible = () => (!r.visible || r.visible()) && (NCH || !esNoche()); n.dibujar = () => true;   // se dibuja aparte (caminando); de noche se van con los demás (noche.js)
       p.n = n; [n.x, n.y] = enRuta(r, p.s); PASEANTES.push(p); } });
     function nuevoModo(p, ahora) {
       const r = Math.random();
@@ -6270,27 +6159,43 @@ function montar(raiz, opciones = {}) {
     [1.2, 2.8, 4.4, 7.6, 9.2, 22.0, 23.6, 26.8, 28.4, 30.0].forEach((px, i) => nuevos.push([px, -7.5, -5.5, COLS[i % COLS.length]]));             // fila de hasta arriba
     [1.2, 4.4, 6.0, 7.6, 10.8, 12.4, 15.6, 17.2, 20.4, 23.6, 25.2, 28.4, 30.0].forEach((px, i) => nuevos.push([px, -2.4, -0.4, COLS[(i * 5 + 3) % COLS.length]]));   // fila de en medio
     nuevos.forEach(([px, ya, yb, col], i) => { const [x0, y0] = PL(px, ya), [x1, y1] = PL(px + 1.0, yb);
-      objetoInteractivo({ id: "obj-coche-n" + i, nombre: "Coche", decorativo: true, x: (x0 + x1) / 2, y: (y0 + y1) / 2, solido: [x0, y0, x1, y1],
+      objetoInteractivo({ id: "obj-coche-n" + i, col, nombre: "Coche", decorativo: true, x: (x0 + x1) / 2, y: (y0 + y1) / 2, solido: [x0, y0, x1, y1],
         dibujar: () => { const [a, b, w, h] = rectMundo(x0, y0, x1, y1, col, "#111");
           c.fillStyle = "rgba(186,230,253,.85)"; c.fillRect(a + w * 0.15, b + h * 0.18, w * 0.7, h * 0.16); c.fillRect(a + w * 0.15, b + h * 0.68, w * 0.7, h * 0.12);
           c.fillStyle = "#111"; [[0, 0.12], [0, 0.78], [1, 0.12], [1, 0.78]].forEach(([sx, sy]) => c.fillRect(a + sx * w - (sx ? 2 : 3), b + sy * h, 5, h * 0.12)); } }); }); }
   // Coches estacionados (decoración sólida)
   [[1.2, "#dc2626"], [2.8, "#9ca3af"], [4.4, "#2563eb"], [23.5, "#16a34a"], [25.1, "#f59e0b"], [26.7, "#111827"], [28.3, "#e5e7eb"], [29.9, "#7c3aed"]].forEach(([px, col], i) => {
     const [x0, y0] = PL(px, 0.5), [x1, y1] = PL(px + 1.0, 2.5);
-    objetoInteractivo({ id: "obj-coche-" + i, nombre: "Coche", decorativo: true, x: (x0 + x1) / 2, y: (y0 + y1) / 2, solido: [x0, y0, x1, y1],
+    objetoInteractivo({ id: "obj-coche-" + i, col, nombre: "Coche", decorativo: true, x: (x0 + x1) / 2, y: (y0 + y1) / 2, solido: [x0, y0, x1, y1],
       dibujar: () => {
         const [a, b, w, h] = rectMundo(x0, y0, x1, y1, col, "#111");
         c.fillStyle = "rgba(186,230,253,.85)"; c.fillRect(a + w * 0.15, b + h * 0.18, w * 0.7, h * 0.16); c.fillRect(a + w * 0.15, b + h * 0.68, w * 0.7, h * 0.12);
         c.fillStyle = "#111"; [[0, 0.12], [0, 0.78], [1, 0.12], [1, 0.78]].forEach(([sx, sy]) => c.fillRect(a + sx * w - (sx ? 2 : 3), b + sy * h, 5, h * 0.12));
       } });
   });
-  // Salida a la calle (arriba del estacionamiento): minijuego para cruzar a LIONS BARBER SHOP
-  const CRUZAR_CALLE = { id: "cruzar-calle", nombre: "hacia LIONS BARBER SHOP", etiquetaAccion: "Cruzar la calle",
-    zona: RECT(11.5, -7.9, 20.5, -6.1), ancla: PL(16, -7.0),
-    alHablar: () => abrirCruzarCalle(ok => { if (ok) { cerrarDlg(el.dlgPersonaje); empezarTransicion("barberia"); } }) };
-  const SALIR_BARBERIA = { id: "salir-barberia", nombre: "a la escuela (estacionamiento)", etiquetaAccion: "Regresar",
-    zona: [9.5, BARBERIA.y1 - 2.6, 14.5, BARBERIA.y1], ancla: [12, BARBERIA.y1 - 1.2], alHablar: () => empezarTransicion("estacionamiento") };
-  INTERACTIVOS_ESCALERA.push(CRUZAR_CALLE, SALIR_BARBERIA);
+  // 🏬 Arriba del estacionamiento está la avenida (se cruza caminando) y del otro lado Patas Zone, donde vive LIONS BARBER SHOP (ver parkpoint.js)
+  const SALIR_BARBERIA = { id: "salir-barberia", nombre: "a Patas Zone", etiquetaAccion: "Salir",
+    zona: [9.5, BARBERIA.y1 - 2.6, 14.5, BARBERIA.y1], ancla: [12, BARBERIA.y1 - 1.2], alHablar: () => empezarTransicion(PQ ? "parkpoint" : "estacionamiento") };
+  INTERACTIVOS_ESCALERA.push(SALIR_BARBERIA);
+  const ruidoPK = (f0, f1, dur, vol, sube = 0.3) => { try { const x = getAudioCtx(); if (!x || !(volumen.sfx > 0.01) || !(vol > 0)) return; const n = Math.floor(x.sampleRate * dur), b = x.createBuffer(1, n, x.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = x.createBufferSource(), fl = x.createBiquadFilter(), g = x.createGain(), t0 = x.currentTime; s.buffer = b; fl.type = "lowpass"; fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * volumen.sfx), t0 + dur * sube); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); s.connect(fl).connect(g).connect(x.destination); s.start(t0); } catch (e) {} };
+  CMD = global.Comida.crear({ ahora: () => performance.now(), c: () => c, P, jug, leer, escribir, nombre: id => (PRODUCTOS[id] || { nombre: "comida" }).nombre, mas: () => (KDX ? 1 + KDX.suma("comida") : 1), suena: sonidoTono, calma: () => matchMedia("(prefers-reduced-motion: reduce)").matches });
+  HOOKS_DYN.push(dyn => { CMD.paso(); CMD.dibuja(dyn); });
+  if (global.ParkPoint && !cfg.laGorda) {
+    const NPC_NIEVES = { id: "npc-pk-mari", nombre: "Doña Mari", tienda: "Nieves y elotes", x: 21, y: CASA.y1 + 45 + 78.3, saludo: ["¡Pásele, pásele! Nieves, raspados y elotes. Soy de lo poquito que sí abre aquí, mijo."],
+      apariencia: { nombre: "Doña Mari", piel: PIEL[2], pelo: PELO[1], peinado: "cola", ropa: "#be185d", pantalon: "#1f2937", accesorio: "ninguno", mochila: false },
+      productos: [{ id: "nieve-limon", nombre: "Nieve de limón", precio: 30 }, { id: "raspado-tamarindo", nombre: "Raspado de tamarindo", precio: 35 }, { id: "elote-preparado", nombre: "Elote preparado", precio: 45 }, { id: "esquites", nombre: "Esquites con todo", precio: 60 }] };
+    Object.assign(NPC_NIEVES, { ancla: [NPC_NIEVES.x, NPC_NIEVES.y + 2], zona: [NPC_NIEVES.x - 2.4, NPC_NIEVES.y - 1.6, NPC_NIEVES.x + 2.4, NPC_NIEVES.y + 3.2], hit: [NPC_NIEVES.x - 1.2, NPC_NIEVES.y - 1.2, NPC_NIEVES.x + 1.2, NPC_NIEVES.y + 1.2], alHablar: () => abrirTienda(NPC_NIEVES) });
+    NPCS_TIENDA.push(NPC_NIEVES); NPC_NIEVES.productos.forEach(p => { PRODUCTOS[p.id] = p; });
+    PQ = global.ParkPoint.crear({ tiendas: () => TDS, prisa: () => (CLI ? CLI.prisa() : 1), ahora: () => performance.now(), jug, cam, P, c: () => c, y0: CASA.y1 + 45, finP1: FY + PH + 1, anchoP1: PW, pantalla: () => [ancho, alto, zoom], enVista, patron: patronPiso, solidos, interactivos: INTERACTIVOS_ESCALERA, npc: npcHablante,
+      dialogo: o => dialogoPersonaje(el.dlgPersonaje, { idTitulo: "eePersTit", ...o }), ir: d => empezarTransicion(d), avisar, avatar: (g, ap, o) => dibujarAvatar(g, ap, o), avatarAl: avatarAleatorio, hora: () => horaDec(), noche: nivelNoche, vida: () => vida, golpear: n => golpear(n), esquiva: () => performance.now() < jug.dashHasta,
+      aturde: ms => { const t = performance.now() + ms; quietoHasta = Math.max(quietoHasta, t - 450); aturdidoHasta = Math.max(aturdidoHasta, t); ruta = []; }, temblor: n => { temblorEvento = Math.max(temblorEvento, n); }, choca: (x, y) => colisiona(x, y), puedeSalir: () => !RETO && !DIM.activa && !SANT.activo && !enemigos.some(e => e.nombreJefe),
+      recorre: dy => { verity.y += dy; marshPos.y += dy; balas.forEach(b => { b.y += dy; }); }, camina: (x, y) => { irAPunto(x, y); }, para: () => { ruta = []; }, jpEsta: () => !jpAusente() && !(NCH && NCH.fuera("npc-jp-barbero")),
+      paga: n => { if (saldo < n) return false; saldo -= n; guardarSaldo(); return true; }, cura: n => { if (vida >= cfg.vidaMax) return false; vida = Math.min(cfg.vidaMax, vida + n); actualizarVida(); return true; },
+      claxon: agudo => { sonidoTono(agudo ? 415 : 220, 0.2); if (agudo) sonidoTono(523, 0.2); }, viento: v => ruidoPK(900, 260, 0.7, 0.1 * v, 0.4), golpazo: () => { ruidoPK(2600, 120, 0.4, 0.55, 0.02); ruidoPK(300, 60, 0.5, 0.6, 0.02); }, son: q => { if (q === "foto") { ruidoPK(6000, 1800, 0.09, 0.3, 0.05); setTimeout(() => ruidoPK(5000, 900, 0.12, 0.25, 0.05), 110); } else { sonidoTono(988, 0.08); setTimeout(() => sonidoTono(1319, 0.2), 80); } },
+      cochesNoche: () => (NCH && NCH.coches() || []).filter(q => q.estado === "va" || q.estado === "llega").map(q => { const h = Math.abs(Math.cos(q.ang)) > 0.7; return { x: q.x, y: q.y, ancho: h ? q.w : q.h, largo: h ? q.h : q.w }; }),
+      otroLado: (dy, desde, x0, x1, y1) => {                           // desde la plaza, con el zoom muy lejos, se alcanza a ver el estacionamiento: se dibuja recorrido
+        if (otroLadoP) return; otroLadoP = true; c.save(); c.beginPath(); c.rect(x0 * S2, desde * S2, (x1 - x0) * S2, (y1 - desde) * S2); c.clip(); c.translate(0, dy * S2); cam.py -= dy * S2; try { decals.forEach(f => f()); const a = desde - dy - 4, b = y1 - dy + 8; estaticos.filter(e => e.cy > a && e.cy < b).sort((p, q) => p.h - q.h || p.k - q.k).forEach(e => e.fn()); } finally { cam.py += dy * S2; c.restore(); otroLadoP = false; } } });
+  }
 
   // JP en LIONS BARBER SHOP (el mismo JP del patio, en su chamba de barbero)
   const NPC_JP_BARBERO = npcHablante({
@@ -6583,7 +6488,7 @@ function montar(raiz, opciones = {}) {
   const MATERIALES = { pegamento: { nombre: "Semen", ico: "🥛" }, chatarra: { nombre: "Chatarra", ico: "🔩" } };
   const matN = id => CRAFT.mat[id] || 0, matMas = (id, n) => { CRAFT.mat[id] = Math.max(0, matN(id) + n); guardarCraft(); };
   const comidaTotal = () => Object.entries(inventario.comida).filter(([id, n]) => PRODUCTOS[id] && !PRODUCTOS[id].antidoto && n > 0).reduce((a, [, n]) => a + n, 0);
-  const gastarComida = n => { const ids = Object.keys(inventario.comida).filter(id => PRODUCTOS[id] && !PRODUCTOS[id].antidoto).sort((a, b) => (a === "agua") - (b === "agua") || (PRODUCTOS[a].energia || 0) - (PRODUCTOS[b].energia || 0));   // (el agua al final: sirve para el antídoto)
+  const gastarComida = n => { const ids = Object.keys(inventario.comida).filter(id => PRODUCTOS[id] && !PRODUCTOS[id].antidoto).sort((a, b) => (a === "agua") - (b === "agua") || PRODUCTOS[a].precio - PRODUCTOS[b].precio);   // (el agua al final: sirve para el antídoto)
     for (const id of ids) { while (n > 0 && inventario.comida[id] > 0) { inventario.comida[id]--; n--; } if (inventario.comida[id] <= 0) delete inventario.comida[id]; } guardarInventario(); };
   const tieneAccLibre = id => accesorios.obtenidos.includes(id);
   const quitarAcc = id => { accesorios.obtenidos = accesorios.obtenidos.filter(q => q !== id); accesorios.equipados = accesorios.equipados.filter(q => q !== id); };
@@ -6629,7 +6534,7 @@ function montar(raiz, opciones = {}) {
     if (!accesorios.obtenidos.includes(id) || NO_DESARMAR.includes(id)) return;
     quitarAcc(id);
     if (FUSIONES[id]) { FUSIONES[id].partes.forEach(darAcc); avisar(`🔧 Separaste ${ACCESORIOS_TIENDA[id].nombre}: te regresan sus dos accesorios.`); }
-    else { matMas("chatarra", 2); avisar(`🔧 Desarmaste ${ACCESORIOS_TIENDA[id].nombre}: +2 🔩 chatarra.`); }
+    else { const n = KDX && KDX.tiene("ad7") ? 3 : 2; matMas("chatarra", n); avisar(`🔧 Desarmaste ${ACCESORIOS_TIENDA[id].nombre}: +${n} 🔩 chatarra.`); }
     guardarAccesorios(); renderSlotsAcc && renderSlotsAcc(); abrirCrafteo();
   }
   function abrirCrafteo() {
@@ -6823,6 +6728,7 @@ function montar(raiz, opciones = {}) {
     mueble(31.6, 0.5, 31.9, 1.5, 0.7, "#78350f", (a, b) => { c.font = "12px system-ui"; c.fillText("💡", a - 4, b + 4); });
     mueble(20.4, 0.3, 24, 1.4, 1.0, "#57534e", (a, b) => { rr(c, a + 20, b - 10, 44, 26, 3, "#111827"); c.fillStyle = `hsl(${(performance.now() / 30) % 360},80%,60%)`; c.fillRect(a + 23, b - 7, 38, 19); c.fillStyle = "#e5e7eb"; c.fillRect(a + 26, b + 20, 30, 6); });
     sillaC(X(22.2), Y(2.1), "N", "#1f2937");
+    if (global.Casa) INTERACTIVOS_ESCALERA.push({ id: "casa-compu", nombre: "tu compu (muebles y trofeos)", etiquetaAccion: "Usar", zona: [X(20), Y(0.2), X(24.8), Y(3.8)], ancla: [X(22.2), Y(2.4)], visible: () => !!CSA, alHablar: () => CSA.compu("tienda") });
     mueble(20.3, 5, 21.1, 10.5, 2.3, "#a16207");                          // closet
     [[24.8, "🎮"], [26.4, "🎸"]].forEach(([x, ic]) => agregar(X(x), Y(0.1), 2.8, () => { const [px, py] = P(X(x), Y(0)); rr(c, px - 18, py - 6, 36, 26, 3, "#fafafa"); c.fillStyle = "#1e1b4b"; c.fillRect(px - 15, py - 3, 30, 20); c.font = "13px system-ui"; c.textAlign = "center"; c.fillText(ic, px, py + 8); }));
     emoji(31, 10.7, "👟", 14); emoji(29.5, 10.7, "🎒", 15);
@@ -6850,7 +6756,6 @@ function montar(raiz, opciones = {}) {
       const [a, b] = P(r[0], r[1]), [a2, b2] = P(r[2], r[3]); c.fillStyle = "#991b1b"; c.fillRect(a + 6, b + (b2 - b) * 0.5, a2 - a - 12, (b2 - b) * 0.45); for (let k = 0; k < 3; k++) rr(c, a + 8 + k * (a2 - a - 16) / 3, b + 4, (a2 - a - 16) / 3 - 4, (b2 - b) * 0.42, 4, "#b91c1c");
       rr(c, a + 12, b + 8, 16, 12, 3, "#fde68a"); }); }
     mueble(22.8, 20, 25.8, 21.3, 0.5, "#92400e", (a, b) => { c.font = "12px system-ui"; c.textAlign = "center"; c.fillText("🎮", a + 30, b + 10); c.fillText("☕", a + 70, b + 10); });   // mesa de centro
-    { const r = [X(19), Y(21.5), X(20.2), Y(24)]; solidos.push(r); agregar((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 1.0, () => caja(r[0], r[1], r[2] - r[0], r[3] - r[1], 0, 0.9, "#7f1d1d")); }   // sillón individual
     emoji(31, 29.2, "🪴", 20); emoji(19, 17, "🪔", 18);
     // --- Comedor y cocina ---
     mueble(34, 16.3, 42.4, 17.3, 1.1, "#d6d3d1", (a, b, a2) => { c.fillStyle = "#94a3b8"; c.fillRect(a + 20, b + 5, 34, 18); c.fillStyle = "#cbd5e1"; c.fillRect(a + 24, b + 8, 26, 12);   // tarja
@@ -6861,6 +6766,25 @@ function montar(raiz, opciones = {}) {
       c.font = "13px system-ui"; c.textAlign = "center"; c.fillText("🍲", px - 20, py - 2); c.fillText("🌮", px + 20, py - 2); c.fillText("🥤", px, py + 8); });
       sillaC(x - 2.4, y, "E", "#78350f"); sillaC(x + 2.4, y, "W", "#78350f"); sillaC(x - 1, y - 1.5, "S", "#78350f"); sillaC(x + 1, y - 1.5, "S", "#78350f"); sillaC(x - 1, y + 1.5, "N", "#78350f"); sillaC(x + 1, y + 1.5, "N", "#78350f"); }
     decals.push(() => { const [a, b] = P(X(33), Y(21.3)), [a2] = P(X(40), Y(21.3)); c.fillStyle = "rgba(0,0,0,.06)"; c.fillRect(a, b, a2 - a, 2); });
+    // --- 🌳 El cuarto del árbol (tu kardex): al fondo del pasillo ---
+    { const AX = 52, AY = 20.2, G = (x, y) => P(X(x), Y(y)), CS = global.ArbolDatos ? Object.values(global.ArbolDatos.CARRERAS) : [];
+      piso(44, 0, 60, 30, "#17101f"); duela(44.15, 4.15, 59.85, 25.85, "#8b6f63");
+      muroV(44, 0, 30, [13, 15.2]); muroH(4, 44, 60); muroH(26, 44, 60); muroV(59.85, 4, 26); [[44.2, 0, 60, 3.8], [44.2, 26.2, 60, 30]].forEach(r => solidos.push([X(r[0]), Y(r[1]), X(r[2]), Y(r[3])]));
+      decals.push(() => { if (!enVista(X(AX), Y(15), 13)) return; const t = performance.now() / 1000, [px, py] = G(AX, AY), p = KDX ? KDX.progreso() : 0;
+        c.save(); c.fillStyle = "#4a3540"; c.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU, r = 168 + Math.sin(i * 2.7) * 15 + Math.sin(i * 5.1) * 9; c.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.56); } c.fill(); c.fillStyle = "#2a1a22"; c.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU, r = 152 + Math.sin(i * 3.1) * 12; c.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.54); } c.fill();
+        c.strokeStyle = "#1a0f16"; c.lineWidth = 2; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + 0.3, r = 160; c.beginPath(); c.moveTo(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.55); c.lineTo(px + Math.cos(a + 0.07) * (r + 40), py + Math.sin(a + 0.07) * (r + 40) * 0.55); c.lineTo(px + Math.cos(a - 0.03) * (r + 74), py + Math.sin(a - 0.03) * (r + 74) * 0.55); c.stroke(); }
+        const l = c.createRadialGradient(px, py - 40, 10, px, py - 40, 330); l.addColorStop(0, `rgba(255,206,130,${0.2 + 0.25 * p + 0.05 * Math.sin(t * 1.6)})`); l.addColorStop(1, "rgba(255,150,90,0)"); c.globalCompositeOperation = "lighter"; c.fillStyle = l; c.fillRect(px - 330, py - 370, 660, 660); c.restore(); });
+      CS.forEach((q, i) => agregar(X(45.5 + i * 2.17), Y(4.2), 2.9, () => { const [px, py] = G(45.5 + i * 2.17, 4.15), n = KDX ? q.ids.filter(KDX.tiene).length : 0; c.save(); c.fillStyle = "#00120B"; c.beginPath(); c.moveTo(px - 23, py - 9); c.lineTo(px + 24, py - 9); c.lineTo(px + 21, py + 52); c.lineTo(px + 1, py + 41); c.lineTo(px - 20, py + 53); c.fill(); c.fillStyle = n ? q.col : "#4b4354"; c.beginPath(); c.moveTo(px - 19, py - 5); c.lineTo(px + 20, py - 5); c.lineTo(px + 17, py + 44); c.lineTo(px + 1, py + 35); c.lineTo(px - 16, py + 45); c.fill(); c.fillStyle = n ? "#00120B" : "#8d8499"; c.font = "400 18px ArchivoP3, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(q.r, px, py + 8); c.font = "800 11px BarlowP3, sans-serif"; c.fillText(`${n}/${q.ids.length}`, px, py + 25); c.restore(); }));
+      solidos.push([X(AX - 1.05), Y(AY - 1.0), X(AX + 1.05), Y(AY + 0.35)]);
+      const arbol = a => { if (!KDX) return; const [px, py] = G(AX, AY), m = KDX.dibujoCuarto(), t = performance.now() / 1000; c.save(); c.globalAlpha = a; c.translate(px, py + 8); c.transform(1, 0, Math.sin(t * 0.8) * 0.006, 1, 0, 0); c.drawImage(m, -280, -500); c.restore(); };
+      const H = dyn => { if (!enVista(X(AX), Y(15), 13)) return; const atras = jug.x > X(45) && jug.y < Y(AY) && jug.y > Y(8), t = performance.now() / 1000; dyn.push({ k: X(AX) + Y(AY), h: atras ? 101 : 60.5, fn: () => { arbol(atras ? 0.55 : 1); const [px, py] = G(AX, AY); c.save(); c.globalCompositeOperation = "lighter"; for (let i = 0; i < 16; i++) { const f = (t * 0.11 + i * 0.0625) % 1, x = px + Math.sin(i * 2.4 + t * 0.5) * 210, y = py - f * 420; c.fillStyle = CS.length ? CS[i % CS.length].col : "#fff"; c.globalAlpha = Math.sin(f * Math.PI) * 0.75; c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); } c.restore(); } }); }; HOOKS_DYN.push(H);
+      mueble(44.6, 22.6, 47.4, 24, 1.0, "#5b3a2e", (a, b) => { rr(c, a + 14, b + 6, 46, 30, 3, "#f8f4e6"); c.fillStyle = "#e4002b"; c.font = "400 15px ArchivoP3, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("10", a + 48, b + 15); c.fillStyle = "rgba(60,90,160,.5)"; for (let k = 0; k < 3; k++) c.fillRect(a + 19, b + 16 + k * 6, 22, 2); c.font = "15px system-ui"; c.fillText("🪔", a + 88, b + 12); });
+      sillaC(X(46), Y(21.9), "S", "#1f2937"); tapete(45, 12.8, 48.2, 15.4, "#7c3aed", "#e2ff3b"); emoji(58.6, 24.6, "📚", 22); emoji(58.4, 6.4, "🌿", 22); emoji(45.4, 6.4, "🌿", 22); letrero(44, 14.1, "🌳 Cuarto del árbol");
+      INTERACTIVOS_ESCALERA.push({ id: "kardex-arbol", nombre: "el árbol (tu kardex)", etiquetaAccion: "Revisar", zona: [X(AX - 3.4), Y(AY - 3), X(AX + 3.4), Y(AY + 3.4)], ancla: [X(AX), Y(AY + 1.4)], alHablar: () => KDX && KDX.abrir() }); }
+    // fierros viejos en la cochera: un poco de chatarra al día
+    mueble(0.4, 20, 2.0, 22.2, 0.9, "#6b4423", (a, b, a2) => { c.font = "15px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🔩", (a + a2) / 2 - 10, b + 18); c.fillText("⚙️", (a + a2) / 2 + 12, b + 40); c.fillText("🔧", (a + a2) / 2 - 8, b + 64); });
+    INTERACTIVOS_ESCALERA.push({ id: "casa-fierros", nombre: "la caja de fierros", etiquetaAccion: "Buscar en", zona: [X(0.2), Y(19), X(3.6), Y(23.4)], ancla: [X(2.4), Y(21.1)],
+      alHablar: () => { const n = KDX ? KDX.fierros(hoyISO()) : 0; avisar(n ? `🔩 Encontraste ${n} de chatarra. Mañana busca otra vez.` : "Ya no hay nada que sirva. Mañana busca otra vez."); } });
     // Tu mamá (en la cocina)
     const MAMA = npcHablante({ id: "npc-mama", nombre: "Tu mamá", x: X(39.5), y: Y(19),
       apariencia: { nombre: "Tu mamá", piel: PIEL[2], pelo: PELO[1], peinado: "cola", ropa: "#be185d", pantalon: "#1f2937", accesorio: "ninguno", mochila: false },
@@ -7026,7 +6950,7 @@ function montar(raiz, opciones = {}) {
      Rexi, el Hombre Lobo, en la sala de estudio del sótano. Se pelea porque se pone agresivo; el rasurado es
      la consecuencia cómica, no el castigo. Fases: normal → pelea → rendido → afeitado. */
   const imgRexi = new Image(); imgRexi.src = REXI_ATLAS;
-  const REXI_HP = 700;
+  const REXI_HP = 1000;
   const REXI_RINCON = [3.6, FYS + 26.6];
   const REXI_AFEITADO = { nombre: "Rexi", piel: "#b9826a", pelo: "#2a1d17", peinado: "corto", ropa: "#d16ba5", pantalon: "#cbbfa6", accesorio: "ninguno", mochila: false };
   // Dibuja un cuadro del atlas con los pies en (px, py). flip: voltea horizontalmente.
@@ -7114,7 +7038,7 @@ function montar(raiz, opciones = {}) {
   // Evacuación: alumnos corriendo hacia las escaleras al empezar la pelea
   const fugitivos = [];
   const FRASES_EVACUACION = ["¡NO MAMES, SE VOLVIÓ LOCO!", "¡EVACÚEN EL SÓTANO!", "¡YO NO ME METÍ A LA ESCUELA PARA ESTO!"];
-  let aturdidoHasta = 0, anillosAullido = [];
+  let aturdidoHasta = 0;
   // Durante la pelea con Rexi, Franky también evacúa; después recuerda el incidente
   NPC_SALA.visible = () => !salaEvacuada();
   { const prev = NPC_SALA.paginas;
@@ -7476,7 +7400,7 @@ function montar(raiz, opciones = {}) {
         }
       }
     }, sg);
-    dlg.addEventListener("close", () => { fin = true; ctrl.abort(); cancelAnimationFrame(anim); }, { once: true, signal: ctrl.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; fin = true; ctrl.abort(); cancelAnimationFrame(anim); }, { signal: ctrl.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     const terminar = () => {
       fin = true; ctrl.abort(); cancelAnimationFrame(anim);
       const gano = puntos >= AIM_META;
@@ -7698,7 +7622,7 @@ function montar(raiz, opciones = {}) {
     }, sg);
     const levantar = ev => { if (dedos.has(ev.pointerId)) { soltar(dedos.get(ev.pointerId)); dedos.delete(ev.pointerId); } };
     ["pointerup", "pointercancel", "pointerleave"].forEach(tp => cv.addEventListener(tp, levantar, sg));
-    dlg.addEventListener("close", () => { estado = "fin"; parar(); ctrl.abort(); cancelAnimationFrame(anim); }, { once: true, signal: ctrl.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; estado = "fin"; parar(); ctrl.abort(); cancelAnimationFrame(anim); }, { signal: ctrl.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     const precision = () => { const n = cuenta.perfect + cuenta.great + cuenta.good + cuenta.miss; return n ? (cuenta.perfect * 300 + cuenta.great * 200 + cuenta.good * 100) / (n * 300) : 1; };
     const rango = p => p >= 0.95 ? "S" : p >= 0.9 ? "A" : p >= 0.8 ? "B" : p >= 0.7 ? "C" : "D";
     function terminar(completo) {
@@ -7844,11 +7768,15 @@ function montar(raiz, opciones = {}) {
     { id: "balatas-pinter", nombre: "Balatas de Pinter 2007", r: "legendario", ico: "🛞", desc: "Originales de agencia. Nadie sabe qué es un Pinter." },
     { id: "termo-tec", nombre: "Termo del Tec de Monterrey", r: "mitico", ico: "🏆", desc: "El objeto más codiciado. Brilla con luz propia." },
   ];
+  if (global.Clima) PESCA.push(...global.Clima.PECES);                                         // 🌧️ los que solo pican cuando llueve
+  if (global.Nocturna) PESCA.push(...global.Nocturna.PECES);                                   // 🌙 los que solo pican de 9 p. m. a 5 a. m.
+  const dibPesca = (g, id, x, y, tam) => { if (iconoPesca(g, id, x, y, tam)) return; const p = PESCA.find(q => q.id === id); g.save(); g.font = `${tam * 0.8}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText((p && p.ico) || "🐟", x, y); g.restore(); };
   // Texturas de pesca (pixel art del usuario): un atlas con cada objeto recortado sobre fondo transparente
   const IMG_PESCA = new Image();
   IMG_PESCA.src = "data:image/webp;base64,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";
   const CUADROS_PESCA = {"masa-rollos": [2, 12, 68, 48], "pelos-rexi": [74, 13, 68, 45], "pez-diablo": [146, 4, 68, 63], "pez-brandon": [218, 17, 68, 38], "pez-giganotosaurio": [290, 13, 68, 46], "chicles": [362, 14, 68, 43], "feto-frank": [444, 2, 47, 68], "popo-solida": [506, 11, 68, 49], "tronco": [580, 2, 64, 68], "cubrebocas": [650, 19, 68, 34], "usb-linux": [722, 7, 68, 57], "boletos-bjork": [794, 8, 68, 55], "diez-pesos": [866, 12, 68, 48], "termo-tetas-del-milenio": [959, 2, 26, 68], "termo-tec": [1030, 2, 28, 68], "balatas-pinter": [1082, 14, 68, 43]};   // id -> [x, y, ancho, alto] dentro del atlas
   function iconoPesca(g, id, cx, cy, tam) {                         // dibuja el objeto centrado en (cx, cy) cabiendo en tam × tam
+    if (global.Nocturna && global.Nocturna.icono(g, id, cx, cy, tam) || global.Clima && global.Clima.icono(g, id, cx, cy, tam)) return true;
     const r = CUADROS_PESCA[id]; if (!r || !IMG_PESCA.complete || !IMG_PESCA.naturalWidth) return false;
     const k = tam / Math.max(r[2], r[3]), w = r[2] * k, h = r[3] * k;
     const suave = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
@@ -8279,7 +8207,7 @@ void main(){
     engrLimpiar(); balasJefe = []; SANT.jefe = null; SANT.activo = false; SANT.listo = false; SANT.rota = null; SANT.escena = null; SANT.manif = 0; modoCine(false);
   }
   function engrVencido(en) {
-    if (en.esDios) return diosVencido(en);
+    if (en.esDios) return diosVencido(en); if (REV && REV.gano("aureo")) { engrLimpiar(); balasJefe = []; return; }
     const primera = !DIM.engr, pago = primera ? AUREO.recompensa : Math.round(AUREO.recompensa * 0.2);
     DIM.engr = true; guardarDim(); saldo += pago; guardarSaldo();
     engrLimpiar(); balasJefe = []; engrSonido("coro"); destellar(1);
@@ -10982,7 +10910,7 @@ void main(){
   const VOZ_TEO = "🎓 TEOCLES M. ILENIO: ";
   const enExplanada = (x, y, m = 0) => x > TEO.x0 - m && x < TEO.x1 + m && y > TEO.y0 - m && y < TEO.y1 + m;
   const teoActivo = () => enemigos.some(e => e.esTeocles);
-  const teoDisponible = () => !!DIM.dios && !TEO_EST.vencido && !cfg.laGorda && !!DIM.activa && !SANT.activo;   // solo existe en el plano espiritual (la Dimensión del Estanque)
+  const teoDisponible = () => !!DIM.dios && (!TEO_EST.vencido || !!(REV && REV.activo())) && !cfg.laGorda && !!DIM.activa && !SANT.activo;   // solo existe en el plano espiritual (la Dimensión del Estanque)
   var RETO = null;                                                                   // 👑 la revancha contra el Primogénito (ver «LA REVANCHA»); null = no hay. (var: lo consultan funciones de más arriba)
   let teoAtq = [], teoFxHasta = 0;
   const teoBala = (x, y, ang, vel, col, r = 0.3, tipo = "orbe") => { engrBala(x, y, ang, vel, 12, tipo); const b = balasJefe[balasJefe.length - 1]; b.r = r; b.vida = 8000; b.dcol = col; return b; };
@@ -11232,6 +11160,7 @@ void main(){
     anunciar("Empieza la pelea contra Teocles M. Ilenio, el fundador de la escuela.");
   }
   function teoclesVencido(en) {
+    if (REV && REV.gano("teocles")) { teoAtq = []; balasJefe = []; return; }
     const primera = !TEO_EST.vencido, pago = primera ? TEO.recompensa : Math.round(TEO.recompensa * 0.2);
     TEO_EST.vencido = true; guardarTeo(); teoFxHasta = performance.now() + 3500; saldo += pago; guardarSaldo(); teoAtq = []; balasJefe = [];
     try { engrSonido("coro"); engrSonido("campana"); } catch (e) {}
@@ -11823,6 +11752,7 @@ void main(){
   };
   HOOK_TEO.enDim = true; HOOKS_DYN.push(HOOK_TEO);
   function diosVencido(en) {
+    if (REV && REV.gano("sello")) { engrLimpiar(); balasJefe = []; return; }
     const primera = !DIM.dios, pago = primera ? DIOS.recompensa : Math.round(DIOS.recompensa * 0.2);
     DIM.dios = true; guardarDim(); saldo += pago; guardarSaldo();
     engrLimpiar(); balasJefe = []; engrSonido("manifiesta"); engrSonido("coro"); destellar(1);
@@ -12039,12 +11969,13 @@ void main(){
     const s = SPRITES_PEZ[tipo] || SPRITES_PEZ.comun, ancho = s.m[0].length;
     s.m.forEach((fila, j) => [...fila].forEach((ch, i) => { if (ch === ".") return; g.fillStyle = s.c[ch]; g.fillRect(x + (voltear ? ancho - 1 - i : i) * px, y + j * px, px, px); }));
   }
-  function elegirPesca(fuerza) {
-    const extra = 0.6 + fuerza * 0.8;                                // lanzar más lejos sube la probabilidad de lo raro
-    const pesos = PESCA.map(it => { const R = RAREZAS_PESCA[it.r]; return R.peso * (it.r === "comun" || it.r === "poco" ? 1 : extra) / PESCA.filter(q => q.r === it.r).length; });
+  function elegirPesca(fuerza, suerte = 1) {
+    const extra = (0.6 + fuerza * 0.8) * (KDX ? 1 + KDX.suma("pesca") : 1) * suerte;                                // lanzar más lejos sube la probabilidad de lo raro
+    const noche = horaDec() >= 21 || horaDec() < 5, HAY = PESCA.filter(p => (!p.noche || noche) && (!p.lluvia || CLI && CLI.llueve())), va = p => (p.noche || p.lluvia ? 2.5 : 1);   // ►► de noche, los nocturnos salen 2.5 veces más que los otros de su rareza
+    const pesos = HAY.map(it => { const R = RAREZAS_PESCA[it.r]; return R.peso * (it.r === "comun" || it.r === "poco" ? 1 : extra) * va(it) / HAY.filter(q => q.r === it.r).reduce((a, q) => a + va(q), 0); });
     let k = Math.random() * pesos.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < PESCA.length; i++) { k -= pesos[i]; if (k <= 0) return PESCA[i]; }
-    return PESCA[0];
+    for (let i = 0; i < HAY.length; i++) { k -= pesos[i]; if (k <= 0) return HAY[i]; }
+    return HAY[0];
   }
   // Música del minijuego de pesca: empieza con una al azar y al acabar sigue la otra; la ambiental se apaga mientras
   const musicaPesca = { audio: null, idx: -1, sonando: false };
@@ -12080,7 +12011,7 @@ void main(){
     // pelea
     let barra = 0.35, velBarra = 0, pez = 0.5, pezObj = 0.5, pezCambia = 0, progreso = 0.3;
     let resultado = null, mensajeEtapa = "Mantén presionado para cargar el lanzamiento";
-    const ALTO_BARRA = 0.28;
+    let ALTO_BARRA = 0.28, cn = {};                                    // cn: lo que hace tu carnada en esta lanzada
     const ctrl = new AbortController(), sg = { signal: ctrl.signal };
     const abajo = () => {
       if (presionado) return; presionado = true;
@@ -12094,8 +12025,8 @@ void main(){
       if (etapa === "cargar" && fuerza > 0.05) {                     // ¡lanzó!
         etapa = "vuela"; tEtapa = 0;
         boya = { x: 40 + fuerza * 105, y: 52 + (1 - fuerza) * 22 };
-        objetivo = elegirPesca(fuerza);
-        picaEn = 1.5 + Math.random() * 3.2;
+        cn = CMD.lanza(); ALTO_BARRA = 0.28 * (cn.barra || 1); objetivo = elegirPesca(fuerza, cn.raro);
+        picaEn = (1.5 + Math.random() * 3.2) * (cn.pica || 1);
         mensajeEtapa = "Esperando a que pique…"; sonidoTono(500, 0.05);
       }
     };
@@ -12103,13 +12034,13 @@ void main(){
     document.addEventListener("keyup", ev => { if (!dlg.open || (ev.key !== " " && ev.key !== "Enter")) return; ev.preventDefault(); arriba(); }, { capture: true, signal: ctrl.signal });
     cv.addEventListener("pointerdown", ev => { ev.preventDefault(); abajo(); }, sg);
     ["pointerup", "pointercancel", "pointerleave"].forEach(t => cv.addEventListener(t, arriba, sg));
-    dlg.addEventListener("close", () => { delete dlg.dataset.sinCerrarFuera; pararMusicaPesca(); ctrl.abort(); cancelAnimationFrame(anim); }, { once: true, signal: ctrl.signal });
+    dlg.addEventListener("close", () => { if (dlg.open) return; delete dlg.dataset.sinCerrarFuera; pararMusicaPesca(); ctrl.abort(); cancelAnimationFrame(anim); }, { signal: ctrl.signal });   // (si el aviso de cierre llega tarde, de un diálogo anterior, no apaga este)
     dlg.addEventListener("cancel", ev => ev.preventDefault(), sg);       // Esc no lo cierra (para no salirte sin querer)
     function atrapar() {
       const it = objetivo;
       pescados[it.id] = (pescados[it.id] || 0) + 1; escribir(CLAVE_PESCA, pescados);
       if (!pescaVista.includes(it.id)) { pescaVista.push(it.id); escribir(CLAVE_PESCA_VISTA, pescaVista); }
-      if (it.dinero) { saldo += it.dinero; guardarSaldo(); }
+      if (it.dinero) { saldo += it.dinero; guardarSaldo(); } if (it.pez) Misiones.renderHud();
       resultado = it; etapa = "resultado"; tEtapa = 0;
       const R = RAREZAS_PESCA[it.r];
       mensajeEtapa = `¡Sacaste: ${it.nombre}! (${R.nombre}) · Presiona para lanzar otra vez`;
@@ -12117,10 +12048,11 @@ void main(){
       [660, 880, 1100].forEach((f, i) => setTimeout(() => sonidoTono(f + (it.r === "mitico" || it.r === "legendario" ? 220 : 0), 0.09), i * 90));
     }
     function escena(dt, ahora) {
-      const G = gc; G.imageSmoothingEnabled = false;
-      const cielo = G.createLinearGradient(0, 0, 0, 40); cielo.addColorStop(0, "#1e3a8a"); cielo.addColorStop(1, "#7dd3fc");
+      const G = gc, lunaP = horaDec() >= 20 || horaDec() < 6; G.imageSmoothingEnabled = false;
+      const cielo = G.createLinearGradient(0, 0, 0, 40); cielo.addColorStop(0, lunaP ? "#050816" : "#1e3a8a"); cielo.addColorStop(1, lunaP ? "#27306b" : "#7dd3fc");
       G.fillStyle = cielo; G.fillRect(0, 0, 160, 40);
-      G.fillStyle = "#fde68a"; G.fillRect(128, 8, 8, 8); G.fillStyle = "#fef3c7"; G.fillRect(130, 10, 4, 4);         // sol
+      if (lunaP) { G.fillStyle = "#fff"; for (let i = 0; i < 22; i++) if ((i + Math.floor(ahora / 500)) % 7) G.fillRect((i * 53) % 157, (i * 17) % 27, 1, 1); G.fillStyle = "#e2e8f0"; G.fillRect(127, 7, 9, 9); G.fillStyle = "#94a3b8"; G.fillRect(129, 9, 2, 2); G.fillRect(133, 12, 2, 2); }   // luna y estrellas
+      else { G.fillStyle = "#fde68a"; G.fillRect(128, 8, 8, 8); G.fillStyle = "#fef3c7"; G.fillRect(130, 10, 4, 4); }         // sol
       G.fillStyle = "#166534"; for (let x = 0; x < 160; x += 8) { const h2 = 6 + ((x * 7) % 9); G.fillRect(x, 40 - h2, 8, h2); }   // árboles
       G.fillStyle = "#14532d"; for (let x = 4; x < 160; x += 16) G.fillRect(x, 32, 4, 8);
       G.fillStyle = "#ca8a04"; G.fillRect(0, 40, 160, 60);                                                        // pipí
@@ -12155,9 +12087,9 @@ void main(){
       if (etapa === "cargar" && presionado) fuerza = Math.min(1, fuerza + dt / 1.4);
       if (etapa === "vuela" && tEtapa > 0.6) { etapa = "esperar"; tEtapa = 0; }
       if (etapa === "esperar" && tEtapa > picaEn) { etapa = "pico"; tEtapa = 0; mensajeEtapa = "¡PICÓ! ¡Presiona ya!"; sonidoTono(1200, 0.12); setTimeout(() => sonidoTono(1500, 0.1), 120); }
-      if (etapa === "pico" && tEtapa > 1.5) { etapa = "fallo"; tEtapa = 0; mensajeEtapa = "Se escapó… Presiona para lanzar otra vez."; sonidoTono(220, 0.2); }
+      if (etapa === "pico" && tEtapa > 1.5 * (cn.jala || 1)) { etapa = "fallo"; tEtapa = 0; mensajeEtapa = "Se escapó… Presiona para lanzar otra vez."; sonidoTono(220, 0.2); }
       if (etapa === "pelea") {
-        const R = RAREZAS_PESCA[objetivo.r], vel = R.vel * (objetivo.pez ? 1 : 0.75);
+        const R = RAREZAS_PESCA[objetivo.r], vel = R.vel * (objetivo.pez ? 1 : 0.75) * (cn.pez || 1);
         // el pez: elige un punto nuevo cada rato y nada hacia él (más rápido y nervioso si es raro)
         pezCambia -= dt;
         if (pezCambia <= 0) { pezObj = Math.random(); pezCambia = 0.35 + Math.random() * (1.4 / vel); }
@@ -12168,7 +12100,7 @@ void main(){
         if (barra < 0) { barra = 0; velBarra = Math.max(0, velBarra) * -0.3; }
         if (barra > 1 - ALTO_BARRA) { barra = 1 - ALTO_BARRA; velBarra = Math.min(0, velBarra) * -0.3; }
         const dentro = pez >= barra && pez <= barra + ALTO_BARRA;
-        progreso += (dentro ? 0.3 : -(0.18 + vel * 0.05)) * dt;
+        progreso += (dentro ? 0.3 : -(0.18 + vel * 0.05) * (cn.suelta || 1)) * dt;
         if (progreso >= 1) atrapar();
         else if (progreso <= 0) { etapa = "fallo"; tEtapa = 0; mensajeEtapa = "¡Se soltó! Presiona para lanzar otra vez."; sonidoTono(180, 0.25); }
       }
@@ -12200,6 +12132,7 @@ void main(){
       g.font = "800 15px system-ui"; g.fillStyle = "#fff"; g.strokeStyle = "rgba(0,0,0,.7)"; g.lineWidth = 4;
       const txtEtapa = (etapa === "resultado" || etapa === "fallo") && tEtapa < 1 ? mensajeEtapa.split(" · ")[0].replace(" Presiona para lanzar otra vez.", "") : mensajeEtapa;
       if (etapa !== "pelea") { g.strokeText(txtEtapa, 320, 378); g.fillText(txtEtapa, 320, 378); }
+      { const q = CMD.textoPesca(); if (q && etapa !== "pelea") { g.textAlign = "left"; g.font = "800 14px system-ui"; g.lineWidth = 4; g.strokeText(q, 14, 20); g.fillStyle = "#fde047"; g.fillText(q, 14, 20); } }
       msj.textContent = "";
       anim = requestAnimationFrame(cuadro);
     };
@@ -12528,9 +12461,8 @@ void main(){
   { const cod = cfg.laGorda && document.getElementById("codigo-gorda"); if (cod) eval(cod.textContent); }
 
   // --- El jefe: El Guardián del Banquete
-  const GUARDIAN_HP = 1300, GUARDIAN_RADIO = 1.25;
+  const GUARDIAN_HP = 2000, GUARDIAN_RADIO = 1.25;
   const AP_GUARDIAN = { nombre: "Guardián", piel: "#a8a29e", pelo: "#57534e", peinado: "rapado", ropa: "#f5f5f4", pantalon: "#44403c", accesorio: "ninguno", gordo: 1.7 };
-  let avisosGuardian = [], empuje = null;                             // círculos de ataque pendientes y empujón del rugido
   function iniciarGuardian() {
     if (!tienePistola) { avisar("Necesitas un arma para pelear. Consíguela con el encargado de objetos perdidos."); return; }
     cerrarDlg(el.dlgPersonaje);
@@ -12540,103 +12472,13 @@ void main(){
     avisar("¡COMBATE INICIADO! El Guardián del Banquete despertó.");
     anunciar("Combate contra el Guardián del Banquete. Esquiva los círculos rojos.");
   }
-  function avisoGuardian(x, y, r, espera, dano, tipo) { avisosGuardian.push({ x, y, r, t0: performance.now(), golpe: performance.now() + espera * 1000, dano, tipo }); }
-  function actualizarGuardian(en, dt) {
-    const ahora = performance.now(), furia = en.hp < en.hpMax * 0.35, k = furia ? 0.7 : 1;
-    en.bob += dt;
-    const dx = jug.x - en.x, dy = jug.y - en.y, d = Math.hypot(dx, dy) || 1;
-    if (d < en.radio + 0.4 && ahora - (en.ultimoContacto || 0) > 900) { en.ultimoContacto = ahora; golpear(8); }
-    en.t -= dt;
-    if (en.estado === "mover") {
-      const vel = (furia ? 2.4 : 1.4) * dt;
-      if (d > 3.2) {
-        const vx = dx / d * vel, vy = dy / d * vel;
-        if (!colisiona(en.x + vx, en.y, 1.0)) en.x += vx;
-        if (!colisiona(en.x, en.y + vy, 1.0)) en.y += vy;
-        en.mov = true; en.paso += vel * 5; en.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? "left" : "right") : (vy < 0 ? "up" : "down");
-      } else en.mov = false;
-      if (en.t <= 0) {
-        const op = ["pisoton", "rugido", "platos", "explosivo"].filter(a => a !== en.ultimo);
-        const atq = op[Math.floor(Math.random() * op.length)]; en.ultimo = atq; en.estado = atq; en.mov = false;
-        anticiparJefe(en, (atq === "pisoton" ? 1000 : atq === "rugido" ? 650 : 450) * k);
-        if (atq === "pisoton") { avisoGuardian(en.x, en.y, 4.6, 1.0 * k, 18, "pisoton"); en.t = 1.3 * k; avisar("¡Pisotón colosal!"); }
-        if (atq === "rugido") { en.t = 0.7 * k; en.rugeEn = ahora + 650 * k; avisar("¡Rugido del hambre!"); }
-        if (atq === "platos") {
-          const n = furia ? 12 : 8;
-          for (let i = 0; i < n; i++) {
-            const cerca = i < 3, x = cerca ? jug.x + (Math.random() - 0.5) * 2.5 : PF.x0 + 1 + Math.random() * (PF.x1 - PF.x0 - 2), y = cerca ? jug.y + (Math.random() - 0.5) * 2.5 : PF.y0 + 1 + Math.random() * (PF.y1 - PF.y0 - 2);
-            setTimeout(() => avisoGuardian(x, y, 1.2, 1.0 * k, 12, "plato"), i * 160);
-          }
-          en.t = 2.2 * k; avisar("¡Lluvia de platos!");
-        }
-        if (atq === "explosivo") {
-          const n = furia ? 16 : 11;
-          for (let i = 0; i < n; i++) {
-            const a = i / n * TAU + Math.random() * 0.2, r = 4 + Math.random() * 7;
-            const x = acotar(COL_CX + Math.cos(a) * r, PF.x0 + 1, PF.x1 - 1), y = acotar(COL_CY + Math.sin(a) * r, PF.y0 + 1, PF.y1 - 1);
-            setTimeout(() => avisoGuardian(x, y, 1.9, 0.85 * k, 15, "boom"), i * 110);
-          }
-          en.t = 2.4 * k; avisar("¡Banquete explosivo!");
-        }
-      }
-    } else {
-      if (en.estado === "rugido" && en.rugeEn && ahora >= en.rugeEn) {
-        en.rugeEn = 0; temblorEvento = Math.max(temblorEvento, 10);
-        if (d < 8) { empuje = { dx: dx / d, dy: dy / d, t: 0.35 }; golpear(5); }
-        sonidoTono(90, 0.5);
-      }
-      if (en.t <= 0) { en.estado = "mover"; en.t = (furia ? 1.2 : 2.0) + Math.random(); }
-    }
-    if (empuje) {                                                       // el rugido te empuja hacia atrás
-      const v = 13 * dt; empuje.t -= dt;
-      const nx = jug.x + empuje.dx * v, ny = jug.y + empuje.dy * v;
-      if (!colisiona(nx, jug.y)) jug.x = nx;
-      if (!colisiona(jug.x, ny)) jug.y = ny;
-      if (empuje.t <= 0) empuje = null;
-    }
-    for (let i = avisosGuardian.length - 1; i >= 0; i--) {
-      const a = avisosGuardian[i];
-      if (ahora >= a.golpe && !a.hecho) {
-        a.hecho = true;
-        if (Math.hypot(jug.x - a.x, jug.y - a.y) < a.r) golpear(a.dano);
-        if (a.tipo === "pisoton") temblorEvento = Math.max(temblorEvento, 16);
-        if (a.tipo === "boom") temblorEvento = Math.max(temblorEvento, 5);
-        sonidoTono(a.tipo === "plato" ? 900 : 70, 0.12);
-      }
-      if (ahora > a.golpe + 450) avisosGuardian.splice(i, 1);
-    }
+  function actualizarGuardian(en, dt) {                               // ►► la pelea vive en peleas.js
     if (nombreZona(jug.x, jug.y) !== "Coliseo") {                     // si te sales, el guardián vuelve a dormir
-      enemigos.splice(enemigos.indexOf(en), 1); avisosGuardian = []; empuje = null;
-      avisar("El Guardián volvió a dormirse. Toca la estatua otra vez para retarlo.");
+      enemigos.splice(enemigos.indexOf(en), 1); avisar("El Guardián volvió a dormirse. Toca la estatua otra vez para retarlo."); return;
     }
+    if (PEL) PEL.guardian(en, dt);
   }
-  function dibujarGuardian(en) {
-    const [px, py] = P(en.x, en.y, 0), e = 2.5, furia = en.hp < en.hpMax * 0.35;
-    if (furia) { c.fillStyle = "rgba(239,68,68,.18)"; c.beginPath(); c.ellipse(px, py, 60, 22, 0, 0, TAU); c.fill(); }
-    dibujarAvatar(c, AP_GUARDIAN, { x: px, y: py, dir: en.dir, mov: en.mov, paso: en.paso, esc: e });
-    const cab = py - 50 * e;                                           // gorro de chef y ojos que brillan
-    rr(c, px - 16 * e / 2.5 * 2.2, cab - 22, 36 * 1.8, 24, 8, "#fafafa"); c.fillStyle = "#fafafa"; [-18, 0, 18].forEach(o => { c.beginPath(); c.arc(px + o, cab - 22, 13, 0, TAU); c.fill(); });
-    if (en.dir !== "up") { c.fillStyle = furia ? "#ff1f1f" : "#f97316"; c.shadowColor = c.fillStyle; c.shadowBlur = 10; [-9, 9].forEach(o => { c.beginPath(); c.arc(px + o, py - 39 * e, 3.4, 0, TAU); c.fill(); }); c.shadowBlur = 0; }
-    c.font = "40px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🍴", px + 52, py - 50);
-    if (en.estado === "rugido" && en.rugeEn) { c.font = "900 22px system-ui"; c.fillStyle = "#fff"; c.strokeStyle = "#000"; c.lineWidth = 4; c.strokeText("¡RAAAAH!", px, cab - 50); c.fillText("¡RAAAAH!", px, cab - 50); }
-  }
-  function dibujarAvisosGuardian(dyn) {
-    const ahora = performance.now();
-    avisosGuardian.forEach(a => dyn.push({ k: a.x + a.y - 0.2, h: 60, fn: () => {
-      const [px, py] = P(a.x, a.y, 0), [ex] = P(a.x + a.r, a.y, 0), rx = ex - px, ry = rx * 0.5;
-      if (!a.hecho) {
-        const p = Math.min(1, (ahora - a.t0) / (a.golpe - a.t0));
-        c.fillStyle = `rgba(239,68,68,${0.15 + 0.25 * p})`; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, TAU); c.fill();
-        c.strokeStyle = "rgba(239,68,68,.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, rx * p, ry * p, 0, 0, TAU); c.stroke();
-        if (a.tipo === "plato") { c.font = "28px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🍽️", px, py - 200 * (1 - p)); }
-      } else {
-        const q = Math.min(1, (ahora - a.golpe) / 450);
-        c.fillStyle = a.tipo === "boom" ? `rgba(251,146,60,${0.8 * (1 - q)})` : `rgba(255,255,255,${0.7 * (1 - q)})`;
-        c.beginPath(); c.ellipse(px, py, rx * (1 + q * 0.3), ry * (1 + q * 0.3), 0, 0, TAU); c.fill();
-        if (a.tipo === "plato" && q < 0.6) { c.font = "22px system-ui"; c.textAlign = "center"; c.fillText("💥", px, py); }
-      }
-    } }));
-  }
+  function dibujarGuardian(en) { if (PEL) PEL.dibGuardian(en); }
   // --- Diálogos nuevos de los NPC mientras Mayrrano te acompaña (la escuela retumba)
   const LINEAS_CON_MAYTE = {
     "npc-banos": ["¡MAYRRANO! ¿Qué onda? Ya decía yo que estaba retumbando mi salón.", "Mayrrano: «¡Gaby! ¿Todavía vas a la promo 2x1 de los martes?»",
@@ -12679,7 +12521,7 @@ void main(){
     return ["*El piso tiembla a cada paso de Mayrrano*", FRASES_TEMBLOR[Math.floor(Math.random() * FRASES_TEMBLOR.length)], "Mayrrano: «Hola. ¿No has visto una promoción de buffet 2x1?»", "…no."];
   }
   function guardianVencido() {
-    avisosGuardian = []; empuje = null; flashFoto(); temblorEvento = 18;
+    flashFoto(); temblorEvento = 18; if (REV && REV.gano("guardian")) return;
     Misiones.hablo("guardian-vencido"); Misiones._pendiente = null;
     avisar("¡Derrotaste al Guardián del Banquete!"); cargaM("guardian");
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: "El Guardián del Banquete", icono: "🍽️", idTitulo: "eePersTit",
@@ -12760,19 +12602,20 @@ void main(){
     if (!Misiones.esperando("aglo-vencida")) return;
     Misiones.hablo("aglo-vencida"); Misiones._pendiente = null;
     setTimeout(() => dialogoPersonaje(el.dlgPersonaje, { nombre: NOMBRE_HOCICO, retrato: retratoAglo, idTitulo: "eePersTit",
-      paginas: [`*${NOMBRE_HOCICO} cae al suelo con un estruendo.*`, "Mayrrano: «Ay… ¿ya podemos… separarnos?»",
-        "Don Carlos: «No… no puedo… sentir mis piernas… ¿o son las tuyas?»", "*Por más que lo intentan, ya no pueden volver a su cuerpo normal.*",
+      paginas: [`*${NOMBRE_HOCICO} cae al suelo con un estruendo.*`, "Mayrrano: «Por un ratito… sí me vi los pies.»",
+        "Don Carlos: «Los míos… ¿o eran los tuyos?»", "*Lo intentan otra vez, pero ya no se pueden separar.*",
         "*El altar las jala de vuelta. Ahora son parte del Coliseo.*", "«Vuelve cuando quieras… siempre vamos a tener hambre…»", "(Habla con el altar.)"] }), 1200);
   }
   /* ---------------- Tienda de pesca: el Pescadero del Salón 301 (tercer piso) compra lo que sacas del estanque ---------------- */
   const PRECIO_PESCA = { comun: 5, poco: 15, raro: 45, legendario: 120, mitico: 400 };   // cuánto paga por rareza
   const vendible = it => !it.dinero;                                                       // los 10 pesos ya se sumaron solos
+  const NPC_TLACUACHE = global.Nocturna && !cfg.laGorda ? npcHablante({ id: "npc-tlacuache", nombre: "El Tlacuache", x: 25, y: FY + 44, deNoche: true, visible: () => false, apariencia: { nombre: "El Tlacuache", piel: "#8d8a90", pelo: "#1f1a1d", ropa: "#6b4f2a", pantalon: "#3a2a17" }, paginas: ["«Shhh.»"] }) : null;   // 🌙 (nocturna.js lo mueve cada noche)
   const NPC_PESCADERO = npcHablante({
     id: "npc-pescadero", nombre: "Don Pescadero", x: 6.5, y: PISO3.y0 + 10.9,
     apariencia: { nombre: "Don Pescadero", piel: PIEL[3], pelo: "#e7e5e4", peinado: "corto", ropa: "#0e7490", pantalon: "#1f2937", accesorio: "gorra" },
     paginas: ["¡Pásele, pásele! Compro todo lo que salga del estanque.", "Sí, ese estanque. No pregunte."],
   });
-  NPC_PESCADERO.alHablar = () => abrirVentaPesca();
+  NPC_PESCADERO.alHablar = () => (AMI ? dialogoPersonaje(el.dlgPersonaje, { nombre: NPC_PESCADERO.nombre, apariencia: NPC_PESCADERO.apariencia, paginas: NPC_PESCADERO.paginas, npcId: NPC_PESCADERO.id, idTitulo: "eePersTit" }) : abrirVentaPesca());
   NPC_PESCADERO.dibujar = (px, py) => {
     rr(c, px + 14, py - 22, 26, 18, 3, "#a16207"); rr(c, px + 16, py - 24, 22, 6, 2, "#ca8a04");      // cubeta
     c.font = "13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🐟", px + 27, py - 26);
@@ -13213,7 +13056,7 @@ void main(){
     if (nocheLDP()) return;                                    // esa noche ya tiene su propia oscuridad
     if (teoEsp || (RETO && RETO.esc !== "laptop")) return;     // en el espacio no hay día ni noche
     if (SANT && (SANT.activo || SANT.listo)) return;            // el santuario tiene su propio cielo (ni sol ni noche del patio)
-    const zona = nombreZona(jug.x, jug.y), afuera = zona === "Estacionamiento" || zona === "Patio" || zona === "Coliseo";
+    const zona = nombreZona(jug.x, jug.y), afuera = zona === "Estacionamiento" || zona === "Patio" || zona === "Coliseo" || zona === "La avenida" || zona.startsWith("Patas Zone");
     const adentroCasa = zona === "Tu casa";                     // en tu casa están las luces prendidas: casi no se oscurece y sin tono naranja
     const v = nivelNoche() * (adentroCasa ? 0.35 : 1); if (v <= 0) return;
     c.save();
@@ -13939,7 +13782,7 @@ void main(){
     const st = leer(CLAVE_ARGH, null);
     if (!st || !st.pendiente) return;
     st.pendiente = false; escribir(CLAVE_ARGH, st);
-    jug.x = ESC_ARGH.cx; jug.y = ESC_ARGH.frente + 1.4; jug.dir = "down"; cam.px = undefined;
+    jug.x = ESC_ARGH.cx; jug.y = ESC_ARGH.frente + 1.4; jug.dir = "down"; cam.px = undefined; if (REV && REV.vuelve("angel", st.resultado)) return;
     if (st.resultado === "ganado") {
       if (st.botin && !inventario.misiones.includes("peluca-beethoven")) { inventario.misiones.push("peluca-beethoven"); guardarInventario(); }
       if (pasoAngelListo()) Misiones.evento("hablar", "angel-vencido");
@@ -14567,7 +14410,7 @@ void main(){
     return COBERTURAS_MARIO.some(([a, b, a2, b2]) => jug.y > b - 0.15 && jug.y < b2 + 0.15 && (izq ? jug.x >= a2 - 0.1 && jug.x - a2 < 3.0 : jug.x <= a + 0.1 && a - jug.x < 3.0));
   }
   function marioVencido(en) {
-    enemigos.splice(enemigos.indexOf(en), 1); limpiarMario();
+    enemigos.splice(enemigos.indexOf(en), 1); limpiarMario(); if (REV && REV.gano("luigi")) return;
     const primera = !estMario.vencido;
     estMario.vencido = true; guardarMario(); cargaM("luigi");
     const botin = ["ropa-podrida", "seguro-carro", "trozos-carro", "miados-paciente"];
@@ -15627,13 +15470,13 @@ void main(){
       const [px, py] = P(ch.x, ch.y, 0), rx = ch.r * S2, a = Math.min(1, (ch.fin - ahora) / 1500);
       c.save(); c.globalAlpha = a;
       if (ch.tipo === "gasolina") {                                    // gasolina con brillo de arcoíris y llamitas
-        c.fillStyle = "#1f2937"; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
+        c.fillStyle = "#1f2937"; c.beginPath(); c.arc(px, py, rx, 0, TAU); c.fill();
         const g = c.createLinearGradient(px - rx, py, px + rx, py); ["#f472b6", "#60a5fa", "#4ade80", "#facc15"].forEach((cl, i) => g.addColorStop(i / 3, cl));
-        c.globalAlpha = a * 0.35; c.fillStyle = g; c.beginPath(); c.ellipse(px, py - 2, rx * 0.7, rx * 0.3, Math.sin(ahora / 900) * 0.3, 0, TAU); c.fill(); c.globalAlpha = a;
+        c.globalAlpha = a * 0.35; c.fillStyle = g; c.beginPath(); c.ellipse(px, py - 2, rx * 0.75, rx * 0.55, Math.sin(ahora / 900) * 0.3, 0, TAU); c.fill(); c.globalAlpha = a;
         for (let k = 0; k < 3; k++) { const fl = 7 + Math.sin(ahora / 60 + k * 2) * 3; c.fillStyle = k % 2 ? "#f97316" : "#facc15";
           c.beginPath(); c.ellipse(px + (k - 1) * rx * 0.5, py - fl, fl * 0.5, fl, 0, 0, TAU); c.fill(); }
       } else {
-        c.fillStyle = "#5b3a1a"; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
+        c.fillStyle = "#5b3a1a"; c.beginPath(); c.arc(px, py, rx, 0, TAU); c.fill();
         c.fillStyle = "#7c5a2c"; c.beginPath(); c.ellipse(px - rx * 0.2, py - 2, rx * 0.4, rx * 0.18, 0, 0, TAU); c.fill();
         const bb = (ahora / 700 + ch.x) % 1; c.strokeStyle = "rgba(124,90,44,.9)"; c.lineWidth = 1.5; c.globalAlpha = a * (1 - bb);   // burbujitas
         c.beginPath(); c.arc(px + rx * 0.3, py - 1, 2 + bb * 4, 0, TAU); c.stroke();
@@ -16168,6 +16011,7 @@ void main(){
         if (libres.length) { const e2 = libres[hvTurno++ % libres.length]; atacaLiderHV(e2, ahora); }
         hvSigTurno = ahora + HV_TURNO * 1000 * (vivos.length <= 2 ? 0.75 : 1);   // si quedan pocos, se apuran
       }
+      if (PEL) hvSigTurno = Math.max(hvSigTurno, ahora + PEL.hora(vivos, dt) * 1000);   // jugadas en equipo (peleas.js)
       actualizarPeligrosHV(dt, ahora);
     }
     if (en.caido) return;
@@ -16176,7 +16020,7 @@ void main(){
     if (en.hp < en.hpPrev) { en.golpeT = ahora; en.hpPrev = en.hp; }
     const e = (ahora - en.et) / 1000;
     if (en.estado === "mover") {                                      // se mantienen a media distancia, rodeándote
-      const lejos = en.tipo === "checo" ? 4 : 6.5, a = Math.atan2(en.y - jug.y, en.x - jug.x) + 0.35 * dt * (en.tipo.length % 2 ? 1 : -1);
+      const lejos = en.tipo === "checo" ? 4 : 6.5, a = Math.atan2(en.y - jug.y, en.x - jug.x) + 0.4 * (en.tipo.length % 2 ? 1 : -1);   // te rodean
       let tx = jug.x + Math.cos(a) * lejos - en.x, ty = jug.y + Math.sin(a) * lejos - en.y;
       todos.forEach(o => { if (o !== en && !o.caido) { const ox = en.x - o.x, oy = en.y - o.y, od = Math.hypot(ox, oy); if (od < 2.5 && od > 0) { tx += ox / od * 2; ty += oy / od * 2; } } });
       const tl = Math.hypot(tx, ty), vel = (en.tipo === "checo" ? 2.6 : 2.0) * dt;
@@ -16236,7 +16080,7 @@ void main(){
     }
   }
   function hvVencidos() {
-    enemigos.filter(e => e.esLiderHV).forEach(e => enemigos.splice(enemigos.indexOf(e), 1)); limpiarHV(); lentoHasta = 0;
+    enemigos.filter(e => e.esLiderHV).forEach(e => enemigos.splice(enemigos.indexOf(e), 1)); limpiarHV(); lentoHasta = 0; if (REV && REV.gano("horasimen")) return;
     estMB.vencidos = true; guardarMB(); cargaM("lideres");
     if (Misiones.esperando("mb-lideres")) Misiones.hablo("mb-lideres");
     Misiones._pendiente = null;
@@ -16296,16 +16140,16 @@ void main(){
     const ahora = performance.now();
     charcosHV.forEach(ch => dyn.push({ k: ch.x + ch.y - 0.3, h: 0, fn: () => {
       const [px, py] = P(ch.x, ch.y, 0), [ex] = P(ch.x + ch.r, ch.y, 0), rx = ex - px, a = Math.min(1, (ch.fin - ahora) / 1200);
-      c.save(); c.globalAlpha = 0.8 * a; c.fillStyle = "#f9a8d4"; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
+      c.save(); c.globalAlpha = 0.8 * a; c.fillStyle = "#f9a8d4"; c.beginPath(); c.arc(px, py, rx, 0, TAU); c.fill();
       c.fillStyle = "#fbcfe8"; c.beginPath(); c.ellipse(px - rx * 0.25, py - 2, rx * 0.35, rx * 0.14, 0, 0, TAU); c.fill(); c.restore(); } }));
     caidasHV.forEach(q => {
       dyn.push({ k: q.x + q.y - 0.2, h: 0, fn: () => {                // el círculo de aviso (se va llenando)
         const [px, py] = P(q.x, q.y, 0), [ex] = P(q.x + q.r, q.y, 0), rx = ex - px;
         if (!q.hecho) { const p = acotar((ahora - q.t0) / (q.cae - q.t0), 0, 1), col = q.tipo === "moneda" ? "234,179,8" : q.tipo === "vaso" ? "236,72,153" : "220,38,38";
-          c.fillStyle = `rgba(${col},${0.12 + 0.18 * p})`; c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.fill();
-          c.fillStyle = `rgba(${col},.35)`; c.beginPath(); c.ellipse(px, py, rx * p, rx * 0.5 * p, 0, 0, TAU); c.fill();
-          c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); c.ellipse(px, py, rx, rx * 0.5, 0, 0, TAU); c.stroke(); c.setLineDash([]); }
-        else { const f = (ahora - q.cae) / 500; c.save(); c.globalAlpha = 1 - f; c.strokeStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.ellipse(px, py, rx * (0.6 + f), rx * 0.5 * (0.6 + f), 0, 0, TAU); c.stroke(); c.restore(); } } });
+          c.fillStyle = `rgba(${col},${0.12 + 0.18 * p})`; c.beginPath(); c.arc(px, py, rx, 0, TAU); c.fill();
+          c.fillStyle = `rgba(${col},.35)`; c.beginPath(); c.arc(px, py, rx * p, 0, TAU); c.fill();
+          c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); c.arc(px, py, rx, 0, TAU); c.stroke(); c.setLineDash([]); }
+        else { const f = (ahora - q.cae) / 500; c.save(); c.globalAlpha = 1 - f; c.strokeStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.arc(px, py, rx * (0.6 + f * 0.5), 0, TAU); c.stroke(); c.restore(); } } });
       if (q.hecho) return;
       const p = acotar((ahora - q.t0) / (q.cae - q.t0), 0, 1);
       dyn.push({ k: q.x + q.y + 2, h: 95, fn: () => {                  // lo que cae (o vuela en arco)
@@ -16388,7 +16232,7 @@ void main(){
     const ahora = performance.now();
     if (ahora - jpAusenteCache.t < 500) return jpAusenteCache.v;
     const m = Misiones.estado, fue = m.completadas.includes("usbDiscordia") || !!(leer(CLAVE_BJP, {}) || {}).jpMuerto;
-    jpAusenteCache = { t: ahora, v: fue && !m.activas.compareOcupoPelo && !m.activas.switchJP };
+    jpAusenteCache = { t: ahora, v: fue && !m.activas.compareOcupoPelo && !m.activas.switchJP && !(COM && COM.jpVolvio()) };
     return jpAusenteCache.v;
   }
   // Los pasos de hablar usan ids propios (bjp-…) para no chocar con lo que esos NPCs ya hacen en otras misiones
@@ -16935,6 +16779,7 @@ void main(){
   }
   function cancelarReto(txt) { if (!RETO) return; limpiarReto(); if (txt) avisar(txt); }
   function retoEscena(n, t0 = 0) {
+    if (n === "adios" && REV) REV.gano("ellos");
     const R = RETO, E = ESC_R[n]; repararR(); R.dom = R.lug = R.tea = R.telon = null; R.lugT = null; R.corte = null; R.esc0 = R.esc; R.esc = n; R.t = t0; R.n++; R.i = 0; R.cine = !!E.cine; R.zq = E.zoom ?? null; R.ev = (E.ev || []).slice().sort((a, b) => a[0] - b[0]); R.dur = E.dur || 1e9; R.voz = null; R.x = {};
     raiz.classList.toggle("ee-reto", R.cine); if (R.cine) { teclas.clear(); ruta = []; } else quietoHasta = 0;
     if (E.entra) E.entra(R);
@@ -19308,7 +19153,7 @@ void main(){
       titulo: "COMPARE, ¡OCUPO PELO!", npc: "npc-capi", secuencial: true,
       descripcion: "Misión secundaria. El CAPI necesita minoxidil de LIONS BARBER SHOP, donde trabaja su compa JP.",
       objetivos: [
-        { tipo: "visitar", zona: "LIONS BARBER SHOP", texto: "Visita LIONS BARBER SHOP (cruza la calle desde el estacionamiento)" },
+        { tipo: "visitar", zona: "LIONS BARBER SHOP", texto: "Visita LIONS BARBER SHOP (en Patas Zone, cruzando la avenida del estacionamiento)" },
         { tipo: "hablar", npc: "npc-jp-barbero", texto: "Habla con JP en la barbería",
           dialogo: ["¡Eeeee! ¿Qué onda, hermano?", "¿Vienes de parte del CAPI? JAJAJA, ese cabrón.",
             "¿Minoxidil? Sí tengo, pero fíjate que justo hoy se me fue todo el personal.", "Tengo un cliente esperando y no puedo dejarlo así.",
@@ -19328,7 +19173,7 @@ void main(){
           "El problema es que está medio lejos y no traigo ganas de caminar, compare.",
           "¿Me puedes hacer el favor? Yo te lo voy a agradecer de corazón, compare."],
         enCurso: ["¿Qué pasó, compare? ¿Ya fuiste a LIONS BARBER SHOP?",
-          "Nomás cruzas la calle aquí arriba del estacionamiento. Con cuidado, compare, que aquí manejan bien feo."],
+          "Está en Patas Zone, la plaza nueva: nomás cruzas la avenida aquí arriba del estacionamiento. Espérate al monito verde, compare, que aquí manejan bien feo."],
         completar: ["¡COMPAREEEEE! ¿QUÉ TRAES AHÍ?", "NOOOO, HERMANO, ¡SÍ LO CONSEGUISTE!",
           "Ahora sí, compare, en unos meses voy a parecer otro.", "Tú sabes que aquí tienes un compadre para toda la vida."],
         final: ["Minoxidil entregado al CAPI."],
@@ -19526,7 +19371,7 @@ void main(){
       descripcion: "Misión del culto del Güero. El Profeta soñó con un cuarto artilugio: una USB azul que brilla junto a una silla que gira y una navaja. El culto quiere que llegue a manos del Güero… aunque a JP no le guste.",
       textoEntregar: "Recibir el cuarto artilugio",
       objetivos: [
-        { tipo: "hablar", npc: "bjp-jp", texto: "Busca el cuarto artilugio en LIONS BARBER SHOP (cruzando la calle, frente al estacionamiento)",
+        { tipo: "hablar", npc: "bjp-jp", texto: "Busca el cuarto artilugio en LIONS BARBER SHOP (en Patas Zone, cruzando la avenida)",
           dialogo: ["*JP está barriendo pelo del piso. En el mostrador, junto a la silla y junto a su navaja, brilla una USB azul.*",
             "JP: «¡Eeeee, hermano! ¿Corte? Hoy ando solo, pero aquí andamos.»",
             "JP: «¿La USB? Ni la toques, hermano. Ahí están mis modelos de Blender. Meses de topología.»",
@@ -19813,6 +19658,9 @@ void main(){
       },
     },
   };
+  if (global.Compas && global.Casa && !cfg.laGorda) Object.assign(MISIONES, global.Compas.MISIONES);     // 😎 las salidas con Brandon, JP y Richie
+  if (global.Amigos && !cfg.laGorda) Object.assign(MISIONES, global.Amigos.MISIONES);                // ⭐ los favores de tus amigos
+  const pecesQue = () => PESCA.filter(p => p.pez && pescados[p.id] > 0).sort((a, b) => PRECIO_PESCA[a.r] - PRECIO_PESCA[b.r]);      // (para «tráeme peces»: entrega primero los baratos)
   const CLAVE_MISIONES = "espacio.misiones.v1";
   const Misiones = {
     estado: (() => {
@@ -19829,7 +19677,7 @@ void main(){
         && !((id === "compareOcupoPelo" || id === "switchJP") && jpAusente());   // sin JP no hay barbería
     },
     cantidad: o => o.cantidad || 1,
-    tengo: o => (o.item ? (inventario.misiones.includes(o.item) ? 1 : 0) : inventario.comida[o.producto] || 0),
+    tengo: o => (o.pez ? pecesQue().reduce((s, p) => s + pescados[p.id], 0) : o.item ? (inventario.misiones.includes(o.item) ? 1 : 0) : inventario.comida[o.producto] || 0),
     avance(id, i) {
       const o = MISIONES[id].objetivos[i];
       if (o.tipo === "entregar" || o.tipo === "tener") return Math.min(this.tengo(o), this.cantidad(o));
@@ -19968,7 +19816,8 @@ void main(){
       const m = MISIONES[id], r = m.recompensa || {};
       m.objetivos.filter(o => o.da).forEach(o => { inventario.misiones = inventario.misiones.filter(q => q !== o.da); });   // se entregan los materiales
       m.objetivos.filter(o => o.tipo === "entregar").forEach(o => {
-        if (o.item) inventario.misiones = inventario.misiones.filter(q => q !== o.item);
+        if (o.pez) { for (let n = this.cantidad(o); n > 0; n--) { const p = pecesQue()[0]; if (p) pescados[p.id]--; } escribir(CLAVE_PESCA, pescados); }
+        else if (o.item) inventario.misiones = inventario.misiones.filter(q => q !== o.item);
         else { inventario.comida[o.producto] -= this.cantidad(o); if (inventario.comida[o.producto] <= 0) delete inventario.comida[o.producto]; }
       });
       if (r.saldo) { saldo += r.saldo; guardarSaldo(); }
@@ -19987,9 +19836,9 @@ void main(){
     },
     renderHud() {
       const caja = el.misionHud; if (!caja) return;
-      const ids = Object.keys(this.estado.activas).filter(id => MISIONES[id]);
-      caja.hidden = !ids.length;
-      caja.innerHTML = ids.slice(0, 3).map(id => `<div class="ee-mh-mision"><b>${esc(MISIONES[id].titulo)}</b>${this.completa(id) ? `<span class="ee-mh-listo">Entrégala a ${esc(this.nombreNpc(MISIONES[id].npc))}</span>` : ""}
+      const ids = Object.keys(this.estado.activas).filter(id => MISIONES[id]), sueno = !!(NCH && NCH.aviso());
+      caja.hidden = !ids.length && !sueno;
+      caja.innerHTML = (sueno ? `<div class="ee-mh-mision"><b>🌙 Ya es de noche</b><ul><li>Súbete a tu carro (estacionamiento) y vete a dormir</li>${KDX && KDX.libres() ? `<li>Tienes ${KDX.libres()} créditos para tu árbol</li>` : ""}</ul></div>` : "") + ids.slice(0, 3).map(id => `<div class="ee-mh-mision"><b>${esc(MISIONES[id].titulo)}</b>${this.completa(id) ? `<span class="ee-mh-listo">Entrégala a ${esc(this.nombreNpc(MISIONES[id].npc))}</span>` : ""}
         <ul>${this.visibles(id).filter(i => !MISIONES[id].secuencial || !this.objetivoListo(id, i)).map(i => `<li class="${this.objetivoListo(id, i) ? "ee-mh-ok" : ""}">${esc(this.texto(id, i))}</li>`).join("")}</ul></div>`).join("")
         + (ids.length > 3 ? `<p class="ee-mh-mas">y ${ids.length - 3} más…</p>` : "");
     },
@@ -20068,7 +19917,8 @@ void main(){
   }
   function alumnoSentado(x, y, dir, sem, visible = null) {
     const ap = avatarAleatorio(sem);
-    agregar(x, y, 1.5, () => { if (visible && !visible()) return; if (esNoche()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
+    const yo = { x, y, ap, fuera: false, ve: visible }; ANONIMOS.push(yo);
+    agregar(x, y, 1.5, () => { if (visible && !visible()) return; if (NCH ? yo.fuera : esNoche()) return; const [px, py] = P(x, y); dibujarAvatar(c, ap, { x: px, y: py + 6, dir, sentado: true, esc: 0.92 }); });
   }
   // Salón con pizarrón y 3 columnas de mesas; cada mesa tiene un alumno sentado (6 o más por salón)
   function salonMesas(x0, y0, x1, y1, sem, evitar = null, sinAlumno = null, ocupado = null) {   // ocupado(fila, col): true si ahorita otro NPC usa ese lugar   // evitar: rectángulo del plano sin mesas · sinAlumno: [fila, columna] que ocupa un NPC
@@ -20108,6 +19958,7 @@ void main(){
   function pushPiso1Dyn(dyn) {
     const ahora = performance.now();
     CAMINANTES_P1.forEach(w => {
+      if (w.yo && w.yo.fuera) return;                                  // 🌙 ya se fue a su casa
       const p = apartaReto(posCaminante(w, ahora)), x = p.x, y = p.y; if (apagadoR(x, y) || (RETO && RETO.esc !== "camina" && !npcsR())) return;   // (cuando David pasa se hacen a un lado; donde ya no hay luz, ya no hay nadie)
       dyn.push({ k: x + y + 0.02, h: 99, fn: () => { const [px, py] = P(x, y, 0); dibujarAvatar(c, w.ap, { x: px, y: py, dir: p.dir, mov: true, paso: p.paso }); } });
     });
@@ -20251,7 +20102,7 @@ void main(){
 
     // Muros: perímetro, mureta del estacionamiento, fachada con salidas y puerta, columnas y salones
     muros([
-      [0, -8, 32, -8], [0, 34, 13.1, 34], [14.7, 34, 21.8, 34], [23.5, 34, 32, 34], [0, -8, 0, 12], [32, -8, 32, 34],
+      [0, -8, 11.2, -8], [21.2, -8, 32, -8], [0, 34, 13.1, 34], [14.7, 34, 21.8, 34], [23.5, 34, 32, 34], [0, -8, 0, 12], [32, -8, 32, 34],
       [0, 6, 9.2, 6], [11.0, 6, 32, 6],                        // mureta del estacionamiento con paso
       [0, 12, 10.7, 12], [13.4, 12, 17.7, 12], [19.9, 12, 23.8, 12], [26.6, 12, 32, 12],
       [4.9, 12, 4.9, 13.9], [4.9, 15.5, 4.9, 29.6], [4.9, 31.6, 4.9, 34],
@@ -20274,9 +20125,14 @@ void main(){
     // Balcón: barandal en la orilla (antes era pared)
     { const [bx, b0] = PL(0, 12), [, b1] = PL(0, 34); solidos.push([bx - 0.25, b0, bx + 0.12, b1]); barandal(bx + 0.06, b0, bx + 0.06, b1);
       decals.push(() => { const [a, y0] = P(bx - 3, b0), [a2, y1] = P(bx, b1); const g = c.createLinearGradient(a, 0, a2, 0); g.addColorStop(0, "rgba(125,180,220,0)"); g.addColorStop(1, "rgba(125,180,220,.35)"); c.fillStyle = g; c.fillRect(a, y0, a2 - a, y1 - y0); }); }
+    // La calle de enfrente en La Gorda (en el mapa normal la pinta parkpoint.js y sí se camina)
+    decals.push(() => { if (PQ || !enVista(32, FY - 22, 40)) return; const f = (x0, y0, x1, y1, col) => { const [a, b] = P(...PL(x0, y0)), [a2, b2] = P(...PL(x1, y1)); c.fillStyle = col; c.fillRect(a, b, a2 - a, b2 - b); };
+      f(-12, -15.5, 44, -13.1, "#4f6b45"); f(-12, -13.2, 44, -12.4, "#b9b2a4"); f(-12, -12.42, 44, -12.3, "#8f897d"); f(-12, -12.3, 44, -8.3, "#565c63"); f(-12, -8.42, 44, -8.3, "#8f897d"); f(-12, -8.3, 44, -8.05, "#b9b2a4"); f(11.2, -8.32, 21.2, -8, "#7d8389");
+      for (let x = -12; x < 44; x += 2.2) f(x, -10.4, x + 1.2, -10.3, "#f2d04b"); f(-12, -12.05, 44, -11.98, "rgba(245,245,240,.7)"); f(-12, -8.65, 11, -8.58, "rgba(245,245,240,.7)"); f(21.4, -8.65, 44, -8.58, "rgba(245,245,240,.7)"); for (let i = 0; i < 9; i++) f(11.8 + i, -12.1, 12.3 + i, -8.6, "rgba(245,245,240,.75)");
+      const v = nivelNoche(); for (let x = -8; x < 44; x += 8) { const [px, py] = P(...PL(x, -12.8)); c.fillStyle = "#2b3036"; c.fillRect(px - 3, py - 84, 6, 84); c.fillRect(px - 3, py - 86, 34, 5); if (v > 0.05) { c.save(); c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(px + 26, py - 78, 2, px + 26, py - 50, 190); g.addColorStop(0, `rgba(255,226,150,${0.75 * v})`); g.addColorStop(0.2, `rgba(255,214,130,${0.22 * v})`); g.addColorStop(1, "rgba(255,200,110,0)"); c.fillStyle = g; c.fillRect(px - 170, py - 250, 400, 400); c.restore(); } } });
     // Paso de cebra y letrero hacia la calle (arriba del estacionamiento)
     decals.push(() => {
-      for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, -7.85), [c2, d] = PL(12.3 + i, -7.25); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
+      if (!PQ) for (let i = 0; i < 9; i++) { const [a, b] = PL(11.8 + i, -7.85), [c2, d] = PL(12.3 + i, -7.25); const [pa, pb] = P(a, b, 0), [pc, pd] = P(c2, d, 0); c.fillStyle = "#f5f5f4"; c.fillRect(pa, pb, pc - pa, pd - pb); }
       const [lx, ly] = PL(16, 1.35); const [px2, py2] = P(lx, ly, 0);
       void px2; void py2;
     });
@@ -20289,7 +20145,7 @@ void main(){
         raya(xi - 0.03, -2.7, xi + 0.03, 2.9, "rgba(245,245,240,.9)"); }
       raya(0.8, -5.25, 10.4, -5.19, "rgba(245,245,240,.9)"); raya(21.6, -5.25, 31.2, -5.19, "rgba(245,245,240,.9)"); raya(0.8, -2.73, 31.2, -2.67, "rgba(245,245,240,.9)");
       raya(0.8, 0.02, 31.2, 0.08, "#e0b324");                                                                   // línea amarilla entre las dos filas
-      raya(11.0, -7.95, 21.0, -7.2, "rgba(214,207,195,1)");                                                    // banqueta junto al paso de cebra
+      if (!PQ) raya(11.0, -7.95, 21.0, -7.2, "rgba(214,207,195,1)");                                                    // banqueta junto al paso de cebra
       [[0.8, 5], [23.1, 6]].forEach(([x, n]) => { for (let i = 0; i < n; i++) { const xi = x + i * 1.6; raya(xi - 0.03, 0.3, xi + 0.03, 2.9, "rgba(245,245,240,.9)");
         if (i < n - 1) { raya(xi + 0.45, 0.32, xi + 1.15, 0.45, "#e0b324"); } } raya(x - 0.03, 2.86, x + (n - 1) * 1.6 + 0.03, 2.92, "rgba(245,245,240,.9)"); });
       c.fillStyle = "rgba(245,245,240,.85)";                                         // flechas del carril
@@ -20443,7 +20299,8 @@ void main(){
       // los jugadores (arriba y abajo) y la pelotita que va y viene
       [[cx, y0 - 0.5, "down", jA, 0], [cx, y0 + D2 + 0.45, "up", jB, 1]].forEach(([px0, py0, dir, ap, lado]) => {
         { const r = [px0 - 0.25, py0 - 0.25, px0 + 0.25, py0 + 0.25]; solidos.push(r); SOLIDOS_EXPLANADA.push([r, r.slice()]); }
-        agregar(px0, py0, 1.8, () => { if (esNoche() || EXPLANADA_OCUPADA) return;
+        const yo = { x: px0, y: py0, ap, fuera: false, ve: () => !EXPLANADA_OCUPADA }; ANONIMOS.push(yo);
+        agregar(px0, py0, 1.8, () => { if ((NCH ? yo.fuera : esNoche()) || EXPLANADA_OCUPADA) return;
           const t = performance.now() / 1000 + fase, ciclo = (t * 0.9) % 2, pega = lado === 0 ? ciclo < 0.12 || ciclo > 1.88 : Math.abs(ciclo - 1) < 0.12;
           const [qx, qy] = P(px0 + Math.sin(t * 3 + lado) * 0.2, py0); dibujarAvatar(c, ap, { x: qx, y: qy, dir, mov: pega, paso: t * 20 });
           const sx = qx + 13, sy = qy - 26 + (lado ? -4 : 4) - (pega ? 3 : 0);                               // raqueta
@@ -20554,6 +20411,7 @@ void main(){
           : ["Fundadores: «¿Qué onda? Vengo a la clase de las 2… bueno, de las 2:10.»", "Fundadores: «¿No has visto al Gordo? Siempre se sienta aquí junto a mí. Seguro anda echado en el sillón.»"] });
       // ¿Dónde va Fundadores ahorita? null = todavía no llega (o ya es de noche); s = distancia recorrida en la ruta
       const recorrido = () => {
+        if (NCH && NCH.esta() && NCH.quedan().has("npc-fundadores")) return TOTAL;   // 🌙 la necesitas para una misión: se queda en su lugar
         if (esNoche()) return null;
         const d = ahoraFn(), seg = (horaDec(d) - LLEGA) * 3600 + d.getSeconds();   // segundos de juego desde las 14:10
         return seg < 0 ? null : Math.min(TOTAL, seg / (velReloj || 1) * VEL);      // (el reloj del juego va más rápido: se pasa a segundos reales)
@@ -21339,25 +21197,7 @@ void main(){
     const pc = [19, y0 + 6.3, 46.2, y0 + 42.3];
     solidos.push(pc);
     // …que en realidad es el hueco del atrio: se ve el piso de abajo, con barandal alrededor
-    const genteAbajo = Array.from({ length: 14 }, (_, k) => [Math.random(), Math.random(), Math.random() * TAU, ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#f97316"][k % 6]]);
-    decals.push(() => {
-      const [a, b] = P(pc[0], pc[1]), [a2, b2] = P(pc[2], pc[3]), w = a2 - a, h = b2 - b, t = performance.now() / 1000;
-      c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
-      c.fillStyle = "#1a1512"; c.fillRect(a, b, w, h);
-      c.translate(a + w / 2, b + h / 2); c.scale(0.72, 0.72); c.translate(-(a + w / 2), -(b + h / 2));     // el piso de abajo, más chiquito (más lejos)
-      c.fillStyle = patronPiso(num === 2 ? "mosaico" : "mosaicoCrema", c); c.fillRect(a - w * 0.25, b - h * 0.25, w * 1.5, h * 1.5);
-      for (let mxp = a + w * 0.18; mxp < a2; mxp += w * 0.32) for (let myp = b + h * 0.2; myp < b2; myp += h * 0.3) {   // mesitas de abajo
-        c.fillStyle = "#c98f52"; c.beginPath(); c.arc(mxp, myp, 34, 0, TAU); c.fill(); c.strokeStyle = ESTILO.linea; c.lineWidth = 2; c.stroke(); }
-      genteAbajo.forEach(([u, v, f, col]) => { const x = a + (u + 0.06 * Math.sin(t * 0.3 + f)) * w, y = b + (v + 0.05 * Math.cos(t * 0.25 + f)) * h;
-        c.fillStyle = col; c.beginPath(); c.arc(x, y, 15, 0, TAU); c.fill(); c.fillStyle = "#3b2a1f"; c.beginPath(); c.arc(x, y - 3, 10, 0, TAU); c.fill(); });
-      c.setTransform(c.getTransform()); c.restore(); c.save(); c.beginPath(); c.rect(a, b, w, h); c.clip();
-      c.fillStyle = "rgba(10,8,6,.38)"; c.fillRect(a, b, w, h);
-      const sombra = 70; [[a, b, w, sombra, 0, 1], [a, b2 - sombra, w, sombra, 0, -1], [a, b, sombra, h, 1, 0], [a2 - sombra, b, sombra, h, -1, 0]].forEach(([x, y, ww, hh, dx, dy]) => {
-        const g = c.createLinearGradient(dx > 0 ? x : dx < 0 ? x + ww : x, dy > 0 ? y : dy < 0 ? y + hh : y, dx > 0 ? x + ww : dx < 0 ? x : x, dy > 0 ? y + hh : dy < 0 ? y : y);
-        g.addColorStop(0, "rgba(0,0,0,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x, y, ww, hh); });
-      c.restore();
-      c.fillStyle = "#b9ae98"; c.fillRect(a - 6, b - 6, w + 12, 6); c.fillRect(a - 6, b2, w + 12, 6); c.fillRect(a - 6, b, 6, h); c.fillRect(a2, b, 6, h);   // orilla
-    });
+    decals.push(() => { if (ATR) ATR.dibuja(num); else { const [a, b] = P(pc[0], pc[1]); c.fillStyle = "#1a1714"; c.fillRect(a, b, (pc[2] - pc[0]) * S2, (pc[3] - pc[1]) * S2); } });      // 🏛️ atrio.js
     barandal(pc[0], pc[1], pc[2], pc[1]); barandal(pc[0], pc[3], pc[2], pc[3]); barandal(pc[0], pc[1], pc[0], pc[3]); barandal(pc[2], pc[1], pc[2], pc[3]);
     // Escaleras: abajo bajan al piso anterior; arriba (solo en el segundo) suben al tercero
     escaleras(24.2, y0 + 42.3, 19.7, 2.6, { cartel: num === 2 ? "Primer piso" : "Segundo piso" });
@@ -21762,6 +21602,7 @@ void main(){
     // NPC del gimnasio (el que da diálogo)
     solidos.push([NPC_GYM.x - 0.3, NPC_GYM.y - 0.3, NPC_GYM.x + 0.3, NPC_GYM.y + 0.3]);
     agregar(NPC_GYM.x, NPC_GYM.y, 1.9, () => {
+      if (NCH && NCH.fuera(NPC_GYM.id)) return;
       const [px, py] = P(NPC_GYM.x, NPC_GYM.y, 0);
       dibujarAvatar(c, NPC_GYM.apariencia, { x: px, y: py, dir: "down" });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -21882,6 +21723,7 @@ void main(){
     // NPC que entrega la pistola de práctica
     solidos.push([NPC.x - 0.3, NPC.y - 0.3, NPC.x + 0.3, NPC.y + 0.3]);
     agregar(NPC.x, NPC.y, 1.9, () => {
+      if (NCH && NCH.fuera(NPC.id)) return;
       const [px, py] = P(NPC.x, NPC.y, 0);
       dibujarAvatar(c, NPC.apariencia, { x: px, y: py, dir: "down" });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -21894,6 +21736,7 @@ void main(){
     solidos.push(solidoJP);
     agregar(NPC_JP.x, NPC_JP.y, 1.9, () => {
       if (jpAusente()) { const i = solidos.indexOf(solidoJP); if (i >= 0) solidos.splice(i, 1); return; }
+      if (NCH && NCH.fuera(NPC_JP.id)) return;
       const [px, py] = P(NPC_JP.x, NPC_JP.y, 0);
       dibujarAvatar(c, NPC_JP.apariencia, { x: px, y: py, dir: "down" });
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -22003,6 +21846,7 @@ void main(){
     };
   }
   construir();
+  if (PQ) { decals.push(() => { if (!otroLadoP) PQ.piso(); }); HOOKS_DYN.push(dyn => { PQ.paso(); PQ.dibuja(dyn); }); }
   var dlgT, colaT, tituloListoT; const trasTituloT = (f, ms) => { (colaT = colaT || []).push([f, ms]); if (tituloListoT && !dlgT.open) soltarColaT(); };   // (se espera a que pase la pantalla de inicio)
   trasTituloT(revisarRegresoPlano, 700);                              // ¿vienes de regreso del plano espiritual?
   trasTituloT(revisarRegresoJP, 700);                                 // ¿vienes de regreso de la pelea contra JP?
@@ -22015,6 +21859,7 @@ void main(){
   // Nombre del lugar donde está el jugador: se muestra arriba, en el encabezado del mapa
   function nombreZona(x, y) {
     if (SANT && (SANT.activo || SANT.listo)) return SANT.jefe && SANT.jefe.esDios ? "La Mitad del Todo" : "Santuario de Relojería";   // ⚙️ en la arena del jefe ya no estás ni en el patio ni en el lobby
+    { const q = PQ && PQ.nombre(y); if (q) return q; }                   // 🏬 la avenida y Patas Zone
     if (y >= CASA.y0 - 1) return "Tu casa";
     if (y >= DISCO.y0 - 1) return "Salón de baile";
     if (mundo.gimnasio && y < mundo.limiteLobby && x >= mundo.gimnasio.x0) return "Gimnasio";
@@ -22038,6 +21883,7 @@ void main(){
   const RJ = 0.26;
   // Límites de caminar según la zona: lobby/patio/coliseo, primer piso o sótano
   function limitesEn(y) {
+    { const q = PQ && PQ.limites(y); if (q) return q; }
     if (y >= CASA.y0 - 1) return [CASA.x0, CASA.y0, CASA.x1, CASA.y1];
     if (y >= DISCO.y0 - 1) return [DISCO.x0, DISCO.y0, DISCO.x1, DISCO.y1];
     if (y >= HV_ARENA.y0 - 1) return [HV_ARENA.x0, HV_ARENA.y0, HV_ARENA.x1, HV_ARENA.y1];
@@ -22066,9 +21912,11 @@ void main(){
     return false;
   }
   if (colisiona(jug.x, jug.y)) { jug.y -= 1; }
-  const CELDA = 0.5, cols = Math.ceil(Math.max(mundo.gimnasio ? mundo.gimnasio.x1 : W, PW) / CELDA), filas = Math.ceil(H / CELDA);
+  const CELDA = 0.5, cols = Math.ceil(Math.max(mundo.gimnasio ? mundo.gimnasio.x1 : W, PW) / CELDA), filas = Math.ceil(Math.max(H, PQ ? PQ.Z.fin + 2 : 0) / CELDA);
   const bloq = new Uint8Array(cols * filas);
-  for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) bloq[j * cols + i] = colisiona((i + 0.5) * CELDA, (j + 0.5) * CELDA, 0.31) ? 1 : 0;
+  { const r = 0.31, ini = v => Math.max(0, Math.floor(v / CELDA - 0.5) + 1), fin = v => Math.ceil(v / CELDA - 0.5) - 1;
+    for (let j = 0; j < filas; j++) { const y = (j + 0.5) * CELDA, [a, b, c2, d] = limitesEn(y), fuera = y - r < b + 0.2 || y + r > d - 0.2; for (let i = 0; i < cols; i++) { const x = (i + 0.5) * CELDA; if (fuera || x - r < a + 0.2 || x + r > c2 - 0.2) bloq[j * cols + i] = 1; } }
+    for (const s of solidos) { const i0 = ini(s[0] - r), i1 = Math.min(cols - 1, fin(s[2] + r)), j1 = Math.min(filas - 1, fin(s[3] + r)); for (let j = ini(s[1] - r); j <= j1; j++) for (let i = i0; i <= i1; i++) bloq[j * cols + i] = 1; } }
   const celdaDe = (x, y) => [acotar(Math.floor(x / CELDA), 0, cols - 1), acotar(Math.floor(y / CELDA), 0, filas - 1)];
   alRomperSolido = r => {                                  // se rompió algo: esas celdas se vuelven a revisar
     const [i0, j0] = celdaDe(r[0] - 0.4, r[1] - 0.4), [i1, j1] = celdaDe(r[2] + 0.4, r[3] + 0.4);
@@ -22143,6 +21991,7 @@ void main(){
     ["Cuarto de admisiones (HS)", HV_ARENA.x0 + 8, HV_ARENA.y1 - 3],
     ["Salón de baile 🪩", (DISCO.x0 + DISCO.x1) / 2, DISCO.y1 - 3],
     ["Tu casa 🏠", CASA.x0 + 9, CASA.y0 + 20],
+    ...(PQ ? [["La avenida 🚗", 32, 103.2], ["Patas Zone 🏬", 33, PQ.Z.park.y0 + 92], ["Patas Zone: parque 🌳", 33, PQ.Z.park.y0 + 46], ["Patas Zone: nivel 2", 32, PQ.Z.n2.y0 + 12], ["Patas Zone: terraza", 32, PQ.Z.n3.y0 + 15]] : []),
   ];
   // 🛠 Ayudantes del modo admin para los jefes: te dan arma si no traes, te llevan a su lugar y entran/salen de la Dimensión del Estanque
   function adminArma() { if (tienePistola) return; if (!armasCompradas.includes("pistola")) { armasCompradas.push("pistola"); guardarArmasCompradas(); } equiparArma("pistola"); }
@@ -22357,6 +22206,8 @@ void main(){
     else if (k === "r") { teletransportar(); ev.preventDefault(); }
     else if (k === "c") { tocarCuerno(); ev.preventDefault(); }
     else if (k === "v") { if (!ev.repeat) usarRaqueta(); ev.preventDefault(); }
+    else if (k === "k" && KDX && !enCineJ()) { if (!ev.repeat) KDX.abrir(); ev.preventDefault(); }                               // 🌳 ver el árbol
+    else if (KDX && !panelId && !cineReto() && (k === "z" || k === "x" || k === "q") && !ev.repeat && KDX.tecla(k)) ev.preventDefault();
   }, sig);
   addEventListener("keyup", ev => teclas.delete(ev.key.toLowerCase()), sig);
   addEventListener("blur", () => teclas.clear(), sig);
@@ -22403,6 +22254,7 @@ void main(){
     if (!panelId && accEquipado("raqueta")) poner("B", "Parry (raqueta)", raquetaListoEn);
     if (!panelId && accEquipado("cuerno")) poner("R3", "Cuerno", cuernoListoEn);
     if (!panelId && tieneTorta()) poner("L3", "Torta (cura todo)", tortaListaEn);
+    if (KDX && !panelId) KDX.botones().forEach(([b, t, en, al]) => poner(b, t, en, al));
     poner("SELECT", "Elegir botones");
     poner("START", "Cursor");
     return lista;
@@ -22426,11 +22278,12 @@ void main(){
     // Con el mouse ya NO se abre nada (ni NPC, ni mesas, ni espacios): para interactuar, acércate y presiona E
     const [wx, wy] = aMundo(ev.clientX, ev.clientY);
     if (tienePistola) return;                  // con arma, el clic es para disparar, no para caminar
-    if (wx > 0 && wy > 0 && wx < Math.max(mundo.gimnasio ? mundo.gimnasio.x1 : W, PW) && wy < H) irAPunto(wx, wy);
+    if (wx > 0 && wy > 0 && wx < Math.max(mundo.gimnasio ? mundo.gimnasio.x1 : W, PW) && wy < filas * CELDA) irAPunto(...(PQ ? PQ.destino(wx, wy) : [wx, wy]));
   }, sig);
   lienzo.addEventListener("wheel", ev => { ev.preventDefault(); if (!enCineJ()) cambiarZoom(ev.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false, signal: ac.signal });
   lienzo.addEventListener("pointermove", ev => { mouseCliente.x = ev.clientX; mouseCliente.y = ev.clientY; mouseActivo = true; }, sig);
-  function cambiarZoom(f) { zoom = acotar(zoom * f, 0.5, 2.4); }
+  let zoomAntes = null; const zoomMin = () => Math.max(0.5, PQ ? PQ.zoomMin() : 0);   // en Patas Zone no puedes alejarte más de lo que hay dibujado
+  function cambiarZoom(f) { zoom = acotar(zoom * f, zoomMin(), Math.max(2.4, zoomMin())); zoomAntes = null; }
 
   // Joystick táctil
   const joyEl = el.joy, perilla = joyEl.querySelector("i");
@@ -22525,11 +22378,13 @@ void main(){
     actualizarEnemigos(dt);
     actualizarReto(dt);
     actualizarColiseo(dt);
+    if (PQ) PQ.cruza();
     // Cámara (en una cinemática sigue a otro punto)
     const camCine = (SANT.escena && SANT.escena.iniciada) || (SANT.jefe && SANT.jefe.esDios && SANT.jefe.estado === "intro");   // 🌀 cinemática del sello: la cámara mira al aro
     if (camCine) { if (SANT.zoomPrevio == null) SANT.zoomPrevio = zoom; zoom += (Math.min(SANT.zoomPrevio, alto * 0.74 / 800) - zoom) * (1 - Math.exp(-dt * 2.2)); }
     else if (SANT.zoomPrevio != null) { zoom += (SANT.zoomPrevio - zoom) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(zoom - SANT.zoomPrevio) < 0.004) { zoom = SANT.zoomPrevio; SANT.zoomPrevio = null; } }
-    const [px, py] = camCine ? P(SANT.cx, SANT.cy - 4) : camObjetivo ? P(camObjetivo[0], camObjetivo[1], 0.6) : P(jug.x, jug.y, 0.6);
+    let [px, py] = camCine ? P(SANT.cx, SANT.cy - 4) : camObjetivo ? P(camObjetivo[0], camObjetivo[1], 0.6) : P(jug.x, jug.y, 0.6);
+    if (PQ && !camCine && !RETO) { const z = zoomMin(); if (zoom < z) { zoomAntes ??= zoom; zoom = z; } else if (zoomAntes != null && z < zoom) { zoom = Math.max(z, zoomAntes); if (zoom === zoomAntes) zoomAntes = null; } [px, py] = PQ.enfoca(px, py); }   // al salir vuelves al zoom que traías
     if (cam.px === undefined) { cam.px = px; cam.py = py; }
     const k = 1 - Math.exp(-dt * 7); cam.px += (px - cam.px) * k; cam.py += (py - cam.py) * k;
     // Pequeña sacudida de cámara mientras dura el rayo definitivo (tecla P)
@@ -22543,10 +22398,10 @@ void main(){
         const d = Math.hypot(jug.x - e.ancla[0], jug.y - e.ancla[1]); if (d < md) { md = d; mejor = e; esNPC = false; }
       }
     }
-    if (jug.x >= NPC.zona[0] && jug.x <= NPC.zona[2] && jug.y >= NPC.zona[1] && jug.y <= NPC.zona[3]) {
+    if (!(NCH && NCH.fuera(NPC.id)) && jug.x >= NPC.zona[0] && jug.x <= NPC.zona[2] && jug.y >= NPC.zona[1] && jug.y <= NPC.zona[3]) {
       const d = Math.hypot(jug.x - NPC.ancla[0], jug.y - NPC.ancla[1]); if (d < md) { md = d; mejor = NPC; esNPC = true; }
     }
-    if (!jpAusente() && jug.x >= NPC_JP.zona[0] && jug.x <= NPC_JP.zona[2] && jug.y >= NPC_JP.zona[1] && jug.y <= NPC_JP.zona[3]) {
+    if (!jpAusente() && !(NCH && NCH.fuera(NPC_JP.id)) && jug.x >= NPC_JP.zona[0] && jug.x <= NPC_JP.zona[2] && jug.y >= NPC_JP.zona[1] && jug.y <= NPC_JP.zona[3]) {
       const d = Math.hypot(jug.x - NPC_JP.ancla[0], jug.y - NPC_JP.ancla[1]); if (d < md) { md = d; mejor = NPC_JP; esNPC = true; }
     }
     for (const t of npcsActivos()) {
@@ -22555,10 +22410,10 @@ void main(){
         const d = Math.hypot(jug.x - t.ancla[0], jug.y - t.ancla[1]); if (d < md) { md = d; mejor = t; esNPC = true; }
       }
     }
-    if (jug.x >= NPC_GYM.zona[0] && jug.x <= NPC_GYM.zona[2] && jug.y >= NPC_GYM.zona[1] && jug.y <= NPC_GYM.zona[3]) {
+    if (!(NCH && NCH.fuera(NPC_GYM.id)) && jug.x >= NPC_GYM.zona[0] && jug.x <= NPC_GYM.zona[2] && jug.y >= NPC_GYM.zona[1] && jug.y <= NPC_GYM.zona[3]) {
       const d = Math.hypot(jug.x - NPC_GYM.ancla[0], jug.y - NPC_GYM.ancla[1]); if (d < md) { md = d; mejor = NPC_GYM; esNPC = true; }
     }
-    if (jefeDerrotado && jug.x >= TIENDA_MERMA.zona[0] && jug.x <= TIENDA_MERMA.zona[2] && jug.y >= TIENDA_MERMA.zona[1] && jug.y <= TIENDA_MERMA.zona[3]) {
+    if (jefeDerrotado && !(NCH && NCH.fuera(NPC_JP.id)) && jug.x >= TIENDA_MERMA.zona[0] && jug.x <= TIENDA_MERMA.zona[2] && jug.y >= TIENDA_MERMA.zona[1] && jug.y <= TIENDA_MERMA.zona[3]) {
       const d = Math.hypot(jug.x - TIENDA_MERMA.ancla[0], jug.y - TIENDA_MERMA.ancla[1]); if (d < md) { md = d; mejor = TIENDA_MERMA; esNPC = true; }
     }
     for (const it of INTERACTIVOS_ESCALERA.concat(INODOROS)) {
@@ -22598,6 +22453,12 @@ void main(){
     if (lienzo.width !== Math.round(ancho * dpr) || lienzo.height !== Math.round(alto * dpr)) { lienzo.width = Math.round(ancho * dpr); lienzo.height = Math.round(alto * dpr); }
   }
   const ro = new ResizeObserver(ajustarLienzo); ro.observe(lienzo);
+  { const fila = raiz.querySelector(".ee-vida-fila"), hud = fila.closest(".ee-hud");                                       // el cuadro de misiones va DEBAJO de la vida, el dinero y los círculos, aunque estos ocupen dos renglones
+    const roM = new ResizeObserver(() => {
+      if (!fila.offsetHeight) return; const m = el.misionHud, a = el.aviso, abajo = hud.offsetTop + fila.offsetTop + fila.offsetHeight + 14; m.style.top = abajo + "px";
+      if (!a.offsetWidth) return; const izq = (raiz.clientWidth - a.offsetWidth) / 2 - 10, der = hud.offsetLeft + Math.max(0, ...[...fila.children].map(q => fila.offsetLeft + (q.offsetWidth ? q.offsetLeft - (q.offsetParent === fila ? 0 : fila.offsetLeft) + q.offsetWidth : 0)));
+      a.style.top = izq >= der ? "" : (m.offsetHeight && m.offsetLeft + m.offsetWidth > izq ? abajo + m.offsetHeight + 10 : abajo) + "px";   // el aviso blanco tampoco tapa los círculos: si no cabe a un lado, se baja
+    }); [fila, hud, el.misionHud, el.aviso].forEach(q => roM.observe(q)); sig.signal.addEventListener("abort", () => roM.disconnect()); }
 
   function pill(g, x, y, txt, dotCol, opts = {}) {
     g.font = `600 ${opts.fs || 12}px system-ui, sans-serif`;
@@ -22642,7 +22503,7 @@ void main(){
     const f = hoyISO(), hActual = horaDec();
     espacios.forEach(e => {
       const st = estados[e.id];
-      if (!DIM.activa && st && st.e === "ocupado" && st.reserva && asientosDe[e.id]) {
+      if (!DIM.activa && !(NCH && NCH.vacio()) && st && st.e === "ocupado" && st.reserva && asientosDe[e.id]) {
         const seats = asientosDe[e.id], n = Math.min(st.reserva.personas, seats.length);
         for (let i = 0; i < n; i++) {
           const [sx, sy, lado] = seats[i], ap = avatarAleatorio(hash(st.reserva.id + ":" + i));
@@ -22664,18 +22525,20 @@ void main(){
       const vd = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dirCab], cruz = vd[0] * (jug.apY || 0) - vd[1] * (jug.apX || 0);
       const giroCab = Math.max(-0.45, Math.min(0.45, cruz * 0.7)) * (dirCab === "up" ? -1 : 1);
       const v8 = { dir: jug.dir };                    // (las 8 direcciones se quitaron: el prota usa las 4 de siempre)
-      if (jug.dir === "up") dibujarArmaJug(px, py, ahoraD);         // de espaldas, el arma queda del otro lado
-      dibujarAvatar(c, avatar, { x: px, y: py, dir: v8.dir, tq: v8.tq, espejo: v8.espejo, paso: RETO && RETO.empuje ? ahoraD / 55 : jug.paso, sinBrazo: sinBrazoJug(px, py), mov: jug.mov || !!(RETO && RETO.empuje), visorEnergia: armaId === "visor",
+      const posF = FOT && FOT.activo() ? FOT.pose() : null; if (posF) { dibujarAvatar(c, CMD.ropa(avatar), { x: px, y: py, yo: true, ...posF }); if (CLI) CLI.mio(c, px, py, posF.dir); return; }                 // 📸
+      CMD.antes(c, px, py); if (jug.dir === "up") dibujarArmaJug(px, py, ahoraD);         // de espaldas, el arma queda del otro lado
+      dibujarAvatar(c, CMD.ropa(avatar), { x: px, y: py, yo: true, dir: v8.dir, tq: v8.tq, espejo: v8.espejo, paso: RETO && RETO.empuje ? ahoraD / 55 : jug.paso, sinBrazo: sinBrazoJug(px, py), mov: jug.mov || !!(RETO && RETO.empuje), visorEnergia: armaId === "visor",
         dirCabeza: v8.dirCabeza || (armaActual && !(v8.tq || v8.espejo) ? dirCab : null), giroCabeza: armaActual ? giroCab * (v8.espejo ? -1 : 1) : 0 });
       if (armaActual && armaActual.esEspada) { if (!avatar.spriteJP) mangasJug(px, py, [[manoArma(px, py)[0], py - 15.6], null]); dibujarKatanaEnMano(px, py, ahoraD); } else if (jug.dir !== "up") dibujarArmaJug(px, py, ahoraD);
+      if (CLI) CLI.mio(c, px, py, jug.dir); CMD.despues(c, px, py); CMD.globo(c, px, py);   // 🍟 lo que te dejó la comida
       dibujarOlorJugador(px, py);                     // si no te has bañado: olorcito (2 días) y moscas (3+)   // la cabeza ve (y se ladea) hacia donde apuntas
       { const q = (ahoraD - tortaT) / 1100; if (q < 1) { const tam = 40 * (q < 0.15 ? q / 0.15 : 1); c.save(); c.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1; c.font = `${Math.round(tam)}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🥪", px, py - 92 - q * 22);
         c.globalCompositeOperation = "lighter"; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + q * 2, r = 18 + q * 60; c.fillStyle = `rgba(74,222,128,${1 - q})`; c.beginPath(); c.arc(px + Math.cos(a) * r, py - 30 + Math.sin(a) * r * 0.6 - q * 26, 3.5, 0, TAU); c.fill(); } c.restore(); } }
       c.font = "600 11px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      const w = c.measureText(avatar.nombre).width + 12; rr(c, px - w / 2, py - 70, w, 16, 8, "rgba(7,48,31,.86)");
-      c.fillStyle = "#eaf6ef"; c.fillText(avatar.nombre, px, py - 61.5);
+      const w = c.measureText(avatar.nombre).width + 12; rr(c, px - w / 2, py - 70 - CMD.alto(), w, 16, 8, "rgba(7,48,31,.86)");
+      c.fillStyle = "#eaf6ef"; c.fillText(avatar.nombre, px, py - 61.5 - CMD.alto());
     } });
-    if (!DIM.activa) dibujarAcompanantes(dyn); dibujarAvisosGuardian(dyn); dibujarAvisosCentinela(dyn); dibujarKatanaEfectos(dyn); dibujarCasquillos(dyn);
+    if (!DIM.activa) dibujarAcompanantes(dyn); dibujarAvisosCentinela(dyn); dibujarKatanaEfectos(dyn); dibujarCasquillos(dyn);
     if (marshFase() === "sigue" && !DIM.activa) dyn.push({ k: marshPos.x + marshPos.y + 0.005, h: 99, fn: dibujarMarshSiguiendo });
     revisarMesasSala(); dibujarMesasVolando(dyn); dibujarExplosiones(dyn); dibujarPeligrosMario(dyn); dibujarPeligrosHV(dyn); dibujarPeligrosJP(dyn); dibujarCineDavid(dyn);
     // Pelea con Rexi: alumnos evacuando, ondas del aullido, estrellas de aturdido y puertas cerradas
@@ -22696,12 +22559,6 @@ void main(){
           }
         } });
       }
-      anillosAullido = anillosAullido.filter(a => ahora - a.t0 < 800);
-      anillosAullido.forEach(a => dyn.push({ k: a.x + a.y, h: 99, fn: () => {
-        const p = (ahora - a.t0) / 800, [px, py] = P(a.x, a.y, 0);
-        c.save(); c.strokeStyle = `rgba(250,204,21,${1 - p})`; c.lineWidth = 6;
-        [0, 0.25].forEach(o => { c.beginPath(); c.ellipse(px, py - 30, (p + o) * 7.5 * S2, (p + o) * 6 * S2, 0, 0, TAU); c.stroke(); }); c.restore();
-      } }));
       if (ahora < aturdidoHasta) dyn.push({ k: jug.x + jug.y + 0.1, h: 100, fn: () => {
         const [px, py] = P(jug.x, jug.y, 0); c.font = "14px system-ui"; c.textAlign = "center";
         for (let k = 0; k < 3; k++) { const a = ahora / 220 + k * 2.1; c.fillText("💫", px + Math.cos(a) * 16, py - 52 + Math.sin(a) * 5); }
@@ -22718,6 +22575,7 @@ void main(){
       if (en.esColiseo) {
         dibujarGranHocico(en); return;
       }
+      if (en.esAgloParte) return;                                     // (las dibuja banquete.js)
       if (en.esEngr) { dibujarEngr(en); return; }
       if (en.esRexi) { conJugoJefe(en, () => dibujarRexi(en)); return; }
       if (en.esGuardian) { conJugoJefe(en, () => dibujarGuardian(en)); return; }
@@ -22817,11 +22675,12 @@ void main(){
       } });
     });
 
-    pushColiseoDyn(dyn);
+    const enAvenida = !!PQ && PQ.modo() === "calle";                   // (desde la avenida no se ve el coliseo, aunque en el mapa quede atrás)
+    if (!enAvenida) pushColiseoDyn(dyn);
     if (!teoActivo() && !teoBarrido && !(RETO && RETO.x && RETO.x.solo)) pushPiso1Dyn(dyn);                           // (contra Teocles no hay alumnos paseando)
     // Recorte: los objetos fijos muy lejos de la cámara (otros pisos) no se dibujan. Margen amplio por los muros largos.
     const camY = cam.py / S2, mediaVista = alto / 2 / zoom / S2 + 36;
-    const lista = (santo || teoE ? [] : estaticos.filter(it => it.cy === undefined || Math.abs(it.cy - camY) < mediaVista)).concat(dyn);
+    const lista = (santo || teoE ? [] : estaticos.filter(it => it.cy === undefined || (Math.abs(it.cy - camY) < mediaVista && !(enAvenida && it.cy < 80)))).concat(dyn);
     if (tapadoR()) for (let i = lista.length - 1; i >= 0; i--) if (lista[i].h < 60.6) lista.splice(i, 1);   // (lo tapa el piso quemado de la revancha)
     lista.sort((a, b) => a.h - b.h || a.k - b.k);
     if (!cfg.laGorda && !enFotoE()) lista.forEach(it => it.fn());
@@ -22833,12 +22692,19 @@ void main(){
     dibujarNocheLDP();
     dibujarDimension();
     dibujarDiaNoche();
+    if (PQ && !RETO && !DIM.activa) PQ.luces();
+    if (ATR && !RETO && !DIM.activa) ATR.luces();
+    if (NOC) NOC.luces();
+    if (CLI && !RETO && !DIM.activa && !dentroATR) CLI.cae(ancho, alto);
     dibujarVeneno();
     dibujarVerdeMario();
     dibujarBarberiaCerrada();
     dibujarFuegoHV();
 
     dibujarPantallaJP(ancho, alto);
+    if (BQ && cercaColiseo()) BQ.pantalla(ancho, alto);
+    if (PEL) PEL.pantalla(ancho, alto);
+    if (KDX && !cineReto()) KDX.pantalla(ancho, alto);
     dibujarRetoPantalla();
 
     // Destello de pantalla completa mientras dura el rayo definitivo (tecla P)
@@ -22876,6 +22742,107 @@ void main(){
     if (!DIM.activa) { const [sx, sy] = toPant(SEP.gapX + SEP.gapAncho / 2, SEP.y - 0.9, 0.2); pill(c, sx, sy, "Coliseo", null, { bg: "rgba(70,30,90,.7)", fs: 11 }); }
     // Rótulo de entrada
     if (!DIM.activa) { const [sx, sy] = toPant(mundo.inicio.x, (mundo.limiteLobby || H) - 0.6, 0.2); pill(c, sx, sy, "Entrada", null, { bg: "rgba(40,70,55,.6)", fs: 11 }); }
+  }
+
+  /* ---------- 🌳 EL KARDEX (arbol.js) y 🌙 LA SALIDA DE LAS 9 (noche.js): lo que necesitan del mapa ---------- */
+  const matK = k => (k === "semen" ? "pegamento" : k), BASE_K = new Map(), deBase = (o, id) => { let m = BASE_K.get(o); if (!m) BASE_K.set(o, m = {}); return id in m ? m[id] : (m[id] = o[id]); };
+  if (global.Arbol && global.ArbolPoderes) {
+    const ORDEN_PEZ = ["comun", "poco", "raro", "legendario", "mitico"];
+    KDX = global.Arbol.crear({ extra: k => (AMI ? AMI.suma(k) : 0), ahora: () => performance.now(), raiz, jug, leer, escribir, avisar, P, S2, c: () => c, hud: () => raiz.querySelector(".ee-vida-fila"), suena: t => suenaM(t), temblor: n => { temblorEvento = Math.max(temblorEvento, n); }, explota: (x, y) => explotar(x, y, 0.8, false),
+      ponDlg: d => el.dlgMisiones.after(d), pausa: () => { teclas.clear(); ratonFuego = null; if (cfg.laGorda || PAUSA.desde) return false; PAUSA.desde = realM(); return true; }, sigue: () => { if (PAUSA.desde) { PAUSA.ms += realM() - PAUSA.desde; PAUSA.desde = 0; } }, alCerrar: () => { teclas.clear(); lienzo.focus({ preventScroll: true }); },
+      enCuarto: () => !cfg.laGorda && enCasaY(jug.y) && jug.x >= CUARTO_ARBOL, enCasa: () => enCasaY(jug.y), reto: () => (RETO ? (cineReto() ? "cine" : "pelea") : false), dios: () => SANT.activo,
+      saldo: () => saldo, paga: n => { saldo = Math.max(0, saldo - n); guardarSaldo(); }, mat: k => matN(matK(k)), quitaMat: (k, n) => matMas(matK(k), -n),
+      pez: r => { const i0 = ORDEN_PEZ.indexOf(r), l = PESCA.filter(p => vendible(p) && pescados[p.id] > 0 && ORDEN_PEZ.indexOf(p.r) >= i0).sort((a, b) => ORDEN_PEZ.indexOf(a.r) - ORDEN_PEZ.indexOf(b.r)); return l[0] && l[0].id; }, quitaPez: id => { if (id) { pescados[id]--; escribir(CLAVE_PESCA, pescados); } },
+      hechos: () => { const m = Misiones.estado, g = logros.hechos.filter(q => LOGROS[q]); return { misiones: m.completadas.filter(id => MISIONES[id] && !MISIONES[id].amistad).length, logros: g.length,
+        jefes: [jefeDerrotado, coliseo.derrotado, g.includes("todo-respeto"), DIM.engr, DIM.dios, TEO_EST.vencido, estMario.vencido, estMB.vencidos, RETO_EST.vencido, axelGanado(), arghHecho(), m.completadas.includes("rexiCorte"), m.completadas.includes("mayte2x1")].filter(Boolean).length }; },
+      vida: () => vida, ponVida: v => { vida = v; actualizarVida(); }, vidaMax: () => cfg.vidaMax, moral: () => moral, ponMoral: v => { moral = Math.max(0, v); moralMostrada = -1; }, enemigos: () => enemigos, arma: () => armaActual, balas: () => balas, derrotar: (e, t) => derrotarEnemigo(e, t),
+      onda: (ang, d) => ondasK.push({ extra: true, x: jug.x + Math.cos(ang) * 0.6, y: jug.y + Math.sin(ang) * 0.6, dx: Math.cos(ang), dy: Math.sin(ang), ang, t0: performance.now(), vida: 900, vel: 14, dano: d, golpeados: new Set() }),
+      recarga: (ms, l) => { const t = performance.now(); if (l.includes("torta") && tortaListaEn > t) { tortaListaEn = Math.max(t, tortaListaEn - ms); escribir("espacio.tortaListaEn.v1", Date.now() + tortaListaEn - t); } if (l.includes("tp") && tpListoEn > t) tpListoEn = Math.max(t, tpListoEn - ms); if (l.includes("raqueta")) raquetaListoEn = Math.max(0, raquetaListoEn - ms); },
+      sigArma: () => { if (armasCompradas.length < 2) { avisar("Solo tienes un arma."); return false; } equiparArma(armasCompradas[(armasCompradas.indexOf(armaId) + 1) % armasCompradas.length]); return true; },
+      avatar: (g, o) => dibujarAvatar(g, avatar, o), avatarDe: (g, ap, o) => dibujarAvatar(g, ap, o), avatarAl: s => avatarAleatorio(s),
+      aplicar(f) {                                                   // lo que el árbol le cambia a los números de siempre
+        const mult = (o, k, m, red = v => v) => { if (o && typeof deBase(o, k) === "number") o[k] = red(deBase(o, k) * m); }, peso = v => Math.max(1, Math.round(v));
+        const lleno = vida >= cfg.vidaMax, v0 = cfg.vidaMax; cfg.vidaMax = Math.round(VIDA_BASE + f("vida")); vida = lleno ? cfg.vidaMax : Math.min(cfg.vidaMax, vida + Math.max(0, cfg.vidaMax - v0)); actualizarVida();
+        mult(TORTA, "recarga", 1 - Math.min(0.6, f("tortaCd"))); mult(ACC_EFECTO, "RAQUETA_CD", 1 - Math.min(0.6, f("raqCd"))); mult(ACC_EFECTO, "RAQUETA_VENTANA", 1 + f("raqVent")); TP_COOLDOWN_MS = 20000 * (1 - Math.min(0.6, f("tpCd"))); mult(KATANA, "alcance", 1 + f("alcance"));
+        Object.values(PRODUCTOS).forEach(p => { mult(p, "precio", 1 - f("desc"), peso); }); [PRECIO_ARMA, PRECIO_ACC].forEach(t => Object.values(t).forEach(p => mult(p, "dinero", 1 - f("desc"), peso)));
+        Object.keys(PRECIO_PESCA).forEach(r => mult(PRECIO_PESCA, r, 1 + f("pescaPaga"), Math.round)); Object.values(MISIONES).forEach(m => m.recompensa && mult(m.recompensa, "saldo", 1 + f("pago"), Math.round));
+      } });
+    const hk = dyn => { KDX.paso(); KDX.dibuja(dyn); }; hk.enDim = true; HOOKS_DYN.push(hk);
+  }
+  if (global.Noche && !cfg.laGorda) {
+    CAMINANTES_P1.forEach(w => { const yo = { ap: w.ap, fuera: false, get x() { return posCaminante(w, performance.now()).x; }, get y() { return posCaminante(w, performance.now()).y; } }; w.yo = yo; ANONIMOS.push(yo); });
+    const piso = (y0, y1, meta, sigue) => ({ y0, y1, meta, sigue }), gx = SEP.gapX + SEP.gapAncho / 2, base = mundo.alturaBase || H;
+    NCH = global.Noche.crear({ ahora: () => performance.now(), jug, PL, K, P, S2, c: () => c, avisar, hora: () => horaDec(), hoy: () => hoyISO(), hud: () => Misiones.renderHud(), avatar: dibujarAvatar, enVista, enCasa: () => enCasaY(jug.y), reto: () => !!RETO, calleIzq: PQ ? 3.75 : 1.5, cede: PQ && PQ.cede,
+      son: () => { sonidoTono(392, 0.16); setTimeout(() => sonidoTono(392, 0.22), 190); }, gente: () => [NPC, ...(jpAusente() ? [] : [NPC_JP]), NPC_GYM, ...npcsDelMundo()], seVe: n => !n.visible0 || n.visible0(), anonimos: () => ANONIMOS, nombre: id => Misiones.nombreNpc(id),
+      activas: () => Object.keys(Misiones.estado.activas).filter(id => MISIONES[id]).map(id => ({ m: MISIONES[id], falta: MISIONES[id].objetivos.filter((_, i) => !Misiones.objetivoListo(id, i)) })), vende: p => (NPCS_TIENDA.find(n => n.productos.some(q => q.id === p)) || {}).id,
+      red: () => ({ bloq, cols, celda: CELDA }), refresca: r => alRomperSolido(r), coches: () => OBJETOS_INTERACTIVOS.filter(o => /^obj-(coche|tesla)/.test(o.id)), colCoche: o => o.col || (/tesla/.test(o.id) ? "#f1f5f9" : "#9ca3af"),
+      pisos: () => ({ arriba: piso(0, SEP.y, [2.2, 15.5], ["p1", ...PL(3.0, 20.1)]), coliseo: piso(SEP.y, base, [gx, SEP.y + 1], ["arriba", gx, SEP.y - 1.4]), p1: piso(PQ ? PQ.COSTURA - 3 : FY - 17, FY + PH + 1, PL(10.1, 5.2), null), sala: piso(SOTANO.y0 - 1, SOTANO.y1 + 1, [LLEGADA_SALA.x, LLEGADA_SALA.y], ["p1", ...PL(20.7, 16.6)]),
+        mensajeria: piso(SOTANO2.y0 - 1, SOTANO2.y1 + 1, [LLEGADA_SOTANO.x, LLEGADA_SOTANO.y], ["p1", LLEGADA_SALON_ABAJO.x, LLEGADA_SALON_ABAJO.y]), piso2: piso(PISO2.y0 - 1, PISO2.y1 + 1, [34, PISO2.y0 + 46.4], ["p1", ...PL(18.6, 27.5)]), piso3: piso(PISO3.y0 - 1, PISO3.y1 + 1, [34, PISO3.y0 + 46.4], ["piso2", LLEGADA_PISO2_ARRIBA.x, LLEGADA_PISO2_ARRIBA.y]), barberia: piso(BARBERIA.y0 - 1, BARBERIA.y1 + 1, [12, BARBERIA.y1 - 1.3], null) }) });
+    npcsDelMundo().forEach(n => { n.visible0 = n.visible; if (n.id !== "npc-mama") n.visible = () => (!n.visible0 || n.visible0()) && !NCH.fuera(n.id); });   // de noche ya no están
+    HOOKS_DYN.push(dyn => { NCH.paso(); NCH.dibuja(dyn); });
+  }
+
+  if (global.Atrio && !cfg.laGorda) ATR = (A => { const dib = A.dibuja; A.dibuja = n => { if (!dentroATR) dib(n); }; return A; })(global.Atrio.crear({ c: () => c, decals, estaticos, cam, ahora: () => performance.now(), noche: nivelNoche, pantalla: () => [ancho, alto, zoom], FY, pisos: { 2: PISO2.y0, 3: PISO3.y0 }, hueco: [19, 6.3, 46.2, 42.3],
+    enPiso: n => { const p = n === 2 ? PISO2 : PISO3; return jug.y >= p.y0 - 1 && jug.y <= p.y1 + 1; }, avatar: (g, ap, o) => dibujarAvatar(g, ap, o),
+    con: (g, f) => { const antes = c, otro = otroLadoP; c = g; dentroATR = otroLadoP = true; try { f(); } finally { c = antes; dentroATR = false; otroLadoP = otro; } },                       // (mientras, todo se dibuja en ese lienzo)
+    mundo: f => { c.save(); c.translate(ancho / 2, alto / 2); c.scale(zoom, zoom); c.translate(-cam.px, -cam.py); try { f(c); } finally { c.restore(); } },
+    gente: () => { const t = performance.now(), l = PASEAN.filter(p => p.n.visible()).map(p => ({ x: p.n.x, y: p.n.y, ap: p.n.apariencia, dir: p.dir, mov: p.mov, paso: t / (p.modo === "prisa" ? 35 : 60) })); CAMINANTES_P1.forEach(w => { if (!(w.yo && w.yo.fuera)) { const p = posCaminante(w, t); l.push({ x: p.x, y: p.y, ap: w.ap, dir: p.dir, mov: true, paso: p.paso }); } }); if (NCH) NCH.and.forEach(w => { if (!w.espera) l.push({ x: w.x, y: w.y, ap: w.ap, dir: w.dir, mov: true, paso: w.paso }); }); return l.sort((a, b) => a.y - b.y); } }));
+  /* ---------- 🛋️ TU CASA (casa.js), ⭐ AMISTADES (amigos.js) y 🔦 LA NOCHE (nocturna.js): lo que necesitan del mapa ---------- */
+  if (global.Casa && !cfg.laGorda) {
+    const alListo = [], ventana = d => el.dlgMisiones.after(d), foco = () => { teclas.clear(); lienzo.focus({ preventScroll: true }); }, son = (k, v = 1) => { if (k === "silbato") { [0, 130].forEach(q => setTimeout(() => sonidoTono(2350, 0.11), q)); } else if (k === "paso") ruidoPK(320, 70, 0.12, 0.5 * v, 0.02); else if (k === "ficha") { sonidoTono(1319, 0.07); setTimeout(() => sonidoTono(1760, 0.14), 70); } else if (k === "atrapa") { sonidoTono(196, 0.3); setTimeout(() => sonidoTono(147, 0.5), 180); } else if (k === "sube") [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sonidoTono(f, 0.16), i * 90)); else suenaM(k); };
+    const npcDe = id => npcsDelMundo().find(n => n.id === id), ocupadoK = () => hayDialogo() || !!panelId || !!transicion || enCineJ() || !!RETO || !!DIM.activa, platicaK = o => dialogoPersonaje(el.dlgPersonaje, { idTitulo: "eePersTit", sinMision: true, sinAmigo: true, ...o }), hechaK = id => Misiones.estado.completadas.includes(id);
+    const JEFES_K = { rexi: () => hechaK("rexiCorte"), centinela: () => jefeDerrotado, aglomeracion: () => coliseo.derrotado, guardian: () => hechaK("mayte2x1"), luigi: () => estMario.vencido, horasimen: () => estMB.vencidos, jp: () => logros.hechos.includes("todo-respeto"), axel: () => axelGanado(), angel: () => arghHecho(), gordo: () => hechaK("irConFundadores") || !!Misiones.estado.activas.irConFundadores, aureo: () => DIM.engr, sello: () => DIM.dios, teocles: () => TEO_EST.vencido, ellos: () => RETO_EST.vencido };
+    const comun = { ahora: () => performance.now(), raiz, jug, leer, escribir, avisar, P, c: () => c, enVista, CASA, esc, interactivos: INTERACTIVOS_ESCALERA, dialogo: platicaK, ponDlg: ventana, alCerrar: foco, abrir: d => abrirDlg(d), son, avatar: (g, ap, o) => dibujarAvatar(g, ap, o), red: () => ({ bloq, cols, celda: CELDA }), enCasa: () => enCasaY(jug.y), cerca: () => enCasaY(jug.y), hora: () => horaDec(), dia: () => diaHoy() };
+    const mamaK = npcDe("npc-mama"), boleto = new Set(["boletos-bjork"]);   // (los boletos no se regalan: los ocupas en una misión)
+    CSA = global.Casa.crear({ ...comun, solidos, refresca: r => alRomperSolido(r), alListo: f => alListo.push(f), puntos: mamaK ? [[mamaK.x, mamaK.y]] : [], amigo: id => npcDe(id), yo: () => avatar, pesca: id => PESCA.find(p => p.id === id), pescaTodos: () => PESCA, dibPesca, pescados, guardaPesca: () => escribir(CLAVE_PESCA, pescados), foto: id => (FOT ? FOT.da(id) : null), verFoto: id => FOT && FOT.ver(id), maquinita: () => MIN && platicaK({ nombre: "Tu maquinita", icono: "🕹️", paginas: ["*Es tuya. Aquí no te cobra.* ¿Qué juegas?"], botones: ["paquetes", "vibora", "pegale", "axel"].filter(id => MIN.lugar(id) === 1).map(id => ({ texto: global.Mini.JUEGOS[id].n, accion: "maq", id })) }), rareza: r => ({ ...RAREZAS_PESCA[r], osc: { comun: "#475569", poco: "#15803d", raro: "#1d4ed8", legendario: "#b45309", mitico: "#a21caf" }[r] }),
+      revancha: () => REV && REV.abrir(), oculta: b => { raiz.classList.toggle("ca-on", b); document.body.classList.toggle("ca-on", b); }, camara: q => { camObjetivo = q; }, lienzo, aMundo, signal: sig.signal, ocupado: ocupadoK, quieto: () => { quietoHasta = Math.max(quietoHasta, performance.now() + 120); ruta = []; teclas.clear(); }, jefe: k => !!(JEFES_K[k] && JEFES_K[k]()), saldo: () => saldo, paga: n => { saldo = Math.max(0, saldo - n); guardarSaldo(); } });
+    const nombreK = id => (PRODUCTOS[id] || PESCA.find(p => p.id === id) || { nombre: id }).nombre;
+    AMI = global.Amigos && global.Amigos.crear({ ...comun, npc: npcDe, dlg: () => el.dlgPersonaje, cierraDlg: () => cerrarDlg(el.dlgPersonaje), choca: (x, y) => colisiona(x, y, 0.45), casa: () => CSA, vende: () => abrirVentaPesca(), cambia: () => KDX && KDX.aplica(), donde: n => nombreZona(n.x, n.y), nombreDe: nombreK,
+      mision: { hecha: hechaK, activa: id => !!Misiones.estado.activas[id], da: id => { Misiones.estado.activas[id] = { p: [] }; Misiones.guardar(); avisar(`Nuevo favor: ${MISIONES[id].titulo}`); }, texto: (id, i) => Misiones.texto(id, i), esperan: k => Misiones.esperando(k) || Object.keys(Misiones.estado.activas).some(id => MISIONES[id] && MISIONES[id].npc === k) },
+      bolsa: () => [...Object.entries(inventario.comida).filter(([id, n]) => n > 0 && PRODUCTOS[id] && !PRODUCTOS[id].antidoto).map(([id, n]) => ({ t: "comida", id, n, nombre: nombreK(id), img: COMIDA_CON_DIBUJO.has(id) ? dibujoInv(id) : null })), ...PESCA.filter(p => vendible(p) && pescados[p.id] > 0 && !boleto.has(p.id) && (p.id !== "cubrebocas" || chinCubreEntregado)).map(p => ({ t: "pesca", id: p.id, n: pescados[p.id], nombre: p.nombre, img: null }))],
+      dibuja: (g, t, id, x, y, tam) => { if (t === "pesca") return dibPesca(g, id, x, y, tam); g.font = `${tam * 0.75}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(/elote|esquites/.test(id) ? "🌽" : /nieve|raspado/.test(id) ? "🍧" : "🍽️", x, y); },
+      quita: (t, id) => { if (t === "pesca") { if (!(pescados[id] > 0)) return false; pescados[id]--; escribir(CLAVE_PESCA, pescados); return true; } if (!(inventario.comida[id] > 0)) return false; if (--inventario.comida[id] <= 0) delete inventario.comida[id]; guardarInventario(); return true; },
+      da: (t, id, n) => { if (t === "dinero") { saldo += id; guardarSaldo(); } else if (t === "fichas") { if (NOC) NOC.dan(id); } else { inventario.comida[id] = (inventario.comida[id] || 0) + n; guardarInventario(); } } });
+    if (AMI) Object.keys(global.Amigos.LISTA).forEach(id => { const n = npcDe(id), v0 = n && n.visible; if (n) n.visible = () => (!v0 || v0()) && !AMI.fuera(id); });   // (si está en tu casa, no está en la escuela)
+    if (AMI && KDX) KDX.aplica();
+    if (global.Nocturna && NPC_TLACUACHE) NOC = global.Nocturna.crear({ ...comun, FY, PH, PW, pasillo: PL(13.3, 20), ventaja: k => (AMI ? AMI.ventaja(k) : 0), vendedor: NPC_TLACUACHE, mueveNpc: (n, x, y) => { n.x = x; n.y = y; n.ancla = [x, y + 1.1]; n.zona = [x - 2.6, y - 2.4, x + 2.6, y + 2.8]; n.hit = [x - 1.2, y - 1.2, x + 1.2, y + 1.2]; },
+      ocupada: () => !!RETO || !!DIM.activa || SANT.activo || SANT.listo || teoActivo() || !!teoEsp || nocheLDP() || enCineJ() || enemigos.some(e => e.nombreJefe || e.esRexi || e.esGuardian || e.esJPJefe), dialogos: () => hayDialogo() || !!panelId, yendo: () => !!transicion, ir: d => empezarTransicion(d), corriendo: () => teclas.has("shift"), dash: () => performance.now() < jug.dashHasta, casa: () => CSA, pantalla: () => [ancho, alto],
+      mundo: f => { c.save(); c.translate(ancho / 2, alto / 2); c.scale(zoom, zoom); c.translate(-cam.px, -cam.py); try { f(); } finally { c.restore(); } } });
+    /* ----- 🛍️ las tiendas de Patas Zone y los minijuegos ----- */
+    const apK = id => { const n = npcDe(id); return n ? n.apariencia : null; }, calmaK = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), cualK = l => l[Math.floor(Math.random() * l.length)], cobra = n => { saldo = Math.max(0, saldo - n); guardarSaldo(); }, gana = n => { saldo += n; guardarSaldo(); };
+    const tonoK = (f, d, vol = 0.12, tipo = "square") => { try { const x = getAudioCtx(); if (!x || !(volumen.sfx > 0.01)) return; const q = x.createOscillator(), v = x.createGain(), t0 = x.currentTime; q.type = tipo; q.frequency.value = f; v.gain.setValueAtTime(vol * volumen.sfx, t0); v.gain.exponentialRampToValueAtTime(0.0001, t0 + d); q.connect(v).connect(x.destination); q.start(t0); q.stop(t0 + d + 0.02); } catch (e) {} };
+    const comun2 = { ...comun, calma: calmaK, tono: tonoK, ruido: (d, v) => ruidoPK(2400, 200, d, v, 0.02), ap: apK, yo: () => avatar, alAzar: () => avatarAleatorio(Math.floor(Math.random() * 1e6)), cual: cualK, saldo: () => saldo, paga: cobra, gana, ocupado: ocupadoK, casa: () => CSA, npc: npcDe, hecha: hechaK, mini: () => MIN, tiendas: () => TDS, amigos: () => AMI };
+    if (global.Mini) MIN = global.Mini.crear({ ...comun2, record: (id, lug) => { if (TDS) TDS.record(id, lug); } });
+    if (global.Tiendas && global.Ropa && MIN) TDS = global.Tiendas.crear({ ...comun2, viste: (q, k) => { const a = { ...avatar }; if (q[k]) a[k] = q[k]; else delete a[k]; avatar = sanearAvatar(a); escribir(cfg.claveAvatar, avatar); }, antes: k => !!(COM && COM.antes(k)), vio: (id, nueva) => { if (COM && COM.vio) COM.vio(id, nueva); } });
+    const lugares = [];                                                                        // (lo que hacen los demás módulos en cada cuadro)
+    const peligroK = () => !!(enemigos.length || RETO || DIM.activa || SANT.activo || SANT.listo), cierraK = () => cerrarDlg(el.dlgPersonaje), sonK = (k, v) => { if (k === "foto") { ruidoPK(6000, 1800, 0.09, 0.3, 0.05); setTimeout(() => ruidoPK(5000, 900, 0.12, 0.25, 0.05), 110); } else son(k, v); }, comun3 = { ...comun2, son: sonK, signal: sig.signal, peligro: peligroK, cierraDlg: cierraK, cierra: cierraK };
+    if (global.Peleas) { PEL = global.Peleas.crear({ c: () => c, jug, P, ahora: () => performance.now(), golpear, vida: () => vida, choca: colisiona, mesaEn: mesaSalaEn, lanzaMesas: lanzarMesasSala, sala: SOTANO, campo: PF, oficina: HV_ARENA, apGuardian: AP_GUARDIAN, avatar: dibujarAvatar, sprite: spriteRexi, tono: tonoK, ruido: (d, v) => ruidoPK(900, 90, d, v, 0.02),
+        rugido: (d, v) => { try { rugidoSonR(d, v); } catch (e) {} }, temblor: n => { if (!calmaM.matches) temblorEvento = Math.max(temblorEvento, n); }, aturde: ms => { aturdidoHasta = Math.max(aturdidoHasta, performance.now() + ms); }, explota: (x, y) => explotar(x, y, 2, true), jala: (dx, dy) => { if (!colisiona(jug.x + dx, jug.y)) jug.x += dx; if (!colisiona(jug.x, jug.y + dy)) jug.y += dy; },
+        quien: () => (enemigos.some(e => e.esRexi) ? "rexi" : enemigos.some(e => e.esGuardian) ? "guardian" : enemigos.some(e => e.esLiderHV && !e.caido) ? "hv" : null) }); lugares.push(dyn => { PEL.paso(); PEL.dibuja(dyn); }); }   // ⚔️ peleas.js
+    /* ----- 📸 modo foto · 🌧️ clima · 😎 el grupito · 💼 chambas · 📝 exámenes · 📱 celular ----- */
+    if (global.Fotos) FOT = global.Fotos.crear({ ...comun3, lienzo, lugar: () => nombreZona(jug.x, jug.y), fecha: () => fmtFecha.format(ahoraFn()), quieto: () => { quietoHasta = Math.max(quietoHasta, performance.now() + 120); ruta = []; teclas.clear(); } });
+    if (global.Clima && PQ) { const ZP = PQ.Z, CIELOS = [[0, mundo.limiteLobby, W, SEP.y], [0, FY - 16, PW, FY + 12], [-50, 84, 114, 104.6], [0, ZP.park.y0, 64, ZP.park.y1 + 2], [0, ZP.n3.y0 + 9, 64, ZP.n3.y0 + 27]];
+      CLI = global.Clima.crear({ ...comun3, cielos: () => CIELOS, choca: (x, y) => colisiona(x, y, 0.5), vista: () => { const a = ancho / 2 / zoom, b = alto / 2 / zoom; return [(cam.px - a) / S2, (cam.py - b) / S2, (cam.px + a) / S2, (cam.py + b) / S2]; }, zoom: () => zoom, volumen: () => volumen.sfx, audio: getAudioCtx, empieza: () => { if (CEL) CEL.eventos("lluvia"); }, mundo: f => { c.save(); c.translate(ancho / 2, alto / 2); c.scale(zoom, zoom); c.translate(-cam.px, -cam.py); try { f(c); } finally { c.restore(); } } });
+      CLI.precio = global.Clima.LLUVIA.precio; decals.push(() => CLI.piso()); lugares.push(() => CLI.paso()); }
+    if (global.Compas && MIN && TDS) {
+      COM = global.Compas.crear({ ...comun3, zona: () => { const m = PQ && PQ.modo(); return enCasaY(jug.y) ? "casa" : m === "calle" ? "calle" : m || nombreZona(jug.x, jug.y) === "LIONS BARBER SHOP" ? "plaza" : "escuela"; }, jpEsta: () => !jpAusente(), guardaFoto: (cv, t) => (FOT ? FOT.guardaCanvas(cv, t) : null),
+        mision: { hecha: hechaK, activa: id => !!Misiones.estado.activas[id], da: id => { Misiones.estado.activas[id] = { p: [] }; Misiones.guardar(); avisar(`Nueva misión: ${MISIONES[id].titulo}`); }, hablo: o => Misiones.hablo(o), completar: id => Misiones.completar(id), esperan: k => Misiones.esperando(k) } });
+      const fueraN = NCH.fuera; NCH.fuera = id => fueraN(id) || !!COM.fuera(id); lugares.push(dyn => COM.paso(dyn)); }
+    if (global.Chamba && MIN) CHA = global.Chamba.crear({ ...comun3, sinJP: () => jpAusente(), corte: f => abrirBarberSim(f) });
+    if (global.Examenes) { EXA = global.Examenes.crear({ ...comun3, lugar: [4.6, 19.4], pasaHora: () => { const q = (horaDec() + 1) % 24; irAHoraJuego(Math.floor(q), Math.floor((q % 1) * 60)); }, burro: b => { if (!!avatar.burro === b) return; const a = { ...avatar }; if (b) a.burro = true; else delete a.burro; avatar = sanearAvatar(a); escribir(cfg.claveAvatar, avatar); }, aviso: () => { if (CEL) CEL.eventos("examen"); } }); lugares.push(dyn => EXA.paso(dyn)); }
+    if (global.Revancha) {                                                                   // 🏆 cómo empieza cada pelea al repetirla
+      const patio = () => adminIr((mundo.puertaPatio ? mundo.puertaPatio.x + mundo.puertaPatio.ancho / 2 : W / 2), mundo.limiteLobby + 1.6), dimR = f => { patio(); dimEntrar(); setTimeout(() => { if (!DIM.activa || !REV.activo()) return; cercano = null; el.pista.hidden = true; f(); }, 1500); };
+      REV = global.Revancha.crear({ ...comun3, jefe: k => !!(JEFES_K[k] && JEFES_K[k]()), enReto: () => !!RETO, hay: () => !!RETO || SANT.activo || enemigos.some(e => e.esTeocles || e.esEngr) || dimHayPelea(), pausa: () => hayDialogo() || !!transicion || cineReto() || !!(SANT.escena && SANT.escena.iniciada),
+        listo: () => { adminArma(); if (COM && COM.est.va) COM.termina(); }, llena: (n, suma) => { vida = suma ? Math.min(cfg.vidaMax, vida + cfg.vidaMax * n) : cfg.vidaMax * n; actualizarVida(); },
+        limpia: () => { if (RETO) limpiarReto(); if (DIM.activa) dimSalir(); enemigos = enemigos.filter(e => !(e.esRexi || e.esGuardian || e.esMario || e.esLiderHV || e.esJefe || e.esTeocles || e.esEngr)); reiniciarColiseoTrasDesmayo(); limpiarMario(); limpiarHV(); lentoHasta = 0; aturdidoHasta = 0; teoAtq = []; balasJefe = []; balas = []; },
+        aCasa: () => { jug.x = CASA.x0 + 26; jug.y = CASA.y0 + 5; jug.dir = "down"; jug.dashHasta = 0; ruta = []; cam.px = undefined; },
+        empieza: { rexi: () => { adminIr(30, FYS + 16); iniciarPeleaRexi(); }, centinela: () => { patio(); generarJefe(); }, guardian: () => { adminIr(COL_CX + 3, ESTATUA.y); iniciarGuardian(); }, aglomeracion: () => { adminIr(COL_CX, COL_CY + 4); invocarColiseo(); }, luigi: () => empezarTransicion("marioArena"),
+          horasimen: () => { adminIr((HV_ARENA.x0 + HV_ARENA.x1) / 2, HV_ARENA.y1 - 4); arrancarHV(); }, jp: () => entrarBarberiaJP(), angel: () => iniciarPeleaArgh(), aureo: () => dimR(() => engrEmpezar()), sello: () => dimR(() => ADMIN_JEFES.find(j => /^El Sello/.test(j[0]))[1]()), teocles: () => dimR(() => { adminIr(OBJ_TEOCLES.x, OBJ_TEOCLES.y + 2.5); empezarTeocles(); }), ellos: () => { jug.x = NPC_DAVID.x; jug.y = NPC_DAVID.y + 2; cam.px = undefined; empezarReto(true); } } });
+      lugares.push(() => REV.paso()); }
+    if (global.Celular) { CEL = global.Celular.crear({ ...comun3, compas: () => COM, enPelea: peligroK }); const jefesA = {}; let revC = performance.now() + 9000; Object.keys(JEFES_K).forEach(k => { jefesA[k] = !!JEFES_K[k](); });
+      lugares.push(() => { CEL.paso(); const t = performance.now(); if (t < revC || peligroK() || ocupadoK()) return; revC = t + 4000; const n = TDS && ["ropa", "maquinas", "cine"].find(k => TDS.abierta(k) && !CEL.est.hechos["av-t-" + k]); if (n) { CEL.eventos("tienda", n); revC = t + 45000; } else if (COM && COM.est.paso >= 4 && !CEL.est.hechos.grupo) { CEL.est.hechos.grupo = 1; CEL.eventos("grupo"); } const j = Object.keys(JEFES_K).find(k => !jefesA[k] && JEFES_K[k]()); if (j) { jefesA[j] = true; CEL.eventos("jefe", j); } }); }
+    alListo.forEach(f => f()); decals.push(() => CSA.piso());
+    HOOKS_DYN.push(dyn => { if (TDS) TDS.paso(); if (PQ && PQ.modo()) PQ.revisaTK(performance.now()); lugares.forEach(f => f(dyn)); CSA.paso(); CSA.dibuja(dyn); if (AMI) AMI.dibuja(dyn); if (NOC) { NOC.paso(); NOC.dibuja(dyn); } });
   }
 
   /* ---------- 5.12 Bucle ---------- */
@@ -22918,16 +22885,23 @@ void main(){
         : `ÁUREO · Centinela del Primogénito${eg.fase === 3 ? " · ✨ ESENCIA DEL PRIMOGÉNITO" : eg.fase === 2 ? " · Engranes desatados" : ""} · ${Math.max(0, Math.ceil(eg.hp))} / ${eg.hpMax}`;
       if (nombreBarraJefe.textContent !== te) nombreBarraJefe.textContent = te; jefeRelleno.style.width = (acotar(eg.hp / eg.hpMax, 0, 1) * 100).toFixed(1) + "%"; return; }
     if (jefeRelleno.dataset.engr) { delete jefeRelleno.dataset.engr; jefeRelleno.style.background = ""; }
+    if (BQ && bossCol && enemigos.includes(bossCol) && !guardian && !rexi) {                    // 🍽️ La Aglomeración: una barra, o dos cuando se separan
+      const l = BQ.barra(bossCol) || []; barraJefe.hidden = !l[0]; if (!l[0]) return; jefeRelleno.dataset.engr = "1"; jefeRelleno.style.background = l[1] ? "linear-gradient(90deg,#9d174d,#ec4899,#fbcfe8)" : bossCol.final ? "linear-gradient(90deg,#7f1d1d,#ef4444,#fde68a)" : bossCol.mecha ? "linear-gradient(90deg,#831843,#ff3fb4,#ffd6ef)" : "linear-gradient(90deg,#7f1d1d,#e34a24,#fbbf24)";
+      if (nombreBarraJefe.textContent !== l[0].t) nombreBarraJefe.textContent = l[0].t; jefeRelleno.style.width = (l[0].p * 100).toFixed(1) + "%";
+      if (l[1]) { barraJefe2.hidden = false; barraJefe2.style.bottom = ""; const n2 = barraJefe2.querySelector(".ee-jefe-nombre"); if (n2.textContent !== l[1].t) n2.textContent = l[1].t; barraJefe2.querySelector(".ee-jefe-relleno").style.width = (l[1].p * 100).toFixed(1) + "%"; }
+      return; }
     const j = guardian || rexi || (bossCol && bossCol.mecha && enemigos.includes(bossCol) ? bossCol : null);
     barraJefe.hidden = !j;
     if (!j) return;
-    const txt = guardian ? "El Guardián del Banquete" + (guardian.hp < guardian.hpMax * 0.35 ? " · ¡FURIA DEL BUFFET!" : "") : rexi ? "Rexi · El Hombre Lobo" + (rexi.hp > rexi.hpMax * 0.5 ? " · Pelaje protector (−50 % daño)" : "") : `${NOMBRE_HOCICO} · Mecánico`;
+    const fP = PEL && (guardian || rexi) ? PEL.fase(guardian || rexi) : 1, vP = e => ` · ${Math.max(0, Math.ceil(e.hp))} / ${e.hpMax}`;
+    const txt = guardian ? "EL GUARDIÁN DEL BANQUETE · " + ["Las entradas", "Plato fuerte", "El postre"][fP - 1] + vP(guardian) : rexi ? "REXI, EL HOMBRE LOBO · " + ["Pelaje protector (−50 %)", "Sin pelo", "Luna llena"][fP - 1] + vP(rexi) : `${NOMBRE_HOCICO} · Mecánico`;
     if (nombreBarraJefe.textContent !== txt) nombreBarraJefe.textContent = txt;
     jefeRelleno.style.width = (acotar(j.hp / j.hpMax, 0, 1) * 100).toFixed(1) + "%";
   }
   function bucle(t) {
     const dt = Math.min(0.05, (t - ultimo) / 1000) * (GORDA.DBG_GORDO ? GORDA.DBG_GORDO.vel : 1); ultimo = t;   // (debug del Gordo: velocidad del juego)
     if (t - tickEstado > 500) { tickEstado = t; refrescarEstados(); }
+    if (KDX) { const r = global.performance.now(), f = PAUSA.desde || RETO || hayDialogo() ? 0 : KDX.freno(); if (f && realK) PAUSA.ms += Math.min(60, r - realK) * f; realK = r; }   // 🌳 esquive perfecto: cámara lenta
     if (PAUSA.desde) { raf = requestAnimationFrame(bucle); return; }                // ⏸ menú de pausa
     if (cinePasado()) { actualizarMusicaAmbiente(dt); raf = requestAnimationFrame(bucle); return; }   // 🎬 la cutscene de David tapa todo: el juego espera
     if (desmayoPendiente) { desmayoPendiente = false; desmayar(); }   // te quedaste sin vida el cuadro anterior
@@ -23059,7 +23033,14 @@ void main(){
     else if (a === "avatar") abrirAvatar(); else if (a === "lista") abrirLista(); else if (a === "ayuda") abrirAyuda(); else if (a === "partidas") { partidaConfirmar = null; abrirPartidas(); }
     else if (a === "cerrarPanel") cerrarPanel();
     else if (a === "inventario") abrirInventario();
-    else if (a === "invArma") { const id = b.dataset.arma; if (armaId === id) quitarArma(); else equiparArma(id); abrirInventario(); }
+    else if (a === "invArma") tocarArmaInv(b.dataset.arma);
+    else if (a === "ami") AMI.accion(b.dataset.id);
+    else if (a === "com") COM.accion(b.dataset.id);
+    else if (a === "chamba") { if (el.dlgTienda.open) cerrarDlg(el.dlgTienda); CHA.accion(b.dataset.id); }
+    else if (a === "exa") EXA.accion(b.dataset.id);
+    else if (a === "paraguas") { if (saldo >= CLI.precio && !CLI.tienes()) { saldo -= CLI.precio; guardarSaldo(); CLI.compra(); avisar("☔ Compraste un paraguas. Se abre solo cuando llueve."); abrirTienda(NPC_OXXO, null, true); } }
+    else if (a === "maq") { cerrarDlg(el.dlgPersonaje); MIN.juega(b.dataset.id); }
+    else if (a === "nxTienda") { cerrarDlg(el.dlgPersonaje); NOC.tienda(); }
     else if (a === "comprar") comprarProducto(b.dataset.id, b.dataset.tienda);
     else if (a === "misiones") abrirMisiones();
     else if (a === "rexiProvocar") dialogoPersonaje(el.dlgPersonaje, { nombre: "Rexi", retrato: retratoRexi, idTitulo: "eePersTit",
@@ -23175,6 +23156,7 @@ void main(){
       desbloquearLogro("garantia-anulada");
       avisar(m ? "Misión completada: ¡ME CHINGASTE LA SWITCH! · +$500 · Nintendo Switch chipeada por JP" : "JP se guardó la consola.");
     }
+    else if (a.startsWith("park:")) { cerrarDlg(el.dlgPersonaje); empezarTransicion("pkE" + a.slice(5)); }
     else if (a === "barberCorte" || a === "barberPagar") {
       const base = { nombre: "JP", apariencia: NPC_JP_BARBERO.apariencia, idTitulo: "eePersTit" };
       const darMinoxidil = antes => { Misiones.hablo("jp-minoxidil"); const p = Misiones._pendiente || []; Misiones._pendiente = null; dialogoPersonaje(el.dlgPersonaje, { ...base, paginas: [...antes, ...p] }); };
@@ -23247,15 +23229,13 @@ void main(){
           else { const cura = envenenado(); VENENO.hasta = 0; vida = acotar(vida + prod.energia, 0, cfg.vidaMax); actualizarVida();
             inventario.comida[id]--; if (inventario.comida[id] <= 0) delete inventario.comida[id]; guardarInventario(); avisar(cura ? "💚 Te tomaste el antídoto: ya no estás envenenado." : `Usaste: ${prod.nombre} (+${prod.energia} de vida).`); }
         }
-        else if (vida >= cfg.vidaMax) avisar("Ya tienes la vida al máximo.");
         else {
-          vida = acotar(vida + prod.energia, 0, cfg.vidaMax); actualizarVida();
           inventario.comida[id]--; if (inventario.comida[id] <= 0) delete inventario.comida[id];
-          guardarInventario(); Misiones.renderHud(); avisar(`Usaste: ${prod.nombre} (+${prod.energia} de vida).`);
-          if (LOXO_IDS.has(id) && Math.random() < PROB_VENENO) envenenar();   // ☠️ la comida del Loxo a veces sale envenenada
+          guardarInventario(); Misiones.renderHud(); avisar(CMD.come(id));                                  // 🍟 carnada o chiste: ya no cura (comida.js)
+          if (LOXO_IDS.has(id) && !(KDX && KDX.tiene("nu12")) && Math.random() < PROB_VENENO) envenenar();   // ☠️ la comida del Loxo a veces sale envenenada
         }
       }
-      abrirInventario();
+      const quien = [el.dlgInv, el.dlgInv.querySelector(".ee-dlg-caja")].filter(Boolean).map(q => q.scrollTop); abrirInventario(); [el.dlgInv, el.dlgInv.querySelector(".ee-dlg-caja")].forEach((q, i) => { if (q) q.scrollTop = quien[i] || 0; });   // (la lista no brinca hasta arriba)
     }
     else if (a === "obtenerAcc") {
       const r = comprarMerma(b.dataset.id);
@@ -23338,7 +23318,8 @@ void main(){
      No se guardan las reservas reales de cubículos ni el volumen. Cargar o empezar de nuevo recarga la página. */
   const CLAVES_PARTIDA = [cfg.claveAvatar, cfg.claveColiseo, cfg.clavePistola, "espacio.accesorios.v1", "espacio.armasCompradas.v1", "espacio.centinela.v1",
     "espacio.chinCubrebocas.v1", "espacio.crafteo.v1", "espacio.inventario.v1", "espacio.marshmello.v1", "espacio.misiones.v1", "espacio.pesca.v1", "espacio.pescaVista.v1",
-    "espacio.piano.v1", "espacio.popos.v1", "espacio.saldo.v1", "espacio.viltrum.v1", "espacio.losDePrimero.v1", "espacio.lideres.v1", "espacio.mario.v1"];
+    "espacio.piano.v1", "espacio.popos.v1", "espacio.saldo.v1", "espacio.viltrum.v1", "espacio.losDePrimero.v1", "espacio.lideres.v1", "espacio.mario.v1", "espacio.kardex.v1", "espacio.carnada.v1", "espacio.casa.v1", "espacio.nocturna.v1", "espacio.amigos.v1",
+    "espacio.maquinitas.v1", "espacio.tiendas.v1", "espacio.compas.v1", "espacio.celular.v1", "espacio.chamba.v1", "espacio.revancha.v1", "espacio.examenes.v1", "espacio.clima.v1", "espacio.fotos.v1"];
   const N_SLOTS = 3, claveSlot = i => `espacio.partida${i}.v1`, CLAVE_SLOT_ACTIVO = "espacio.partidaActiva.v1";
   const fotoPartida = () => { const d = {}; CLAVES_PARTIDA.forEach(k => { try { const v = localStorage.getItem(k); if (v !== null) d[k] = v; } catch (e) {} }); return d; };
   function ponerPartida(d) { CLAVES_PARTIDA.forEach(k => { try { if (d && k in d) localStorage.setItem(k, d[k]); else localStorage.removeItem(k); } catch (e) {} }); }
@@ -23399,6 +23380,13 @@ void main(){
       <li><kbd>E</kbd> abre el espacio más cercano. También puedes tocar su nombre o el mueble.</li>
       <li><kbd>+</kbd> <kbd>−</kbd> o la rueda hacen zoom · <kbd>Esc</kbd> cierra el detalle.</li>
       <li>La <b>entrada</b>, al sur del lobby, ahora es una puerta de verdad: crúzala para llegar al <b>patio</b>, una zona nueva con sus propias mesas y una banca. Ahí, frente al letrero, está <b>JP</b>: habla con él para usar su invocador y hacer aparecer al Centinela, un ojo flotante gigante con muchísima vida que te persigue y te quita vida si te alcanza; se puede derrotar a tiros igual que los maniquíes, y JP te deja invocarlo de nuevo cuantas veces quieras.</li></ul>
+      ${CSA ? `<h3 class="ee-sub">Tu casa, tus amigos y la noche</h3>
+      <ul class="ee-ayuda"><li>En tu casa, <kbd>B</kbd> sirve para decorar. Los muebles se compran en la compu de tu cuarto y los trofeos te los ganas con los jefes.</li>
+      <li>Habla con la gente y regálales algo cada día: suben de rango y te enseñan cosas. Se ve en <b>Amigos</b>, en el menú.</li>
+      <li>De noche, el primer piso tiene fichas viejas, a <b>El Tlacuache</b> y a <b>El Prefecto</b>. Si te alumbra, corre.</li>
+      <li>En esa misma compu están las <b>revanchas</b>: repites jefes, te ponen nota y te ganas trofeos de oro.</li>
+      <li><kbd>T</kbd> abre el celular y <kbd>O</kbd> el modo foto.</li>
+      <li>En el Loxo, en El Cremas y con JP puedes pedir un turno al día. En semana de exámenes, el pizarrón está en el lobby.</li></ul>` : ""}
       <h3 class="ee-sub">Armas de práctica</h3>
       <p class="ee-nota">Busca al ${esc(NPC.nombre)} cerca de las mesas (aparece marcado en el plano) y elige un arma de su menú: pistola, subfusil, escopeta, rifle o el visor de energía (se ve puesto en tu personaje y dispara un rayo rojo), cada una con su propio daño, cadencia y alcance. Apunta con el <b>mouse</b> (tu personaje gira hacia el cursor) y dispara con el <b>clic</b> (o el botón 🔫 en pantalla táctil); mantenlo presionado para disparar sin soltar. Con el visor equipado, <kbd>P</kbd> dispara un rayo cargado más grueso y poderoso que no deja de salir mientras la mantengas presionada, y <kbd>G</kbd> suelta el rayo definitivo: el más grueso y de mayor alcance de todos, atraviesa muebles y deja marcas de quemado en el piso. Para mantenerlo activo tienes que acertar puros PERFECT en el minijuego de ritmo que sale abajo (pulsa <kbd>Espacio</kbd> cuando la barra toque la línea); si fallas se apaga. Dura como máximo 20 s. Cada disparo tiene su propio sonido. También empezarán a aparecer maniquíes de entrenamiento que deambulan por la sala: cada uno aguanta un par de disparos antes de caer, y el contador de arriba lleva la cuenta de blancos y maniquíes derrotados.</p>
       <h3 class="ee-sub">Colores</h3>
@@ -23450,6 +23438,15 @@ void main(){
     </div>`;
     abrirDlg(el.dlgMisiones);
   }
+  const misArmas = () => armasCompradas.filter(id => ARMAS[id]), infoArma = id => ARMAS[id] ? `<b>${esc(ARMAS[id].nombre)}</b>${armaId === id ? " · equipada" : ""}<br>${esc(ARMAS[id].descripcion)}` : "<b>Sin arma</b><br>Pícale a un cuadro para equiparla.";
+  const htmlArmasInv = () => `<div class="ee-armas-inv"><p class="ee-nota">Pícale a un cuadro para equiparla. Si le picas a la que traes, la guardas. Se dispara/corta con clic o F.</p>${misArmas().length
+    ? `<div class="ee-arma-cuadros" role="group" aria-label="Tus armas">${misArmas().map(id => `<button type="button" class="ee-arma-cu" data-a="invArma" data-arma="${id}" aria-pressed="${armaId === id}"><img src="${dibujoInv("arma-" + id)}" alt=""><span>${esc(ARMAS[id].nombre)}</span></button>`).join("")}</div><p class="ee-arma-info" data-info-arma>${infoArma(armaId)}</p>`
+    : '<p class="ee-nota">Aún no tienes armas. El encargado de objetos perdidos vende algunas.</p>'}</div>`;
+  function tocarArmaInv(id) {                                        // un clic: la equipas (o la guardas si ya la traías). Solo se repinta este pedazo, así la lista no brinca hasta arriba
+    if (armaId === id) quitarArma(); else equiparArma(id);
+    const caja = el.dlgInv.querySelector(".ee-armas-inv"); if (!caja) { abrirInventario(); return; } caja.outerHTML = htmlArmasInv(); el.dlgInv.querySelector(`[data-arma="${id}"]`)?.focus({ preventScroll: true });
+  }
+  ["pointerover", "focusin"].forEach(t => el.dlgInv.addEventListener(t, ev => { const p = el.dlgInv.querySelector("[data-info-arma]"); if (!p) return; const b = ev.target.closest("[data-arma]"), id = b ? b.dataset.arma : armaId; if (b || t === "pointerover") p.innerHTML = infoArma(id); }, sig));   // al pasar por un cuadro lees qué hace esa arma
   function abrirInventario() {
     const items = inventario.misiones.map(id => ITEMS_MISION[id]).filter(Boolean);
     const comida = Object.entries(inventario.comida).filter(([id, n]) => PRODUCTOS[id] && n > 0);
@@ -23457,11 +23454,10 @@ void main(){
       <div class="ee-dlg-cab"><h2 id="eeInvTit">Inventario</h2><button type="button" class="ee-cerrar" data-a="cerrarDlg" aria-label="Cerrar">&times;</button></div>
       <p class="ee-nota">Saldo: <b>$${saldo}</b> · ganas dinero completando misiones.</p>
       <h3 class="ee-inv-sub">Armas ⚔️</h3>
-      <p class="ee-nota">Equipa la que quieras usar (una a la vez). Se dispara/corta con clic o F.</p>
-      ${armasCompradas.filter(id => ARMAS[id]).length ? `<ul class="ee-arma-lista">${armasCompradas.filter(id => ARMAS[id]).map(id => `<li class="ee-arma-op${armaId === id ? " ee-arma-op--actual" : ""}">${icoArma(id)}<div style="flex:1"><b>${esc(ARMAS[id].nombre)}</b>${armaId === id ? " <span class=\"ee-nota\">(equipada)</span>" : ""}<br><span class="ee-nota">${esc(ARMAS[id].descripcion)}</span></div>
-        <button type="button" class="ee-btn ee-btn--chico${armaId === id ? " ee-btn--sec" : ""}" data-a="invArma" data-arma="${id}">${armaId === id ? "Desequipar" : "Equipar"}</button></li>`).join("")}</ul>` : '<p class="ee-nota">Aún no tienes armas. El encargado de objetos perdidos vende algunas.</p>'}
+      ${htmlArmasInv()}
       <h3 class="ee-inv-sub">Comida y bebidas</h3>
-      ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op">${COMIDA_CON_DIBUJO.has(id) ? `<img class="ee-pesca-ico" src="${dibujoInv(id)}" alt="">` : ""}<div style="flex:1"><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">${PRODUCTOS[id].antidoto ? "Cura el veneno (y +10 de vida)." : `Recupera ${PRODUCTOS[id].energia} de vida.${LOXO_IDS.has(id) ? " (Del Loxo: puede venir envenenada.)" : ""}`}</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el Loxo o en El Cremas del primer piso.</p>'}
+      ${CMD.estado() ? `<p class="ee-nota" data-comida-puesta><b>${esc(CMD.estado())}</b></p>` : ""}
+      ${comida.length ? `<ul class="ee-arma-lista">${comida.map(([id, n]) => `<li class="ee-arma-op">${COMIDA_CON_DIBUJO.has(id) ? `<img class="ee-pesca-ico" src="${dibujoInv(id)}" alt="">` : ""}<div style="flex:1"><b>${esc(PRODUCTOS[id].nombre)}</b> × ${n}<br><span class="ee-nota">${PRODUCTOS[id].antidoto ? "Cura el veneno (y +10 de vida)." : `${esc(CMD.desc(id))}${LOXO_IDS.has(id) ? " (Del Loxo: puede venir envenenada.)" : ""}`}</span></div><button type="button" class="ee-btn ee-btn--chico" data-a="usarComida" data-id="${id}">Usar</button></li>`).join("")}</ul>` : '<p class="ee-nota">No tienes comida. Cómprala en el Loxo o en El Cremas del primer piso.</p>'}
       <h3 class="ee-inv-sub">Materiales (mesa de crafteo de la Smith) 🛠️</h3>
       <p class="ee-nota">${Object.entries(MATERIALES).map(([id, m]) => `${m.ico} ${m.nombre}: <b>${matN(id)}</b>`).join(" · ")}</p>
       <h3 class="ee-inv-sub">Pesca 🎣</h3>
@@ -23649,6 +23645,11 @@ void main(){
     ["ACCESORIOS", "Ponte o quítate accesorios", () => { abrirAvatar(); el.dlgAvatar.querySelector('[data-av="accesorios"]').click(); }, -11, 0.35, 0.92],
     ["INVENTARIO", "Armas, comida y lo que traes", () => abrirInventario(), -10, 0.8, 1],
     ["MISIONES", "Lo que te falta por hacer", () => abrirMisiones(), -13, 0.1, 1.08],
+    ...(global.Arbol ? [["KARDEX", "Tu árbol de habilidades", () => KDX.abrir(true), -8, 0.6, 1.02]] : []),
+    ...(AMI ? [["AMIGOS", "Cómo te llevas con cada quien", () => AMI.abrir(), -12, 0.25, 0.98]] : []),
+    ...(REV ? [["REVANCHAS", "Repite a los jefes desde tu casa", () => { if (!enCasaY(jug.y)) { avisar("🏆 Las revanchas se escogen en tu casa."); return; } REV.abrir(); }, -9, 0.35, 0.96]] : []),
+    ...(CEL ? [["CELULAR", "Lo que te escriben", () => CEL.abrir(), -7, 0.9, 0.92]] : []),
+    ...(FOT ? [["FOTOS", "Tu álbum", () => FOT.album(), -13, 0.5, 0.9]] : []),
     ["LOGROS", "Lo que ya presumiste", () => abrirLogros(), -6, 1.25, 0.94],
     ["ESPACIOS", "Mesas, bancas y cuartos", () => abrirLista(), -12, 0.45, 1, "gorda"],
     ["PARTIDAS", "Guarda o carga tu partida", () => { partidaConfirmar = null; abrirPartidas(); }, -9, 0.95, 1.04, "gorda"],
@@ -23815,7 +23816,7 @@ void main(){
   dlgMenu.addEventListener("close", () => { if (dlgMenu.open) return; cerrandoM = false; dlgMenu.classList.remove("p3--adios", "p3--sub"); if (PAUSA.desde) { PAUSA.ms += realM() - PAUSA.desde; PAUSA.desde = 0; } rolaMenuM(false); teclas.clear(); fondoM = null; lienzo.focus({ preventScroll: true }); }, sig);
   function cortinaM() { callaM = realM() + 200; suenaM("cortina"); const q = dlgMenu.querySelector(".p3-corte"); q.classList.remove("p3-corte--va"); void q.offsetWidth; q.classList.add("p3-corte--va"); }
   function entrarM(i) { if (cerrandoM || dlgMenu.classList.contains("p3--sub")) return; elegirM(i, true); suenaM("ok"); cortinaM(); dlgMenu.classList.add("p3--sub"); OPC_M[i][2](); }
-  [el.dlgAvatar, el.dlgLista, el.dlgAyuda, el.dlgInv, el.dlgMisiones, dlgSis].forEach(d => d.addEventListener("close", () => { if (!dlgMenu.open || raiz.querySelector(".ee-dlg[open]")) return; dlgMenu.classList.remove("p3--sub"); suenaM("cierra"); cortinaM(); opM[selM].focus({ preventScroll: true }); }, sig));
+  [el.dlgAvatar, el.dlgLista, el.dlgAyuda, el.dlgInv, el.dlgMisiones, dlgSis, KDX && KDX.dlg, AMI && AMI.dlg, CEL && CEL.dlg, FOT && FOT.dlg, REV && REV.dlg].filter(Boolean).forEach(d => d.addEventListener("close", () => { if (!dlgMenu.open || raiz.querySelector(".ee-dlg[open]")) return; dlgMenu.classList.remove("p3--sub"); suenaM("cierra"); cortinaM(); opM[selM].focus({ preventScroll: true }); }, sig));
   dlgMenu.addEventListener("cancel", ev => { ev.preventDefault(); cerrarMenuM(); }, sig);
   dlgMenu.addEventListener("keydown", ev => { const k = ev.key.toLowerCase(), d = { arrowdown: 1, s: 1, arrowright: 1, arrowup: -1, w: -1, arrowleft: -1 }[k]; if (d) { ev.preventDefault(); elegirM(selM + d); } else if (k === "home" || k === "end") { ev.preventDefault(); elegirM(k === "home" ? 0 : OPC_M.length - 1); } else if (k === "m" && !ev.repeat) cerrarMenuM(); else if (k === "e" && !ev.repeat) entrarM(selM); }, sig);
   dlgMenu.addEventListener("wheel", ev => { const n = realM(); if (n - (dlgMenu._rueda || 0) < 90) return; dlgMenu._rueda = n; elegirM(selM + (ev.deltaY > 0 ? 1 : -1)); }, { passive: true, signal: sig.signal });
@@ -24437,8 +24438,8 @@ function inyectarEstilos() {
   .p3-num.p3-salta { animation:p3-num .26s cubic-bezier(.1,.9,.2,1); } @keyframes p3-num { from { translate:0 calc(var(--u)*-16); } }
   .p3-mece.p3-salta { animation:p3-flota 7s ease-in-out infinite, p3-jalon .3s cubic-bezier(.12,.9,.2,1); } @keyframes p3-jalon { from { scale:1.05; rotate:-2deg; } }
 
-  .p3-lista { position:absolute; left:calc(50% - var(--u)*10.5); top:54%; translate:0 -50%; display:flex; flex-direction:column; align-items:flex-start; font-size:calc(var(--u)*8.4); transition:transform .3s ease-in, opacity .25s; }
-  .p3-op { -webkit-appearance:none; appearance:none; position:relative; isolation:isolate; margin:0 0 0 var(--x); padding:0 .1em; border:0; background:none; cursor:pointer; color:color-mix(in srgb,#D9FFEC calc(100% - var(--lejos,1)*9%),#19E584); font:400 calc(1em*var(--t))/.79 var(--p3-gorda) !important; font-size:calc(1em*var(--t)) !important; letter-spacing:-.065em; text-align:left; transform:rotate(var(--g)) skewX(-14deg); transform-origin:30% 50%; animation:p3-op .42s cubic-bezier(.12,.9,.2,1) both; animation-delay:calc(var(--i)*26ms + .08s); transition:transform .16s cubic-bezier(.2,.9,.2,1),margin .16s; touch-action:manipulation; }
+  .p3-lista { position:absolute; left:calc(50% - var(--u)*10.5); top:54%; translate:0 -50%; display:flex; flex-direction:column; align-items:flex-start; font-size:calc(var(--u)*7.2); transition:transform .3s ease-in, opacity .25s; }
+  .p3-op { -webkit-appearance:none; appearance:none; position:relative; isolation:isolate; margin:0 0 0 var(--x); padding:0 .1em; border:0; background:none; cursor:pointer; color:color-mix(in srgb,#D9FFEC calc(100% - var(--lejos,1)*9%),#19E584); font:400 calc(1em*var(--t))/.86 var(--p3-gorda) !important; font-size:calc(1em*var(--t)) !important; letter-spacing:-.065em; text-align:left; transform:rotate(var(--g)) skewX(-14deg); transform-origin:30% 50%; animation:p3-op .42s cubic-bezier(.12,.9,.2,1) both; animation-delay:calc(var(--i)*26ms + .08s); transition:transform .16s cubic-bezier(.2,.9,.2,1),margin .16s; touch-action:manipulation; }
   @keyframes p3-op { from { opacity:0; transform:translateX(calc(var(--u)*55)) rotate(calc(var(--g) - 34deg)) skewX(-14deg); } }
   .ee .p3-op:focus-visible { outline:none; }
   .p3-op span { position:relative; display:block; animation:p3-mecido calc(3.6s + var(--i)*.37s) calc(var(--i)*-.9s) ease-in-out infinite; }
@@ -24485,7 +24486,14 @@ function inyectarEstilos() {
   .ee-dlg .ee-arma-op--actual, .ee-dlg .ee-slot--activo { background:linear-gradient(90deg,#087a4b,#04402b); border-left-color:var(--p3-lima); box-shadow:none; }
   .ee-precio { color:#FFE57A; } .ee-precio--falta { color:#FF9A90; }
   .ee-mision-lista { color:var(--p3-lima); } .ee-mision-hechas { color:var(--p3-menta); }
-  .ee-arma-ico { border-radius:0; background:#fff; clip-path:polygon(8% 0,100% 0,92% 100%,0 100%); }
+  .ee-arma-ico { border-radius:0; background:none; filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }
+  .ee-arma-cuadros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; max-width:660px; margin:12px 0 0; }   /* las armas del inventario: un cuadro por arma */
+  .ee-dlg .ee-arma-cu { position:relative; aspect-ratio:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:0; padding:6px; border:3px solid rgba(23,229,141,.45); border-radius:0; background:linear-gradient(160deg,#0a5c3b,#00251a); color:#fff; font:800 20px/1 BarlowP3,system-ui,sans-serif; text-align:center; cursor:pointer; transition:background .12s,color .12s,transform .12s; }
+  .ee-dlg .ee-arma-cu img { width:70%; aspect-ratio:1; object-fit:contain; background:none; filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }
+  @media (hover:hover) { .ee-dlg .ee-arma-cu:hover { background:#fff; color:var(--p3-tinta); transform:translateY(-3px) rotate(-1.5deg); } } .ee-dlg .ee-arma-cu:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .ee-dlg .ee-arma-cu[aria-pressed="true"] { background:var(--p3-lima); border-color:#fff; color:var(--p3-tinta); transform:rotate(-2deg); }
+  .ee-dlg .ee-arma-cu[aria-pressed="true"]::after { content:"✓"; position:absolute; right:-8px; top:-8px; width:24px; height:24px; display:grid; place-items:center; background:var(--p3-tinta); color:var(--p3-lima); border:2px solid #fff; font:900 14px system-ui; }
+  .ee-dlg .ee-arma-info { margin:10px 0 0; min-height:3.9em; line-height:1.3; } @media (max-width:640px) { .ee-arma-cuadros { gap:8px; } .ee-dlg .ee-arma-cu { font-size:14px; gap:2px; } .ee-dlg .ee-arma-cu img { width:60%; } } @media (prefers-reduced-motion:reduce) { .ee-dlg .ee-arma-cu { transition:none; } }
   .ee-btn { border:0; border-radius:0; background:var(--p3-tinta); color:#fff; font-family:var(--p3-flaca) !important; font-weight:800 !important; font-size:17px !important; letter-spacing:.02em; padding:9px 22px; box-shadow:none; clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%); transition:background .1s,color .1s,transform .1s; }
   .ee-btn:hover, .ee-btn:focus-visible { background:var(--p3-lima); color:var(--p3-tinta); } .ee .ee-btn:focus-visible { outline:none; transform:scale(1.04); }
   .ee-dlg:not(.ee-dlg--personaje) .ee-btn, .ee-panel .ee-btn { background:var(--p3-verde); color:var(--p3-tinta); } .ee-dlg:not(.ee-dlg--personaje) .ee-btn--sec, .ee-panel .ee-btn--sec { background:#fff; color:var(--p3-tinta); } .ee-dlg:not(.ee-dlg--personaje) .ee-btn--peligro, .ee-panel .ee-btn--peligro { background:var(--ee-peligro); color:#fff; }
@@ -24577,7 +24585,7 @@ function inyectarEstilos() {
   .ee-mision-hud { padding:10px 24px 11px 14px; border-left:5px solid var(--p3-verde); background:rgba(0,18,11,.92); clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%); font-size:15.5px; } .ee-mh-mision b { font:800 18px/1.1 var(--p3-flaca); color:var(--p3-lima); }
   .ee-pista, .ee-aviso { border-radius:0; font:600 17px/1.2 var(--p3-flaca); clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%); padding-left:28px; padding-right:28px; } .ee-aviso { background:#fff; color:var(--p3-tinta); } .ee-aviso[data-tipo="error"] { color:#fff; } .ee-pista { background:var(--p3-tinta); }
   .ee-panel { border:0; border-radius:0; border-left:6px solid var(--p3-verde); background:linear-gradient(165deg,#064a33,#02241A 60%); font-family:var(--p3-flaca); font-size:17px; } .ee-panel h2 { font:400 25px/1 var(--p3-gorda); letter-spacing:-.05em; text-transform:uppercase; } .ee-accion--fija { background:#02241A; } .ee-estado, .ee-ag, .ee-linea { border-radius:0; } .ee-ag { background:rgba(0,18,11,.8); }
-  .ee-jefe-nombre { font:400 17px/1 var(--p3-gorda); letter-spacing:-.03em; transform:skewX(-10deg); } .ee-jefe-barra { border-radius:0; transform:skewX(-18deg); }
+  .ee-jefe-nombre { font:400 17px/1 var(--p3-gorda); letter-spacing:-.03em; transform:skewX(-10deg); text-shadow:0 2px 0 #14060c,0 0 5px #14060c,0 0 10px #14060c; } .ee-jefe-barra { border-radius:0; transform:skewX(-18deg); }
 
   /* dónde va cada cosa: vida grande arriba a la izquierda (abajo moral, dinero y accesorios), reloj arriba a la derecha, la zona abajo a la derecha */
   .ee-hud { bottom:max(12px,env(safe-area-inset-bottom)); } .ee-arma { display:none; } .ee-reloj { margin-left:auto; }

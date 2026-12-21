@@ -775,7 +775,8 @@ function dibujarBateria(g, x, y, e, col = "#b91c1c", logo = "ARGH", golpe = 0) {
 }
 
 </script>
-<script src="katana-comun.js?v=2026-12-13b"></script>
+<script src="arbol-arte.js?v=1"></script><script src="arbol-poderes.js?v=10"></script><script src="arbol.js?v=10"></script><script src="arbol-fuera.js?v=1"></script>   <!-- 🌳 las habilidades de tu kardex: van ANTES del juego -->
+<script src="katana-comun.js?v=2026-12-23b"></script>
 <script>
 /* =====================================================================================================
    🔊 BAJO EL ESCENARIO · JEFES: ANGEL y EL ALMA DE BEETHOVEN
@@ -802,27 +803,30 @@ const ARMAS = {
   escopeta: { nombre: "Escopeta", dano: 7, cadencia: 650, velBala: 9, proyectiles: 5, dispersion: 0.5 },
   rifle: { nombre: "Rifle", dano: 40, cadencia: 520, velBala: 26, proyectiles: 1, dispersion: 0.012 },
   visor: { nombre: "Visor de energía", dano: 18, cadencia: 500, alcance: 9, esRayo: true },
-  katana: { nombre: "Filo Carmesí", dano: 30, cadencia: 300, esEspada: true },   // ⚔️ la katana de JP (katana-comun.js)
+  katana: { nombre: "Filo Carmesí", dano: 18, cadencia: 300, esEspada: true },   // ⚔️ la katana de JP (katana-comun.js)
 };
 /* ---------- mando (mando.js): cruceta/stick = moverte, A = dash, B = disparar al jefe, Start = continuar ---------- */
-window.mandoModoShow = () => ({ teclas: { B: "j", RT: "j", RB: "x", X: "v", Y: "c", LB: "r", LT: "f" }, ayuda: [["CRUZ", "Moverte"], ["A", "Dash"], ["B", "Disparar al jefe"], ["RB", "Agacharte"], ["X", "Parry"], ["Y", "Cuerno"], ["LB", "Teletransporte"], ["LT", "Torta"]] });
+window.mandoModoShow = () => ({ teclas: { B: ArbolFuera.tiene("li8") ? "z" : "j", RT: "j", RB: "x", X: "v", Y: "c", LB: "r", LT: "f", L3: "q" }, ayuda: [["CRUZ", "Moverte"], ["A", "Dash"], ["RT", "Disparar al jefe"], ...(ArbolFuera.tiene("li8") ? [["B", "Porra"]] : []), ...(ArbolFuera.tiene("in8") ? [["L3", "Cambiar de arma"]] : []), ["RB", ArbolFuera.tiene("in15") || ArbolFuera.tiene("co15") ? "Agacharte / definitivo" : "Agacharte"], ["X", "Parry"], ["Y", "Cuerno"], ["LB", "Teletransporte"], ["LT", "Torta"]] });
 
 const q = new URLSearchParams(location.search);
 const VOLVER = q.get("volver");
 const CLAVE = "espacio.arghediondos.v1";
 let AV = { ...AVATAR_BASE }; try { AV = Object.assign(AV, JSON.parse(q.get("av") || "{}")); } catch (e) {}
 const armaGuardada = leer("espacio.pistola.v1", null);
-const ARMA = ARMAS[q.get("arma")] || ARMAS[armaGuardada] || ARMAS.pistola;
+const KFX = ArbolFuera.fx();                                   // 🌳 lo que suma tu kardex (los poderes están en KF, más abajo)
+CFG.vidaMax = Math.round(CFG.vidaMax + KFX.vida);
+let armaIdB = [q.get("arma"), armaGuardada].find(id => ARMAS[id]) || "pistola", ARMA = ARMAS[armaIdB];   // (con «Cambio rápido» del kardex la cambias con Q)
 /* ---------- tus accesorios del mapa (los mismos efectos que en mapa.js y en el plano espiritual) ---------- */
 const acc = Object.assign({ equipados: [] }, leer("espacio.accesorios.v1", {}) || {});
 const FUSIONES = { pantEnder: ["pantalones", "mascara"], sueterNinja: ["sueter", "ninja"], guantesPadel: ["guantes", "raqueta"], tintePapitas: ["tinte", "papitas"], cuernoCorrea: ["cuerno", "correaVerity"], stickerMeado: ["sticker", "meados"] };
 const accEquipado = id => (acc.equipados || []).includes(id) || (acc.equipados || []).some(f => FUSIONES[f] && FUSIONES[f].includes(id));
 const ACC_EF = { danoVerity: { correaVerity: 3 }, danoJug: { correaVerity: 0.5, guantes: 1.15, microfonoPug: 1.10 }, defensa: { tinte: 0.20, sueter: 0.15, guantes: -0.15, pesasChatarra: 0.10 },
-  velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400, CUERNO_DURA: 20000, CUERNO_CD: 40000, TP_CD: 20000, TP_RANGO: 9 };
+  velocidad: { meados: 1.5, boletos: 0.13 }, regen: { papitas: 1.30 }, NINJA_CD: 20000, RAQUETA_CD: 30000, RAQUETA_VENTANA: 400, CUERNO_DURA: 20000, CUERNO_CD: 40000, TP_CD: 20000 * ArbolFuera.menos("tpCd"), TP_RANGO: 9 };
+ACC_EF.RAQUETA_CD *= ArbolFuera.menos("raqCd"); ACC_EF.RAQUETA_VENTANA *= ArbolFuera.mas("raqVent");
 const sumaAcc = (tabla, base, op) => Object.entries(tabla).reduce((v, [id, x]) => accEquipado(id) ? op(v, x) : v, base);
-const DEFENSA = Math.min(0.7, sumaAcc(ACC_EF.defensa, 0, (a, b) => a + b)), VEL_ACC = sumaAcc(ACC_EF.velocidad, 1, (a, b) => a * b), REGEN_ACC = sumaAcc(ACC_EF.regen, 1, (a, b) => a * b);
-const DANO_JUG = sumaAcc(ACC_EF.danoJug, 1, (a, b) => a * b), DANO_VERITY = sumaAcc(ACC_EF.danoVerity, 1, (a, b) => a * b);
-const TIENE_TP = accEquipado("mascara") || accEquipado("mascaraPopo"), TP_MAX = accEquipado("mascaraPopo") ? 2 : 1;
+const DEFENSA = Math.min(0.7, sumaAcc(ACC_EF.defensa, KFX.def, (a, b) => a + b)), VEL_ACC = sumaAcc(ACC_EF.velocidad, 1 + KFX.vel, (a, b) => a * b), REGEN_ACC = sumaAcc(ACC_EF.regen, 1 + KFX.regen, (a, b) => a * b);
+const DANO_JUG = sumaAcc(ACC_EF.danoJug, 1 + KFX.dano, (a, b) => a * b), DANO_VERITY = sumaAcc(ACC_EF.danoVerity, 1, (a, b) => a * b);
+const TIENE_TP = accEquipado("mascara") || accEquipado("mascaraPopo"), TP_MAX = (accEquipado("mascaraPopo") ? 2 : 1) + (ArbolFuera.tiene("co8") ? 1 : 0);
 const TIENE_TORTA = ((leer("espacio.inventario.v1", {}) || {}).misiones || []).includes("torta-aglomeracion");
 let ninjaListoEn = 0, ninjaT = -1e9, raquetaHasta = 0, raquetaListoEn = 0, parryT = -1e9, cuernoHasta = 0, cuernoListoEn = 0, tpCargas = TP_MAX, tpListoEn = 0, efectosTP = [], tortaT = -1e9;
 const verity = { x: 0, y: 0, bob: 0, sigTiro: 0, on: accEquipado("verity") };
@@ -857,18 +861,27 @@ function colisiona(x, y, r = 0.26) {
 /* ---------- estado del jugador (mismas reglas que el mapa) ---------- */
 const jug = { x: 29, y: 34.2, dir: "up", mov: false, paso: 0, apX: 0, apY: -1, dashHasta: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 let vida = CFG.vidaMax, moral = 100, ultimoGolpe = -1e9, flashRojo = 0, desmayado = false;
+/* 🌳 LOS PODERES DE TU KARDEX (arbol-fuera.js): aquí se le dice cómo es esta pelea */
+const inmuneB = e => e.derrotado || e.radio < 0.01 || e.desesp || e.estado === "agotado" || (e.esMusico && !e.vivo), libreB = () => !desmayado && !dlgAbierto() && !cutB && !corrB && !finB;
+const KF = ArbolFuera.crear({ jug, c: () => c, P, vida: () => vida, ponVida: v => { vida = v; }, vidaMax: () => CFG.vidaMax, moral: () => moral, ponMoral: v => { moral = v; },
+  enemigos: () => libreB() ? blancosB().filter(e => !e.esHolo && !inmuneB(e)) : [], inmune: inmuneB, quita: (e, d) => danar(e, d), arma: () => ({ dano: ARMA.dano * DANO_JUG, esEspada: ARMA.esEspada }),
+  bala: b => balas.push({ ...b, vel: b.velBala }), onda: (a, d) => katanaB.onda(a, d), armaId: () => armaIdB, armas: Object.keys(ARMAS), ponArma: id => { armaIdB = id; ARMA = ARMAS[id]; ultimoDisparo = 0; avisar(`Equipaste: ${ARMA.nombre}.`); },
+  enfria: { tp: ms => { tpListoEn = Math.max(0, tpListoEn - ms); }, raqueta: ms => { raquetaListoEn = Math.max(0, raquetaListoEn - ms); }, torta: ms => KF.enfriaTorta(ms) },
+  avisar: t => avisar(t), temblor: n => { temblor = Math.max(temblor, n); }, audio: () => silencioTotal ? null : { ctx: ctxA(), vol: volumen.sfx }, avatar: (g, ap, o) => dibujarAvatar(g, { ...AVATAR_BASE, ...ap }, o), ap: () => AV, hud: { left: 16, bottom: 106 }, activo: libreB });
+function reviveK() { const v = KF.salva(); if (!v) return false; vida = v; ultimoGolpe = performance.now() + 1050; return true; }   // Extraordinario o Soborno: sigues, y 1.5 s sin que te peguen
 const DASH_DURACION = 260, DASH_ENFRIAMIENTO = 750, DASH_VEL = 17.5, DASH_VENTANA = 150, MORAL_SUBE = 12.5;
 function golpear(cant) {
   const t = performance.now();
   if (DBG.dios) return;
   if (enZonaSegura()) { if (t - (golpear.ultSil || 0) > 700) { golpear.ultSil = t; avisar("🤫 Silencio: aquí no te pega nada."); } return; }
-  if (desmayado || t < jug.dashHasta || t - ultimoGolpe < 450 || dlgAbierto()) return;
-  if (accEquipado("raqueta") && t < raquetaHasta) { ultimoGolpe = t; parryT = t; avisar("🏓 ¡PARRY!"); sonido(1200, 0.08, "square", 0.12); window.mandoVibrar?.(140, 0.5, 0.8); return; }
+  if (desmayado || dlgAbierto()) return; if (t < jug.dashHasta) { KF.esquive(); return; } if (t - ultimoGolpe < 450) return;
+  if (accEquipado("raqueta") && t < raquetaHasta) { ultimoGolpe = t; parryT = t; avisar("🏓 ¡PARRY!"); sonido(1200, 0.08, "square", 0.12); window.mandoVibrar?.(140, 0.5, 0.8); KF.alParry(); return; }
   if (accEquipado("ninja") && t >= ninjaListoEn) { ultimoGolpe = t + 550; ninjaListoEn = t + ACC_EF.NINJA_CD; ninjaT = t; avisar("🥷 ¡El accesorio ninja te protegió!"); return; }
-  cant *= 1 - DEFENSA;
-  ultimoGolpe = t; moral = 0; vida = acotar(vida - cant, 0, CFG.vidaMax); flashRojo = 1;
+  cant = KF.recibe(cant * (1 - Math.min(0.7, DEFENSA + KF.defensa())));
+  try { localStorage.setItem("espacio.revancha.golpes", String((Number(localStorage.getItem("espacio.revancha.golpes")) || 0) + 1)); } catch (e) {}   // (para la nota de la revancha)
+  ultimoGolpe = t; moral = KF.golpeMoral(moral); vida = acotar(vida - cant, 0, CFG.vidaMax); flashRojo = 1;
   window.mandoVibrar?.(200, 0.9, 0.5);
-  if (vida <= 0) desmayarse();
+  if (vida <= 0 && !reviveK()) desmayarse();
 }
 
 /* ---------- teclado y mouse ---------- */
@@ -881,7 +894,8 @@ addEventListener("keydown", e => {
   if (DIR_TECLA[k] && !e.repeat) { const s = DIR_TECLA[k].join(","); if (ultimoToque.dir === s && performance.now() - ultimoToque.t < DASH_VENTANA) { ultimoToque.dir = null; hacerDash(DIR_TECLA[k]); } else { ultimoToque.dir = s; ultimoToque.t = performance.now(); } }
   if (k === " " && !e.repeat) dashEspacio();
   if (k === "escape") preguntarSalir();
-  if (!e.repeat) { if (k === "r") teletransporte(); if (k === "c") tocarCuerno(); if (k === "v") usarRaqueta(); if (k === "f") comerTorta(); if (k === "x" || k === "control") agacharseB(); }
+  if (!e.repeat) { if (k === "r") teletransporte(); if (k === "c") tocarCuerno(); if (k === "v") usarRaqueta(); if (k === "f") comerTorta();
+    if (libreB() && (k === "z" || k === "q")) KF.tecla(k); if (k === "x" && !metB && libreB() && KF.S.examen >= KF.PODER.examen.meta) KF.tecla("x"); else if (k === "x" || k === "control") agacharseB(); }   // 🌳 X: tu definitivo si ya se llenó (menos con el metrónomo: ahí te agachas)
   if (k === "+" || k === "=") zoomBase = Math.min(1.6, zoomBase * 1.15); if (k === "-") zoomBase = Math.max(0.45, zoomBase / 1.15);
   teclas.add(k);
 });
@@ -893,8 +907,8 @@ lienzo.addEventListener("pointerdown", e => { raton.x = e.clientX; raton.y = e.c
 addEventListener("pointerup", () => { raton.abajo = false; });
 lienzo.addEventListener("contextmenu", e => e.preventDefault());
 function hacerDash([sx, sy]) {
-  const t = performance.now(); if (t < jug.dashCd || desmayado || dlgAbierto() || (typeof cgB !== "undefined" && cgB.agarre)) return;
-  const l = Math.hypot(sx, sy) || 1; jug.dashDx = sx / l; jug.dashDy = sy / l; jug.dashHasta = t + DASH_DURACION; jug.dashCd = t + (accEquipado("sticker") ? 550 : DASH_ENFRIAMIENTO);
+  const t = performance.now(); if (desmayado || dlgAbierto() || (typeof cgB !== "undefined" && cgB.agarre) || !KF.dash(t, accEquipado("sticker") ? 550 : DASH_ENFRIAMIENTO)) return;
+  const l = Math.hypot(sx, sy) || 1; jug.dashDx = sx / l; jug.dashDy = sy / l; jug.dashHasta = t + DASH_DURACION; jug.dashCd = KF.dashListoEn();
   sonido(220, 0.06, "triangle", 0.12);
 }
 function usarRaqueta() { if (!accEquipado("raqueta")) return; const t = performance.now(); if (t < raquetaListoEn) return;
@@ -913,12 +927,12 @@ function teletransporte() { if (!TIENE_TP || desmayado || dlgAbierto() || (typeo
   const [mx, my] = aMundo(raton.x, raton.y), dx = mx - jug.x, dy = my - jug.y, d = Math.hypot(dx, dy); if (d < 0.3) return;
   const f = Math.min(1, ACC_EF.TP_RANGO / d); let nx = jug.x + dx * f, ny = jug.y + dy * f;
   for (let k = 0; k < 20 && colisiona(nx, ny); k++) { nx -= dx / d * 0.4; ny -= dy / d * 0.4; }
-  efectosTP.push({ x: jug.x, y: jug.y, t0: t }); jug.x = nx; jug.y = ny; efectosTP.push({ x: nx, y: ny, t0: t }); jug.dashHasta = 0;
+  KF.alTP(jug.x, jug.y); efectosTP.push({ x: jug.x, y: jug.y, t0: t }); jug.x = nx; jug.y = ny; efectosTP.push({ x: nx, y: ny, t0: t }); jug.dashHasta = 0;
   if (tpCargas >= TP_MAX) tpListoEn = t + ACC_EF.TP_CD; tpCargas--; sonido(500, 0.2, "sine", 0.12); setTimeout(() => sonido(900, 0.15, "sine", 0.1), 80); }
 function comerTorta() { if (!TIENE_TORTA || desmayado || dlgAbierto()) return; const listaEn = leer("espacio.tortaListaEn.v1", 0) || 0;
   if (Date.now() < listaEn) { avisar(`🥪 La torta se está recalentando: ${Math.ceil((listaEn - Date.now()) / 1000)} s.`); return; }
   if (vida >= CFG.vidaMax) { avisar("Ya tienes la vida al máximo."); return; }
-  vida = CFG.vidaMax; tortaT = performance.now(); escribir("espacio.tortaListaEn.v1", Date.now() + 60000); avisar("🥪 Te comiste la Torta de La Aglomeración: ¡vida al máximo!");
+  vida = CFG.vidaMax; tortaT = performance.now(); escribir("espacio.tortaListaEn.v1", Date.now() + 60000 * ArbolFuera.menos("tortaCd")); KF.alTorta(); avisar("🥪 Te comiste la Torta de La Aglomeración: ¡vida al máximo!");
   [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => sonido(f, 0.12, "triangle", 0.12), k * 90)); }
 function dashEspacio() { let sx = 0, sy = 0; teclas.forEach(k => { const d = DIR_TECLA[k]; if (d) { sx += d[0]; sy += d[1]; } });
   if (!sx && !sy) [sx, sy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[jug.dir]; hacerDash([sx, sy]); }
@@ -928,30 +942,30 @@ let balas = [], impactos = [], rayos = [], ultimoDisparo = 0;
 function aMundo(cx, cy) { return [(cx - ancho / 2) / zoom / S2 + cam.x / S2, (cy - alto / 2) / zoom / S2 + cam.y / S2]; }
 function disparar(alJefe = false) {
   if (desmayado || dlgAbierto()) return;
-  const ahora = performance.now(); if (ahora - ultimoDisparo < ARMA.cadencia) return; ultimoDisparo = ahora;
+  const ahora = performance.now(); if (ahora - ultimoDisparo < ARMA.cadencia / KF.cad()) return; ultimoDisparo = ahora;
   if (alJefe) { const mus = musicosB.filter(m => m.vivo && m.entra >= 1).sort((p, q) => Math.hypot(p.x - jug.x, p.y - jug.y) - Math.hypot(q.x - jug.x, q.y - jug.y))[0], j = mus || jefe(); if (j) { const dx = j.x - jug.x, dy = j.y - 0.8 - jug.y, l = Math.hypot(dx, dy) || 1; jug.apX = dx / l; jug.apY = dy / l; } }
   if (ARMA.esEspada) { if (!corrB) katanaB.cortar(ahora); return; }   // ⚔️ corte en arco (mantén el clic: corta solo)
   sonido(ARMA.esRayo ? 900 : 520 + Math.random() * 80, 0.05, "square", 0.05);
   if (ARMA.esRayo) {
     let x = jug.x, y = jug.y; const alc = ARMA.alcance;
     for (let d = 0.12; d <= alc; d += 0.12) { x = jug.x + jug.apX * d; y = jug.y + jug.apY * d; if (colisiona(x, y, 0.05)) break;
-      const j = blancosB().find(e => Math.hypot(x - e.x, y - (e.y - 0.6)) < e.radio + 0.2); if (j) { danar(j, ARMA.dano * DANO_JUG); break; } }
+      const j = blancosB().find(e => Math.hypot(x - e.x, y - (e.y - 0.6)) < e.radio + 0.2); if (j) { danar(j, ARMA.dano * DANO_JUG * KF.fuerzaDe(ahora), "visor"); break; } }
     rayos.push({ x0: jug.x, y0: jug.y, x, y, t: ahora }); return;
   }
   const base = Math.atan2(jug.apY, jug.apX), n = ARMA.proyectiles;
   for (let i = 0; i < n; i++) { const jit = n > 1 ? (i / (n - 1) - 0.5) * ARMA.dispersion : (Math.random() - 0.5) * ARMA.dispersion, an = base + jit;
-    balas.push({ x: jug.x, y: jug.y, dx: Math.cos(an), dy: Math.sin(an), nace: ahora, dano: ARMA.dano * DANO_JUG, vel: ARMA.velBala }); }
+    const b = KF.bala({ x: jug.x, y: jug.y, dx: Math.cos(an), dy: Math.sin(an), nace: ahora, dano: ARMA.dano * DANO_JUG, velBala: ARMA.velBala }); b.vel = b.velBala; balas.push(b); }
 }
-function danar(en, d) {
-  if (en.esHolo) { golpeHolo(en); return; }
+function danar(en, d, tipo, dt) {                        // tipo: con qué le pegaste (bala, kata, onda, visor, verity). Sin tipo, el daño entra tal cual
+  if (en.esHolo) { golpeHolo(en); return; } if (tipo && !inmuneB(en)) d = KF.dano(en, d, tipo, dt);
   if (en.esMusico) { if (!en.vivo) return; en.hp -= d; en.golpeado = performance.now(); impactos.push({ x: en.x, y: en.y - 1, t: performance.now() }); if (en.hp <= 0) musicoCallado(en); return; }
   if (en.derrotado || en.radio < 0.01) return; if (en.desesp || en.estado === "agotado") { impactos.push({ x: en.x, y: en.y - 1, t: performance.now() }); return; }   // inmortal en la desesperación
   en.golpeado = performance.now(); en.hp -= d; if (ilusB) golpeRealIlusion(en); impactos.push({ x: en.x, y: en.y - 1, t: performance.now() }); if (en.hp <= 0) { if (en.esBeethoven && !en.desespero) iniciarDesesperacion(en); else derrotar(en); } }
 
 /* ---------- ⚔️ Filo Carmesí: corta a los músicos, a los hologramas y a los jefes, y parte flechas, notas y fantasmas ---------- */
 const katanaB = crearKatana({
-  jug: () => jug, centroY: 0.6, alcance: 4.5, dano: () => ARMA.dano * DANO_JUG,
-  blancos: () => blancosB().map(e => ({ id: e, x: e.x, y: e.y - 0.6, r: (e.radio || 0.5) + 0.2, golpe: d => danar(e, d) })),
+  jug: () => jug, centroY: 0.6, alcance: 4.5 * ArbolFuera.mas("alcance"), kx: () => KF, dano: () => ARMA.dano * DANO_JUG,
+  blancos: () => blancosB().map(e => ({ id: e, x: e.x, y: e.y - 0.6, r: (e.radio || 0.5) + 0.2, golpe: (d, x, y, tipo) => danar(e, d, tipo) })),
   cortarBalas: f => { let n = 0; const ah = performance.now(); [flechasO, notasA, fantasmasB].forEach(L => { for (let i = L.length - 1; i >= 0; i--) if (f(L[i].x, L[i].y)) { impactos.push({ x: L[i].x, y: L[i].y, t: ah }); L.splice(i, 1); n++; } }); return n; },
   choca: (x, y) => colisiona(x, y, 0.1), temblor: n => { temblor = Math.max(temblor, n); }, impacto: (x, y) => impactos.push({ x, y, t: performance.now() }),
   audio: () => silencioTotal ? null : { ctx: ctxA(), vol: volumen.sfx },
@@ -2006,12 +2020,12 @@ function engancharB(cu, ahora) {
 }
 function azotonB(ahora) {
   const A = cgB.agarre, f2 = cgB.en && cgB.en.fase === 2; jug.z = 0; A.golpes++;
-  if (!DBG.dios) { vida = acotar(vida - (f2 ? 12 : 9) * (1 - DEFENSA), 0, CFG.vidaMax); moral = 0; ultimoGolpe = ahora; flashRojo = 1; }
+  if (!DBG.dios) { vida = acotar(vida - KF.recibe((f2 ? 12 : 9) * (1 - Math.min(0.7, DEFENSA + KF.defensa()))), 0, CFG.vidaMax); moral = KF.golpeMoral(moral); ultimoGolpe = ahora; flashRojo = 1; }
   temblor = Math.max(temblor, 38); explosion(); tocarNotaB(55, 0.6, true); window.mandoVibrar?.(180, 1, 0.8);
   cgB.ondas.push({ x: jug.x, y: jug.y, t: ahora }, { x: jug.x, y: jug.y, t: ahora + 90 }); cgB.grietas.push({ x: jug.x, y: jug.y, t: ahora, semilla: Math.random() * 1000 });
   for (let k = 0; k < 8; k++) { const a = Math.random() * TAU, v = 3 + Math.random() * 4; escombrosB.push({ x: jug.x, y: jug.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, z: 0.2, vz: 4 + Math.random() * 3, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, t: ahora, col: ["#57534e", "#78716c", "#3f3f46"][k % 3], tam: 4 + Math.random() * 5, pego: true }); }
   textoNB(["¡UNO!", "¡DOS!", "¡TRES!", "¡CUATRO!", "¡CINCO!"][A.golpes - 1] || "¡PUM!", jug.x, jug.y - 3, "#fde68a");
-  if (vida <= 0) { cgB.agarre = null; jug.z = 0; jug.giro = 0; desmayarse(); }
+  if (vida <= 0 && !reviveK()) { cgB.agarre = null; jug.z = 0; jug.giro = 0; desmayarse(); }
 }
 function soltarB(ahora) {
   const A = cgB.agarre; if (!A) return; A.cu.estado = "rota"; A.cu.rota = ahora; const [hx, hy] = cgB.en ? manoCB(cgB.en) : [jug.x, jug.y - 3]; A.cu.pts = [{ x: hx, y: hy }, { x: jug.x, y: jug.y - 0.6 }];
@@ -3396,7 +3410,7 @@ function beethovenVencido() {
     [{ texto: "Subir al escenario", fn: () => { cerrarDlg(); terminar("ganado", primera); } }]);
 }
 function desmayarse() {
-  if (desmayado) return; desmayado = true; corrB = null; finB = null; limpiarExtrasB(); ponerMusica(null);
+  if (desmayado) return; desmayado = true; KF.alCaer(); corrB = null; finB = null; limpiarExtrasB(); ponerMusica(null);
   const quien = jefe() && jefe().esBeethoven ? "Beethoven" : "Angel";
   setTimeout(() => dialogo(quien === "Angel" ? "Angel" : "El alma de Beethoven", quien === "Angel" ? AP_ANGEL : AP_BEETH,
     quien === "Angel" ? ["*Te desmayas entre las bocinas.*", "Angel: «¡Y así, damas y caballeros, se defiende un escenario!»", "(Puedes volver a retarlo: habla con él en el escenario.)"]
@@ -3429,7 +3443,7 @@ function actualizar(dt) {
     const enDash = ahora < jug.dashHasta;
     if (enDash) { sx = jug.dashDx; sy = jug.dashDy; if (Math.random() < 0.6) fantasmasDash.push({ x: jug.x, y: jug.y, t: ahora, dir: jug.dir }); }
     const l = Math.hypot(sx, sy);
-    if (l && (enDash || (!congeladoF && !jug.agachado && !cgB.agarre))) { const vel = (enDash ? DASH_VEL * (accEquipado("sticker") ? 1.35 : 1) : (teclas.has("shift") ? 6.8 * (accEquipado("pantalones") ? 1.6 : 1) : 4.2) * VEL_ACC) * dt, vx = sx / l * vel, vy = sy / l * vel;
+    if (l && (enDash || (!congeladoF && !jug.agachado && !cgB.agarre))) { const vel = (enDash ? DASH_VEL * (accEquipado("sticker") ? 1.35 : 1) * KF.mas("dashLejos") : (teclas.has("shift") ? 6.8 * (accEquipado("pantalones") ? 1.6 : 1) * KF.mas("sprint") : 4.2) * VEL_ACC * KF.vel()) * dt, vx = sx / l * vel, vy = sy / l * vel;
       if (!colisiona(jug.x + vx, jug.y)) jug.x += vx; if (!colisiona(jug.x, jug.y + vy)) jug.y += vy;
       jug.mov = true; jug.paso += vel * 5.2; if (!enDash) jug.dir = Math.abs(sx) > Math.abs(sy) ? (sx < 0 ? "left" : "right") : (sy < 0 ? "up" : "down"); } else jug.mov = false;
     // apuntar con el mouse
@@ -3438,30 +3452,31 @@ function actualizar(dt) {
     if (raton.abajo && !(ARMA.esRayo && ahora - raton.t0 > 260)) disparar();
     if (teclas.has("j")) disparar(true);
     // regeneración como en el mapa: 3 de vida/s × moral
-    const tope = ahora < cuernoHasta ? 200 : 100;
-    moral = moral < tope ? Math.min(tope, moral + MORAL_SUBE * dt) : tope;
-    if (vida < CFG.vidaMax && moral > 0) vida = Math.min(CFG.vidaMax, vida + 3 * REGEN_ACC * (moral / 100) * dt);
+    const tope = ahora < cuernoHasta ? 200 : KF.moralBase();
+    moral = moral < tope ? Math.min(tope, moral + MORAL_SUBE * KF.mas("moral") * dt) : tope;
+    if (vida < CFG.vidaMax && moral > 0) vida = Math.min(CFG.vidaMax, vida + 3 * REGEN_ACC * KF.regen() * (moral / 100) * dt);
     // Visor de energía: si mantienes el clic, el rayo se queda prendido y pega continuo (×3, como la G del mapa)
     jug.rayoCargado = null;
     if (ARMA.esRayo && raton.abajo && ahora - raton.t0 > 260) { let x = jug.x, y = jug.y;
       for (let d = 0.12; d <= ARMA.alcance * 1.15; d += 0.12) { x = jug.x + jug.apX * d; y = jug.y + jug.apY * d; if (colisiona(x, y, 0.05)) break;
-        const j = blancosB().find(e => Math.hypot(x - e.x, y - (e.y - 0.6)) < e.radio + 0.2); if (j && j.esMusico) { danar(j, ARMA.dano * 3 * DANO_JUG * dt); break; } if (j) { if (j.desesp || j.estado === "agotado" || j.derrotado) { if (Math.random() < dt * 12) impactos.push({ x: j.x, y: j.y - 1, t: ahora }); break; }   // (en la desesperación es inmortal)
-          if (j.esHolo || (!j.esBeethoven && !j.esAngel)) { danar(j, ARMA.dano * 3 * DANO_JUG * dt); break; }
-          j.hp -= ARMA.dano * 3 * DANO_JUG * dt; j.golpeado = ahora; if (ilusB && j.esBeethoven) golpeRealIlusion(j); if (Math.random() < dt * 12) impactos.push({ x: j.x, y: j.y - 1, t: ahora });
+        const j = blancosB().find(e => Math.hypot(x - e.x, y - (e.y - 0.6)) < e.radio + 0.2); if (j && j.esMusico) { danar(j, ARMA.dano * 3 * DANO_JUG * dt, "rayo", dt); break; } if (j) { if (j.desesp || j.estado === "agotado" || j.derrotado) { if (Math.random() < dt * 12) impactos.push({ x: j.x, y: j.y - 1, t: ahora }); break; }   // (en la desesperación es inmortal)
+          if (j.esHolo || (!j.esBeethoven && !j.esAngel)) { danar(j, ARMA.dano * 3 * DANO_JUG * dt, "rayo", dt); break; }
+          j.hp -= KF.dano(j, ARMA.dano * 3 * DANO_JUG * dt, "rayo", dt); j.golpeado = ahora; if (ilusB && j.esBeethoven) golpeRealIlusion(j); if (Math.random() < dt * 12) impactos.push({ x: j.x, y: j.y - 1, t: ahora });
           if (j.hp <= 0) { if (j.esBeethoven && !j.desespero) iniciarDesesperacion(j); else derrotar(j); } break; } }
       jug.rayoCargado = { x, y }; }
     // Verity te acompaña y dispara balitas
     if (verity.on) { verity.bob += dt * 4; const vx = jug.x - verity.x, vy = jug.y - verity.y, vd = Math.hypot(vx, vy);
       if (vd > 7 || !verity.x) { verity.x = jug.x; verity.y = jug.y - 0.8; } else if (vd > 1.1) { const p2 = Math.min(vd - 1.1, Math.max(3.5, vd * 2.5) * dt); verity.x += vx / vd * p2; verity.y += vy / vd * p2; }
       const obj = blancosB().find(e => !e.derrotado && e.radio > 0.01 && Math.hypot(e.x - verity.x, e.y - verity.y) < 9);
-      if (obj && ahora >= verity.sigTiro) { verity.sigTiro = ahora + 1300 + Math.random() * 900; const an = Math.atan2(obj.y - 0.6 - verity.y, obj.x - verity.x);
-        balas.push({ x: verity.x, y: verity.y + 0.55, dx: Math.cos(an), dy: Math.sin(an), nace: ahora, dano: 30 * DANO_VERITY, vel: 13, verity: true }); } }
+      if (obj && ahora >= verity.sigTiro) { verity.sigTiro = ahora + (1300 + Math.random() * 900) / KF.verCad(); const an = Math.atan2(obj.y - 0.6 - verity.y, obj.x - verity.x);
+        balas.push({ x: verity.x, y: verity.y + 0.55, dx: Math.cos(an), dy: Math.sin(an), nace: ahora, dano: 30 * DANO_VERITY * KF.mas("verity"), vel: 13, verity: true }); } }
     if (!DBG.sinIA) enemigos.forEach(en => en.esAngel ? actualizarAngel(en, dt) : actualizarBeethoven(en, dt));
+    KF.paso();
   }
   // balas
   for (let i = balas.length - 1; i >= 0; i--) { const b = balas[i]; if (congeladoF) { b.nace += dt * 1000; continue; } b.x += b.dx * b.vel * dt; b.y += b.dy * b.vel * dt;
-    if (ahora - b.nace > 900 || colisiona(b.x, b.y, 0.05)) { balas.splice(i, 1); continue; }
-    const en = blancosB().find(e => Math.hypot(b.x - e.x, b.y - (e.y - 0.6)) < e.radio + 0.2); if (en) { danar(en, b.dano); balas.splice(i, 1); } }
+    if (ahora - b.nace > (b.vida || 900) || (colisiona(b.x, b.y, 0.05) && !KF.rebota(b))) { balas.splice(i, 1); continue; }
+    const en = blancosB().find(e => Math.hypot(b.x - e.x, b.y - (e.y - 0.6)) < e.radio + 0.2 && !KF.yaDio(b, e)); if (en) { if (!KF.perfora(b, en)) balas.splice(i, 1); danar(en, b.dano, b.verity ? "verity" : "bala"); } }
   if (ARMA.esEspada && !congeladoF) katanaB.actualizar(dt, ahora);
   efectosTP = efectosTP.filter(e => ahora - e.t0 < 500);
   impactos = impactos.filter(p => ahora - p.t < 300); rayos = rayos.filter(r => ahora - r.t < 140); fantasmasDash = fantasmasDash.filter(f => ahora - f.t < 260);
@@ -3788,9 +3803,10 @@ function hud() {
   // aviso
   if (aviso && ahora - aviso.t0 < 3200) { c.font = "700 15px system-ui"; const w = c.measureText(aviso.t).width + 36; c.globalAlpha = Math.min(1, (3200 - (ahora - aviso.t0)) / 400);
     rr(c, ancho / 2 - w / 2, 92, w, 38, 12, "rgba(7,48,31,.92)"); c.fillStyle = "#eaf6ef"; c.textAlign = "center"; c.fillText(aviso.t, ancho / 2, 111); c.globalAlpha = 1; }
+  KF.verHud(libreB() && !!j); if (libreB()) KF.pantalla(ancho, alto);
   // controles
   c.font = "600 12px system-ui"; c.textAlign = "left"; c.fillStyle = "rgba(255,255,255,.55)";
-  c.fillText(window.mandoActivo && window.mandoActivo() ? "Cruz: moverte · A: dash · B: disparar al jefe" : "WASD: moverte · Shift: correr · Espacio: dash · Clic: disparar" + (ARMA.esRayo ? " (mantén: rayo)" : "") + " · J: disparar al jefe" + (TIENE_TP ? " · R: teletransporte" : "") + (accEquipado("cuerno") ? " · C: cuerno" : "") + (accEquipado("raqueta") ? " · V: parry" : "") + (TIENE_TORTA ? " · F: torta" : "") + " · Esc: rendirte", 16, alto - 16);
+  c.fillText(window.mandoActivo && window.mandoActivo() ? "Cruz: moverte · A: dash · B: disparar al jefe" : "WASD: moverte · Shift: correr · Espacio: dash · Clic: disparar" + (ARMA.esRayo ? " (mantén: rayo)" : "") + " · J: disparar al jefe" + (TIENE_TP ? " · R: teletransporte" : "") + (accEquipado("cuerno") ? " · C: cuerno" : "") + (accEquipado("raqueta") ? " · V: parry" : "") + (TIENE_TORTA ? " · F: torta" : "") + (KF.ayuda() && " · " + KF.ayuda()) + " · Esc: rendirte", 16, alto - 16);
 }
 function dibujar() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = "#0c0a09"; c.fillRect(0, 0, ancho, alto);
@@ -3815,6 +3831,7 @@ function dibujar() {
     const g = c.createRadialGradient(px, py, 10, px, py, 170); g.addColorStop(0, `rgba(${col},.32)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.beginPath(); c.ellipse(px, py, 170, 110, 0, 0, TAU); c.fill(); }
   c.restore();
   dibujarPeligros();
+  const kx = libreB() ? KF.capas() : null; if (kx) kx.piso.forEach(d => { c.save(); d.fn(); c.restore(); });   // 🌳 lo de tu kardex que va en el piso: lumbre y dominio
   // todo lo que tiene altura, ordenado por profundidad
   const lista = [];
   BOC_ARRIBA.concat(BOC_LADO).forEach(t => { const [x, y, w, h, al] = t; lista.push([y + h, ROTOS_K.has(t) ? () => dibujarEscombroPieza([x, y, x + w, y + h]) : () => bocina(x, y, w, h, al)]); });
@@ -3833,7 +3850,7 @@ function dibujar() {
   if (desB) desB.holos.forEach(h => lista.push([h.y, () => dibujarHoloDes(h)]));
   musicosB.forEach(m => lista.push([m.y, () => dibujarMusicoB(m, performance.now())]));
   if (metB) metB.metros.forEach(m => lista.push([m.y, () => dibujarMetronomoB(m, performance.now())]));
-  lista.push([jug.y, dibujarJugador]);
+  lista.push([jug.y, dibujarJugador]); if (kx) kx.alto.forEach(d => lista.push([d.y, d.fn]));
   if (verity.on && verity.x) lista.push([verity.y + 0.1, () => { const [sx2, sy2] = P(verity.x, verity.y), py2 = sy2 - 44 + Math.sin(verity.bob) * 5; c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.ellipse(sx2, sy2, 9, 4, 0, 0, TAU); c.fill();
     const g = c.createRadialGradient(sx2 - 4, py2 - 4, 2, sx2, py2, 12); g.addColorStop(0, "#fff7a6"); g.addColorStop(0.6, "#ffd21f"); g.addColorStop(1, "#d9a300"); c.beginPath(); c.arc(sx2, py2, 12, 0, TAU); c.fillStyle = g; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#8a6400"; c.stroke();
     c.fillStyle = "#3a2a00"; c.beginPath(); c.ellipse(sx2 - 4, py2 - 2, 1.4, 2.2, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(sx2 + 4, py2 - 2, 1.4, 2.2, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(sx2, py2, 5.5, 0.2 * Math.PI, 0.8 * Math.PI); c.strokeStyle = "#3a2a00"; c.lineWidth = 1.6; c.stroke(); }]);
@@ -3916,6 +3933,6 @@ window.__boss = { enemigos: () => enemigos, jug, setVida: v => { vida = v; }, ma
 
 </script>
 <script src="carga.js?v=8"></script>   <!-- ✦ la pantalla de carga -->
-<script src="mando.js"></script>
+<script src="mando.js?v=2026-12-23a"></script>
 </body>
 </html>

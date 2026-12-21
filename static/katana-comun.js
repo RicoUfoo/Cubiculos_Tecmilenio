@@ -65,7 +65,7 @@
 
   window.crearKatana = function (op) {
     const O = Object.assign({ centroY: 0.6, alcance: 4.5, arco: 1.2, comboVentana: 750, cadencia: 300, ondaVel: 14, ondaVida: 900, ondaR: 2.25,
-      blancos: () => [], zonas: () => [], cortarBalas: () => 0, choca: () => false, temblor: () => {}, impacto: () => {}, audio: () => null }, op);
+      blancos: () => [], zonas: () => [], cortarBalas: () => 0, choca: () => false, temblor: () => {}, impacto: () => {}, audio: () => null, kx: () => null /* 🌳 los poderes del kardex (arbol-fuera.js) */ }, op);
     let cortes = [], ondas = [], combo = { n: 0, t: -1e9 }, ultimo = -1e9, rotK = null;
     const centro = () => { const j = O.jug(); return [j.x, j.y - O.centroY]; };
     const apunta = () => { const j = O.jug(); return j.apX || j.apY ? Math.atan2(j.apY, j.apX) : Math.PI / 2; };   // (sin dirección: hacia abajo)
@@ -89,18 +89,19 @@
     }
 
     function cortar(ahora = performance.now()) {
-      if (ahora - ultimo < O.cadencia) return false; ultimo = ahora;
+      const K = O.kx(); if (ahora - ultimo < O.cadencia / (K ? K.cad() : 1)) return false; ultimo = ahora;
       const [x0, y0] = centro(), ang = apunta();
       combo.n = ahora - combo.t < O.comboVentana ? (combo.n % 3) + 1 : 1; combo.t = ahora;
       const fuerte = combo.n === 3, lado = combo.n === 2 ? -1 : 1, cs = Math.cos(ang), sn = Math.sin(ang);
       sonido(fuerte, false); window.mandoVibrar?.(fuerte ? 90 : 45, 0.2, fuerte ? 0.7 : 0.4);
-      const dano = (typeof O.dano === "function" ? O.dano() : O.dano) * (fuerte ? 1.6 : 1), alcance = O.alcance * (fuerte ? 1.15 : 1);
+      const dano = (typeof O.dano === "function" ? O.dano() : O.dano) * (fuerte ? 1.6 : 1) * (K ? K.kata(fuerte, ahora) : 1), alcance = O.alcance * (fuerte ? 1.15 : 1);
       cortes.push({ x: x0, y: y0, ang, lado, t0: ahora, dur: fuerte ? 250 : 190, grande: fuerte, rot0: rotK });
-      if (fuerte) ondas.push({ x: x0 + cs * 0.6, y: y0 + sn * 0.6, dx: cs, dy: sn, ang, t0: ahora, vida: O.ondaVida, vel: O.ondaVel, dano: dano * 0.8, golpeados: new Set() });
+      if (fuerte) ondas.push({ x: x0 + cs * 0.6, y: y0 + sn * 0.6, dx: cs, dy: sn, ang, t0: ahora, vida: O.ondaVida, vel: O.ondaVel, dano: dano * 0.5, golpeados: new Set() });
+      if (K) K.lunas(fuerte, ang, dano);
       const enArco = (x, y, r = 0) => { const dx = x - x0, dy = y - y0, d = Math.hypot(dx, dy);
         return d - r <= alcance && (d < r + 0.4 || Math.abs(angDiff(Math.atan2(dy, dx), ang)) <= O.arco); };
       let pego = false;
-      for (const b of O.blancos()) if (enArco(b.x, b.y, b.r || 0.5)) { b.golpe(dano, b.x, b.y); O.impacto(b.x, b.y); pego = true; }
+      for (const b of O.blancos()) if (enArco(b.x, b.y, b.r || 0.5)) { b.golpe(dano, b.x, b.y, "kata"); O.impacto(b.x, b.y); pego = true; }
       const zs = O.zonas();
       if (zs.length) for (const z of zs) {                                  // rejilla de puntos del arco (de cerca a lejos)
         let hit = null;
@@ -108,11 +109,15 @@
           const d = alcance * i / 6, a = ang + O.arco * k / 4, x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d;
           if (z.toca(x, y)) { hit = [x, y]; break; }
         }
-        if (hit) { z.golpe(dano, hit[0], hit[1]); O.impacto(hit[0], hit[1]); pego = true; }
+        if (hit) { z.golpe(dano, hit[0], hit[1], "kata"); O.impacto(hit[0], hit[1]); pego = true; }
       }
       // (ya no parte las balas enemigas: hay que esquivarlas)
       if (pego) { O.temblor(fuerte ? 7 : 3); sonido(false, true); }
       return true;
+    }
+
+    function onda(ang, dano) {                                              // una media luna suelta (la piden las materias del kardex)
+      const [x0, y0] = centro(), cs = Math.cos(ang), sn = Math.sin(ang); ondas.push({ x: x0 + cs * 0.6, y: y0 + sn * 0.6, dx: cs, dy: sn, ang, t0: performance.now(), vida: O.ondaVida, vel: O.ondaVel, dano, golpeados: new Set(), chica: true });
     }
 
     function actualizar(dt, ahora = performance.now()) {
@@ -124,12 +129,12 @@
         o.x = nx; o.y = ny;
         for (const b of O.blancos()) {
           const id = b.id ?? b; if (o.golpeados.has(id) || Math.hypot(b.x - o.x, b.y - o.y) > (b.r || 0.5) + 0.9) continue;
-          o.golpeados.add(id); b.golpe(o.dano, b.x, b.y); O.impacto(b.x, b.y); O.temblor(4); sonido(false, true);
+          o.golpeados.add(id); b.golpe(o.dano, b.x, b.y, "onda"); O.impacto(b.x, b.y); O.temblor(4); sonido(false, true);
         }
         for (const z of O.zonas()) {
           const id = z.id ?? z; if (o.golpeados.has(id)) continue;
           for (let k = 0; k < 5; k++) { const a = o.ang + (k - 2) * 0.5, x = o.x + Math.cos(a) * 0.8, y = o.y + Math.sin(a) * 0.8;
-            if (z.toca(x, y) || z.toca(o.x, o.y)) { o.golpeados.add(id); z.golpe(o.dano, x, y); O.impacto(x, y); O.temblor(4); sonido(false, true); break; } }
+            if (z.toca(x, y) || z.toca(o.x, o.y)) { o.golpeados.add(id); z.golpe(o.dano, x, y, "onda"); O.impacto(x, y); O.temblor(4); sonido(false, true); break; } }
         }
       }
       for (let i = cortes.length - 2; i >= 0; i--) if (ahora - cortes[i].t0 > cortes[i].dur + 140 + PRE_K) cortes.splice(i, 1);   // el último se queda: la hoja lo usa para regresar a la guardia
@@ -147,7 +152,7 @@
         medialunaK(c, px, py, R, R * (k.grande ? 0.5 : 0.38), cola, cabeza, alfa, k.t0 * 7 + 13, Math.min(1, t / (k.dur + 140)), f);
       });
       ondas.forEach(o => {
-        const [px, py] = aPant(o.x, o.y), vida = (ahora - o.t0) / o.vida, R = O.ondaR * u, a = o.ang + giro;
+        const [px, py] = aPant(o.x, o.y), vida = (ahora - o.t0) / o.vida, R = O.ondaR * u * (o.chica ? 0.7 : 1), a = o.ang + giro;
         const cx = px - Math.cos(a) * R * 0.65, cy = py - Math.sin(a) * R * 0.65;
         medialunaK(c, cx - Math.cos(a) * 14 * f, cy - Math.sin(a) * 14 * f, R, R * 0.4, a - 1.05, a + 1.05, 0.25 * (1 - vida), 1, 0.5, f);   // estela
         medialunaK(c, cx, cy, R, R * 0.5, a - 1.05, a + 1.05, 1 - vida * vida, o.t0 * 3 + 5, vida, f);
@@ -218,7 +223,7 @@
       c.restore();
     }
     function reset() { cortes = []; ondas = []; combo = { n: 0, t: -1e9 }; rotK = null; }
-    return { cortar, actualizar, dibujarEfectos, dibujarMano, reset, get cortando() { return cortes.length > 0; } };
+    return { cortar, onda, actualizar, dibujarEfectos, dibujarMano, reset, get cortando() { return cortes.length > 0; } };
   };
-  window.KATANA_DEF = { nombre: "Filo Carmesí", dano: 30, cadencia: 300, esEspada: true };
+  window.KATANA_DEF = { nombre: "Filo Carmesí", dano: 18, cadencia: 300, esEspada: true };
 })();

@@ -252,7 +252,7 @@ function pintarAyuda(dlg) {
       const li = document.createElement("li");
       li.className = (alerta ? "alerta " : "") + (apagado ? "apagado" : "");
       if (modoGuia === "compacta" && !alerta) li.title = t; else li.append(t);   // compacta: solo iconos (el texto sale al pasar el cursor) salvo lo importante
-      li.append(icono(b));
+      b.split("+").forEach(q => li.append(icono(q)));   // («LB+Y» son dos botones)
       return li;
     }));
   }
@@ -565,12 +565,13 @@ function juego(m, pulsado, nuevo, izq, der, dt) {
   mantener("correr", pulsado(B.LB), "Shift");
   mantener("a", pulsado(B.A), " ");
   const hackeando = enBarberia && !!window.mandoHackeando?.();
+  const conLB = b => pulsado(B.LB) && !!window.mandoEstado?.().some(o => o.b === "LB+" + b);   // 🌳 poderes del kardex: LB + X / Y / B
   if (enBarberia) {                     // X inicia el hackeo; mientras dura, X Y B son 1 2 3
     mantener("x", pulsado(B.X), hackeando ? "1" : "q");
-    mantener("y", hackeando && pulsado(B.Y), "2");
+    if (nuevo(B.Y) && (hackeando || conLB("Y"))) mantener("y", true, hackeando ? "2" : "x"); else if (!pulsado(B.Y)) soltar("y");
   } else {
-    mantener("x", pulsado(B.X), "e");
-    mantener("y", pulsado(B.Y), "g");
+    if (nuevo(B.X)) mantener("x", true, conLB("X") ? "q" : "e"); else if (!pulsado(B.X)) soltar("x");
+    if (nuevo(B.Y)) mantener("y", true, conLB("Y") ? "x" : "g"); else if (!pulsado(B.Y)) soltar("y");
   }
   mantener("l3", pulsado(B.L3), "f");
   mantener("rb", pulsado(B.RB), "r");
@@ -578,8 +579,8 @@ function juego(m, pulsado, nuevo, izq, der, dt) {
   // B: la tecla se decide al presionarlo y se mantiene hasta soltarlo.
   if (nuevo(B.B)) {
     const hayParry = !!window.mandoEstado?.().some(o => o.b === "B" && o.t.includes("¡PARRY!"));
-    const tec = enPelea ? (hayParry ? "q" : "v") : enBarberia ? (hackeando ? "3" : "v")
-      : window.mandoEstado?.().some(o => o.b === "B" && o.t === "Cerrar detalle") ? "Escape" : "v";
+    const tec = enPelea ? (hayParry ? "q" : conLB("B") ? "z" : "v") : enBarberia ? (hackeando ? "3" : conLB("B") ? "z" : "v")
+      : window.mandoEstado?.().some(o => o.b === "B" && o.t === "Cerrar detalle") ? "Escape" : conLB("B") ? "z" : "v";
     mantener("b", true, tec);
   } else if (!pulsado(B.B)) soltar("b");
   if (enPelea || enBarberia) {
