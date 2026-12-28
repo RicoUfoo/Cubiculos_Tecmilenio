@@ -13,11 +13,11 @@
   /* ►► NÚMEROS DE LA PELEA: aquí se ajusta la dificultad */
   const AJ = {
     R_MESA: 9.8, R_DOMO: 0.82, MESA_VEL: [0.4, 0.46, 0.54, 0.6], MESA_DURA: 4.6,       // mesa giratoria: radio, tapas, rad/s (fase 1, 2, 3, mecánico) y cuánto gira por lado
-    JALON: [2.3, 2.5, 2.8, 3.0], ASPIRA: 3.4, BOCA: 1.75,                                   // aspiradora: qué tan fuerte jala, cuánto dura y qué tan cerca te traga
+    JALON: [2.5, 2.8, 3.1, 3.4], ASPIRA: 3.6, BOCA: 1.75,                                   // aspiradora: qué tan fuerte jala, cuánto dura y qué tan cerca te traga
     PANZA: { rx: 8, ry: 6.4, ulceras: 3, hp: 110, limite: 24 },                              // adentro de su panza
     CHARCO: { dura: 15, max: 13, dano: 6, cada: 0.6 },                                       // pozole en el piso
-    SEPARA: 0.25, MITAD_HP: 520, ULTIMO_HP: 480,                                             // se separan al 25 % de la segunda barra; vida de cada quien; vida del último bocado
-    PUBLICO: [5.2, 8], CURA: 12, DESCANSO: [1.2, 0.95, 0.75, 0.6],
+    SEPARA: 0.25, MITAD_HP: 620, ULTIMO_HP: 560,                                             // se separan al 25 % de la segunda barra; vida de cada quien; vida del último bocado
+    PUBLICO: [5.2, 8], CURA: 8, DESCANSO: [0.95, 0.75, 0.6, 0.45],
   };
   const DE_CARNE = { 1: ["tacos", "platos", "embestida", "pozole"], 2: ["tacos", "platos", "embestida", "pozole", "mesa", "aspira"], 3: ["tacos", "platos", "embestida", "pozole", "mesa", "aspira"] };
   const DE_METAL = ["parrilla", "cuchillos", "mesa", "aspira", "pozole", "barrido", "cruz", "acoso", "giro", "embestida"];

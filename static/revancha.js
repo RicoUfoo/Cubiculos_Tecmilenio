@@ -9,7 +9,7 @@
     rexi: { n: "REXI", s: "El Hombre Lobo", c: "#b45309", tiempo: 120, golpes: 6 },
     centinela: { n: "EL CENTINELA", s: "El del patio", c: "#dc2626", tiempo: 90, golpes: 5 },
     guardian: { n: "EL GUARDIÁN", s: "Del Banquete", c: "#eab308", tiempo: 170, golpes: 7 },
-    aglomeracion: { n: "LA AGLOMERACIÓN", s: "Pesa más de lo que debería", c: "#db2777", tiempo: 260, golpes: 9 },
+    aglomeracion: { n: "LA AGLOMERACIÓN", s: "Pesa más de lo que debería", c: "#db2777", tiempo: 300, golpes: 10 },
     luigi: { n: "LUIGI", s: "El Doctor de la Pestilencia", c: "#16a34a", tiempo: 240, golpes: 9 },
     horasimen: { n: "HORA SIMEN", s: "Los líderes", c: "#7c3aed", tiempo: 270, golpes: 10 },
     jp: { n: "JP", s: "El Barbero Enfurecido", c: "#0ea5e9", tiempo: 270, golpes: 10, fuera: true },
